@@ -21,15 +21,45 @@ const props = defineProps({
     targetQuestionMap: Object,
 });
 
+// Method proses logout Admin Biro 3 dan kembali ke beranda (Home)
 const logout = () => {
-    useForm().post('/logout');
+    router.post('/logout');
 };
 
 // ========================================================
 // 1. STATE NAVIGASI PER SECTION & FILTER
 // ========================================================
-// Default active section: section pertama
-const activeSectionId = ref(props.sections.length > 0 ? props.sections[0].id : null);
+// Storage keys untuk persistensi saat refresh
+const BIRO3_SECTION_STORAGE_KEY = 'tracerstudy_biro3_pertanyaan_section';
+
+const getInitialSectionId = () => {
+    if (typeof window !== 'undefined') {
+        const urlParams = new URLSearchParams(window.location.search);
+        const secParam = urlParams.get('sec_id');
+        if (secParam) {
+            const parsed = parseInt(secParam, 10);
+            if (props.sections.some(s => s.id === parsed)) return parsed;
+        }
+        const cached = localStorage.getItem(BIRO3_SECTION_STORAGE_KEY);
+        if (cached) {
+            const parsed = parseInt(cached, 10);
+            if (props.sections.some(s => s.id === parsed)) return parsed;
+        }
+    }
+    return props.sections.length > 0 ? props.sections[0].id : null;
+};
+
+// Default active section: dari cache atau section pertama
+const activeSectionId = ref(getInitialSectionId());
+
+watch(activeSectionId, (newId) => {
+    if (typeof window !== 'undefined' && newId) {
+        localStorage.setItem(BIRO3_SECTION_STORAGE_KEY, newId.toString());
+        const url = new URL(window.location.href);
+        url.searchParams.set('sec_id', newId.toString());
+        window.history.replaceState({}, '', url.toString());
+    }
+});
 
 // Mode Tampilan: 'list' (Alur Kuesioner per Section) atau 'form' (Formulir CRUD Terpisah)
 const currentView = ref('list');
@@ -217,6 +247,9 @@ const getTypeLabel = (type) => {
         checkbox: 'Pilihan Ganda (Checkbox)',
         text: 'Isian Teks Singkat',
         number: 'Isian Angka (Numerik)',
+        radio_input: 'Radio dengan Isian Angka',
+        radio_text: 'Radio dengan Isian Teks',
+        multiple_number: 'Isian Multi Finansial / Numerik',
         matrix: 'Matriks / Skala Penilaian',
         matrix_dual: 'Matriks Komparasi Ganda',
         searchable_select: 'Dropdown Pencarian',
@@ -399,6 +432,9 @@ const getTypeLabel = (type) => {
                                 <option value="multiple_choice">Pilihan Ganda (Checkbox)</option>
                                 <option value="text">Isian Teks Singkat / Uraian</option>
                                 <option value="number">Isian Angka (Numerik)</option>
+                                <option value="radio_input">Radio dengan Isian Angka</option>
+                                <option value="radio_text">Radio dengan Isian Teks</option>
+                                <option value="multiple_number">Isian Multi Finansial / Numerik</option>
                                 <option value="searchable_select">Dropdown Pencarian</option>
                             </select>
                         </div>
