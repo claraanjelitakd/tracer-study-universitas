@@ -1,0 +1,411 @@
+====================================================================================================
+               DOKUMENTASI LENGKAP PETA ARSITEKTUR FILE - SERU TRACER STUDY UKDW
+====================================================================================================
+Panduan komprehensif seluruh letak file, path absolut (bisa di-Ctrl+Klik di VS Code / IDE), 
+tanggung jawab modul, alur data backend ke frontend, serta kamus tipe input kuesioner.
+
+Tech Stack: Laravel 11 (Backend) + Vue 3 & Inertia.js SPA (Frontend) + Tailwind CSS + MySQL
+Root Folder: c:\study\tracerstudy
+
+====================================================================================================
+DAFTAR ISI
+====================================================================================================
+1. PETA STRUKTUR FOLDER UTAMA
+2. BACKEND: CONTROLLERS (app/Http/Controllers)
+3. BACKEND: ELOQUENT MODELS (app/Models)
+4. BACKEND: DOMAIN SERVICES (app/Services)
+5. BACKEND: MIDDLEWARE (app/Http/Middleware)
+6. BACKEND: ROUTING (routes)
+7. DATABASE: MIGRATIONS (database/migrations)
+8. DATABASE: SEEDERS (database/seeders)
+9. FRONTEND: VUE PAGES & COMPONENTS (resources/js/Pages)
+10. AUTOMATED TESTS (tests/Feature & tests/Unit)
+11. PANDUAN 17 TIPE INPUT KUESIONER & ALUR DATA
+
+====================================================================================================
+1. PETA STRUKTUR FOLDER UTAMA
+====================================================================================================
+c:/study/tracerstudy/app/                   -> Inti kode logika aplikasi Laravel (Controller, Model, Service, Middleware)
+c:/study/tracerstudy/bootstrap/             -> Inisialisasi awal aplikasi Laravel 11 (app.php, providers.php)
+c:/study/tracerstudy/config/                -> File konfigurasi (app, database, auth, cors, session, dll)
+c:/study/tracerstudy/database/              -> Struktur skema (migrations), data awal (seeders), dan factories
+c:/study/tracerstudy/public/                -> Public document root web server & compiled assets (build/)
+c:/study/tracerstudy/resources/             -> Raw assets frontend Vue 3, Inertia Pages, CSS, dan Blade view
+c:/study/tracerstudy/routes/                -> Definisi endpoint rute web (web.php) dan konsol (console.php)
+c:/study/tracerstudy/tests/                 -> Pengujian otomatis PHPUnit (Feature & Unit tests)
+c:/study/tracerstudy/storage/               -> Cache, session file, log aplikasi (laravel.log), dan file upload
+
+====================================================================================================
+2. BACKEND: CONTROLLERS (app/Http/Controllers)
+====================================================================================================
+
+A. MODUL OTENTIKASI & KEAMANAN
+----------------------------------------------------------------------------------------------------
+c:/study/tracerstudy/app/Http/Controllers/Otentikasi/LoginController.php
+- Menangani proses autentikasi masuk (login) multi-role (superadmin, admin_biro3, admin_prodi, alumni) dan logout.
+- Mengarahkan user baru yang memiliki flag `must_change_password = true` ke halaman ganti sandi awal.
+
+c:/study/tracerstudy/app/Http/Controllers/Otentikasi/UbahKataSandiController.php
+- Menangani form penggantian password awal wajib bagi alumni sebelum dapat mengakses dashboard dan kuesioner.
+
+B. MODUL PENGUNJUNG PUBLIK (GUEST)
+----------------------------------------------------------------------------------------------------
+c:/study/tracerstudy/app/Http/Controllers/Tamu/BerandaController.php
+- Menampilkan landing page publik SERU UKDW, grafik ringkasan statistik capaian alumni, dan peta sebaran alumni.
+
+C. MODUL ALUMNI (Role: alumni)
+----------------------------------------------------------------------------------------------------
+c:/study/tracerstudy/app/Http/Controllers/Alumni/Dashboard/DashboardController.php
+- Menghitung persentase kelengkapan profil biodata & progres pengisian kuesioner tracer universitas & prodi.
+
+c:/study/tracerstudy/app/Http/Controllers/Alumni/Profil/ProfilController.php
+- Mengambil data profil 28 kolom lengkap alumni, riwayat akademik, data orang tua/wali, data perusahaan & atasan.
+
+c:/study/tracerstudy/app/Http/Controllers/Alumni/Profil/SimpanProfilController.php
+- Menyimpan pembaruan data pribadi, domisili, kontak, akun LinkedIn, riwayat pekerjaan/perusahaan, dan atasan.
+
+c:/study/tracerstudy/app/Http/Controllers/Alumni/Kuesioner/KuesionerController.php
+- Menyiapkan instrumen kuesioner tracer study universitas (F1-F22) beserta prefill otomatis nilai default per tipe input.
+
+c:/study/tracerstudy/app/Http/Controllers/Alumni/Kuesioner/SimpanJawabanController.php
+- Memproses dan menyimpan seluruh array jawaban kuesioner alumni ke tabel `tracer` berdasarkan format `subpertanyaan.type`.
+- Melakukan sinkronisasi otomatis kolom profil ke tabel `biodata`, `data_akademik`, `perusahaan`, dan `atasan`.
+
+c:/study/tracerstudy/app/Http/Controllers/Alumni/Kuesioner/KuesionerProdiController.php
+- Menampilkan dan menyimpan kuesioner evaluasi khusus program studi (dengan auto-fill NIM, Nama, Tahun Lulus).
+
+D. MODUL ADMIN PROGRAM STUDI (Role: admin_prodi)
+----------------------------------------------------------------------------------------------------
+c:/study/tracerstudy/app/Http/Controllers/AdminProdi/Dashboard/DashboardController.php
+- Menghitung KPI respon lulusan, grafik persentase serapan kerja, dan ringkasan aktivitas alumni khusus prodi admin.
+
+c:/study/tracerstudy/app/Http/Controllers/AdminProdi/KelolaAlumni/DaftarAlumniProdiController.php
+- Menampilkan direktori seluruh alumni prodi serta halaman audit detail 3-tab (Kuesioner Prodi, Univ, Profil).
+
+c:/study/tracerstudy/app/Http/Controllers/AdminProdi/KelolaPertanyaan/KelolaSectionProdiController.php
+- CRUD bagian/seksi kuesioner program studi dan fitur ubah urutan (reorder) posisi seksi.
+
+c:/study/tracerstudy/app/Http/Controllers/AdminProdi/KelolaPertanyaan/DaftarPertanyaanProdiController.php
+- Menampilkan daftar bank soal pertanyaan kuesioner evaluasi milik program studi terkait.
+
+c:/study/tracerstudy/app/Http/Controllers/AdminProdi/KelolaPertanyaan/SimpanPertanyaanProdiController.php
+- Tambah, perbarui, dan hapus butir pertanyaan kuesioner prodi beserta validasi 17 tipe data form.
+
+c:/study/tracerstudy/app/Http/Controllers/AdminProdi/KelolaPertanyaan/KelolaOpsiProdiController.php
+- Tambah, edit, dan hapus pilihan opsi jawaban pada butir pertanyaan kuesioner program studi.
+
+E. MODUL SUPER ADMIN (Role: superadmin)
+----------------------------------------------------------------------------------------------------
+c:/study/tracerstudy/app/Http/Controllers/SuperAdmin/Dashboard/DashboardController.php
+- Dashboard analitik tingkat universitas, visualisasi chart sebaran kerja, dan pemantauan sistem.
+
+c:/study/tracerstudy/app/Http/Controllers/SuperAdmin/KelolaAlumni/DaftarAlumniSuperAdminController.php
+- Direktori seluruh alumni UKDW lintas seluruh program studi dengan filter tahun, prodi, dan pencarian cepat.
+
+c:/study/tracerstudy/app/Http/Controllers/SuperAdmin/KelolaAlumni/DetailAlumniSuperAdminController.php
+- Audit detail profil alumni, jawaban kuesioner tracer universitas, dan kuesioner program studi.
+
+c:/study/tracerstudy/app/Http/Controllers/SuperAdmin/KelolaSection/KelolaSectionController.php
+- CRUD seksi kuesioner tracer universitas dan fitur pengurutan seksi (naik/turun/massal).
+
+c:/study/tracerstudy/app/Http/Controllers/SuperAdmin/KelolaPertanyaan/DaftarPertanyaanController.php
+- Monitoring dan pencarian butir instrumen pertanyaan kuesioner universitas.
+
+c:/study/tracerstudy/app/Http/Controllers/SuperAdmin/KelolaPertanyaan/SimpanPertanyaanController.php
+- Tambah, perbarui, dan hapus butir pertanyaan kuesioner universitas dengan validasi 17 tipe form Google Forms.
+
+c:/study/tracerstudy/app/Http/Controllers/SuperAdmin/KelolaPertanyaan/KelolaOpsiController.php
+- Kelola opsi pilihan jawaban dan konfigurasi alur percabangan (*branching jump_to*).
+
+F. MODUL ADMIN BIRO 3 (Role: admin_biro3)
+----------------------------------------------------------------------------------------------------
+c:/study/tracerstudy/app/Http/Controllers/AdminBiroTiga/Dashboard/DashboardController.php
+- Monitoring jumlah responden per semester/tahun kelulusan dan statistik kelulusan yudisium.
+
+c:/study/tracerstudy/app/Http/Controllers/AdminBiroTiga/KelolaAlumni/DaftarAlumniController.php
+- Direktori alumni yang berstatus Yudisium 'Lulus' terfilter per periode kelulusan aktif.
+
+c:/study/tracerstudy/app/Http/Controllers/AdminBiroTiga/KelolaAlumni/DetailAlumniController.php
+- Tampilan detail profil alumni untuk kebutuhan audit rekam jejak karier Biro Kemahasiswaan & Alumni.
+
+c:/study/tracerstudy/app/Http/Controllers/AdminBiroTiga/KelolaAlumni/SinkronisasiLinkedinController.php
+- Menangani integrasi scraping dan penyimpanan data profil karier profesional LinkedIn alumni.
+
+c:/study/tracerstudy/app/Http/Controllers/AdminBiroTiga/KelolaPertanyaan/KelolaPertanyaanController.php
+- Menampilkan bank soal kuesioner universitas untuk monitoring tim Biro 3.
+
+====================================================================================================
+3. BACKEND: ELOQUENT MODELS (app/Models)
+====================================================================================================
+Seluruh nama model menggunakan PascalCase tunggal dan terhubung ke tabel singular di basis data:
+
+c:/study/tracerstudy/app/Models/User.php
+- Akun pengguna login, hash password, flag ganti sandi, relasi `biodata()` dan `prodi()`.
+
+c:/study/tracerstudy/app/Models/Biodata.php (Tabel: `biodata`)
+- Master entitas profil biodata alumni (28 kolom pribadi, kontak, kependudukan, karier).
+
+c:/study/tracerstudy/app/Models/DataAkademik.php (Tabel: `data_akademik`)
+- Pangkalan data akademik resmi (NIM, NIRM, Nama, IPK, tahun kelulusan, asal sekolah).
+
+c:/study/tracerstudy/app/Models/DataOrangTua.php (Tabel: `data_orang_tua`)
+- Data kontak dan profil orang tua / wali alumni (NIM, Nama, Telepon, Pekerjaan, Alamat).
+
+c:/study/tracerstudy/app/Models/Yudisium.php (Tabel: `yudisium`)
+- Status kelulusan resmi yudisium ('Lulus'/'Belum Lulus'), judul tugas akhir/skripsi, dan tahun lulus.
+
+c:/study/tracerstudy/app/Models/Perusahaan.php (Tabel: `perusahaan`)
+- Master data instansi/perusahaan tempat alumni bekerja, alamat, skala industri, propinsi, kabupaten.
+
+c:/study/tracerstudy/app/Models/Atasan.php (Tabel: `atasan`)
+- Data atasan langsung alumni di instansi/perusahaan (Nama, Posisi, Telepon, Email).
+
+c:/study/tracerstudy/app/Models/Propinsi.php (Tabel: `propinsi`)
+- Master data 38 provinsi di Indonesia, relasi ke `kabupaten`, `perusahaan`, dan standar `ump`.
+
+c:/study/tracerstudy/app/Models/Kabupaten.php (Tabel: `kabupaten`)
+- Master data kabupaten/kota, relasi `propinsi` dan accessor `province_id`.
+
+c:/study/tracerstudy/app/Models/Ump.php (Tabel: `ump`)
+- Data standar Upah Minimum Provinsi tahun 2026 berdasarkan `kode_provinsi` untuk evaluasi gaji F505A.
+
+c:/study/tracerstudy/app/Models/Prodi.php (Tabel: `prodi`)
+- Master program studi di lingkungan UKDW (S1, S2, Profesi), relasi ke `users`, `biodata`, dan kuesioner prodi.
+
+c:/study/tracerstudy/app/Models/Kuesioner.php (Tabel: `kuesioner`)
+- Header instrumen kuesioner tracer study tingkat universitas, tahun aktif, dan status publikasi.
+
+c:/study/tracerstudy/app/Models/KelompokPertanyaan.php (Tabel: `kelompok_pertanyaan`)
+- Seksi/bagian kelompok pertanyaan dalam instrumen kuesioner universitas.
+
+c:/study/tracerstudy/app/Models/RefSubpertanyaan2021.php (Tabel: `ref_subpertanyaan2021`)
+- Butir pertanyaan kuesioner universitas (F1 s/d F22), tipe input (`type`), status wajib, urutan.
+
+c:/study/tracerstudy/app/Models/RefSubpertanyaanDetil.php (Tabel: `ref_subpertanyaan_detil`)
+- Pilihan opsi jawaban pertanyaan universitas dan target lompatan branching (`jump_to`).
+
+c:/study/tracerstudy/app/Models/Tracer.php (Tabel: `tracer`)
+- Penyimpanan jawaban kuesioner universitas alumni (`biodata_id`, `question_id`, `answer`, `answer_json`).
+
+c:/study/tracerstudy/app/Models/ProdiQuestionSection.php (Tabel: `prodi_question_section`)
+- Seksi/bagian kuesioner evaluasi yang dikelola mandiri oleh masing-masing program studi (`prodi_id`).
+
+c:/study/tracerstudy/app/Models/ProdiQuestion.php (Tabel: `prodi_question`)
+- Butir pertanyaan evaluasi program studi dengan 17 pilihan tipe data dinamis.
+
+c:/study/tracerstudy/app/Models/ProdiQuestionOption.php (Tabel: `prodi_question_option`)
+- Opsi pilihan jawaban butir pertanyaan kuesioner program studi.
+
+c:/study/tracerstudy/app/Models/ProdiResponse.php (Tabel: `prodi_response`)
+- Penyimpanan jawaban alumni untuk kuesioner program studinya (`biodata_id`, `prodi_question_id`, `answer_text`, `answer_json`).
+
+c:/study/tracerstudy/app/Models/QuestionMapping.php (Tabel: `question_mappings` & VIEW `v_question_mappings`)
+- Konfigurasi pemetaan kolom data profil ke butir kuesioner untuk auto-sinkronisasi.
+
+====================================================================================================
+4. BACKEND: DOMAIN SERVICES (app/Services)
+====================================================================================================
+c:/study/tracerstudy/app/Services/Kuesioner/KuesionerSyncService.php
+- Mengotomatiskan sinkronisasi data profil (NIM, Nama, Tempat/Tanggal Lahir, Perusahaan, Atasan) ke tabel `tracer` dan `prodi_response`.
+
+c:/study/tracerstudy/app/Services/Kuesioner/KelengkapanTracerService.php
+- Menghitung persentase skor kelengkapan pengisian kuesioner universitas, kuesioner prodi, dan profil alumni.
+
+c:/study/tracerstudy/app/Services/LinkedIn/LinkedInService.php
+- Logika integrasi pengambilan dan parsing profil publik LinkedIn alumni.
+
+====================================================================================================
+5. BACKEND: MIDDLEWARE (app/Http/Middleware)
+====================================================================================================
+c:/study/tracerstudy/app/Http/Middleware/RoleMiddleware.php
+- Membatasi akses rute berdasarkan role pengguna (`superadmin`, `admin_biro3`, `admin_prodi`, `alumni`).
+
+c:/study/tracerstudy/app/Http/Middleware/CheckMustChangePassword.php
+- Menahan alumni yang baru login pertama kali agar mengganti password default sebelum mengakses sistem.
+
+c:/study/tracerstudy/app/Http/Middleware/HandleInertiaRequests.php
+- Mengirimkan shared props global ke seluruh halaman Vue (data user terotentikasi, profil alumni, flash message).
+
+====================================================================================================
+6. BACKEND: ROUTING (routes)
+====================================================================================================
+c:/study/tracerstudy/routes/web.php
+- Seluruh endpoint URL web aplikasi (Tamu, Login, Ganti Sandi, Alumni, Admin Prodi, Super Admin, Biro 3).
+
+c:/study/tracerstudy/routes/console.php
+- Perintah Artisan terjadwal dan cron jobs.
+
+====================================================================================================
+7. DATABASE: MIGRATIONS (database/migrations)
+====================================================================================================
+c:/study/tracerstudy/database/migrations/0001_01_01_000000_create_users_table.php
+c:/study/tracerstudy/database/migrations/2026_09_01_171330_create_prodis_table.php
+c:/study/tracerstudy/database/migrations/2026_09_01_171340_create_provinces_table.php
+c:/study/tracerstudy/database/migrations/2026_09_01_171345_create_kabupatens_table.php
+c:/study/tracerstudy/database/migrations/2026_09_01_171348_create_companies_table.php
+c:/study/tracerstudy/database/migrations/2026_09_01_171350_create_data_akademiks_table.php
+c:/study/tracerstudy/database/migrations/2026_09_01_171352_create_biodatas_table.php
+c:/study/tracerstudy/database/migrations/2026_09_01_184424_create_kuesioners_table.php
+c:/study/tracerstudy/database/migrations/2026_09_01_184425_create_kelompok_pertanyaans_table.php
+c:/study/tracerstudy/database/migrations/2026_09_01_184426_create_ref_subpertanyaan2021_table.php
+c:/study/tracerstudy/database/migrations/2026_09_01_184427_create_ref_subpertanyaan_detil_table.php
+c:/study/tracerstudy/database/migrations/2026_09_01_184428_create_tracers_table.php
+c:/study/tracerstudy/database/migrations/2026_09_01_193004_create_v_question_mappings_view.php
+c:/study/tracerstudy/database/migrations/2026_09_03_113912_create_data_orang_tuas_table.php
+c:/study/tracerstudy/database/migrations/2026_09_03_200206_create_yudisiums_table.php
+c:/study/tracerstudy/database/migrations/2026_09_03_204459_create_atasans_table.php
+c:/study/tracerstudy/database/migrations/2026_09_13_090000_add_prodi_id_to_users_table.php
+c:/study/tracerstudy/database/migrations/2026_09_13_092000_create_prodi_questionnaire_tables.php
+c:/study/tracerstudy/database/migrations/2026_09_16_100000_create_umps_table.php
+
+====================================================================================================
+8. DATABASE: SEEDERS (database/seeders)
+====================================================================================================
+c:/study/tracerstudy/database/seeders/DatabaseSeeder.php                -> Seeder master utama
+c:/study/tracerstudy/database/seeders/UserSeeder.php                    -> Seeder akun demo per role
+c:/study/tracerstudy/database/seeders/WilayahSeeder.php                 -> Seeder 38 Provinsi & Kabupaten/Kota
+c:/study/tracerstudy/database/seeders/UmpSeeder.php                     -> Seeder Upah Minimum Provinsi 2026
+c:/study/tracerstudy/database/seeders/PerusahaanSeeder.php              -> Seeder master perusahaan
+c:/study/tracerstudy/database/seeders/DataAkademikSeeder.php            -> Seeder data akademik mahasiswa
+c:/study/tracerstudy/database/seeders/BiodataSeeder.php                 -> Seeder 28 field biodata profil alumni
+c:/study/tracerstudy/database/seeders/DataOrangTuaSeeder.php            -> Seeder data orang tua/wali
+c:/study/tracerstudy/database/seeders/YudisiumSeeder.php                -> Seeder data kelulusan & tugas akhir
+c:/study/tracerstudy/database/seeders/KuesionerSeeder.php               -> Seeder header kuesioner 2021
+c:/study/tracerstudy/database/seeders/KelompokPertanyaanSeeder.php      -> Seeder seksi kelompok pertanyaan
+c:/study/tracerstudy/database/seeders/RefSubpertanyaan2021Seeder.php    -> Seeder 68 butir pertanyaan F1-F22
+c:/study/tracerstudy/database/seeders/RefSubpertanyaanDetilSeeder.php   -> Seeder 185 opsi pilihan & jump logic
+c:/study/tracerstudy/database/seeders/QuestionMappingSeeder.php         -> Seeder konfigurasi mapping profil
+c:/study/tracerstudy/database/seeders/ProdiQuestionnaireSeeder.php      -> Seeder kuesioner prodi SI & Filsafat
+
+====================================================================================================
+9. FRONTEND: VUE PAGES & COMPONENTS (resources/js/Pages)
+====================================================================================================
+
+A. HALAMAN ALUMNI
+----------------------------------------------------------------------------------------------------
+c:/study/tracerstudy/resources/js/Pages/Alumni/Dashboard.vue
+- Beranda alumni menampilkan kartu indikator persentase profil & progres pengisian kuesioner.
+
+c:/study/tracerstudy/resources/js/Pages/Alumni/Kuesioner.vue
+- Orkestrator formulir kuesioner tracer study universitas, stepper navigasi, alur branching jump logic, validasi seksi, dan persistensi sesi pengisian.
+
+c:/study/tracerstudy/resources/js/Pages/Alumni/KuesionerProdi.vue
+- Formulir pengisian kuesioner khusus program studi dengan pengisian identitas otomatis.
+
+c:/study/tracerstudy/resources/js/Pages/Alumni/Components/Kuesioner/KartuPertanyaan.vue
+- Komponen dispatcher utama perender seluruh 17 variasi tipe input (text, radio, checkbox, multiple_number, rating_5, matrix, dll).
+
+c:/study/tracerstudy/resources/js/Pages/Alumni/Components/Kuesioner/Navbar.vue
+- Header sticky kuesioner dengan logo UKDW dan tombol kembali ke dashboard.
+
+c:/study/tracerstudy/resources/js/Pages/Alumni/Components/Kuesioner/Stepper.vue
+- Bilah tahapan stepper bulatan angka 1 s/d N dengan indikator centang hijau selesai.
+
+c:/study/tracerstudy/resources/js/Pages/Alumni/Components/Kuesioner/Banner.vue
+- Banner kartu hijau judul seksi aktif ("Bagian X dari Y") dan teks petunjuk.
+
+c:/study/tracerstudy/resources/js/Pages/Alumni/Components/Kuesioner/TabelF2.vue
+- Matriks evaluasi 7 baris x 5 skala penilaian metode pembelajaran F21-F27.
+
+c:/study/tracerstudy/resources/js/Pages/Alumni/Components/Kuesioner/TabelF17.vue
+- Dual-matrix komparasi kompetensi diri vs kontribusi kampus (F17a vs F17b).
+
+c:/study/tracerstudy/resources/js/Pages/Alumni/Components/Kuesioner/Navigasi.vue
+- Tombol navigasi floating desktop (< Kembali & > Lanjut/Selesai) dan fixed bottom bar di smartphone.
+
+c:/study/tracerstudy/resources/js/Pages/Alumni/Profil/Index.vue
+- Halaman kelola data diri, riwayat perkuliahan, data keluarga, dan karier alumni.
+
+c:/study/tracerstudy/resources/js/Pages/Alumni/Profil/Components/FormPribadi.vue
+- Form kontak, domisili, media sosial, dan minat keahlian.
+
+c:/study/tracerstudy/resources/js/Pages/Alumni/Profil/Components/FormAkademik.vue
+- Form data perkuliahan, IPK, nomor ijazah, dan asal sekolah.
+
+c:/study/tracerstudy/resources/js/Pages/Alumni/Profil/Components/FormOrangTua.vue
+- Form kontak dan pekerjaan orang tua/wali.
+
+c:/study/tracerstudy/resources/js/Pages/Alumni/Profil/Components/FormKarier.vue
+- Form pekerjaan, perusahaan, atasan langsung, dan riwayat gaji.
+
+B. HALAMAN ADMIN PROGRAM STUDI (AdminProdi)
+----------------------------------------------------------------------------------------------------
+c:/study/tracerstudy/resources/js/Pages/AdminProdi/Dashboard.vue
+c:/study/tracerstudy/resources/js/Pages/AdminProdi/Alumni/Index.vue
+c:/study/tracerstudy/resources/js/Pages/AdminProdi/Alumni/Show.vue
+c:/study/tracerstudy/resources/js/Pages/AdminProdi/Pertanyaan/Index.vue
+c:/study/tracerstudy/resources/js/Pages/AdminProdi/Section/Index.vue
+c:/study/tracerstudy/resources/js/Pages/AdminProdi/Components/Navbar.vue
+
+C. HALAMAN SUPER ADMIN (SuperAdmin)
+----------------------------------------------------------------------------------------------------
+c:/study/tracerstudy/resources/js/Pages/SuperAdmin/Dashboard.vue
+c:/study/tracerstudy/resources/js/Pages/SuperAdmin/Alumni/Index.vue
+c:/study/tracerstudy/resources/js/Pages/SuperAdmin/Alumni/Show.vue
+c:/study/tracerstudy/resources/js/Pages/SuperAdmin/Pertanyaan/Index.vue
+c:/study/tracerstudy/resources/js/Pages/SuperAdmin/Pertanyaan/Components/QuestionModal.vue
+c:/study/tracerstudy/resources/js/Pages/SuperAdmin/Pertanyaan/Components/OptionModal.vue
+c:/study/tracerstudy/resources/js/Pages/SuperAdmin/Pertanyaan/Components/QuestionCard.vue
+c:/study/tracerstudy/resources/js/Pages/SuperAdmin/Section/Index.vue
+c:/study/tracerstudy/resources/js/Pages/SuperAdmin/Section/Components/SectionModal.vue
+c:/study/tracerstudy/resources/js/Pages/SuperAdmin/Components/Navbar.vue
+
+D. HALAMAN ADMIN BIRO 3 (AdminBiroTiga)
+----------------------------------------------------------------------------------------------------
+c:/study/tracerstudy/resources/js/Pages/AdminBiroTiga/Dashboard.vue
+c:/study/tracerstudy/resources/js/Pages/AdminBiroTiga/AlumniIndex.vue
+c:/study/tracerstudy/resources/js/Pages/AdminBiroTiga/AlumniShow.vue
+c:/study/tracerstudy/resources/js/Pages/AdminBiroTiga/Pertanyaan/Index.vue
+
+E. HALAMAN AUTENTIKASI & PUBLIK
+----------------------------------------------------------------------------------------------------
+c:/study/tracerstudy/resources/js/Pages/Otentikasi/Login.vue
+c:/study/tracerstudy/resources/js/Pages/Otentikasi/UbahKataSandi.vue
+c:/study/tracerstudy/resources/js/Pages/Tamu/Beranda.vue
+
+====================================================================================================
+10. AUTOMATED TESTS (tests/Feature & tests/Unit)
+====================================================================================================
+c:/study/tracerstudy/tests/Feature/AdminProdiKuesionerTest.php
+- Pengujian hak akses Admin Prodi, CRUD seksi & pertanyaan, dan isolasi antar prodi.
+
+c:/study/tracerstudy/tests/Feature/AlumniDashboardPercentageTest.php
+- Pengujian kalkulasi persentase kelengkapan profil dan rekap kuesioner alumni.
+
+c:/study/tracerstudy/tests/Feature/AlumniKuesionerMultipleNumberTest.php
+- Pengujian tipe `multiple_number`, konversi satuan ribuan (.000), dan total salary.
+
+c:/study/tracerstudy/tests/Feature/BiroTigaKelolaPertanyaanTest.php
+- Pengujian bank soal Biro 3, pemindahan urutan naik/turun, dan jump targets.
+
+c:/study/tracerstudy/tests/Feature/SuperAdminDaftarAlumniTest.php
+- Pengujian direktori alumni Superadmin, filtering tahun lulus, dan audit detail.
+
+c:/study/tracerstudy/tests/Feature/SuperAdminKelolaSectionTest.php
+- Pengujian CRUD seksi kuesioner universitas dan pengurutan seksi up/down/bulk.
+
+c:/study/tracerstudy/tests/Feature/UmpTest.php
+- Pengujian relasi foreign key UMP ke propinsi dan kelengkapan 38 provinsi.
+
+====================================================================================================
+11. PANDUAN 17 TIPE INPUT KUESIONER & ALUR DATA
+====================================================================================================
+
+1. `text`               -> Input isian singkat 1 baris.
+2. `textarea`           -> Paragraf teks multibaris.
+3. `number`             -> Isian angka saja.
+4. `single_choice`      -> Radio button pilihan tunggal (+ input teks jika ada opsi 'Lainnya').
+5. `radio_input`        -> Radio button dengan isian angka inline titik-titik (seperti F3 & F5).
+6. `radio_text`         -> Radio button dengan isian teks tambahan pada opsi tertentu.
+7. `multiple_choice`    -> Checkbox centang banyak pilihan (+ opsi 'Lainnya').
+8. `dropdown`           -> Menu pilihan tarik-turun (<select>).
+9. `searchable_select`  -> Dropdown pencarian interaktif (bidang usaha, profesi).
+10. `rating_5`          -> Skala linier 1 s/d 5 (Sangat Rendah s/d Sangat Tinggi).
+11. `multiple_number`   -> Isian angka majemuk / Take Home Pay dalam ribuan rupiah (.000) & total live.
+12. `matrix`            -> Tabel matriks evaluasi skala 1-5 per baris aspek (F21-F27).
+13. `matrix_dual`       -> Tabel matriks komparasi dua sisi (F17 Kompetensi vs Kontribusi).
+14. `multiple_textbox`  -> Isian teks majemuk per baris aspek.
+15. `date`              -> Pemilih tanggal kalender.
+16. `time`              -> Pemilih format jam dan menit.
+17. `file`              -> Dropzone upload berkas dokumen (PDF, PNG, JPG).
+====================================================================================================
