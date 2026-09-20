@@ -1,631 +1,473 @@
 <!--
-  Halaman Detail Mahasiswa & Audit Kuesioner Tracer (Admin Program Studi)
+  Halaman Detail & Audit Kuesioner Alumni (Admin Program Studi)
   File: resources/js/Pages/AdminProdi/Alumni/Show.vue
 
-  Warna Resmi Solid UKDW (Sesuai Standar Super Admin):
-  - Hijau: #0D542B (Solid, tanpa gradasi)
-  - Kuning: #FDC700 (Kuning UKDW murni)
-  - Putih: #FFFFFF
-  Desain profesional, bersih, bebas border bertumpuk, bebas icon berlebih / slop.
+  Warna Resmi Solid UKDW:
+  - Hijau: #0D542B
+  - Kuning: #FDC700
+  - Putih & Netral: #FFFFFF / #F8FAFC
+  Struktur: 3 Tab Utama (1. Detail Profile, 2. Kuesioner Univ, 3. Kuesioner Program Studi: [Nama Prodi])
 -->
 <script setup>
 import { Head, Link } from '@inertiajs/vue3';
-import { ref, computed } from 'vue';
-import Navbar from '../Components/Navbar.vue';
+import { computed, ref } from 'vue';
+import Sidebar from '../Components/Sidebar.vue';
 
 const props = defineProps({
     user: Object,
     prodi: Object,
-    alumni: {
-        type: Object,
-        required: true,
-    },
-    evaluasi: {
-        type: Object,
-        required: true,
-    },
-    univSections: {
-        type: Array,
-        default: () => [],
-    },
-    prodiSections: {
-        type: Array,
-        default: () => [],
-    },
-    prodiEvaluasi: {
-        type: Object,
-        default: () => ({
-            is_complete: false,
-            percentage: 0,
-            answered_count: 0,
-            total_questions: 0,
-        }),
-    },
-    formData: {
-        type: Object,
-        default: () => ({}),
-    },
+    biodata: Object,
+    alumni: Object,
+    evaluasi: Object,
+    sections: Array,
+    prodiSections: Array,
+    prodiEvaluasi: Object,
+    formData: Object,
 });
 
-// Tab Utama: 'kuesioner_univ', 'kuesioner_prodi', 'profil'
-const activeMainTab = ref('kuesioner_prodi');
+// Tab Aktif: 'profile' (1), 'univ' (2), 'prodi' (3)
+const activeTab = ref('profile');
 
-// Sub-Tab Profil: 'pribadi', 'akademik', 'orangtua', 'karier'
-const activeProfileTab = ref('pribadi');
+// Filter Dropdown Seksi
+const selectedUnivSectionId = ref('all');
+const selectedProdiSectionId = ref('all');
 
-// Filter Section Univ
-const activeUnivSectionId = ref('all');
+// Filtered Sections
 const filteredUnivSections = computed(() => {
-    if (activeUnivSectionId.value === 'all') return props.univSections;
-    return props.univSections.filter(s => s.id === activeUnivSectionId.value);
+    if (selectedUnivSectionId.value === 'all') {
+        return props.sections || [];
+    }
+    return (props.sections || []).filter(s => String(s.id) === String(selectedUnivSectionId.value));
 });
 
-// Filter Section Prodi
-const activeProdiSectionId = ref('all');
 const filteredProdiSections = computed(() => {
-    if (activeProdiSectionId.value === 'all') return props.prodiSections;
-    return props.prodiSections.filter(s => s.id === activeProdiSectionId.value);
-});
-
-// Helper
-const semesterKelulusan = computed(() => {
-    return props.alumni?.data_akademik?.tahun_akademik_lulus || props.alumni?.tahun_lulus || '-';
-});
-
-const statusYudisium = computed(() => {
-    return props.alumni?.data_akademik?.yudisium?.proses_yudisium || 'Lulus';
+    if (selectedProdiSectionId.value === 'all') {
+        return props.prodiSections || [];
+    }
+    return (props.prodiSections || []).filter(s => String(s.id) === String(selectedProdiSectionId.value));
 });
 </script>
 
 <template>
-    <Head :title="`Detail Mahasiswa - ${alumni.data_akademik?.nama || alumni.nim} - Admin Prodi`" />
+    <Head :title="`Detail Mahasiswa - ${biodata.nama || biodata.nim} - ${prodi?.nama_prodi || 'Prodi'}`" />
 
-    <div class="min-h-screen bg-[#f8fafc] text-gray-800 font-sans pb-24">
-        <!-- Navbar Terpadu Admin Prodi -->
-        <Navbar :user="user" :prodi="prodi" />
+    <div class="min-h-screen bg-[#f8fafc] text-gray-800 font-sans flex">
+        <!-- Sidebar Resmi Program Studi -->
+        <Sidebar :user="user" :prodi="prodi" />
 
-        <!-- Header Solid Hijau Resmi UKDW #0D542B -->
-        <header class="bg-[#0D542B] text-white pt-10 pb-20">
-            <div class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
-                <div class="flex items-center gap-2 text-xs text-white/80 font-medium mb-3">
-                    <Link href="/prodi/dashboard" class="hover:underline">Dashboard</Link>
-                    <span>/</span>
-                    <Link href="/prodi/alumni" class="hover:underline">Data Alumni</Link>
-                    <span>/</span>
-                    <span class="text-white font-bold">Detail Mahasiswa</span>
-                </div>
-
-                <div class="flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <!-- Area Konten Utama -->
+        <div class="flex-1 flex flex-col min-w-0 lg:pl-72">
+            
+            <!-- Header Solid Hijau Resmi UKDW #0D542B -->
+            <header class="bg-[#0D542B] text-white pt-8 pb-16 px-4 sm:px-6 lg:px-8">
+                <div class="w-full max-w-[1400px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-6">
                     <div>
-                        <!-- Badges Header Solid UKDW -->
-                        <div class="flex flex-wrap items-center gap-2.5 mb-2.5">
-                            <span class="px-3.5 py-1 bg-[#FDC700] text-black font-bold text-xs rounded-full">
-                                Yudisium: {{ statusYudisium }}
-                            </span>
-                            <span class="px-3.5 py-1 bg-black/20 text-white font-medium text-xs rounded-full">
-                                Periode: {{ semesterKelulusan }}
-                            </span>
+                        <div class="flex items-center gap-2 text-xs text-white/80 font-medium mb-2">
+                            <Link href="/prodi/dashboard" class="hover:underline">Dashboard</Link>
+                            <span>/</span>
+                            <Link href="/prodi/alumni" class="hover:underline">Data Alumni</Link>
+                            <span>/</span>
+                            <span class="text-white font-bold">Detail Mahasiswa</span>
+                        </div>
+
+                        <div class="flex items-center gap-3">
+                            <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                                {{ biodata.nama || 'Mahasiswa UKDW' }}
+                            </h1>
                             <span 
-                                class="px-3.5 py-1 text-xs font-bold rounded-full"
-                                :class="evaluasi.is_complete ? 'bg-white text-[#0D542B]' : 'bg-[#FDC700] text-black'"
+                                class="px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider"
+                                :class="evaluasi?.is_complete ? 'bg-white text-[#0D542B]' : 'bg-[#FDC700] text-black'"
                             >
-                                Status Tracer: {{ evaluasi.status }}
+                                {{ evaluasi?.is_complete ? 'Selesai' : 'Belum Selesai' }}
                             </span>
                         </div>
 
-                        <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-                            {{ alumni.data_akademik?.nama || alumni.user?.name || 'Mahasiswa UKDW' }}
-                        </h1>
-                        
-                        <p class="text-white/90 text-xs sm:text-sm mt-1 font-medium">
-                            NIM: <span class="font-mono font-bold text-white">{{ alumni.nim }}</span> &bull; 
-                            Program Studi: <span class="font-semibold text-white">{{ prodi?.nama_prodi || alumni.prodi?.nama_prodi || '-' }}</span>
+                        <p class="text-white/90 text-xs sm:text-sm font-normal mt-1">
+                            NIM: <span class="font-mono font-bold">{{ biodata.nim }}</span> &bull; 
+                            Prodi: <span class="font-bold">{{ prodi?.nama_prodi || biodata.prodi?.nama_prodi || '-' }}</span> &bull; 
+                            Tahun Kelulusan: <span class="font-bold">{{ biodata.tahun_lulus || '-' }}</span>
                         </p>
                     </div>
 
-                    <div class="shrink-0">
-                        <Link 
-                            href="/prodi/alumni"
-                            class="inline-flex items-center px-5 py-2.5 bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-bold rounded-xl transition-all cursor-pointer"
+                    <!-- Tombol Aksi Header -->
+                    <div class="flex flex-wrap items-center gap-3 shrink-0">
+                        <a 
+                            :href="`/prodi/alumni/${biodata.id}/export-excel`"
+                            target="_blank"
+                            class="px-4 py-2.5 bg-[#FDC700] hover:bg-[#e5b500] text-black text-xs font-bold rounded-xl transition-all shadow-sm flex items-center gap-2"
                         >
-                            &larr; Kembali ke Daftar
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                            </svg>
+                            <span>Download Excel (.CSV)</span>
+                        </a>
+
+                        <Link 
+                            href="/prodi/alumni" 
+                            class="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white text-xs font-bold rounded-xl transition-all border border-white/20"
+                        >
+                            &larr; Kembali
                         </Link>
                     </div>
                 </div>
-            </div>
-        </header>
+            </header>
 
-        <!-- Main Content -->
-        <main class="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 -mt-10 space-y-6">
-            
-            <!-- Card Ringkasan Status Audit 3 Dimensi -->
-            <div class="bg-white rounded-3xl p-6 md:p-8 shadow-sm">
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 divide-y md:divide-y-0 md:divide-x divide-gray-100">
-                    
-                    <!-- 1. Status Profil -->
-                    <div class="pb-4 md:pb-0 md:pr-4">
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">Data Profil</span>
-                            <span 
-                                class="text-xs font-bold px-3 py-0.5 rounded-full"
-                                :class="evaluasi.profile?.is_complete ? 'bg-[#0D542B] text-white' : 'bg-[#FDC700] text-black'"
-                            >
-                                {{ evaluasi.profile?.percentage || 0 }}% Terisi
-                            </span>
-                        </div>
-                        <div class="w-full bg-gray-100 rounded-full h-2 overflow-hidden mb-2">
-                            <div 
-                                class="h-2 rounded-full transition-all bg-[#0D542B]"
-                                :style="{ width: `${evaluasi.profile?.percentage || 0}%` }"
-                            ></div>
-                        </div>
-                        <p class="text-xs text-gray-500">
-                            {{ evaluasi.profile?.is_complete ? 'Data profil lengkap.' : `${evaluasi.profile?.missing_fields?.length || 0} butir data profil belum lengkap.` }}
-                        </p>
-                    </div>
-
-                    <!-- 2. Status Kuesioner Universitas -->
-                    <div class="pt-4 md:pt-0 md:px-4">
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">Kuesioner Universitas</span>
-                            <span 
-                                class="text-xs font-bold px-3 py-0.5 rounded-full"
-                                :class="evaluasi.questionnaire?.is_complete ? 'bg-[#0D542B] text-white' : 'bg-[#FDC700] text-black'"
-                            >
-                                {{ evaluasi.questionnaire?.percentage || 0 }}% Terjawab
-                            </span>
-                        </div>
-                        <div class="w-full bg-gray-100 rounded-full h-2 overflow-hidden mb-2">
-                            <div 
-                                class="h-2 rounded-full transition-all bg-[#0D542B]"
-                                :style="{ width: `${evaluasi.questionnaire?.percentage || 0}%` }"
-                            ></div>
-                        </div>
-                        <p class="text-xs text-gray-500">
-                            {{ evaluasi.questionnaire?.is_complete ? 'Seluruh pertanyaan wajib tracer universitas selesai.' : `${(evaluasi.questionnaire?.total_mandatory || 0) - (evaluasi.questionnaire?.answered_count || 0)} pertanyaan wajib universitas belum dijawab.` }}
-                        </p>
-                    </div>
-
-                    <!-- 3. Status Kuesioner Prodi -->
-                    <div class="pt-4 md:pt-0 md:pl-4">
-                        <div class="flex items-center justify-between mb-2">
-                            <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">Kuesioner Prodi</span>
-                            <span 
-                                class="text-xs font-bold px-3 py-0.5 rounded-full"
-                                :class="prodiEvaluasi.is_complete ? 'bg-[#0D542B] text-white' : 'bg-[#FDC700] text-black'"
-                            >
-                                {{ prodiEvaluasi.percentage }}% ({{ prodiEvaluasi.answered_count }}/{{ prodiEvaluasi.total_questions }})
-                            </span>
-                        </div>
-                        <div class="w-full bg-gray-100 rounded-full h-2 overflow-hidden mb-2">
-                            <div 
-                                class="h-2 rounded-full transition-all bg-[#0D542B]"
-                                :style="{ width: `${prodiEvaluasi.percentage}%` }"
-                            ></div>
-                        </div>
-                        <p class="text-xs text-gray-500">
-                            {{ prodiEvaluasi.is_complete ? 'Seluruh butir kuesioner program studi telah diisi lengkap.' : `${prodiEvaluasi.total_questions - prodiEvaluasi.answered_count} pertanyaan kuesioner prodi belum terjawab.` }}
-                        </p>
-                    </div>
-
-                </div>
-            </div>
-
-            <!-- Tab Navigasi Utama: Kuesioner Prodi, Kuesioner Universitas, Profil Mahasiswa -->
-            <div class="flex items-center gap-4 border-b border-gray-200">
-                <button 
-                    @click="activeMainTab = 'kuesioner_prodi'"
-                    class="py-3 px-2 text-sm font-bold border-b-2 transition-all cursor-pointer"
-                    :class="activeMainTab === 'kuesioner_prodi' ? 'border-[#0D542B] text-[#0D542B]' : 'border-transparent text-gray-400 hover:text-gray-700'"
-                >
-                    Kuesioner Khusus Prodi ({{ prodiEvaluasi.answered_count }}/{{ prodiEvaluasi.total_questions }})
-                </button>
-
-                <button 
-                    @click="activeMainTab = 'kuesioner_univ'"
-                    class="py-3 px-2 text-sm font-bold border-b-2 transition-all cursor-pointer"
-                    :class="activeMainTab === 'kuesioner_univ' ? 'border-[#0D542B] text-[#0D542B]' : 'border-transparent text-gray-400 hover:text-gray-700'"
-                >
-                    Kuesioner Tracer Universitas
-                </button>
-
-                <button 
-                    @click="activeMainTab = 'profil'"
-                    class="py-3 px-2 text-sm font-bold border-b-2 transition-all cursor-pointer"
-                    :class="activeMainTab === 'profil' ? 'border-[#0D542B] text-[#0D542B]' : 'border-transparent text-gray-400 hover:text-gray-700'"
-                >
-                    Detail Profil Mahasiswa
-                </button>
-            </div>
-
-            <!-- ========================================================= -->
-            <!-- TAB 1: JAWABAN KUESIONER PROGRAM STUDI                   -->
-            <!-- ========================================================= -->
-            <div v-if="activeMainTab === 'kuesioner_prodi'" class="space-y-6">
-                <!-- Filter Section Prodi -->
-                <div class="bg-white p-5 rounded-2xl shadow-sm">
-                    <div class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">
-                        Filter Bagian (Section) Prodi:
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <button 
-                            @click="activeProdiSectionId = 'all'"
-                            class="px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
-                            :class="activeProdiSectionId === 'all' ? 'bg-[#0D542B] text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'"
+            <!-- Main Content Area -->
+            <main class="w-full max-w-[1400px] mx-auto -mt-10 px-4 sm:px-6 lg:px-8 space-y-6 pb-16">
+                
+                <!-- 3 TAB NAVIGASI UTAMA -->
+                <div class="bg-white rounded-2xl shadow-sm p-2 flex flex-wrap gap-2 border border-gray-100">
+                    <button
+                        type="button"
+                        @click="activeTab = 'profile'"
+                        class="flex-1 min-w-[180px] py-3 px-4 rounded-xl text-xs font-extrabold transition-all text-center flex items-center justify-center gap-2 cursor-pointer"
+                        :class="activeTab === 'profile' ? 'bg-[#0D542B] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'"
+                    >
+                        <span>1. Detail Profile Mahasiswa</span>
+                        <span 
+                            class="px-2 py-0.5 rounded-full text-[10px]"
+                            :class="activeTab === 'profile' ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-700'"
                         >
-                            Semua Bagian ({{ prodiSections.length }})
-                        </button>
-                        <button 
-                            v-for="s in prodiSections" 
-                            :key="s.id"
-                            @click="activeProdiSectionId = s.id"
-                            class="px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2"
-                            :class="activeProdiSectionId === s.id ? 'bg-[#0D542B] text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'"
+                            {{ evaluasi?.profile?.is_complete ? '100%' : '50%' }}
+                        </span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="activeTab = 'univ'"
+                        class="flex-1 min-w-[180px] py-3 px-4 rounded-xl text-xs font-extrabold transition-all text-center flex items-center justify-center gap-2 cursor-pointer"
+                        :class="activeTab === 'univ' ? 'bg-[#0D542B] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'"
+                    >
+                        <span>2. Kuesioner Universitas (Tracer Study)</span>
+                        <span 
+                            class="px-2 py-0.5 rounded-full text-[10px]"
+                            :class="activeTab === 'univ' ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-700'"
                         >
-                            <span>{{ s.title }}</span>
-                            <span 
-                                v-if="s.unanswered_mandatory_count > 0"
-                                class="px-2 py-0.2 rounded-full text-[10px] font-bold"
-                                :class="activeProdiSectionId === s.id ? 'bg-white/20 text-white' : 'bg-[#FDC700] text-black'"
-                            >
-                                {{ s.unanswered_mandatory_count }} belum
-                            </span>
-                        </button>
+                            {{ evaluasi?.questionnaire?.percentage || 0 }}%
+                        </span>
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="activeTab = 'prodi'"
+                        class="flex-1 min-w-[180px] py-3 px-4 rounded-xl text-xs font-extrabold transition-all text-center flex items-center justify-center gap-2 cursor-pointer"
+                        :class="activeTab === 'prodi' ? 'bg-[#0D542B] text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'"
+                    >
+                        <span>3. Kuesioner Program Studi: {{ prodi?.nama_prodi || biodata.prodi?.nama_prodi || 'Prodi' }}</span>
+                        <span 
+                            class="px-2 py-0.5 rounded-full text-[10px]"
+                            :class="activeTab === 'prodi' ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-700'"
+                        >
+                            {{ prodiEvaluasi?.percentage || 0 }}%
+                        </span>
+                    </button>
+                </div>
+
+                <!-- ============================================================= -->
+                <!-- TAB 1: DETAIL PROFILE                                         -->
+                <!-- ============================================================= -->
+                <div v-if="activeTab === 'profile'" class="space-y-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Data Pribadi & Kontak -->
+                        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+                            <h3 class="text-sm font-extrabold text-gray-900 border-b border-gray-100 pb-3 mb-4">
+                                Data Pribadi & Kontak
+                            </h3>
+                            <dl class="divide-y divide-gray-100 text-xs">
+                                <div class="py-2.5 grid grid-cols-3">
+                                    <dt class="text-gray-500 font-semibold">Nama Lengkap</dt>
+                                    <dd class="col-span-2 font-bold text-gray-900">{{ formData.nama || '-' }}</dd>
+                                </div>
+                                <div class="py-2.5 grid grid-cols-3">
+                                    <dt class="text-gray-500 font-semibold">NIM</dt>
+                                    <dd class="col-span-2 font-mono font-bold text-gray-900">{{ formData.nim || '-' }}</dd>
+                                </div>
+                                <div class="py-2.5 grid grid-cols-3">
+                                    <dt class="text-gray-500 font-semibold">Email Pribadi</dt>
+                                    <dd class="col-span-2 text-gray-900">{{ formData.email_pribadi || '-' }}</dd>
+                                </div>
+                                <div class="py-2.5 grid grid-cols-3">
+                                    <dt class="text-gray-500 font-semibold">Nomor Telepon / WA</dt>
+                                    <dd class="col-span-2 text-gray-900">{{ formData.nomor_telepon || '-' }}</dd>
+                                </div>
+                                <div class="py-2.5 grid grid-cols-3">
+                                    <dt class="text-gray-500 font-semibold">Alamat Saat Ini</dt>
+                                    <dd class="col-span-2 text-gray-900">{{ formData.alamat_saat_ini || '-' }}</dd>
+                                </div>
+                                <div class="py-2.5 grid grid-cols-3">
+                                    <dt class="text-gray-500 font-semibold">LinkedIn</dt>
+                                    <dd class="col-span-2 font-mono text-gray-900">{{ formData.linkedin_username || formData.linkedin_url || '-' }}</dd>
+                                </div>
+                            </dl>
+                        </div>
+
+                        <!-- Data Akademik & Yudisium -->
+                        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+                            <h3 class="text-sm font-extrabold text-gray-900 border-b border-gray-100 pb-3 mb-4">
+                                Rekam Jejak Akademik & Yudisium
+                            </h3>
+                            <dl class="divide-y divide-gray-100 text-xs">
+                                <div class="py-2.5 grid grid-cols-3">
+                                    <dt class="text-gray-500 font-semibold">Program Studi</dt>
+                                    <dd class="col-span-2 font-bold text-gray-900">{{ prodi?.nama_prodi || biodata.prodi?.nama_prodi || '-' }}</dd>
+                                </div>
+                                <div class="py-2.5 grid grid-cols-3">
+                                    <dt class="text-gray-500 font-semibold">IPK Kelulusan</dt>
+                                    <dd class="col-span-2 font-mono font-bold text-gray-900">{{ formData.ip_kumulatif || '-' }}</dd>
+                                </div>
+                                <div class="py-2.5 grid grid-cols-3">
+                                    <dt class="text-gray-500 font-semibold">Semester Lulus</dt>
+                                    <dd class="col-span-2 font-bold text-[#0D542B]">{{ formData.tahun_akademik_lulus || '-' }}</dd>
+                                </div>
+                                <div class="py-2.5 grid grid-cols-3">
+                                    <dt class="text-gray-500 font-semibold">Status Yudisium</dt>
+                                    <dd class="col-span-2">
+                                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-green-100 text-green-800">
+                                            {{ formData.proses_yudisium || 'Lulus' }}
+                                        </span>
+                                    </dd>
+                                </div>
+                                <div class="py-2.5 grid grid-cols-3">
+                                    <dt class="text-gray-500 font-semibold">Judul Tugas Akhir</dt>
+                                    <dd class="col-span-2 text-gray-700 italic">{{ formData.judul_ta || '-' }}</dd>
+                                </div>
+                            </dl>
+                        </div>
+
+                        <!-- Data Pekerjaan & Perusahaan -->
+                        <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 lg:col-span-2">
+                            <h3 class="text-sm font-extrabold text-gray-900 border-b border-gray-100 pb-3 mb-4">
+                                Informasi Pekerjaan & Instansi Terkini
+                            </h3>
+                            <dl class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                                <div class="p-3 bg-gray-50 rounded-xl">
+                                    <dt class="text-gray-500 font-semibold mb-1">Nama Perusahaan / Kantor</dt>
+                                    <dd class="font-bold text-gray-900 text-sm">{{ formData.nama_perusahaan || 'Belum Terisi' }}</dd>
+                                </div>
+                                <div class="p-3 bg-gray-50 rounded-xl">
+                                    <dt class="text-gray-500 font-semibold mb-1">Posisi / Jabatan</dt>
+                                    <dd class="font-bold text-gray-900 text-sm">{{ formData.posisi_jabatan || 'Belum Terisi' }}</dd>
+                                </div>
+                                <div class="p-3 bg-gray-50 rounded-xl">
+                                    <dt class="text-gray-500 font-semibold mb-1">Bidang / Keahlian</dt>
+                                    <dd class="font-bold text-gray-900 text-sm">{{ formData.expert || 'Belum Terisi' }}</dd>
+                                </div>
+                            </dl>
+                        </div>
                     </div>
                 </div>
 
-                <!-- Empty State -->
-                <div v-if="filteredProdiSections.length === 0" class="bg-white p-12 text-center rounded-2xl shadow-sm text-gray-400">
-                    Belum ada butir pertanyaan pada kuesioner program studi ini.
-                </div>
-
-                <!-- Kartu Section Kuesioner Prodi -->
-                <div 
-                    v-for="section in filteredProdiSections" 
-                    :key="section.id"
-                    class="bg-white rounded-2xl shadow-sm overflow-hidden"
-                >
-                    <div class="bg-gray-50 px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <!-- ============================================================= -->
+                <!-- TAB 2: KUESIONER UNIVERSITAS (TRACER STUDY)                   -->
+                <!-- ============================================================= -->
+                <div v-if="activeTab === 'univ'" class="space-y-6">
+                    <!-- Dropdown Filter Section Univ -->
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div class="flex items-center gap-3">
-                            <span class="w-7 h-7 rounded-lg bg-[#0D542B] text-white font-bold text-xs flex items-center justify-center">
-                                {{ section.order }}
-                            </span>
-                            <div>
-                                <h3 class="text-sm font-bold text-gray-900 uppercase tracking-wider">
-                                    {{ section.title }}
-                                </h3>
-                                <p v-if="section.description" class="text-xs text-gray-500 mt-0.5">
-                                    {{ section.description }}
-                                </p>
-                            </div>
+                            <span class="text-xs font-bold text-gray-700 uppercase tracking-wider">Filter Bagian / Seksi:</span>
+                            <select 
+                                v-model="selectedUnivSectionId" 
+                                class="text-xs rounded-xl border border-gray-200 bg-gray-50 py-2 px-3 font-bold text-gray-900 focus:bg-white focus:border-[#0D542B] outline-none"
+                            >
+                                <option value="all">Semua Bagian (Tampilkan Seluruhnya)</option>
+                                <option v-for="sec in sections" :key="sec.id" :value="sec.id">
+                                    Seksi {{ sec.order }}: {{ sec.title }} ({{ sec.unanswered_mandatory_count }} Belum Dijawab)
+                                </option>
+                            </select>
                         </div>
 
-                        <div class="flex items-center gap-2">
-                            <span 
-                                v-if="section.unanswered_mandatory_count > 0"
-                                class="px-3 py-1 bg-[#FDC700] text-black font-bold text-xs rounded-full"
-                            >
-                                {{ section.unanswered_mandatory_count }} Belum Dijawab
+                        <div class="text-xs font-bold text-gray-500">
+                            Total: <span class="text-[#0D542B]">{{ sections.length }}</span> Seksi Kuesioner Universitas
+                        </div>
+                    </div>
+
+                    <!-- Tabel Jawaban per Section ala Excel -->
+                    <div v-for="sec in filteredUnivSections" :key="sec.id" class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                        <!-- Header Seksi Kuning Standar Excel #FDC700 -->
+                        <div class="bg-[#FDC700] text-gray-950 px-6 py-3.5 flex items-center justify-between font-black text-xs uppercase tracking-wider">
+                            <span>Seksi {{ sec.order }}: {{ sec.title }}</span>
+                            <span v-if="sec.unanswered_mandatory_count > 0" class="px-2.5 py-0.5 bg-rose-600 text-white rounded-full text-[10px] font-bold">
+                                {{ sec.unanswered_mandatory_count }} Wajib Belum Dijawab
                             </span>
-                            <span v-else class="px-3 py-1 bg-[#0D542B] text-white font-bold text-xs rounded-full">
+                            <span v-else class="px-2.5 py-0.5 bg-[#0D542B] text-white rounded-full text-[10px] font-bold">
                                 Lengkap
                             </span>
                         </div>
-                    </div>
 
-                    <div class="p-6 space-y-4">
-                        <div 
-                            v-for="q in section.questions" 
-                            :key="q.id"
-                            class="bg-white rounded-xl p-5 border border-gray-100"
-                        >
-                            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-2">
-                                <div class="flex items-start gap-2.5">
-                                    <span class="px-2.5 py-1 bg-gray-100 text-gray-700 font-mono text-xs font-bold rounded-lg shrink-0">
-                                        {{ q.code }}
-                                    </span>
-                                    <h4 class="text-sm font-bold text-gray-900 leading-snug">
-                                        {{ q.question_text }}
-                                    </h4>
-                                </div>
-                                <span 
-                                    class="text-[11px] font-bold px-2.5 py-0.5 rounded-md self-start"
-                                    :class="q.is_mandatory ? 'bg-[#FDC700]/30 text-amber-900' : 'bg-gray-100 text-gray-500'"
-                                >
-                                    {{ q.is_mandatory ? 'Wajib' : 'Opsional' }}
-                                </span>
-                            </div>
-
-                            <!-- Jawaban Alumni -->
-                            <div class="mt-3 pt-3 border-t border-gray-100">
-                                <span class="text-xs text-gray-400 font-semibold uppercase tracking-wider block mb-1">Jawaban Alumni:</span>
-                                <div 
-                                    v-if="q.is_answered"
-                                    class="p-3 bg-emerald-50/70 border border-emerald-100 rounded-xl text-xs font-bold text-[#0D542B] leading-relaxed"
-                                >
-                                    {{ q.answer_text }}
-                                </div>
-                                <div 
-                                    v-else 
-                                    class="p-3 bg-gray-50 rounded-xl text-xs text-gray-400 italic"
-                                >
-                                    Belum dijawab oleh alumni
-                                </div>
-                            </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-gray-50 text-gray-600 font-bold border-b border-gray-200 uppercase tracking-wider text-[11px]">
+                                    <tr>
+                                        <th class="py-3 px-4 w-12 text-center">No</th>
+                                        <th class="py-3 px-4 w-28">Kode</th>
+                                        <th class="py-3 px-4">Pertanyaan / Instrumen</th>
+                                        <th class="py-3 px-4 w-24 text-center">Sifat</th>
+                                        <th class="py-3 px-4 w-32 text-center">Status</th>
+                                        <th class="py-3 px-4 w-1/3">Jawaban / Respon Alumni</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-100">
+                                    <tr 
+                                        v-for="(sub, sIdx) in sec.subpertanyaans" 
+                                        :key="sub.id"
+                                        :class="[
+                                            sub.is_header ? 'bg-amber-50/70 font-bold text-amber-950' : 'hover:bg-gray-50/70'
+                                        ]"
+                                    >
+                                        <td class="py-3 px-4 text-center font-mono text-gray-400">
+                                            {{ sIdx + 1 }}
+                                        </td>
+                                        <td class="py-3 px-4 font-mono font-bold" :class="sub.is_header ? 'text-amber-900' : 'text-[#0D542B]'">
+                                            {{ sub.kode_pertanyaan }}
+                                        </td>
+                                        <td class="py-3 px-4">
+                                            <span :class="sub.is_header ? 'font-extrabold text-xs text-amber-950' : 'text-gray-800'">
+                                                {{ sub.subpertanyaan }}
+                                            </span>
+                                        </td>
+                                        <td class="py-3 px-4 text-center">
+                                            <span v-if="sub.is_header" class="text-gray-400">-</span>
+                                            <span v-else-if="sub.is_mandatory" class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                                Wajib
+                                            </span>
+                                            <span v-else class="px-2 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-600">
+                                                Opsional
+                                            </span>
+                                        </td>
+                                        <td class="py-3 px-4 text-center">
+                                            <span v-if="sub.is_header" class="text-amber-800 font-bold text-[10px]">Header</span>
+                                            <span v-else-if="sub.is_answered" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-100 text-green-800">
+                                                Terjawab
+                                            </span>
+                                            <span v-else class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
+                                                Belum Dijawab
+                                            </span>
+                                        </td>
+                                        <td class="py-3 px-4">
+                                            <span v-if="sub.is_header" class="text-gray-400 italic">(Header Bagian)</span>
+                                            <span v-else-if="sub.is_answered" class="font-bold text-gray-900 bg-gray-50 px-2 py-1 rounded block border border-gray-100">
+                                                {{ sub.answer }}
+                                            </span>
+                                            <span v-else class="text-rose-500 font-medium italic">
+                                                (Belum diisi oleh alumni)
+                                            </span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
-            </div>
 
-            <!-- ========================================================= -->
-            <!-- TAB 2: JAWABAN KUESIONER UNIVERSITAS                      -->
-            <!-- ========================================================= -->
-            <div v-if="activeMainTab === 'kuesioner_univ'" class="space-y-6">
-                <!-- Filter Section Univ -->
-                <div class="bg-white p-5 rounded-2xl shadow-sm">
-                    <div class="text-xs font-bold text-gray-500 uppercase tracking-wider mb-3">
-                        Filter Bagian (Section) Universitas:
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <button 
-                            @click="activeUnivSectionId = 'all'"
-                            class="px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
-                            :class="activeUnivSectionId === 'all' ? 'bg-[#0D542B] text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'"
-                        >
-                            Semua Bagian ({{ univSections.length }})
-                        </button>
-                        <button 
-                            v-for="s in univSections" 
-                            :key="s.id"
-                            @click="activeUnivSectionId = s.id"
-                            class="px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2"
-                            :class="activeUnivSectionId === s.id ? 'bg-[#0D542B] text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'"
-                        >
-                            <span>{{ s.title }}</span>
-                            <span 
-                                v-if="s.unanswered_mandatory_count > 0"
-                                class="px-2 py-0.2 rounded-full text-[10px] font-bold"
-                                :class="activeUnivSectionId === s.id ? 'bg-white/20 text-white' : 'bg-[#FDC700] text-black'"
-                            >
-                                {{ s.unanswered_mandatory_count }} belum
-                            </span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Kartu Section Kuesioner Univ -->
-                <div 
-                    v-for="section in filteredUnivSections" 
-                    :key="section.id"
-                    class="bg-white rounded-2xl shadow-sm overflow-hidden"
-                >
-                    <div class="bg-gray-50 px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                <!-- ============================================================= -->
+                <!-- TAB 3: KUESIONER PROGRAM STUDI                                -->
+                <!-- ============================================================= -->
+                <div v-if="activeTab === 'prodi'" class="space-y-6">
+                    <!-- Dropdown Filter Section Prodi -->
+                    <div class="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div class="flex items-center gap-3">
-                            <span class="w-7 h-7 rounded-lg bg-[#0D542B] text-white font-bold text-xs flex items-center justify-center">
-                                {{ section.order }}
+                            <span class="text-xs font-bold text-gray-700 uppercase tracking-wider">Filter Bagian Prodi:</span>
+                            <select 
+                                v-model="selectedProdiSectionId" 
+                                class="text-xs rounded-xl border border-gray-200 bg-gray-50 py-2 px-3 font-bold text-gray-900 focus:bg-white focus:border-[#0D542B] outline-none"
+                            >
+                                <option value="all">Semua Bagian (Tampilkan Seluruhnya)</option>
+                                <option v-for="sec in prodiSections" :key="sec.id" :value="sec.id">
+                                    {{ sec.title }} ({{ sec.unanswered_mandatory_count }} Belum Dijawab)
+                                </option>
+                            </select>
+                        </div>
+
+                        <div class="text-xs font-bold text-gray-500">
+                            Program Studi: <span class="text-[#0D542B] font-extrabold">{{ prodi?.nama_prodi || biodata.prodi?.nama_prodi || '-' }}</span>
+                        </div>
+                    </div>
+
+                    <!-- State Kosong jika prodi belum memiliki kuesioner -->
+                    <div v-if="prodiSections.length === 0" class="bg-white rounded-2xl p-12 text-center text-gray-400 border border-gray-100">
+                        <p class="font-bold text-gray-800 text-sm">Belum Ada Kuesioner Khusus untuk Program Studi Ini</p>
+                        <p class="text-xs text-gray-500 mt-1">Anda dapat menambahkan bagian dan butir pertanyaan melalui menu Kelola Pertanyaan.</p>
+                    </div>
+
+                    <!-- Tabel Jawaban per Section Prodi ala Excel -->
+                    <div v-for="sec in filteredProdiSections" :key="sec.id" class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+                        <!-- Header Seksi Kuning Standar Excel #FDC700 -->
+                        <div class="bg-[#FDC700] text-gray-950 px-6 py-3.5 flex items-center justify-between font-black text-xs uppercase tracking-wider">
+                            <span>{{ sec.title }}</span>
+                            <span v-if="sec.unanswered_mandatory_count > 0" class="px-2.5 py-0.5 bg-rose-600 text-white rounded-full text-[10px] font-bold">
+                                {{ sec.unanswered_mandatory_count }} Wajib Belum Dijawab
                             </span>
-                            <h3 class="text-sm font-bold text-gray-900 uppercase tracking-wider">
-                                {{ section.title }}
-                            </h3>
+                            <span v-else class="px-2.5 py-0.5 bg-[#0D542B] text-white rounded-full text-[10px] font-bold">
+                                Lengkap
+                            </span>
                         </div>
 
-                        <span 
-                            v-if="section.unanswered_mandatory_count > 0"
-                            class="px-3 py-1 bg-[#FDC700] text-black font-bold text-xs rounded-full"
-                        >
-                            {{ section.unanswered_mandatory_count }} Wajib Belum Dijawab
-                        </span>
-                        <span v-else class="px-3 py-1 bg-[#0D542B] text-white font-bold text-xs rounded-full">
-                            Lengkap
-                        </span>
-                    </div>
-
-                    <div class="p-6 space-y-4">
-                        <div 
-                            v-for="q in (section.subpertanyaans || section.questions)" 
-                            :key="q.id"
-                            class="bg-white rounded-xl p-5 border border-gray-100"
-                        >
-                            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2 mb-2">
-                                <div class="flex items-start gap-2.5">
-                                    <span class="px-2.5 py-1 bg-gray-100 text-gray-700 font-mono text-xs font-bold rounded-lg shrink-0">
-                                        {{ q.kode_pertanyaan || q.code }}
-                                    </span>
-                                    <h4 class="text-sm font-bold text-gray-900 leading-snug">
-                                        {{ q.subpertanyaan || q.question_text }}
-                                    </h4>
-                                </div>
-                                <span 
-                                    class="text-[11px] font-bold px-2.5 py-0.5 rounded-md self-start"
-                                    :class="(q.wajib ?? q.is_mandatory) ? 'bg-[#FDC700]/30 text-amber-900' : 'bg-gray-100 text-gray-500'"
-                                >
-                                    {{ (q.wajib ?? q.is_mandatory) ? 'Wajib' : 'Opsional' }}
-                                </span>
-                            </div>
-
-                            <div class="mt-3 pt-3 border-t border-gray-100">
-                                <span class="text-xs text-gray-400 font-semibold uppercase tracking-wider block mb-1">Jawaban Alumni:</span>
-                                <div 
-                                    v-if="q.is_answered"
-                                    class="p-3 bg-emerald-50/70 border border-emerald-100 rounded-xl text-xs font-bold text-[#0D542B] leading-relaxed"
-                                >
-                                    {{ q.answer_text }}
-                                </div>
-                                <div 
-                                    v-else 
-                                    class="p-3 bg-gray-50 rounded-xl text-xs text-gray-400 italic"
-                                >
-                                    Belum dijawab oleh alumni
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ========================================================= -->
-            <!-- TAB 3: DETAIL PROFIL MAHASISWA                            -->
-            <!-- ========================================================= -->
-            <div v-if="activeMainTab === 'profil'" class="bg-white rounded-3xl p-6 md:p-8 shadow-sm space-y-6">
-                <!-- Sub Tab Navigasi Profil -->
-                <div class="flex flex-wrap gap-2 border-b border-gray-100 pb-4">
-                    <button 
-                        @click="activeProfileTab = 'pribadi'"
-                        class="px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
-                        :class="activeProfileTab === 'pribadi' ? 'bg-[#0D542B] text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
-                    >
-                        1. Biodata Pribadi
-                    </button>
-                    <button 
-                        @click="activeProfileTab = 'akademik'"
-                        class="px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
-                        :class="activeProfileTab === 'akademik' ? 'bg-[#0D542B] text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
-                    >
-                        2. Akademik & Yudisium
-                    </button>
-                    <button 
-                        @click="activeProfileTab = 'orangtua'"
-                        class="px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
-                        :class="activeProfileTab === 'orangtua' ? 'bg-[#0D542B] text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
-                    >
-                        3. Data Orang Tua
-                    </button>
-                    <button 
-                        @click="activeProfileTab = 'karier'"
-                        class="px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
-                        :class="activeProfileTab === 'karier' ? 'bg-[#0D542B] text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'"
-                    >
-                        4. Pekerjaan & Perusahaan
-                    </button>
-                </div>
-
-                <!-- Konten 1: Biodata Pribadi -->
-                <div v-if="activeProfileTab === 'pribadi'" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Nama Lengkap</div>
-                        <div class="font-bold text-gray-900 text-sm">{{ formData.nama || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">NIM</div>
-                        <div class="font-mono font-bold text-gray-900 text-sm">{{ formData.nim || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Tempat, Tanggal Lahir</div>
-                        <div class="font-medium text-gray-800">{{ formData.tempat_lahir || '-' }}, {{ formData.tanggal_lahir || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Jenis Kelamin / Agama</div>
-                        <div class="font-medium text-gray-800">{{ formData.jenis_kelamin || '-' }} &bull; {{ formData.agama || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Nomor Telepon / WhatsApp</div>
-                        <div class="font-medium text-gray-800">{{ formData.nomor_telepon || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Email Pribadi</div>
-                        <div class="font-medium text-gray-800">{{ formData.email_pribadi || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2 md:col-span-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Alamat Saat Ini</div>
-                        <div class="font-medium text-gray-800">{{ formData.alamat_saat_ini || '-' }}</div>
-                    </div>
-                </div>
-
-                <!-- Konten 2: Data Akademik & Yudisium -->
-                <div v-if="activeProfileTab === 'akademik'" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Angkatan Masuk</div>
-                        <div class="font-bold text-gray-900 text-sm">{{ formData.angkatan_masuk || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Tahun Akademik Kelulusan</div>
-                        <div class="font-bold text-gray-900 text-sm">{{ formData.tahun_akademik_lulus || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Indeks Prestasi Kumulatif (IPK)</div>
-                        <div class="font-bold text-[#0D542B] text-base">{{ formData.ipk || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Total SKS Diselesaikan</div>
-                        <div class="font-medium text-gray-800">{{ formData.total_sks || '-' }} SKS</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2 md:col-span-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Judul Tugas Akhir / Skripsi</div>
-                        <div class="font-bold text-gray-900 text-sm leading-relaxed">{{ formData.judul_ta || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Dosen Pembimbing 1 & 2</div>
-                        <div class="font-medium text-gray-800">{{ formData.dosen_pembimbing_1 || '-' }} / {{ formData.dosen_pembimbing_2 || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Hasil Yudisium</div>
-                        <div class="font-medium text-gray-800">{{ formData.keterangan_hasil_yudisium || formData.proses_yudisium || '-' }}</div>
-                    </div>
-                </div>
-
-                <!-- Konten 3: Data Orang Tua -->
-                <div v-if="activeProfileTab === 'orangtua'" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Nama Orang Tua / Wali</div>
-                        <div class="font-bold text-gray-900 text-sm">{{ formData.nama_orang_tua || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Pekerjaan Orang Tua</div>
-                        <div class="font-medium text-gray-800">{{ formData.pekerjaan_orang_tua || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Nomor Telepon Orang Tua</div>
-                        <div class="font-medium text-gray-800">{{ formData.nomor_telepon_orang_tua || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Kota / Domisili Orang Tua</div>
-                        <div class="font-medium text-gray-800">{{ formData.kota_orang_tua || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2 md:col-span-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Alamat Orang Tua</div>
-                        <div class="font-medium text-gray-800">{{ formData.alamat_orang_tua || '-' }}</div>
-                    </div>
-                </div>
-
-                <!-- Konten 4: Karier & Perusahaan -->
-                <div v-if="activeProfileTab === 'karier'" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Nama Tempat Kerja / Perusahaan</div>
-                        <div class="font-bold text-gray-900 text-sm">{{ formData.nama_perusahaan || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Posisi / Jabatan</div>
-                        <div class="font-medium text-gray-800">{{ formData.posisi_jabatan || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Skala Instansi</div>
-                        <div class="font-medium text-gray-800">{{ formData.company_skala || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Status Verifikasi Perusahaan</div>
-                        <div class="font-medium text-gray-800">{{ formData.company_status_verifikasi || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Nama Atasan Langsung</div>
-                        <div class="font-medium text-gray-800">{{ formData.nama_atasan || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">Kontak Atasan (Email / Telepon)</div>
-                        <div class="font-medium text-gray-800">{{ formData.email_atasan || '-' }} / {{ formData.telepon_atasan || '-' }}</div>
-                    </div>
-                    <div class="p-4 bg-gray-50 rounded-xl space-y-2 md:col-span-2">
-                        <div class="text-gray-400 uppercase font-bold text-[10px]">LinkedIn URL</div>
-                        <div class="font-mono text-gray-700">
-                            <a v-if="formData.linkedin_url" :href="formData.linkedin_url" target="_blank" class="text-blue-600 hover:underline">
-                                {{ formData.linkedin_url }}
-                            </a>
-                            <span v-else>-</span>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-gray-50 text-gray-600 font-bold border-b border-gray-200 uppercase tracking-wider text-[11px]">
+                                    <tr>
+                                        <th class="py-3 px-4 w-12 text-center">No</th>
+                                        <th class="py-3 px-4 w-28">Kode</th>
+                                        <th class="py-3 px-4">Pertanyaan / Instrumen Prodi</th>
+                                        <th class="py-3 px-4 w-24 text-center">Sifat</th>
+                                        <th class="py-3 px-4 w-32 text-center">Status</th>
+                                        <th class="py-3 px-4 w-1/3">Jawaban / Respon Alumni</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-100">
+                                    <tr 
+                                        v-for="(q, qIdx) in sec.questions" 
+                                        :key="q.id"
+                                        :class="[
+                                            q.is_header ? 'bg-amber-50/70 font-bold text-amber-950' : 'hover:bg-gray-50/70'
+                                        ]"
+                                    >
+                                        <td class="py-3 px-4 text-center font-mono text-gray-400">
+                                            {{ qIdx + 1 }}
+                                        </td>
+                                        <td class="py-3 px-4 font-mono font-bold" :class="q.is_header ? 'text-amber-900' : 'text-[#0D542B]'">
+                                            {{ q.code || '-' }}
+                                        </td>
+                                        <td class="py-3 px-4">
+                                            <span :class="q.is_header ? 'font-extrabold text-xs text-amber-950' : 'text-gray-800'">
+                                                {{ q.question_text }}
+                                            </span>
+                                        </td>
+                                        <td class="py-3 px-4 text-center">
+                                            <span v-if="q.is_header" class="text-gray-400">-</span>
+                                            <span v-else-if="q.is_mandatory" class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                                Wajib
+                                            </span>
+                                            <span v-else class="px-2 py-0.5 rounded text-[10px] font-medium bg-gray-100 text-gray-600">
+                                                Opsional
+                                            </span>
+                                        </td>
+                                        <td class="py-3 px-4 text-center">
+                                            <span v-if="q.is_header" class="text-amber-800 font-bold text-[10px]">Header</span>
+                                            <span v-else-if="q.is_answered" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-100 text-green-800">
+                                                Terjawab
+                                            </span>
+                                            <span v-else class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
+                                                Belum Dijawab
+                                            </span>
+                                        </td>
+                                        <td class="py-3 px-4">
+                                            <span v-if="q.is_header" class="text-gray-400 italic">(Header Bagian)</span>
+                                            <span v-else-if="q.is_answered" class="font-bold text-gray-900 bg-gray-50 px-2 py-1 rounded block border border-gray-100">
+                                                {{ q.answer_text }}
+                                            </span>
+                                            <span v-else class="text-rose-500 font-medium italic">
+                                                (Belum diisi oleh alumni)
+                                            </span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
 
-            </div>
-
-        </main>
+            </main>
+        </div>
     </div>
 </template>

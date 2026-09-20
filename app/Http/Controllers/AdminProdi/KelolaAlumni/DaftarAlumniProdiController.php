@@ -4,9 +4,7 @@ namespace App\Http\Controllers\AdminProdi\KelolaAlumni;
 
 use App\Http\Controllers\Controller;
 use App\Models\Biodata;
-use App\Models\DataAkademik;
 use App\Models\Kuesioner;
-use App\Models\ProdiQuestion;
 use App\Models\ProdiQuestionSection;
 use App\Models\ProdiResponse;
 use App\Models\Tracer;
@@ -14,12 +12,17 @@ use App\Services\Kuesioner\KelengkapanTracerService;
 use App\Services\Kuesioner\KuesionerSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Controller untuk menampilkan Direktori Alumni dan Detail Hasil Kuesioner
- * khusus Program Studi yang sedang login.
+ * DaftarAlumniProdiController
+ *
+ * Fungsi:
+ * Menampilkan direktori mahasiswa & alumni khusus untuk Program Studi yang login,
+ * menggunakan Database View (v_alumni_audit_rekap) dengan kecepatan tinggi tanpa N+1 query.
  */
 class DaftarAlumniProdiController extends Controller
 {
@@ -37,154 +40,143 @@ class DaftarAlumniProdiController extends Controller
         }
 
         $pencarian = $request->input('search');
-        $tahunTerpilih = $request->input('tahun', 'all');
-        $semesterTerpilih = $request->input('semester', 'all');
-        $statusUnivTerpilih = $request->input('status_univ', 'all');
-        $statusProdiTerpilih = $request->input('status_prodi', 'all');
+        $tahunTerpilih = $request->input('tahun');
+        $semesterTerpilih = $request->input('semester');
+        $statusTerpilih = $request->input('status');
 
-        // 1. Ambil daftar tahun akademik lulus unik untuk prodi ini
-        $rawTahunAkademik = DataAkademik::whereHas('biodata', function ($q) use ($prodiId) {
-            $q->where('prodi_id', $prodiId);
-        })
-            ->whereNotNull('tahun_akademik_lulus')
-            ->distinct()
-            ->pluck('tahun_akademik_lulus')
-            ->values();
+        // 1. Ambil daftar tahun kelulusan unik dari view untuk prodi ini
+        $daftarTahun = DB::table('v_alumni_audit_rekap')
+            ->where('prodi_id', $prodiId)
+            ->where(function ($q) {
+                $q->whereNotNull('tahun_lulus')
+                    ->orWhereNotNull('tahun_akademik_lulus');
+            })
+            ->pluck('tahun_lulus')
+            ->filter()
+            ->map(function ($item) {
+                if (preg_match('/(\d{4})/', (string) $item, $matches)) {
+                    return $matches[1];
+                }
 
-        $daftarTahun = $rawTahunAkademik->map(function ($item) {
-            if (preg_match('/(\d{4}\/\d{4}|\d{4})/', $item, $matches)) {
-                return $matches[1];
-            }
+                return trim($item);
+            })->unique()->sortDesc()->values()->all();
 
-            return trim($item);
-        })->unique()->sortDesc()->values()->all();
-
-        // 2. Kueri data alumni khusus prodi ini
-        $query = Biodata::where('prodi_id', $prodiId)
-            ->with([
-                'dataAkademik.yudisium',
-                'yudisium',
-                'user',
-            ]);
+        // 2. Kueri cepat berbasis Database View (v_alumni_audit_rekap)
+        $query = DB::table('v_alumni_audit_rekap')
+            ->where('prodi_id', $prodiId);
 
         // Filter Pencarian (Nama Lengkap atau NIM)
         if ($pencarian) {
             $query->where(function ($w) use ($pencarian) {
                 $w->where('nim', 'like', "%{$pencarian}%")
                     ->orWhere('nama', 'like', "%{$pencarian}%")
-                    ->orWhereHas('dataAkademik', function ($q) use ($pencarian) {
-                        $q->where('nama', 'like', "%{$pencarian}%")
-                            ->orWhere('nim', 'like', "%{$pencarian}%");
-                    })
-                    ->orWhereHas('user', function ($q) use ($pencarian) {
-                        $q->where('name', 'like', "%{$pencarian}%")
-                            ->orWhere('username', 'like', "%{$pencarian}%");
-                    });
+                    ->orWhere('email', 'like', "%{$pencarian}%");
             });
         }
 
         // Filter Tahun Kelulusan
         if ($tahunTerpilih && $tahunTerpilih !== 'all') {
             $query->where(function ($q) use ($tahunTerpilih) {
-                $q->where('tahun_lulus', 'like', "%{$tahunTerpilih}%")
-                    ->orWhereHas('dataAkademik', function ($qa) use ($tahunTerpilih) {
-                        $qa->where('tahun_akademik_lulus', 'like', "%{$tahunTerpilih}%")
-                            ->orWhere('tahun_lulus', 'like', "%{$tahunTerpilih}%");
-                    });
+                $q->where('tahun_akademik_lulus', 'like', "%{$tahunTerpilih}%")
+                    ->orWhere('tahun_lulus', 'like', "%{$tahunTerpilih}%");
             });
         }
 
         // Filter Semester Kelulusan (Gasal / Genap)
         if ($semesterTerpilih && $semesterTerpilih !== 'all') {
-            $query->whereHas('dataAkademik', function ($q) use ($semesterTerpilih) {
-                $q->where('tahun_akademik_lulus', 'like', "%{$semesterTerpilih}%");
-            });
+            $query->where('tahun_akademik_lulus', 'like', "%{$semesterTerpilih}%");
         }
 
-        $allAlumni = $query->get();
+        // Filter Status Selesai vs Belum Selesai
+        if ($statusTerpilih === 'selesai') {
+            $query->where('is_complete_total', 1);
+        } elseif ($statusTerpilih === 'belum_selesai') {
+            $query->where('is_complete_total', 0);
+        }
 
-        // Total pertanyaan prodi ini
-        $totalProdiQuestions = ProdiQuestion::where('prodi_id', $prodiId)->count();
-        $prodiQuestionIds = ProdiQuestion::where('prodi_id', $prodiId)->pluck('id');
+        $semuaAlumni = $query->orderBy('nim', 'asc')->get();
 
-        // 3. Evaluasi status kuesioner masing-masing alumni
-        $totalUnivSelesai = 0;
-        $totalProdiSelesai = 0;
+        // 3. Mapping data reaktif untuk Frontend
+        $alumniList = [];
+        $totalSelesai = 0;
+        $totalBelumSelesai = 0;
 
-        $daftarAlumniFormat = $allAlumni->map(function ($alumni) use (&$totalUnivSelesai, &$totalProdiSelesai, $totalProdiQuestions, $prodiQuestionIds) {
-            // Evaluasi Kuesioner Universitas
-            $eval = KelengkapanTracerService::evaluasiKelengkapanTotal($alumni);
-            $isUnivComplete = $eval['questionnaire']['is_complete'] ?? false;
-            $univPercentage = $eval['questionnaire']['percentage'] ?? 0;
-
-            if ($isUnivComplete) {
-                $totalUnivSelesai++;
+        foreach ($semuaAlumni as $item) {
+            $isComplete = (bool) $item->is_complete_total;
+            if ($isComplete) {
+                $totalSelesai++;
+            } else {
+                $totalBelumSelesai++;
             }
 
-            // Evaluasi Kuesioner Prodi
-            $prodiAnswersCount = 0;
-            if ($totalProdiQuestions > 0) {
-                $prodiAnswersCount = ProdiResponse::where('biodata_id', $alumni->id)
-                    ->whereIn('prodi_question_id', $prodiQuestionIds)
-                    ->count();
-            }
-            $isProdiComplete = ($totalProdiQuestions > 0 && $prodiAnswersCount >= $totalProdiQuestions);
-
-            if ($isProdiComplete) {
-                $totalProdiSelesai++;
+            $rawSemesterLulus = $item->tahun_akademik_lulus ?? '-';
+            $semesterLabel = 'Gasal';
+            if (stripos($rawSemesterLulus, 'genap') !== false) {
+                $semesterLabel = 'Genap';
+            } elseif (stripos($rawSemesterLulus, 'gasal') !== false) {
+                $semesterLabel = 'Gasal';
             }
 
-            $akademik = $alumni->dataAkademik;
-
-            return [
-                'id' => $alumni->id,
-                'nim' => $alumni->nim,
-                'nama' => $alumni->nama ?? $akademik?->nama ?? $alumni->user?->name ?? 'Belum ada nama',
-                'email' => $alumni->email_pribadi ?? $alumni->email ?? $akademik?->email_pribadi ?? $alumni->user?->email ?? '-',
-                'nomor_telepon' => $alumni->nomor_telepon ?? $akademik?->nomor_telepon ?? '-',
-                'tahun_lulus' => $alumni->tahun_lulus ?? $alumni->yudisium?->tahun_lulus ?? $akademik?->tahun_akademik_lulus ?? $akademik?->tahun_lulus ?? '-',
-                'ipk' => $akademik?->ip_kumulatif ?? '-',
-                'is_univ_complete' => $isUnivComplete,
-                'univ_percentage' => $univPercentage,
-                'is_prodi_complete' => $isProdiComplete,
-                'prodi_answers_count' => $prodiAnswersCount,
-                'total_prodi_questions' => $totalProdiQuestions,
+            $alumniList[] = [
+                'id' => $item->biodata_id,
+                'biodata_id' => $item->biodata_id,
+                'nim' => $item->nim,
+                'nama' => $item->nama ?? 'Mahasiswa UKDW',
+                'prodi' => $item->nama_prodi ?? '-',
+                'prodi_kode' => $item->kode_prodi ?? '',
+                'prodi_id' => $item->prodi_id,
+                'fakultas' => $item->nama_fakultas ?? '-',
+                'fakultas_id' => $item->fakultas_id,
+                'tahun_akademik_lulus' => $rawSemesterLulus,
+                'semester' => $semesterLabel,
+                'tahun_lulus' => $item->tahun_lulus ?? '-',
+                'ipk' => $item->ipk ?? '-',
+                'status_yudisium' => $item->status_yudisium ?? 'Lulus',
+                'perusahaan' => $item->nama_perusahaan ?? '-',
+                'posisi_jabatan' => $item->posisi_jabatan ?? '-',
+                'kelengkapan' => [
+                    'is_complete' => $isComplete,
+                    'status' => $item->status_tracer_label,
+                    'percentage' => (int) $item->univ_percentage,
+                    'profile' => [
+                        'is_complete' => (bool) $item->is_profile_complete,
+                        'percentage' => $item->is_profile_complete ? 100 : 50,
+                    ],
+                    'questionnaire' => [
+                        'is_complete' => (bool) $item->is_complete_univ,
+                        'percentage' => (int) $item->univ_percentage,
+                        'answered_count' => (int) $item->answered_mandatory_univ,
+                        'total_mandatory' => (int) $item->total_mandatory_univ,
+                    ],
+                    'prodi' => [
+                        'is_complete' => (bool) $item->is_complete_prodi,
+                        'percentage' => (int) $item->prodi_percentage,
+                        'answered_count' => (int) $item->answered_prodi_questions,
+                        'total_questions' => (int) $item->total_prodi_questions,
+                    ],
+                ],
             ];
-        });
-
-        // Filter status lanjutan di koleksi
-        if ($statusUnivTerpilih !== 'all') {
-            $isTarget = ($statusUnivTerpilih === 'selesai');
-            $daftarAlumniFormat = $daftarAlumniFormat->filter(fn ($item) => $item['is_univ_complete'] === $isTarget)->values();
         }
 
-        if ($statusProdiTerpilih !== 'all') {
-            $isTarget = ($statusProdiTerpilih === 'selesai');
-            $daftarAlumniFormat = $daftarAlumniFormat->filter(fn ($item) => $item['is_prodi_complete'] === $isTarget)->values();
-        }
-
-        $totalFiltered = $daftarAlumniFormat->count();
-        $totalAlumniProdi = $allAlumni->count();
+        $totalFiltered = count($alumniList);
+        $rasioSelesai = $totalFiltered > 0 ? (int) round(($totalSelesai / $totalFiltered) * 100) : 0;
 
         return Inertia::render('AdminProdi/Alumni/Index', [
             'user' => $user,
             'prodi' => $prodi,
-            'alumnis' => $daftarAlumniFormat,
+            'alumnis' => $alumniList,
             'daftarTahun' => $daftarTahun,
             'filters' => [
-                'search' => $pencarian,
+                'search' => $pencarian ?? '',
                 'tahun' => $tahunTerpilih,
                 'semester' => $semesterTerpilih,
-                'status_univ' => $statusUnivTerpilih,
-                'status_prodi' => $statusProdiTerpilih,
+                'status' => $statusTerpilih,
             ],
             'stats' => [
-                'total_alumni' => $totalAlumniProdi,
-                'total_filtered' => $totalFiltered,
-                'univ_selesai' => $totalUnivSelesai,
-                'univ_belum' => max(0, $totalAlumniProdi - $totalUnivSelesai),
-                'prodi_selesai' => $totalProdiSelesai,
-                'prodi_belum' => max(0, $totalAlumniProdi - $totalProdiSelesai),
+                'total_alumni' => $totalFiltered,
+                'total_selesai' => $totalSelesai,
+                'total_belum_selesai' => $totalBelumSelesai,
+                'persentase_selesai' => $rasioSelesai,
             ],
         ]);
     }
@@ -216,13 +208,11 @@ class DaftarAlumniProdiController extends Controller
             ->where('prodi_id', $prodiId)
             ->findOrFail($id);
 
-        // Pastikan respon profil tersinkron ke tabel tracer
         KuesionerSyncService::syncProfileResponses($alumni);
 
-        // Ambil evaluasi kelengkapan terpadu
         $evaluasi = KelengkapanTracerService::evaluasiKelengkapanTotal($alumni);
 
-        // 1. Kuesioner Universitas (Tracer Study)
+        // 1. Kuesioner Universitas
         $savedUnivResponses = Tracer::where('biodata_id', $alumni->id)
             ->get()
             ->keyBy('question_id');
@@ -259,6 +249,8 @@ class DaftarAlumniProdiController extends Controller
                         }
                     }
 
+                    $isHeader = in_array($subpertanyaan->type, ['header', 'section_header']);
+
                     $subpertanyaansList[] = [
                         'id' => $subpertanyaan->id,
                         'kode_pertanyaan' => $subpertanyaan->kode_pertanyaan,
@@ -266,6 +258,7 @@ class DaftarAlumniProdiController extends Controller
                         'type' => $subpertanyaan->type,
                         'kelompok' => $subpertanyaan->kelompok,
                         'is_mandatory' => $isMandatory,
+                        'is_header' => $isHeader,
                         'is_answered' => $hasAnswer,
                         'answer' => $displayAnswer,
                         'answer_json' => $resp?->answer_json,
@@ -274,12 +267,13 @@ class DaftarAlumniProdiController extends Controller
                 }
 
                 $unansweredCount = count(array_filter($subpertanyaansList, function ($item) {
-                    return $item['is_mandatory'] && ! $item['is_answered'];
+                    return $item['is_mandatory'] && ! $item['is_answered'] && ! $item['is_header'];
                 }));
 
                 $univSectionsWithAnswers[] = [
                     'id' => $section->id,
                     'section' => $section->section,
+                    'title' => $section->title ?: $section->section,
                     'order' => $section->order,
                     'subpertanyaans' => $subpertanyaansList,
                     'unanswered_mandatory_count' => $unansweredCount,
@@ -307,13 +301,13 @@ class DaftarAlumniProdiController extends Controller
             $pQuestionsList = [];
 
             foreach ($pSection->questions as $pQuestion) {
-                $totalProdiQuestions++;
+                $isHeader = in_array($pQuestion->type, ['header', 'section_header']);
                 $pResp = $savedProdiResponses->get($pQuestion->id);
 
                 $hasAnswer = false;
                 $displayAnswer = null;
 
-                if ($pResp) {
+                if ($pResp && ! $isHeader) {
                     if (! empty($pResp->answer_text) && trim((string) $pResp->answer_text) !== '') {
                         $hasAnswer = true;
                         $displayAnswer = (string) $pResp->answer_text;
@@ -323,8 +317,11 @@ class DaftarAlumniProdiController extends Controller
                     }
                 }
 
-                if ($hasAnswer) {
-                    $totalProdiAnswered++;
+                if (! $isHeader) {
+                    $totalProdiQuestions++;
+                    if ($hasAnswer) {
+                        $totalProdiAnswered++;
+                    }
                 }
 
                 $pQuestionsList[] = [
@@ -332,6 +329,7 @@ class DaftarAlumniProdiController extends Controller
                     'code' => $pQuestion->code,
                     'question_text' => $pQuestion->question_text,
                     'type' => $pQuestion->type,
+                    'is_header' => $isHeader,
                     'is_mandatory' => (bool) $pQuestion->is_required,
                     'is_answered' => $hasAnswer,
                     'answer_text' => $displayAnswer,
@@ -345,7 +343,7 @@ class DaftarAlumniProdiController extends Controller
             }
 
             $unansweredProdiCount = count(array_filter($pQuestionsList, function ($item) {
-                return $item['is_mandatory'] && ! $item['is_answered'];
+                return $item['is_mandatory'] && ! $item['is_answered'] && ! $item['is_header'];
             }));
 
             $prodiSectionsWithAnswers[] = [
@@ -376,9 +374,8 @@ class DaftarAlumniProdiController extends Controller
         $atasan = $alumni->atasan;
 
         $formData = [
-            // Identitas Pribadi
             'nim' => $alumni->nim ?? '',
-            'nama' => $alumni->nama ?? $dataAkademik?->nama ?? $alumni->user?->name ?? '',
+            'nama' => $alumni->nama ?? $dataAkademik?->nama ?? '',
             'tempat_lahir' => $dataAkademik?->tempat_lahir ?? '',
             'tanggal_lahir' => $dataAkademik?->tanggal_lahir ?? '',
             'agama' => $alumni->agama ?? $dataAkademik?->agama ?? '',
@@ -391,7 +388,6 @@ class DaftarAlumniProdiController extends Controller
             'no_bpjs' => $alumni->no_bpjs ?? $dataAkademik?->no_bpjs ?? '',
             'npwp' => $alumni->npwp ?? '',
 
-            // Kontak & Alamat Pribadi
             'alamat_saat_ini' => $alumni->alamat ?? $dataAkademik?->alamat_saat_ini ?? '',
             'alamat' => $alumni->alamat ?? $dataAkademik?->alamat_saat_ini ?? '',
             'kelurahan' => $alumni->kelurahan ?? $dataAkademik?->kelurahan ?? '',
@@ -402,9 +398,9 @@ class DaftarAlumniProdiController extends Controller
             'kode_pos' => $alumni->kode_pos ?? $dataAkademik?->kode_pos ?? '',
             'nomor_telepon' => $alumni->nomor_telepon ?? $dataAkademik?->nomor_telepon ?? '',
             'email_pribadi' => $alumni->email_pribadi ?? $alumni->email ?? $dataAkademik?->email_pribadi ?? '',
+            'email' => $alumni->email ?? $dataAkademik?->email_students ?? '',
             'email_students' => $dataAkademik?->email_students ?? '',
 
-            // Data Akademik Utama
             'angkatan_masuk' => $dataAkademik?->angkatan_masuk ?? '',
             'status_mahasiswa' => $dataAkademik?->status_mahasiswa ?? 'AR',
             'tahun_akademik_lulus' => $yudisium?->tahun_akademik_lulus ?? $dataAkademik?->tahun_akademik_lulus ?? '',
@@ -414,7 +410,6 @@ class DaftarAlumniProdiController extends Controller
             'total_sks' => $dataAkademik?->total_sks ?? '',
             'total_angka_kualitas' => $dataAkademik?->total_angka_kualitas ?? '',
 
-            // Yudisium
             'judul_ta' => $yudisium?->judul_ta ?? '',
             'judul_ta_inggris' => $yudisium?->judul_ta_inggris ?? '',
             'dosen_pembimbing_1' => $yudisium?->dosen_pembimbing_1 ?? '',
@@ -427,7 +422,6 @@ class DaftarAlumniProdiController extends Controller
             'keterangan_hasil_yudisium' => $yudisium?->keterangan_hasil_yudisium ?? '',
             'proses_yudisium' => $yudisium?->proses_yudisium ?? '',
 
-            // Data Orang Tua
             'nama_orang_tua' => $orangTua?->nama_orang_tua ?? '',
             'pekerjaan_orang_tua' => $orangTua?->pekerjaan ?? '',
             'alamat_orang_tua' => $orangTua?->alamat ?? '',
@@ -438,7 +432,6 @@ class DaftarAlumniProdiController extends Controller
             'kode_pos_orang_tua' => $orangTua?->kode_pos ?? '',
             'nomor_telepon_orang_tua' => $orangTua?->nomor_telepon ?? '',
 
-            // Karier / Profil Profesional
             'instagram_url' => $alumni->instagram_url ?? '',
             'facebook_url' => $alumni->facebook_url ?? '',
             'linkedin_url' => $alumni->linkedin_url ?? '',
@@ -449,13 +442,11 @@ class DaftarAlumniProdiController extends Controller
             'jenis_pekerjaan' => $alumni->jenis_pekerjaan ?? '',
             'zipcode' => $alumni->zipcode ?? '',
 
-            // Data Perusahaan
             'nama_perusahaan' => $alumni->perusahaan?->nama_perusahaan ?? '',
             'perusahaan_alamat' => $alumni->perusahaan?->alamat ?? '',
             'perusahaan_skala' => $alumni->perusahaan?->skala ?? '',
             'perusahaan_status_verifikasi' => $alumni->perusahaan?->status_verifikasi ?? '',
 
-            // Data Atasan
             'nama_atasan' => $atasan?->nama ?? '',
             'email_atasan' => $atasan?->email ?? '',
             'telepon_atasan' => $atasan?->telepon ?? '',
@@ -467,10 +458,185 @@ class DaftarAlumniProdiController extends Controller
             'biodata' => $alumni,
             'alumni' => $alumni,
             'evaluasi' => $evaluasi,
-            'univSections' => $univSectionsWithAnswers,
+            'sections' => $univSectionsWithAnswers,
             'prodiSections' => $prodiSectionsWithAnswers,
             'prodiEvaluasi' => $prodiEvaluasi,
             'formData' => $formData,
+        ]);
+    }
+
+    /**
+     * Download Excel / CSV Semua Butir Pertanyaan & Jawaban per Alumni untuk Prodi
+     */
+    public function exportExcel(int $id): StreamedResponse
+    {
+        $user = Auth::user();
+        $prodiId = $user->prodi_id;
+
+        $alumni = Biodata::with([
+            'dataAkademik.yudisium',
+            'dataAkademik.orangTua',
+            'yudisium',
+            'orangTua',
+            'perusahaan.propinsi',
+            'perusahaan.kabupaten',
+            'atasan',
+            'user',
+            'prodi.fakultas',
+        ])
+            ->where('prodi_id', $prodiId)
+            ->findOrFail($id);
+
+        KuesionerSyncService::syncProfileResponses($alumni);
+
+        $savedResponses = Tracer::where('biodata_id', $alumni->id)
+            ->get()
+            ->keyBy('question_id');
+
+        $kuesioner = Kuesioner::where('is_active', true)
+            ->with(['sections' => function ($secQuery) {
+                $secQuery->orderBy('order', 'asc')
+                    ->with(['subpertanyaans' => function ($qQuery) {
+                        $qQuery->orderBy('order', 'asc')
+                            ->with('detils');
+                    }]);
+            }])
+            ->first();
+
+        $savedProdiResponses = ProdiResponse::where('biodata_id', $alumni->id)
+            ->get()
+            ->keyBy('prodi_question_id');
+
+        $prodiSections = ProdiQuestionSection::where('prodi_id', $alumni->prodi_id)
+            ->with(['questions' => function ($qQuery) {
+                $qQuery->orderBy('order', 'asc')->with('options');
+            }])
+            ->orderBy('order', 'asc')
+            ->get();
+
+        $nim = preg_replace('/[^a-zA-Z0-9_-]/', '_', (string) $alumni->nim);
+        $nama = preg_replace('/[^a-zA-Z0-9_-]/', '_', (string) ($alumni->nama ?? 'Alumni'));
+        $filename = "Tracer_Study_Prodi_{$nim}_{$nama}.csv";
+
+        return response()->streamDownload(function () use ($alumni, $kuesioner, $savedResponses, $prodiSections, $savedProdiResponses) {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, ['LAPORAN LENGKAP KUESIONER TRACER STUDY ALUMNI']);
+            fputcsv($handle, ['Program Studi: '.($alumni->prodi?->nama_prodi ?? 'Prodi')]);
+            fputcsv($handle, ['Diunduh pada', date('d F Y, H:i').' WIB']);
+            fputcsv($handle, []);
+
+            $prodiNama = $alumni->prodi?->nama_prodi ?? ($alumni->dataAkademik?->program_studi ?? '-');
+            $fakultasNama = $alumni->prodi?->fakultas?->nama_fakultas ?? ($alumni->dataAkademik?->fakultas ?? '-');
+            $tahunLulus = $alumni->tahun_lulus ?? ($alumni->yudisium?->tahun_lulus ?? ($alumni->dataAkademik?->tahun_lulus ?? '-'));
+
+            fputcsv($handle, ['IDENTITAS ALUMNI']);
+            fputcsv($handle, ['NIM', $alumni->nim, 'Program Studi', $prodiNama]);
+            fputcsv($handle, ['Nama Lengkap', $alumni->nama, 'Fakultas', $fakultasNama]);
+            fputcsv($handle, ['Email', $alumni->email_pribadi ?: ($alumni->email ?: '-'), 'Tahun Lulus', $tahunLulus]);
+            fputcsv($handle, ['Nomor Telepon', $alumni->nomor_telepon ?: '-', 'Perusahaan Saat Ini', $alumni->perusahaan?->nama_perusahaan ?: '-']);
+            fputcsv($handle, []);
+
+            // 1. Univ
+            fputcsv($handle, ['1. KUESIONER TRACER STUDY UNIVERSITAS']);
+            fputcsv($handle, ['No', 'Bagian / Seksi', 'Kode Pertanyaan', 'Pertanyaan / Instrumen', 'Tipe Input', 'Sifat', 'Status', 'Respon / Jawaban Alumni']);
+
+            $no = 1;
+            if ($kuesioner) {
+                foreach ($kuesioner->sections as $section) {
+                    $sectionTitle = $section->title ?: ($section->section ?: 'Bagian Kuesioner');
+                    fputcsv($handle, ['--', "Seksi {$section->order}: {$sectionTitle}", '', '', '', '', '', '']);
+
+                    foreach ($section->subpertanyaans as $sub) {
+                        $resp = $savedResponses->get($sub->id);
+                        $isMandatory = KelengkapanTracerService::isMandatoryQuestion($sub->kode_pertanyaan);
+                        $isHeader = in_array($sub->type, ['header', 'section_header']);
+
+                        $answerText = $isHeader ? '(Header Bagian)' : '-';
+                        $statusText = $isHeader ? 'Header' : 'Belum Dijawab';
+
+                        if ($resp && ! $isHeader) {
+                            if (! empty($resp->answer_text) && trim((string) $resp->answer_text) !== '') {
+                                $answerText = (string) $resp->answer_text;
+                                $statusText = 'Terjawab';
+                            } elseif (is_array($resp->answer_json) && count($resp->answer_json) > 0) {
+                                $jsonFormatted = [];
+                                foreach ($resp->answer_json as $k => $v) {
+                                    $jsonFormatted[] = is_numeric($k) ? (string) $v : "{$k}: {$v}";
+                                }
+                                $answerText = implode(', ', $jsonFormatted);
+                                $statusText = 'Terjawab';
+                            }
+                        }
+
+                        fputcsv($handle, [
+                            $no,
+                            $sectionTitle,
+                            $sub->kode_pertanyaan,
+                            $sub->subpertanyaan,
+                            $sub->type ?: 'text',
+                            $isHeader ? '-' : ($isMandatory ? 'Wajib' : 'Opsional'),
+                            $statusText,
+                            $answerText,
+                        ]);
+
+                        $no++;
+                    }
+                }
+            }
+
+            // 2. Prodi
+            if ($prodiSections->isNotEmpty()) {
+                fputcsv($handle, []);
+                fputcsv($handle, ['2. KUESIONER KHUSUS PROGRAM STUDI: '.$prodiNama]);
+                fputcsv($handle, ['No', 'Bagian / Seksi', 'Kode Pertanyaan', 'Pertanyaan / Instrumen', 'Tipe Input', 'Sifat', 'Status', 'Respon / Jawaban Alumni']);
+
+                $noProdi = 1;
+                foreach ($prodiSections as $pSection) {
+                    $pSectionTitle = $pSection->title ?: 'Section Prodi';
+                    fputcsv($handle, ['--', $pSectionTitle, '', '', '', '', '', '']);
+
+                    foreach ($pSection->questions as $pQuestion) {
+                        $pResp = $savedProdiResponses->get($pQuestion->id);
+                        $isHeader = in_array($pQuestion->type, ['header', 'section_header']);
+                        $pMandatory = (bool) $pQuestion->is_required;
+
+                        $answerText = $isHeader ? '(Header Bagian)' : '-';
+                        $statusText = $isHeader ? 'Header' : 'Belum Dijawab';
+
+                        if ($pResp && ! $isHeader) {
+                            if (! empty($pResp->answer_text) && trim((string) $pResp->answer_text) !== '') {
+                                $answerText = (string) $pResp->answer_text;
+                                $statusText = 'Terjawab';
+                            } elseif (is_array($pResp->answer_json) && count($pResp->answer_json) > 0) {
+                                $answerText = implode(', ', $pResp->answer_json);
+                                $statusText = 'Terjawab';
+                            }
+                        }
+
+                        fputcsv($handle, [
+                            $noProdi,
+                            $pSectionTitle,
+                            $pQuestion->code ?: '-',
+                            $pQuestion->question_text,
+                            $pQuestion->type ?: 'text',
+                            $isHeader ? '-' : ($pMandatory ? 'Wajib' : 'Opsional'),
+                            $statusText,
+                            $answerText,
+                        ]);
+
+                        $noProdi++;
+                    }
+                }
+            }
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
         ]);
     }
 }

@@ -1,365 +1,424 @@
 <!--
-  Halaman Direktori Alumni Lulus Yudisium (Biro 3)
-  Fungsi: Menampilkan data alumni yang telah lulus yudisium per tahun / semester kelulusan.
-  Interaksi: Pemilihan tahun/periode kelulusan menggunakan DROPDOWN (bukan tab navigasi),
-             sehingga data yang disajikan terisolasi per periode yang dipilih saja.
-  Desain: Mengikuti identitas visual formal Biro 3 (Hijau UKDW #005B3C, Kuning Landing Page #FACC15, Putih)
+  Halaman Direktori Mahasiswa & Alumni (Biro 3)
+  File: resources/js/Pages/AdminBiroTiga/AlumniIndex.vue
+  
+  Warna Resmi Solid UKDW:
+  - Hijau: #0D542B
+  - Kuning: #FDC700
+  - Putih & Netral: #FFFFFF / #F8FAFC
+  Struktur: Fixed Sidebar + Header Solid + Filter Lengkap + DataTables Pagination
 -->
 <script setup>
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { ref, computed } from 'vue';
+import Sidebar from './Components/Sidebar.vue';
 
 const props = defineProps({
-    alumnis: Array,
-    daftarSemester: Array,
-    semesterCounts: Object,
-    semesterAktif: String,
-    prodis: Array,
-    totalLulusPeriode: Number,
-    filters: Object,
+    alumnis: {
+        type: Array,
+        default: () => [],
+    },
+    daftarTahun: {
+        type: Array,
+        default: () => [],
+    },
+    prodis: {
+        type: Array,
+        default: () => [],
+    },
+    filters: {
+        type: Object,
+        default: () => ({}),
+    },
+    stats: {
+        type: Object,
+        default: () => ({
+            total_alumni: 0,
+            total_selesai: 0,
+            total_belum_selesai: 0,
+            persentase_selesai: 0,
+        }),
+    },
 });
 
-// State reaktif filter
+// State Filter
 const search = ref(props.filters.search || '');
-const prodiId = ref(props.filters.prodi_id || '');
-const selectedSemester = ref(props.semesterAktif || (props.daftarSemester[0] || ''));
+const tahun = ref(props.filters.tahun || 'all');
+const semester = ref(props.filters.semester || 'all');
+const status = ref(props.filters.status || 'all');
+const prodiId = ref(props.filters.prodi_id || 'all');
 
-// Debounce timer untuk input pencarian
+// Pagination lokal DataTables
+const perPage = ref(10);
+const currentPage = ref(1);
+
+const totalPages = computed(() => {
+    return Math.ceil(props.alumnis.length / perPage.value) || 1;
+});
+
+const paginatedAlumnis = computed(() => {
+    const start = (currentPage.value - 1) * perPage.value;
+    return props.alumnis.slice(start, start + perPage.value);
+});
+
+const goToPage = (page) => {
+    if (page >= 1 && page <= totalPages.value) {
+        currentPage.value = page;
+    }
+};
+
+// Terapkan Filter ke URL
 let searchTimeout = null;
-
-// Fungsi untuk mengirim permintaan filter ke server
 const applyFilters = () => {
+    currentPage.value = 1;
     router.get('/biro3/alumni', {
-        search: search.value,
-        prodi_id: prodiId.value,
-        semester: selectedSemester.value,
+        search: search.value || undefined,
+        tahun: tahun.value !== 'all' ? tahun.value : undefined,
+        semester: semester.value !== 'all' ? semester.value : undefined,
+        status: status.value !== 'all' ? status.value : undefined,
+        prodi_id: prodiId.value !== 'all' ? prodiId.value : undefined,
     }, {
         preserveState: true,
-        preserveScroll: true,
         replace: true,
     });
 };
 
-// Pantau perubahan pada dropdown tahun yudisium
-const onSemesterChange = () => {
-    applyFilters();
-};
-
-// Pantau perubahan pada dropdown prodi
-const onProdiChange = () => {
-    applyFilters();
-};
-
-// Pantau input pencarian dengan debounce 350ms
-const onSearchInput = () => {
+const handleSearchInput = () => {
     clearTimeout(searchTimeout);
     searchTimeout = setTimeout(() => {
         applyFilters();
-    }, 350);
+    }, 400);
 };
 
-// Reset seluruh filter ke default
-const resetFilter = () => {
+const resetFilters = () => {
     search.value = '';
-    prodiId.value = '';
-    selectedSemester.value = props.daftarSemester[0] || '';
-    applyFilters();
-};
-
-// Logout handler untuk keluar kembali ke beranda (Home)
-const logout = () => {
-    router.post('/logout');
+    tahun.value = 'all';
+    semester.value = 'all';
+    status.value = 'all';
+    prodiId.value = 'all';
+    currentPage.value = 1;
+    router.get('/biro3/alumni', {}, { preserveState: true });
 };
 </script>
 
 <template>
-    <Head title="Direktori Data Alumni - Biro 3" />
+    <Head title="Daftar Mahasiswa & Alumni - Biro 3" />
 
-    <div class="min-h-screen bg-[#F8FAF9] text-gray-800 font-sans pb-16">
-        <!-- ========================================== -->
-        <!-- NAVBAR ATAS RESMI & SERAGAM BIRO 3         -->
-        <!-- ========================================== -->
-        <nav class="bg-white/90 backdrop-blur-md sticky top-0 z-50 border-b border-gray-100 shadow-sm">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div class="flex justify-between h-20 items-center">
-                    <!-- Identitas & Logo Institusi -->
-                    <div class="flex items-center gap-3">
-                        <img src="/uploads/landing/2.png" alt="Logo UKDW" class="h-10 w-auto object-contain" />
-                        <div>
-                            <span class="text-xs font-bold text-[#005B3C] tracking-wider uppercase block">Biro 3 Kemahasiswaan & Alumni</span>
-                            <span class="text-sm font-extrabold text-gray-900 block leading-tight">Universitas Kristen Duta Wacana</span>
+    <div class="min-h-screen bg-[#f8fafc] text-gray-800 font-sans flex">
+        <!-- Sidebar Resmi Biro 3 -->
+        <Sidebar />
+
+        <!-- Area Konten Utama -->
+        <div class="flex-1 flex flex-col min-w-0 lg:pl-72">
+            
+            <!-- Header Solid Hijau Resmi UKDW #0D542B -->
+            <header class="bg-[#0D542B] text-white pt-8 pb-16 px-4 sm:px-6 lg:px-8">
+                <div class="w-full max-w-[1400px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-6">
+                    <div>
+                        <div class="flex items-center gap-2 text-xs text-white/80 font-medium mb-2">
+                            <Link href="/biro3/dashboard" class="hover:underline">Dashboard</Link>
+                            <span>/</span>
+                            <span class="text-white font-bold">Data Alumni</span>
                         </div>
+
+                        <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+                            Direktori Mahasiswa & Alumni
+                        </h1>
+                        <p class="text-white/90 text-sm sm:text-base font-normal mt-1 max-w-2xl leading-relaxed">
+                            Database seluruh lulusan UKDW, audit keterisian kuesioner tracer study, dan verifikasi status yudisium.
+                        </p>
                     </div>
 
-                    <!-- Navigasi Menu Seragam Biro 3 -->
-                    <div class="hidden md:flex items-center space-x-6">
-                        <Link 
-                            href="/biro3/dashboard" 
-                            class="text-sm font-semibold text-gray-600 hover:text-[#005B3C] transition-colors"
-                        >
-                            Dashboard
-                        </Link>
-                        <Link 
-                            href="/biro3/alumni" 
-                            class="text-sm font-bold text-[#005B3C] border-b-2 border-[#005B3C] pb-1"
-                        >
-                            Data Alumni
-                        </Link>
-                        <Link 
-                            href="/biro3/pertanyaan" 
-                            class="text-sm font-semibold text-gray-600 hover:text-[#005B3C] transition-colors"
-                        >
-                            Kelola Pertanyaan
-                        </Link>
+                    <!-- Ringkasan Cepat di Header -->
+                    <div class="bg-black/15 border border-white/20 px-6 py-4 rounded-2xl text-left md:text-right text-white">
+                        <span class="text-xs text-white/80 font-bold uppercase tracking-wider block">Tingkat Kelulusan Kuesioner</span>
+                        <span class="text-3xl font-black text-[#FDC700] block">{{ stats.persentase_selesai }}%</span>
+                        <span class="text-xs text-white/90 font-medium">{{ stats.total_selesai }} dari {{ stats.total_alumni }} Mahasiswa Selesai</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Main Content Area -->
+            <main class="w-full max-w-[1400px] mx-auto -mt-10 px-4 sm:px-6 lg:px-8 space-y-6 pb-16">
+                
+                <!-- 4 Kartu Statistik Ringkas -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-5">
+                    <div class="bg-white rounded-2xl p-6 shadow-sm">
+                        <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Total Mahasiswa</p>
+                        <p class="text-3xl font-extrabold text-gray-900 tracking-tight mt-2">{{ stats.total_alumni }}</p>
+                        <p class="text-xs text-gray-400 mt-1">Terdaftar di database</p>
                     </div>
 
-                    <!-- User & Tombol Keluar Bersih -->
-                    <div class="flex items-center space-x-4">
-                        <span class="text-xs font-semibold text-gray-600 hidden sm:inline-block">Admin Biro 3</span>
+                    <div class="bg-white rounded-2xl p-6 shadow-sm">
+                        <p class="text-xs font-bold text-[#0D542B] uppercase tracking-wider">Kuesioner Selesai</p>
+                        <p class="text-3xl font-extrabold text-[#0D542B] tracking-tight mt-2">{{ stats.total_selesai }}</p>
+                        <p class="text-xs text-gray-400 mt-1">Profil & kuesioner lengkap</p>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-6 shadow-sm">
+                        <p class="text-xs font-bold text-gray-700 uppercase tracking-wider">Belum Selesai</p>
+                        <p class="text-3xl font-extrabold text-gray-900 tracking-tight mt-2">{{ stats.total_belum_selesai }}</p>
+                        <p class="text-xs text-gray-400 mt-1">Masih dalam pengisian</p>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-6 shadow-sm">
+                        <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Rasio Penyelesaian</p>
+                        <p class="text-3xl font-extrabold text-[#0D542B] tracking-tight mt-2">{{ stats.persentase_selesai }}%</p>
+                        <p class="text-xs text-gray-400 mt-1">Kepatuhan responden</p>
+                    </div>
+                </div>
+
+                <!-- Panel Filter Komprehensif -->
+                <div class="bg-white rounded-2xl p-6 shadow-sm">
+                    <div class="flex items-center justify-between border-b border-gray-100 pb-4 mb-5">
+                        <h2 class="text-sm font-extrabold text-gray-900 uppercase tracking-wider">
+                            Filter & Pencarian Alumni
+                        </h2>
                         <button 
-                            @click="logout" 
-                            class="px-4 py-2 text-xs font-bold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+                            @click="resetFilters" 
+                            class="text-xs text-[#0D542B] hover:underline font-bold transition-colors cursor-pointer"
                         >
-                            Keluar
+                            Reset Filter
                         </button>
                     </div>
-                </div>
-            </div>
 
-            <!-- Subnav Mobile -->
-            <div class="md:hidden px-4 py-2 bg-gray-50 border-t border-gray-100 flex justify-around text-xs font-semibold">
-                <Link href="/biro3/dashboard" class="text-gray-600">Dashboard</Link>
-                <Link href="/biro3/alumni" class="text-[#005B3C] font-bold">Data Alumni</Link>
-                <Link href="/biro3/pertanyaan" class="text-gray-600">Kelola Pertanyaan</Link>
-            </div>
-        </nav>
-
-        <!-- ========================================== -->
-        <!-- HEADER BANNER HIJAU RESMI & KUNING LANDING -->
-        <!-- ========================================== -->
-        <header class="bg-gradient-to-r from-[#005B3C] to-[#007b55] pt-10 pb-20 relative overflow-hidden text-white">
-            <div class="absolute -top-20 -right-20 w-80 h-80 bg-white/5 rounded-full blur-2xl pointer-events-none"></div>
-            
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <span class="inline-block px-3 py-1 bg-white/20 text-white rounded-full text-xs font-bold tracking-wide backdrop-blur-sm mb-2">
-                        Status Kelulusan: Yudisium Lulus
-                    </span>
-                    <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight">Direktori Alumni Lulus Yudisium</h1>
-                    <p class="text-green-100 text-sm mt-1 max-w-2xl">
-                        Daftar lulusan yang telah terverifikasi yudisium, disajikan secara spesifik per tahun dan semester kelulusan akademik.
-                    </p>
-                </div>
-
-                <div class="shrink-0 text-left md:text-right bg-white/10 backdrop-blur-md px-5 py-3 rounded-xl border border-white/20">
-                    <div class="text-[11px] uppercase tracking-wider text-green-200 font-semibold">Wisudawan Periode Terpilih</div>
-                    <div class="text-2xl md:text-3xl font-black text-yellow-400 mt-0.5">{{ totalLulusPeriode }} Alumni</div>
-                    <div class="text-[11px] text-white/80 mt-0.5 font-medium">{{ selectedSemester || 'Belum Ada Periode' }}</div>
-                </div>
-            </div>
-        </header>
-
-        <!-- ========================================== -->
-        <!-- KONTEN UTAMA DIREKTORI                     -->
-        <!-- ========================================== -->
-        <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-10 relative z-20">
-            
-            <div class="bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
-                
-                <!-- ========================================== -->
-                <!-- PANEL FILTER: DROPDOWN TAHUN YUDISIUM DLL  -->
-                <!-- ========================================== -->
-                <div class="p-6 bg-slate-50/70 border-b border-gray-100">
-                    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
-                        
-                        <!-- 1. Dropdown Tahun / Periode Yudisium Kelulusan (Utama) -->
-                        <div class="md:col-span-4">
-                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5 flex items-center justify-between">
-                                <span>Tahun / Semester Yudisium</span>
-                                <span class="text-[10px] text-[#005B3C] font-semibold bg-green-100/70 px-2 py-0.5 rounded">Filter Wajib</span>
-                            </label>
-                            <div class="relative">
-                                <select 
-                                    v-model="selectedSemester" 
-                                    @change="onSemesterChange"
-                                    class="w-full bg-white border border-gray-300 rounded-xl px-3.5 py-2.5 text-xs font-bold text-gray-800 focus:ring-2 focus:ring-[#005B3C] focus:border-[#005B3C] shadow-sm appearance-none cursor-pointer"
-                                >
-                                    <option v-for="sem in daftarSemester" :key="sem" :value="sem">
-                                        {{ sem }} ({{ semesterCounts[sem] || 0 }} Alumni)
-                                    </option>
-                                    <option v-if="daftarSemester.length === 0" value="">
-                                        Tidak ada data periode kelulusan
-                                    </option>
-                                </select>
-                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-gray-500">
-                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                                    </svg>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 2. Dropdown Filter Program Studi -->
-                        <div class="md:col-span-4">
-                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-                                Program Studi
-                            </label>
-                            <div class="relative">
-                                <select 
-                                    v-model="prodiId" 
-                                    @change="onProdiChange"
-                                    class="w-full bg-white border border-gray-300 rounded-xl px-3.5 py-2.5 text-xs font-medium text-gray-700 focus:ring-2 focus:ring-[#005B3C] focus:border-[#005B3C] shadow-sm appearance-none cursor-pointer"
-                                >
-                                    <option value="">Semua Program Studi</option>
-                                    <option v-for="prodi in prodis" :key="prodi.id" :value="prodi.id">
-                                        {{ prodi.nama_prodi }}
-                                    </option>
-                                </select>
-                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-gray-500">
-                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                                    </svg>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- 3. Pencarian Nama / NIM -->
-                        <div class="md:col-span-3">
-                            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-                                Cari Nama / NIM
-                            </label>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                        <!-- Pencarian Nama / NIM -->
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 mb-1.5">Cari Nama / NIM</label>
                             <input 
                                 type="text" 
                                 v-model="search" 
-                                @input="onSearchInput"
+                                @input="handleSearchInput" 
                                 placeholder="Ketik nama atau NIM..." 
-                                class="w-full bg-white border border-gray-300 rounded-xl px-3.5 py-2.5 text-xs text-gray-800 placeholder-gray-400 focus:ring-2 focus:ring-[#005B3C] focus:border-[#005B3C] shadow-sm"
+                                class="w-full text-xs rounded-xl border border-gray-200 bg-gray-50 py-2.5 px-3.5 font-medium text-gray-900 focus:bg-white focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
                             />
                         </div>
 
-                        <!-- 4. Tombol Reset -->
-                        <div class="md:col-span-1">
-                            <button 
-                                type="button" 
-                                @click="resetFilter"
-                                title="Kembalikan Filter"
-                                class="w-full py-2.5 px-3 bg-white border border-gray-200 hover:bg-gray-100 text-gray-600 rounded-xl text-xs font-bold transition-colors shadow-sm flex items-center justify-center"
+                        <!-- Filter Tahun Kelulusan -->
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 mb-1.5">Tahun Kelulusan</label>
+                            <select 
+                                v-model="tahun" 
+                                @change="applyFilters" 
+                                class="w-full text-xs rounded-xl border border-gray-200 bg-gray-50 py-2.5 px-3.5 font-medium text-gray-900 focus:bg-white focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
                             >
-                                Reset
+                                <option value="all">Semua Tahun (All)</option>
+                                <option v-for="t in daftarTahun" :key="t" :value="t">
+                                    {{ t }}
+                                </option>
+                            </select>
+                        </div>
+
+                        <!-- Filter Semester Kelulusan -->
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 mb-1.5">Semester Kelulusan</label>
+                            <select 
+                                v-model="semester" 
+                                @change="applyFilters" 
+                                class="w-full text-xs rounded-xl border border-gray-200 bg-gray-50 py-2.5 px-3.5 font-medium text-gray-900 focus:bg-white focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
+                            >
+                                <option value="all">Semua Semester (All)</option>
+                                <option value="Gasal">Gasal</option>
+                                <option value="Genap">Genap</option>
+                            </select>
+                        </div>
+
+                        <!-- Filter Status Pengisian -->
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 mb-1.5">Status Kuesioner</label>
+                            <select 
+                                v-model="status" 
+                                @change="applyFilters" 
+                                class="w-full text-xs rounded-xl border border-gray-200 bg-gray-50 py-2.5 px-3.5 font-medium text-gray-900 focus:bg-white focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
+                            >
+                                <option value="all">Semua Status (All)</option>
+                                <option value="selesai">Selesai</option>
+                                <option value="belum_selesai">Belum Selesai</option>
+                            </select>
+                        </div>
+
+                        <!-- Filter Program Studi -->
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 mb-1.5">Program Studi</label>
+                            <select 
+                                v-model="prodiId" 
+                                @change="applyFilters" 
+                                class="w-full text-xs rounded-xl border border-gray-200 bg-gray-50 py-2.5 px-3.5 font-medium text-gray-900 focus:bg-white focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
+                            >
+                                <option value="all">Semua Program Studi</option>
+                                <option v-for="p in prodis" :key="p.id" :value="p.id">
+                                    {{ p.kode_prodi }} - {{ p.nama_prodi }}
+                                </option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabel Mahasiswa ala DataTables -->
+                <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
+                    <!-- DataTables Top Bar -->
+                    <div class="p-5 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gray-50/50">
+                        <div class="flex items-center gap-2 text-xs font-medium text-gray-600">
+                            <span>Tampilkan</span>
+                            <select v-model="perPage" class="text-xs rounded-lg border border-gray-200 bg-white py-1.5 px-2.5 font-bold text-gray-800 outline-none">
+                                <option :value="5">5</option>
+                                <option :value="10">10</option>
+                                <option :value="25">25</option>
+                                <option :value="50">50</option>
+                            </select>
+                            <span>data per halaman</span>
+                        </div>
+
+                        <div class="text-xs text-gray-500 font-medium">
+                            Menampilkan <span class="font-bold text-gray-900">{{ (currentPage - 1) * perPage + 1 }}</span> &ndash; 
+                            <span class="font-bold text-gray-900">{{ Math.min(currentPage * perPage, alumnis.length) }}</span> dari 
+                            <span class="font-bold text-gray-900">{{ alumnis.length }}</span> total alumni
+                        </div>
+                    </div>
+
+                    <!-- Table Content -->
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-gray-50 text-gray-600 font-bold border-b border-gray-100 uppercase tracking-wider text-[11px]">
+                                <tr>
+                                    <th class="py-4 px-5">No</th>
+                                    <th class="py-4 px-5">Mahasiswa / Alumni</th>
+                                    <th class="py-4 px-5">Program Studi</th>
+                                    <th class="py-4 px-5">Tahun & Semester</th>
+                                    <th class="py-4 px-5 text-center">Profil</th>
+                                    <th class="py-4 px-5 text-center">Kuesioner</th>
+                                    <th class="py-4 px-5 text-center">Status</th>
+                                    <th class="py-4 px-5 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-gray-100">
+                                <tr 
+                                    v-for="(alumni, idx) in paginatedAlumnis" 
+                                    :key="alumni.id" 
+                                    class="hover:bg-gray-50 transition-colors"
+                                >
+                                    <td class="py-4 px-5 font-mono font-medium text-gray-400">
+                                        {{ (currentPage - 1) * perPage + idx + 1 }}
+                                    </td>
+
+                                    <!-- Identitas Mahasiswa -->
+                                    <td class="py-4 px-5">
+                                        <div class="font-extrabold text-gray-900 text-xs sm:text-sm">
+                                            {{ alumni.nama }}
+                                        </div>
+                                        <div class="font-mono text-gray-500 text-[11px] mt-0.5">
+                                            {{ alumni.nim }}
+                                        </div>
+                                    </td>
+
+                                    <!-- Program Studi -->
+                                    <td class="py-4 px-5">
+                                        <span class="font-semibold text-gray-800">{{ alumni.prodi }}</span>
+                                    </td>
+
+                                    <!-- Periode Kelulusan -->
+                                    <td class="py-4 px-5">
+                                        <span class="font-medium text-gray-600">
+                                            {{ alumni.tahun_akademik_lulus }}
+                                        </span>
+                                    </td>
+
+                                    <!-- Kelengkapan Profil (%) -->
+                                    <td class="py-4 px-5 text-center">
+                                        <span class="font-extrabold text-xs" :class="alumni.kelengkapan.profile.is_complete ? 'text-[#0D542B]' : 'text-gray-700'">
+                                            {{ alumni.kelengkapan.profile.percentage }}%
+                                        </span>
+                                    </td>
+
+                                    <!-- Kuesioner Wajib (%) -->
+                                    <td class="py-4 px-5 text-center">
+                                        <span class="font-extrabold text-xs" :class="alumni.kelengkapan.questionnaire.is_complete ? 'text-[#0D542B]' : 'text-gray-700'">
+                                            {{ alumni.kelengkapan.questionnaire.percentage }}%
+                                        </span>
+                                    </td>
+
+                                    <!-- Status Akhir -->
+                                    <td class="py-4 px-5 text-center">
+                                        <span 
+                                            v-if="alumni.kelengkapan.is_complete" 
+                                            class="px-3.5 py-1 bg-[#0D542B] text-white font-bold rounded-full text-xs inline-block"
+                                        >
+                                            Selesai
+                                        </span>
+                                        <span 
+                                            v-else 
+                                            class="px-3.5 py-1 bg-[#FDC700] text-black font-bold rounded-full text-xs inline-block"
+                                        >
+                                            Belum Selesai
+                                        </span>
+                                    </td>
+
+                                    <!-- Tombol Aksi Detail -->
+                                    <td class="py-4 px-5 text-center">
+                                        <Link 
+                                            :href="`/biro3/alumni/${alumni.id}`" 
+                                            class="px-4 py-1.5 bg-[#0D542B] hover:bg-[#08381c] text-white rounded-xl text-xs font-bold transition-all inline-block cursor-pointer"
+                                        >
+                                            Lihat Detail
+                                        </Link>
+                                    </td>
+                                </tr>
+
+                                <!-- Empty State -->
+                                <tr v-if="alumnis.length === 0">
+                                    <td colspan="8" class="py-16 text-center text-gray-500">
+                                        <p class="font-bold text-gray-800 text-sm">Tidak Ada Mahasiswa Ditemukan</p>
+                                        <p class="text-xs text-gray-400 mt-1">Tidak ada catatan data alumni yang cocok dengan filter aktif.</p>
+                                        <button 
+                                            @click="resetFilters" 
+                                            class="mt-4 px-5 py-2 bg-[#0D542B] text-white text-xs font-bold rounded-xl hover:bg-[#08381c] transition-colors"
+                                        >
+                                            Reset Filter
+                                        </button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- DataTables Pagination Controls -->
+                    <div v-if="alumnis.length > 0" class="p-4 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gray-50/50">
+                        <div class="text-xs text-gray-500">
+                            Halaman <span class="font-bold text-gray-900">{{ currentPage }}</span> dari <span class="font-bold text-gray-900">{{ totalPages }}</span>
+                        </div>
+
+                        <div class="flex items-center gap-1.5">
+                            <button 
+                                @click="goToPage(currentPage - 1)" 
+                                :disabled="currentPage === 1"
+                                class="px-3 py-1.5 bg-white border border-gray-200 rounded-xl text-xs font-semibold text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                            >
+                                Sebelumnya
+                            </button>
+                            
+                            <button 
+                                v-for="p in totalPages" 
+                                :key="p"
+                                @click="goToPage(p)"
+                                class="w-8 h-8 rounded-xl text-xs font-bold transition-colors"
+                                :class="currentPage === p ? 'bg-[#0D542B] text-white' : 'bg-white border border-gray-200 text-gray-600 hover:bg-gray-100'"
+                            >
+                                {{ p }}
+                            </button>
+
+                            <button 
+                                @click="goToPage(currentPage + 1)" 
+                                :disabled="currentPage === totalPages"
+                                class="px-3 py-1.5 bg-white border border-gray-200 rounded-xl text-xs font-semibold text-gray-600 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                            >
+                                Selanjutnya
                             </button>
                         </div>
                     </div>
                 </div>
 
-                <!-- ========================================== -->
-                <!-- BARIS INFORMASI PERIODE AKTIF              -->
-                <!-- ========================================== -->
-                <div class="px-6 py-4 bg-white border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs text-gray-500 font-medium">Periode Kelulusan:</span>
-                        <span class="px-2.5 py-1 bg-green-50 text-[#005B3C] font-extrabold text-xs rounded-lg border border-green-200/60">
-                            {{ selectedSemester || 'Belum dipilih' }}
-                        </span>
-                        <span class="text-xs text-gray-400">&bull;</span>
-                        <span class="text-xs font-semibold text-gray-600">
-                            Menampilkan <strong class="text-gray-900">{{ alumnis.length }}</strong> alumni
-                        </span>
-                    </div>
-
-                    <div class="text-xs text-gray-400 italic">
-                        *Data hanya memuat lulusan berstatus yudisium Lulus
-                    </div>
-                </div>
-
-                <!-- ========================================== -->
-                <!-- TABEL DATA ALUMNI (HANYA PERIODE TERPILIH) -->
-                <!-- ========================================== -->
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200 text-left text-xs">
-                        <thead class="bg-gray-50/80 text-gray-600 font-bold uppercase tracking-wider">
-                            <tr>
-                                <th scope="col" class="py-3.5 px-4 w-12 text-center">No</th>
-                                <th scope="col" class="py-3.5 px-4">NIM & Nama Alumni</th>
-                                <th scope="col" class="py-3.5 px-4">Program Studi</th>
-                                <th scope="col" class="py-3.5 px-4 text-center">IPK</th>
-                                <th scope="col" class="py-3.5 px-4">Judul Tugas Akhir / Skripsi</th>
-                                <th scope="col" class="py-3.5 px-4 text-center">Status Yudisium</th>
-                                <th scope="col" class="py-3.5 px-4 text-center">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-100 bg-white">
-                            <tr 
-                                v-for="(alumni, idx) in alumnis" 
-                                :key="alumni.id"
-                                class="hover:bg-green-50/30 transition-colors"
-                            >
-                                <td class="py-3.5 px-4 text-center text-gray-400 font-mono">
-                                    {{ idx + 1 }}
-                                </td>
-                                
-                                <td class="py-3.5 px-4">
-                                    <div class="font-extrabold text-gray-900 text-sm">
-                                        {{ alumni.user?.name || alumni.data_akademik?.nama || '-' }}
-                                    </div>
-                                    <div class="text-[11px] font-mono text-[#005B3C] font-semibold mt-0.5">
-                                        NIM: {{ alumni.nim || alumni.user?.username || '-' }}
-                                    </div>
-                                </td>
-
-                                <td class="py-3.5 px-4 font-medium text-gray-700">
-                                    {{ alumni.prodi?.nama_prodi || '-' }}
-                                </td>
-
-                                <td class="py-3.5 px-4 text-center">
-                                    <span class="font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">
-                                        {{ alumni.data_akademik?.ipk ? Number(alumni.data_akademik.ipk).toFixed(2) : '-' }}
-                                    </span>
-                                </td>
-
-                                <td class="py-3.5 px-4 text-gray-600 max-w-xs truncate" :title="alumni.data_akademik?.judul_ta || ''">
-                                    {{ alumni.data_akademik?.judul_ta || '-' }}
-                                </td>
-
-                                <td class="py-3.5 px-4 text-center">
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-green-100 text-green-800 border border-green-200">
-                                        Lulus
-                                    </span>
-                                </td>
-
-                                <td class="py-3.5 px-4 text-center whitespace-nowrap">
-                                    <Link 
-                                        :href="`/biro3/alumni/${alumni.id}`"
-                                        class="inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-bold text-[#005B3C] bg-green-50 hover:bg-[#005B3C] hover:text-white border border-green-200 hover:border-transparent transition-all"
-                                    >
-                                        Lihat Detail
-                                    </Link>
-                                </td>
-                            </tr>
-
-                            <!-- State Kosong / Belum Ada Data -->
-                            <tr v-if="alumnis.length === 0">
-                                <td colspan="7" class="py-12 text-center text-gray-400">
-                                    <p class="text-sm font-semibold text-gray-600">Tidak ada data alumni lulus untuk periode ini.</p>
-                                    <p class="text-xs text-gray-400 mt-1">
-                                        Silakan pilih tahun yudisium lain pada dropdown atau atur ulang kata kunci pencarian.
-                                    </p>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-
-                <!-- Footer Rekap Data -->
-                <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 text-xs text-gray-500 flex flex-col sm:flex-row justify-between items-center gap-2">
-                    <div>
-                        Menampilkan alumni lulus yudisium untuk periode: <strong class="text-gray-800">{{ selectedSemester }}</strong>
-                    </div>
-                    <div>
-                        Total: <strong class="text-[#005B3C]">{{ alumnis.length }}</strong> alumni terdata
-                    </div>
-                </div>
-
-            </div>
-        </main>
+            </main>
+        </div>
     </div>
 </template>
