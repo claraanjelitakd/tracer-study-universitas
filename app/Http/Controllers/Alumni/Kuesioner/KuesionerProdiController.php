@@ -146,6 +146,21 @@ class KuesionerProdiController extends Controller
                         'input' => $ansJson['input'] ?? '',
                         'inputs' => $ansJson['inputs'] ?? [],
                     ];
+                } elseif ($q['type'] === 'rating_5') {
+                    $scoreVal = null;
+                    if (preg_match('/^([1-5])(?:\s*[-=:\.]|\s+|$)/', trim((string) $ansText), $matches)) {
+                        $scoreVal = (int) $matches[1];
+                    } elseif (is_numeric($ansText) && (int) $ansText >= 1 && (int) $ansText <= 5) {
+                        $scoreVal = (int) $ansText;
+                    } else {
+                        foreach ($q['options'] as $idx => $opt) {
+                            if (strcasecmp($opt['option_text'] ?? '', (string) $ansText) === 0) {
+                                $scoreVal = $idx + 1;
+                                break;
+                            }
+                        }
+                    }
+                    $initialAnswers[$qId] = $scoreVal ?? $ansText;
                 } else {
                     $val = $ansText;
                     if (isset($ansJson['custom'])) {
@@ -310,8 +325,31 @@ class KuesionerProdiController extends Controller
             }
 
             if ($answerValue !== null && $answerValue !== '') {
-                $opsi = $q->opsi->first(fn ($o) => strcasecmp($o->label, $answerValue) === 0 || $o->kode_opsi === $answerValue);
-                $kodeOpsiResult = $opsi?->kode_opsi;
+                if ($q->tipe === 'rating_5') {
+                    $score = is_numeric($answerValue) ? (int) $answerValue : 0;
+                    if ($score < 1 && preg_match('/^([1-5])(?:\s*[-=:\.]|\s+|$)/', $answerValue, $m)) {
+                        $score = (int) $m[1];
+                    }
+
+                    $opsi = $q->opsi->first(function ($o) use ($score, $answerValue) {
+                        if ($score >= 1 && preg_match('/^'.preg_quote((string) $score, '/').'(?:\s*[-=:\.]|\s+|$)/', $o->label)) {
+                            return true;
+                        }
+                        if ($o->nilai_skor !== null && (int) $o->nilai_skor === $score) {
+                            return true;
+                        }
+
+                        return strcasecmp($o->label, $answerValue) === 0 || $o->kode_opsi === $answerValue;
+                    });
+
+                    $kodeOpsiResult = $opsi?->kode_opsi;
+                    if ($opsi && ! empty($opsi->label)) {
+                        $answerValue = $opsi->label;
+                    }
+                } else {
+                    $opsi = $q->opsi->first(fn ($o) => strcasecmp($o->label, $answerValue) === 0 || $o->kode_opsi === $answerValue);
+                    $kodeOpsiResult = $opsi?->kode_opsi;
+                }
 
                 if (empty($kodeOpsiResult) && ! empty($answerJson) && is_array($answerJson)) {
                     $matchingCodes = $q->opsi

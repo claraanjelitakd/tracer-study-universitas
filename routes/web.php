@@ -38,7 +38,15 @@ use App\Http\Controllers\SuperAdmin\ManajemenAkunController;
 use App\Http\Controllers\SuperAdmin\MasterWilayah\MasterWilayahController;
 use App\Http\Controllers\SuperAdmin\Perusahaan\VerifikasiPerusahaanSuperAdminController;
 use App\Http\Controllers\Tamu\BerandaController;
+use App\Models\Atasan;
 use App\Models\Biodata;
+use App\Models\EvaluasiAtasan;
+use App\Models\KuesionerJawaban;
+use App\Models\KuesionerOpsi;
+use App\Models\KuesionerPertanyaan;
+use App\Models\KuesionerSection;
+use App\Models\KuesionerSectionPertanyaan;
+use App\Models\LinkedinSyncResult;
 use App\Models\Perusahaan;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
@@ -56,7 +64,7 @@ Route::post('/evaluasi-atasan/{token}', [EvaluasiAtasanController::class, 'store
 
 if (app()->environment('local')) {
     Route::get('/dev-login-admin', function () {
-        $user = User::where('role', 'superadmin')->orWhere('role', 'admin')->first();
+        $user = User::where('role', 'superadmin')->orWhere('username', 'superadmin')->first();
         if ($user) {
             Auth::login($user);
         }
@@ -64,8 +72,24 @@ if (app()->environment('local')) {
         return redirect('/superadmin/dashboard');
     });
 
+    Route::get('/dev-reset-test-superadmin', function () {
+        $sa = User::where('username', 'superadmin')->first();
+        if ($sa) {
+            $sa->update([
+                'password' => Hash::make('password123'),
+                'must_change_password' => false,
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'ready',
+            'message' => 'Fixture pengujian Super Administrator siap.',
+        ]);
+    });
+
     Route::get('/dev-login-alumni', function () {
-        $user = User::where('email', 'anjelittttt@gmail.com')->first();
+        $user = User::where('username', '72220001')->first()
+            ?? User::where('role', 'alumni')->where('must_change_password', 0)->first();
         if ($user) {
             Auth::login($user);
         }
@@ -74,12 +98,46 @@ if (app()->environment('local')) {
     });
 
     Route::get('/dev-login-alumni-must-change', function () {
-        $user = User::where('role', 'alumni')->where('must_change_password', 1)->first();
+        $user = User::where('username', '11220001')->first()
+            ?? User::where('role', 'alumni')->where('must_change_password', 1)->first();
         if ($user) {
             Auth::login($user);
         }
 
         return redirect('/change-password');
+    });
+
+    Route::get('/dev-logout', function () {
+        Auth::logout();
+        request()->session()->invalidate();
+        request()->session()->regenerateToken();
+
+        return redirect('/login');
+    });
+
+    Route::get('/dev-reset-test-alumni', function () {
+        // 1. Pastikan Joshua Andrean (72220001) aktif dengan password123
+        $joshua = User::where('username', '72220001')->first();
+        if ($joshua) {
+            $joshua->update([
+                'password' => Hash::make('password123'),
+                'must_change_password' => false,
+            ]);
+        }
+
+        // 2. Pastikan Adrian (11220001) berstatus must_change_password = true dengan DOB 15082004
+        $adrian = User::where('username', '11220001')->first();
+        if ($adrian) {
+            $adrian->update([
+                'password' => Hash::make('15082004'),
+                'must_change_password' => true,
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'ready',
+            'message' => 'Fixture pengujian Alumni Tracer Study siap.',
+        ]);
     });
 
     Route::get('/dev-login-prodi', function () {
@@ -89,6 +147,56 @@ if (app()->environment('local')) {
         }
 
         return redirect('/prodi/dashboard');
+    });
+
+    Route::get('/dev-login-fakultas', function () {
+        $user = User::where('username', 'admin_fti')->first()
+            ?? User::where('role', 'admin_fakultas')->first();
+        if ($user) {
+            Auth::login($user);
+        }
+
+        return redirect('/fakultas/dashboard');
+    });
+
+    Route::get('/dev-reset-test-fakultas', function () {
+        $user = User::where('username', 'admin_fti')->first();
+        if ($user) {
+            $user->update([
+                'password' => Hash::make('password123'),
+                'must_change_password' => false,
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'ready',
+            'message' => 'Fixture pengujian Admin Fakultas siap.',
+        ]);
+    });
+
+    Route::get('/dev-login-biro3', function () {
+        $user = User::where('username', 'admin_biro3')->first()
+            ?? User::where('role', 'admin_biro3')->first();
+        if ($user) {
+            Auth::login($user);
+        }
+
+        return redirect('/biro3/dashboard');
+    });
+
+    Route::get('/dev-reset-test-biro3', function () {
+        $user = User::where('username', 'admin_biro3')->first();
+        if ($user) {
+            $user->update([
+                'password' => Hash::make('password123'),
+                'must_change_password' => false,
+            ]);
+        }
+
+        return response()->json([
+            'status' => 'ready',
+            'message' => 'Fixture pengujian Admin Biro 3 siap.',
+        ]);
     });
 
     Route::get('/dev-reset-test-perusahaan', function () {
@@ -114,6 +222,80 @@ if (app()->environment('local')) {
         }
 
         return response()->json(['status' => 'ready', 'company_id' => $p->id]);
+    });
+
+    Route::get('/dev-reset-test-kuesioner-prodi', function () {
+        // 1. Bersihkan section uji coba Katalon
+        $testSections = KuesionerSection::where('target', 'prodi')
+            ->where('kode_prodi', '72')
+            ->where(function ($q) {
+                $q->where('judul', 'like', '%[UJI-KATALON]%')
+                    ->orWhere('judul', 'like', '%Test%')
+                    ->orWhere('judul', 'like', '%tes%');
+            })
+            ->get();
+
+        foreach ($testSections as $sec) {
+            KuesionerSectionPertanyaan::where('section_id', $sec->id)->delete();
+            $sec->delete();
+        }
+
+        // 2. Bersihkan pertanyaan uji coba khusus prodi 72 berlabel [UJI-KATALON]
+        $testQuestions = KuesionerPertanyaan::where('pemilik_kode_prodi', '72')
+            ->where('label_pertanyaan', 'like', '%[UJI-KATALON]%')
+            ->get();
+
+        foreach ($testQuestions as $q) {
+            KuesionerOpsi::where('pertanyaan_id', $q->id)->delete();
+            KuesionerSectionPertanyaan::where('pertanyaan_id', $q->id)->delete();
+            $q->delete();
+        }
+
+        // 3. Pastikan alumni Joshua Andrean (id 1) memiliki nomor WA dan email valid
+        $j = Biodata::find(1);
+        if ($j) {
+            $j->nomor_telepon = '085866408193';
+            $j->email_pribadi = 'clara.ak.dewi@gmail.com';
+            $j->save();
+        }
+
+        // 4. Pastikan Jovan Yulianto (biodata_id: 77) berstatus pending agar tombol preview selalu siap diuji
+        LinkedinSyncResult::where('biodata_id', 77)->update(['status' => 'pending']);
+
+        return response()->json([
+            'status' => 'ready',
+            'message' => 'Fixture kuesioner prodi & alumni SI siap diuji.',
+        ]);
+    });
+
+    Route::get('/dev-reset-test-evaluasi-atasan', function () {
+        $evaluasi = EvaluasiAtasan::where('token', 'evaluasi-atasan-2026-demo')->first();
+        if ($evaluasi) {
+            $evaluasi->update([
+                'is_submitted' => false,
+                'submitted_at' => null,
+            ]);
+            KuesionerJawaban::where('evaluasi_atasan_id', $evaluasi->id)->delete();
+        } else {
+            $biodata = Biodata::first();
+            $atasan = Atasan::first();
+            $perusahaan = Perusahaan::first();
+            if ($biodata && $atasan) {
+                $evaluasi = EvaluasiAtasan::create([
+                    'biodata_id' => $biodata->id,
+                    'atasan_id' => $atasan->id,
+                    'perusahaan_id' => $perusahaan?->id,
+                    'token' => 'evaluasi-atasan-2026-demo',
+                    'is_submitted' => false,
+                ]);
+            }
+        }
+
+        return response()->json([
+            'status' => 'ready',
+            'token' => 'evaluasi-atasan-2026-demo',
+            'message' => 'Fixture Evaluasi Pengguna Lulusan (Atasan) siap diuji.',
+        ]);
     });
 }
 

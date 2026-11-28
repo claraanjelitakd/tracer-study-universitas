@@ -1,5 +1,12 @@
 <script setup>
-defineProps({
+/**
+ * Komponen: Tabel Matriks Penilaian Kuesioner Program Studi Alumni
+ * File: resources/js/Pages/Alumni/Components/KuesionerProdi/TabelMatriksProdi.vue
+ * Tanggung Jawab: Merender butir-butir pertanyaan rating skala 1 s/d 5 dalam bentuk matriks tabel,
+ * serta memastikan pencocokan jawaban alumni tangguh terhadap nilai angka maupun teks tersimpan.
+ */
+
+const props = defineProps({
     block: {
         type: Object,
         required: true,
@@ -17,6 +24,46 @@ defineProps({
         required: true,
     },
 });
+
+/**
+ * Pengecek apakah opsi skor tertentu sedang terpilih untuk butir pertanyaan terkait.
+ * Menangani format angka (1..5), string angka ('1'..'5'), maupun string label ('4 = Setuju', '5 - Sangat Tinggi').
+ */
+const isOptionChecked = (qId, opt) => {
+    const val = props.form.answers[qId];
+    if (val === undefined || val === null || val === '') {
+        return false;
+    }
+
+    if (val === opt.score || Number(val) === opt.score) {
+        return true;
+    }
+
+    if (typeof val === 'string') {
+        const trimmed = val.trim();
+        const match = trimmed.match(/^([1-5])(?:\s*[-=:\.]|\s+|$)/);
+        if (match && parseInt(match[1], 10) === opt.score) {
+            return true;
+        }
+
+        if (opt.label && trimmed.toLowerCase() === opt.label.toLowerCase()) {
+            return true;
+        }
+
+        if (opt.rawLabel && trimmed.toLowerCase() === opt.rawLabel.toLowerCase()) {
+            return true;
+        }
+    }
+
+    return false;
+};
+
+/**
+ * Menyimpan pilihan skor alumni ke form answers saat radio dipilih.
+ */
+const handleSelect = (qId, score) => {
+    props.form.answers[qId] = score;
+};
 </script>
 
 <template>
@@ -86,13 +133,14 @@ defineProps({
                                     type="radio" 
                                     :name="'q_' + q.id" 
                                     :value="opt.score" 
-                                    v-model="form.answers[q.id]" 
+                                    :checked="isOptionChecked(q.id, opt)"
+                                    @change="handleSelect(q.id, opt.score)"
                                     class="sr-only"
                                 >
                                 <div 
                                     class="w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center font-bold text-xs sm:text-sm md:text-base transition-all shadow-2xs"
                                     :class="[
-                                        Number(form.answers[q.id]) === opt.score
+                                        isOptionChecked(q.id, opt)
                                             ? 'bg-[#0D542B] text-white ring-2 ring-offset-1 ring-[#0D542B] shadow-sm scale-105'
                                             : 'bg-white text-gray-700 border border-gray-300 hover:bg-emerald-50 hover:border-emerald-500'
                                     ]"

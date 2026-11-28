@@ -316,6 +316,7 @@ const getMatrixScaleOptions = (questions) => {
         return firstWithOpts.options.slice(0, 5).map((opt, idx) => ({
             score: idx + 1,
             label: (opt.option_text || '').replace(/^\d+\s*[-=:]\s*/, '').trim(),
+            rawLabel: opt.option_text || '',
         }));
     }
 
