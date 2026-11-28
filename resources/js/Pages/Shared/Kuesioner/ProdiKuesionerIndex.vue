@@ -1765,20 +1765,6 @@ const handleDeleteOption = (opt) => {
                     </div>
 
                     <div>
-                        <label class="mb-1 block font-semibold text-gray-700 text-xs">
-                            Label Ringkas untuk Grafik (Opsional)
-                        </label>
-                        <input
-                            v-model="questionForm.label"
-                            type="text"
-                            maxlength="255"
-                            placeholder="Contoh: Pemahaman konsep Sistem Informasi"
-                            class="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-[#0D542B]"
-                        />
-                        <p class="mt-1 text-[10px] text-gray-500">Dipakai pada grafik; teks pertanyaan lengkap tetap disimpan untuk responden dan tabel.</p>
-                    </div>
-
-                    <div>
                         <label class="block font-semibold text-gray-700 text-xs mb-1">
                             Judul Bagian (Section Title) <span class="text-red-500">*</span>
                         </label>
