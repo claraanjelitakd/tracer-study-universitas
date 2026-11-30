@@ -62,6 +62,17 @@ watch(activePanel, (panel) => {
     }
 });
 
+// Mengambil bagian payload yang dipakai bersama oleh kartu, grafik, dan tabel.
+const filters = computed(() => currentAnalytics.value?.filters || {});
+const summary = computed(() => currentAnalytics.value?.summary || {});
+const questionStats = computed(() => currentAnalytics.value?.question_stats || []);
+const readiness = computed(() => currentAnalytics.value?.readiness || {});
+const records = computed(() => currentAnalytics.value?.records || []);
+const hasData = computed(() => Boolean(currentAnalytics.value?.has_data));
+
+// Daftar butir pertanyaan berjenis Likert 5 poin yang memiliki jawaban valid.
+const likertItems = computed(() => questionStats.value.filter((item) => item.type === 'likert_5' && item.valid_count > 0));
+
 // Opsi daftar indikator utama evaluasi atasan dihitung dinamis dari data instrumen.
 const indicatorOptions = computed(() => [
     {
@@ -86,7 +97,7 @@ const indicatorOptions = computed(() => [
 
 // Indikator aktif yang dipilih pengguna.
 const selectedIndicatorKey = ref('kinerja');
-const currentIndicator = computed(() => indicatorOptions.find((i) => i.key === selectedIndicatorKey.value) || indicatorOptions[0]);
+const currentIndicator = computed(() => indicatorOptions.value?.find((i) => i.key === selectedIndicatorKey.value) || indicatorOptions.value?.[0] || {});
 
 // Mode visualisasi dalam indikator aktif: 'chart' (Visualisasi) atau 'table' (Data Ringkasan Tabulasi).
 const activeViewMode = ref('chart');
@@ -98,16 +109,6 @@ const selectedItem = ref(null);
 const tableSearch = ref('');
 const currentPage = ref(1);
 const rowsPerPage = ref(15);
-
-// Mengambil bagian payload yang dipakai bersama oleh kartu, grafik, dan tabel.
-const filters = computed(() => currentAnalytics.value?.filters || {});
-const summary = computed(() => currentAnalytics.value?.summary || {});
-const questionStats = computed(() => currentAnalytics.value?.question_stats || []);
-const readiness = computed(() => currentAnalytics.value?.readiness || {});
-const records = computed(() => currentAnalytics.value?.records || []);
-
-// Daftar butir pertanyaan berjenis Likert 5 poin yang memiliki jawaban valid.
-const likertItems = computed(() => questionStats.value.filter((item) => item.type === 'likert_5' && item.valid_count > 0));
 
 // Reset seleksi elemen grafik saat indikator utama berubah.
 watch(selectedIndicatorKey, () => {
@@ -861,7 +862,7 @@ onBeforeUnmount(() => {
                 </section>
 
                 <!-- State Kosong bila Belum Ada Data -->
-                <section v-if="!currentAnalytics.has_data" class="rounded-xl border border-slate-200 bg-white p-8 text-center">
+                <section v-if="!hasData" class="rounded-xl border border-slate-200 bg-white p-8 text-center">
                     <h2 class="text-xl font-extrabold">Belum ada evaluasi atasan pada filter ini</h2>
                     <p class="mt-2 text-sm text-slate-600">Grafik akan terisi otomatis setelah atasan mengirimkan evaluasi pengguna lulusan.</p>
                 </section>
@@ -1192,8 +1193,10 @@ onBeforeUnmount(() => {
                                     </div>
                                     <PaginationControls
                                         :current-page="currentPage"
-                                        :total-pages="totalPages"
-                                        @page-change="currentPage = $event"
+                                        :total="filteredRecords.length"
+                                        :page-size="rowsPerPage"
+                                        :show-summary="false"
+                                        @update:current-page="currentPage = $event"
                                     />
                                 </div>
                             </div>
@@ -1305,8 +1308,10 @@ onBeforeUnmount(() => {
                             </div>
                             <PaginationControls
                                 :current-page="currentPage"
-                                :total-pages="totalPages"
-                                @page-change="currentPage = $event"
+                                :total="filteredRecords.length"
+                                :page-size="rowsPerPage"
+                                :show-summary="false"
+                                @update:current-page="currentPage = $event"
                             />
                         </div>
                     </section>

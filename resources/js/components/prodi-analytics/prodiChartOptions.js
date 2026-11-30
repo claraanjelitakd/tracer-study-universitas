@@ -106,44 +106,6 @@ export const buildLikertOption = (items) => {
         };
     });
 
-    // Series transparan di ujung kanan bar untuk menampilkan total responden & skor rata-rata bulat (INT)
-    seriesList.push({
-        name: 'Total & Rata-rata',
-        type: 'bar',
-        stack: 'likert',
-        barMaxWidth: 26,
-        data: (items || []).map((item) => {
-            const total = item.stat?.valid_count ?? 0;
-            const avg = Math.round(Number(item.stat?.average ?? 0));
-            return {
-                value: 0,
-                total,
-                avg,
-                aspek: item.title,
-                kode: item.key,
-            };
-        }),
-        label: {
-            show: true,
-            position: 'right',
-            distance: 8,
-            formatter: (params) => {
-                const total = params.data?.total ?? 0;
-                const avg = params.data?.avg ?? 0;
-                return total > 0 ? `${total} alumni · Rata-rata: ${avg}/5` : '';
-            },
-            color: '#0F172A',
-            fontSize: 11,
-            fontWeight: 700,
-        },
-        itemStyle: {
-            color: 'rgba(0, 0, 0, 0)',
-        },
-        tooltip: {
-            show: false,
-        },
-    });
-
     return {
         legend: {
             show: true,
@@ -162,20 +124,14 @@ export const buildLikertOption = (items) => {
             ],
             textStyle: { color: '#334155', fontSize: 11, fontWeight: 600 },
         },
-        grid: { left: 20, right: 195, top: 16, bottom: 48, containLabel: true },
+        grid: { left: 20, right: 32, top: 16, bottom: 44, containLabel: true },
         xAxis: {
             type: 'value',
             min: 0,
-            minInterval: 1,
-            name: 'Jumlah alumni (n)',
-            nameLocation: 'middle',
-            nameGap: 24,
-            axisLabel: {
-                formatter: (val) => Math.round(val),
-                color: '#64748B',
-                fontSize: 11,
-            },
-            splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
+            axisLabel: { show: false },
+            axisTick: { show: false },
+            axisLine: { show: false },
+            splitLine: { show: false },
         },
         yAxis: {
             type: 'category',
@@ -241,20 +197,13 @@ export const buildChoiceOption = (item) => ({
             return `<strong>${point?.name || ''}</strong><br/>Jumlah: <b>${category.count ?? point?.value ?? 0}</b><br/>Proporsi: <b>${category.percentage ?? 0}%</b>`;
         },
     },
-    grid: { left: 24, right: 56, top: 20, bottom: 42, containLabel: true },
+    grid: { left: 24, right: 56, top: 20, bottom: 24, containLabel: true },
     xAxis: {
         type: 'value',
-        name: 'Jumlah alumni',
-        nameLocation: 'middle',
-        nameGap: 28,
         min: 0,
-        minInterval: 1,
-        interval: Math.max(...(item?.values || []).map((value) => Number(value) || 0), 0) <= 10 ? 1 : undefined,
-        axisLabel: {
-            color: '#475569',
-            fontSize: 11,
-            formatter: (value) => Number.isInteger(Number(value)) ? String(value) : '',
-        },
+        axisLabel: { show: false },
+        axisTick: { show: false },
+        axisLine: { show: false },
         splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
     },
     yAxis: {
