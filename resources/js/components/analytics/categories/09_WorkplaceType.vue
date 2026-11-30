@@ -337,7 +337,7 @@ const heatmapOption = computed(() => {
     const yLabels = listProdis.map((p) => `${p} (n=${prodiTotals[p]})`);
 
     return {
-        ...baseOption(records.value.length),
+        ...baseOption(validResponses.value),
         grid: { left: 20, right: 150, top: 75, bottom: 20, containLabel: true },
         xAxis: {
             type: 'category',
@@ -512,7 +512,7 @@ const stackedOption = computed(() => {
     const labels = listProdis.map((p) => `${p} (n=${prodiTotals[p]})`);
 
     return {
-        ...baseOption(records.value.length),
+        ...baseOption(validResponses.value),
         // Palet dipasangkan langsung dengan urutan stack agar konsisten ketika salah satu kategori tersaring.
         themePalette: cats.map((cat) => getWorkplaceColor(cat)),
         legend: {

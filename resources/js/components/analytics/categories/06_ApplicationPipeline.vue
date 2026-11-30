@@ -138,7 +138,7 @@ const pipelineStackedBarOption = computed(() => {
     };
 
     return {
-        ...baseOption(records.value.length),
+        ...baseOption(validResponses.value),
         legend: {
             data: categories,
             top: 8,
