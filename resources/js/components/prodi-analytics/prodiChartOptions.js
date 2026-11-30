@@ -110,7 +110,8 @@ export const buildLikertOption = (items) => {
         legend: {
             show: true,
             orient: 'horizontal',
-            bottom: 4,
+            top: 0,
+            left: 'center',
             icon: 'rect',
             itemWidth: 12,
             itemHeight: 12,
@@ -124,7 +125,7 @@ export const buildLikertOption = (items) => {
             ],
             textStyle: { color: '#334155', fontSize: 11, fontWeight: 600 },
         },
-        grid: { left: 20, right: 32, top: 16, bottom: 44, containLabel: true },
+        grid: { left: 20, right: 32, top: 38, bottom: 16, containLabel: true },
         xAxis: {
             type: 'value',
             min: 0,
