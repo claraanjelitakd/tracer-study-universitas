@@ -20,6 +20,7 @@ import {
     baseOption,
     escapeHtml,
     formatNumber,
+    formatPercentage,
     analyticsScalePalette,
     seriesLabel,
 } from '../analyticsChartOptions';
