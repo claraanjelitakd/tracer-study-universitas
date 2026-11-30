@@ -311,7 +311,8 @@ const barTable = computed(() => ({
 // -----------------------------------------------------------------------------
 const prodis = computed(() => [...new Set(records.value.map((r) => r.nama_prodi || 'Tanpa prodi'))]);
 // Distribusi status per prodi sudah diagregasi backend; data ini hanya dipetakan ke format chart.
-const prodiStatusSeries = computed(() => props.chart?.prodi_series || []);
+const prodiSeries = computed(() => props.chart?.prodi_series || []);
+const prodiStatusSeries = prodiSeries;
 // Urutan stack dibaca dari risiko tertinggi (merah) ke serapan tertinggi (hijau).
 const statusCategories = computed(() => {
     const statusOrder = [
@@ -382,7 +383,7 @@ const stackedOption = computed(() => {
     const labels = listProdis.map((p) => `${p} (n=${prodiTotals[p]})`);
 
     return {
-        ...baseOption(records.value.length),
+        ...baseOption(validResponses.value),
         // Palet mengikuti urutan seri aktual agar kategori tetap berwarna sama saat filter menghilangkan kategori lain.
         themePalette: cats.map((category) => getStatusColor(category)),
         legend: {
@@ -521,7 +522,7 @@ const sankeyOption = computed(() => {
     });
 
     return {
-        ...baseOption(records.value.length),
+        ...baseOption(validResponses.value),
         tooltip: {
             trigger: 'item',
             formatter: ({ data }) => {
@@ -617,7 +618,19 @@ const views = computed(() => [
             badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
             lead: `Tercatat variasi komposisi serapan alumni pada ${prodis.value.length} program studi yang berpartisipasi.`,
             detail: (() => {
-                const rows = prodiSeries.value || [];
+                const rows = prodiSeries.value.length > 0
+                    ? prodiSeries.value
+                    : prodis.value.map((prodi) => {
+                        const rList = records.value.filter((r) => (r.nama_prodi || 'Tanpa prodi') === prodi);
+                        return {
+                            prodi,
+                            total: rList.length,
+                            items: [
+                                { label: 'Bekerja', count: rList.filter((r) => recordCategory(r) === 'Bekerja').length },
+                                { label: 'Wiraswasta', count: rList.filter((r) => recordCategory(r) === 'Wiraswasta').length },
+                            ],
+                        };
+                    });
                 if (rows.length === 0) return 'Data komposisi status pekerjaan per program studi sedang dimuat.';
                 const withPct = rows.map((p) => {
                     const total = p.total || 1;

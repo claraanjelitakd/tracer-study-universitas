@@ -388,13 +388,14 @@ const kpiCards = computed(() => {
     }
 
     if (chart.value.type === 'iku_s1_ump_weighted') {
+        const totalEvaluated = summary.population ?? records.value.length;
         return [
             {
                 key: 'ump_valid',
                 action: 'data',
                 label: 'Responden valid',
-                value: formatNumber(summary.valid_respondents, 0),
-                note: 'Masuk denominator IKU berbobot',
+                value: formatNumber(totalEvaluated, 0),
+                note: 'Alumni lulusan S1 terdata',
                 hint: 'Klik untuk melihat rincian responden',
             },
             {
@@ -402,15 +403,15 @@ const kpiCards = computed(() => {
                 action: 'chart',
                 label: 'Di atas 1,2 kali UMP',
                 value: formatNumber(summary.above_threshold_count, 0),
-                note: `${formatPercentage(summary.above_threshold_percentage)} dari data gaji yang dapat dibandingkan`,
+                note: `${formatPercentage(summary.above_threshold_percentage)} dari ${formatNumber(summary.comparable_count, 0)} data gaji dapat dibandingkan`,
                 hint: 'Lihat perbandingan UMP pada grafik',
             },
             {
                 key: 'ump_score',
                 action: 'chart',
-                label: 'Skor bobot IKU',
-                value: formatNumber(summary.weighted_score, 2),
-                note: `Capaian ${formatPercentage(summary.percentage)}`,
+                label: 'Lulusan berbobot IKU',
+                value: formatNumber(summary.valid_respondents, 0),
+                note: `Skor bobot ${formatNumber(summary.weighted_score, 2)} (${formatPercentage(summary.percentage)})`,
                 hint: 'Lihat rincian bobot per role',
             },
             {

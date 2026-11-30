@@ -851,7 +851,7 @@ const heatmapOption = computed(() => {
     const methodLabels = series.value.map(seriesLabel);
 
     return {
-        ...baseOption(records.value.length),
+        ...baseOption(validResponses.value),
         grid: { left: 20, right: 150, top: 75, bottom: 20, containLabel: true },
         xAxis: {
             type: 'category',
