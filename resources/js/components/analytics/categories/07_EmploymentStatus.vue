@@ -452,15 +452,23 @@ const stackedTable = computed(() => ({
     rows: prodiStatusSeries.value.length > 0
         ? prodiStatusSeries.value.map((item) => {
             const getCount = (label) => item.items.find((status) => status.label === label)?.count || 0;
-            const getPercentage = (label) => item.items.find((status) => status.label === label)?.percentage || 0;
+            const countBek = getCount('Bekerja');
+            const countWir = getCount('Wiraswasta');
+            const countStu = getCount('Melanjutkan pendidikan');
+            const countLain = Math.max(0, item.total - countBek - countWir - countStu);
+
+            const pctBek = item.total > 0 ? (countBek / item.total) * 100 : 0;
+            const pctWir = item.total > 0 ? (countWir / item.total) * 100 : 0;
+            const pctStu = item.total > 0 ? (countStu / item.total) * 100 : 0;
+            const pctLain = item.total > 0 ? (countLain / item.total) * 100 : 0;
 
             return {
                 prodi: item.prodi,
                 total: formatNumber(item.total, 0),
-                bekerja: `${getCount('Bekerja')} (${formatPercentage(getPercentage('Bekerja'))})`,
-                wiraswasta: `${getCount('Wiraswasta')} (${formatPercentage(getPercentage('Wiraswasta'))})`,
-                studi: `${getCount('Melanjutkan pendidikan')} (${formatPercentage(getPercentage('Melanjutkan pendidikan'))})`,
-                lainnya: `${item.total - getCount('Bekerja') - getCount('Wiraswasta') - getCount('Melanjutkan pendidikan')} (${formatPercentage(100 - getPercentage('Bekerja') - getPercentage('Wiraswasta') - getPercentage('Melanjutkan pendidikan'))})`,
+                bekerja: `${countBek} (${formatPercentage(pctBek)})`,
+                wiraswasta: `${countWir} (${formatPercentage(pctWir)})`,
+                studi: `${countStu} (${formatPercentage(pctStu)})`,
+                lainnya: `${countLain} (${formatPercentage(pctLain)})`,
             };
         })
         : prodis.value.map((prodi) => {
@@ -608,7 +616,19 @@ const views = computed(() => [
             statusBadge: 'Sebaran Jurusan',
             badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
             lead: `Tercatat variasi komposisi serapan alumni pada ${prodis.value.length} program studi yang berpartisipasi.`,
-            detail: 'Setiap program studi menampilkan karakteristik transisi karir yang unik, di mana prodi vokasi/teknik menunjukkan tingkat kerja langsung yang tinggi dan prodi humaniora/sains mengombinasikan studi lanjut dan wirausaha.',
+            detail: (() => {
+                const rows = prodiSeries.value || [];
+                if (rows.length === 0) return 'Data komposisi status pekerjaan per program studi sedang dimuat.';
+                const withPct = rows.map((p) => {
+                    const total = p.total || 1;
+                    const bek = p.items?.find((i) => i.label === 'Bekerja')?.count || 0;
+                    const wir = p.items?.find((i) => i.label === 'Wiraswasta')?.count || 0;
+                    return { prodi: p.prodi, total, bekPct: (bek / total) * 100, wirPct: (wir / total) * 100 };
+                });
+                const highestBek = [...withPct].sort((a, b) => b.bekPct - a.bekPct)[0];
+                const highestWir = [...withPct].sort((a, b) => b.wirPct - a.wirPct)[0];
+                return `Sebaran memperlihatkan karakteristik serapan tiap program studi, dengan proporsi alumni bekerja tertinggi di ${highestBek?.prodi || '-'} (${formatPercentage(highestBek?.bekPct || 0)}) dan wirausaha tertinggi di ${highestWir?.prodi || '-'} (${formatPercentage(highestWir?.wirPct || 0)}). Klik segmen batang untuk meninjau rincian alumni.`;
+            })(),
         },
     },
 ]);

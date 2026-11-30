@@ -900,6 +900,38 @@ const prevSection = () => {
 
 // Navigasi Section: Lanjut atau Simpan Form
 const handleNextOrSubmit = () => {
+    // Validasi konsistensi tahapan pipeline lamaran: F7a (Wawancara) <= F7 (Respons) <= F6 (Dilamar)
+    const allQuestions = orderedQuestionsList.value;
+    const qF6 = allQuestions.find((q) => (q.kode_pertanyaan || q.code || '').toUpperCase() === 'F6');
+    const qF7 = allQuestions.find((q) => (q.kode_pertanyaan || q.code || '').toUpperCase() === 'F7');
+    const qF7a = allQuestions.find((q) => (q.kode_pertanyaan || q.code || '').toUpperCase() === 'F7A');
+
+    if (qF6 && qF7 && form.answers[qF6.id] !== undefined && form.answers[qF7.id] !== undefined) {
+        const vF6 = Number(form.answers[qF6.id]);
+        const vF7 = Number(form.answers[qF7.id]);
+        if (!isNaN(vF6) && !isNaN(vF7) && vF7 > vF6) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Data Tidak Konsisten',
+                text: 'Jumlah perusahaan yang merespons (F7) tidak boleh melebihi jumlah perusahaan yang dilamar (F6).',
+            });
+            return;
+        }
+    }
+
+    if (qF7 && qF7a && form.answers[qF7.id] !== undefined && form.answers[qF7a.id] !== undefined) {
+        const vF7 = Number(form.answers[qF7.id]);
+        const vF7a = Number(form.answers[qF7a.id]);
+        if (!isNaN(vF7) && !isNaN(vF7a) && vF7a > vF7) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Data Tidak Konsisten',
+                text: 'Jumlah panggilan wawancara (F7a) tidak boleh melebihi jumlah perusahaan yang merespons (F7).',
+            });
+            return;
+        }
+    }
+
     if (!isSectionPassable(currentSection.value)) {
         notifyIncompleteSection(currentSection.value);
 

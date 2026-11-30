@@ -515,7 +515,7 @@ const unifiedTable = computed(() => ({
             graduation: formatNumber(item.graduation_score, 0),
             need: formatNumber(item.need_score, 0),
             gap: gap > 0 ? `+${formatNumber(gap, 0)}` : formatNumber(gap, 0),
-            status: item.is_deficit ? 'Defisit (Evaluasi)' : 'Surplus (Terpenuhi)',
+            status: gap === 0 ? 'Sesuai' : (item.is_deficit ? 'Defisit (Evaluasi)' : 'Surplus (Terpenuhi)'),
         };
     }),
 }));
@@ -524,8 +524,8 @@ const dynamicGapAnalysis = computed(() => {
     const items = aspects.value;
     if (items.length === 0) {
         return {
-            title: 'Kilas Analisis Kompetensi & Gap Lulusan (Gambar 4.17)',
-            statusBadge: 'Gambar 4.17',
+            title: 'Kilas Analisis Kompetensi & Gap Lulusan',
+            statusBadge: 'Kompetensi & Gap',
             badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
             lead: 'Data kompetensi lulusan sedang dimuat.',
             detail: '',
@@ -542,13 +542,13 @@ const dynamicGapAnalysis = computed(() => {
 
     const rincianList = sortedByGap.map((i, idx) => `${idx + 1}. ${i.label} (${i.gap > 0 ? `+${formatNumber(i.gap, 0)}` : formatNumber(i.gap, 0)})`).join(', ');
 
-    const lead = `Gambar 4.17 menyajikan perbandingan bekal kompetensi saat lulus dengan kebutuhan dunia kerja beserta gap selisihnya pada 7 dimensi. Kompetensi dengan kepemilikan tertinggi saat lulus adalah ${topGrad.label} (skor ${formatNumber(topGrad.grad, 0)}), sedangkan terendah adalah ${bottomGrad.label} (skor ${formatNumber(bottomGrad.grad, 0)}).`;
+    const lead = `Grafik menyajikan perbandingan bekal kompetensi saat lulus dengan kebutuhan dunia kerja beserta gap selisihnya pada 7 dimensi. Kompetensi dengan kepemilikan tertinggi saat lulus adalah ${topGrad.label} (skor ${formatNumber(topGrad.grad, 0)}), sedangkan terendah adalah ${bottomGrad.label} (skor ${formatNumber(bottomGrad.grad, 0)}).`;
 
     const detail = `Berdasarkan selisih gap (bekal lulus dikurangi kebutuhan kerja), dimensi dengan gap paling surplus/selaras adalah ${topGap.label} (${topGap.gap > 0 ? `+${formatNumber(topGap.gap, 0)}` : formatNumber(topGap.gap, 0)}), sementara dimensi dengan defisit terbesar yang paling membutuhkan penguatan kurikulum adalah ${bottomGap.label} (${bottomGap.gap > 0 ? `+${formatNumber(bottomGap.gap, 0)}` : formatNumber(bottomGap.gap, 0)}). Rincian urutan gap 7 dimensi dari tertinggi ke terendah: ${rincianList}.`;
 
     return {
-        title: 'Kilas Analisis Kompetensi & Gap Lulusan (Gambar 4.17)',
-        statusBadge: 'Gambar 4.17 Dinamis',
+        title: 'Kilas Analisis Kompetensi & Gap Lulusan',
+        statusBadge: 'Kompetensi & Gap',
         badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
         lead,
         detail,
@@ -573,7 +573,7 @@ const views = computed(() => [
         chartType: 'combo_bar_line',
         tabLabel: 'Komparasi Seluruh Dimensi',
         title: 'Peta Komparasi Seluruh Dimensi Kompetensi (7 Aspek F17)',
-        description: 'Grafik komparasi makro: batang hijau menunjukkan rata-rata bekal saat lulus UKDW, batang abu-abu menunjukkan rata-rata kebutuhan dunia kerja, dan garis menunjukkan gap selisih.',
+        description: 'Grafik komparasi makro: batang hijau menunjukkan rata-rata bekal saat lulus UKDW dan batang abu-abu menunjukkan rata-rata kebutuhan dunia kerja.',
         option: unifiedOption.value,
         tableData: unifiedTable.value,
         height: 420,

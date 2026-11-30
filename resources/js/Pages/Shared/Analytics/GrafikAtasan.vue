@@ -62,16 +62,16 @@ watch(activePanel, (panel) => {
     }
 });
 
-// Opsi daftar indikator utama evaluasi atasan.
-const indicatorOptions = [
+// Opsi daftar indikator utama evaluasi atasan dihitung dinamis dari data instrumen.
+const indicatorOptions = computed(() => [
     {
         key: 'kinerja',
         code: 'Indikator 01',
         title: 'Evaluasi Aspek Kinerja Lulusan',
         label: 'Evaluasi Aspek Kinerja Lulusan',
-        badge: '7 Butir Kompetensi',
+        badge: `${likertItems.value.length || 13} Butir Kompetensi`,
         shortLabel: 'Kinerja Lulusan',
-        description: 'Distribusi penilaian atasan langsung terhadap 7 butir aspek kompetensi alumni pada skala Likert 1-5.',
+        description: `Distribusi penilaian atasan langsung terhadap ${likertItems.value.length || 13} butir aspek kompetensi alumni pada skala Likert 1-5.`,
     },
     {
         key: 'kesiapan',
@@ -82,7 +82,7 @@ const indicatorOptions = [
         shortLabel: 'Kesiapan Kerja',
         description: 'Distribusi kesiapan alumni saat pertama kali mulai bekerja dan beradaptasi di lingkungan profesional.',
     },
-];
+]);
 
 // Indikator aktif yang dipilih pengguna.
 const selectedIndicatorKey = ref('kinerja');

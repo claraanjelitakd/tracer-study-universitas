@@ -81,7 +81,7 @@ export const analyticsChartTypes = Object.freeze({
 // Alasan pemilihan grafik disimpan bersama kamus tipe agar narasi tetap konsisten.
 export const analyticsChartTypeReasons = Object.freeze({
     horizontal_bar: 'Dipilih untuk membandingkan jumlah atau persentase kategori secara langsung dari satu baseline horizontal.',
-    stacked_horizontal: 'Dipilih untuk membandingkan dua status jumlah pada setiap role tanpa menghilangkan total responden.',
+    stacked_horizontal: 'Dipilih untuk membandingkan dua status jumlah pada setiap program studi tanpa menghilangkan total responden.',
     stacked_horizontal_100: 'Dipilih untuk membandingkan komposisi kategori dalam total 100% pada setiap program studi.',
     stacked_vertical: 'Dipilih untuk membandingkan beberapa fase dalam batang vertikal dengan pembagian kategori yang konsisten.',
     grouped_bar: 'Dipilih untuk membandingkan dua atau lebih jumlah pada kategori yang sama secara berdampingan.',

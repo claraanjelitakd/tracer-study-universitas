@@ -29,12 +29,13 @@ class IkuS1AnalyticsService
      * Kategori yang boleh ditampilkan pada grafik, termasuk usaha yang belum
      * mempunyai role terstruktur sehingga tidak boleh diberi bobot otomatis.
      */
-    private const DISPLAY_CAREER_CATEGORIES = [
+    public const DISPLAY_CAREER_CATEGORIES = [
         'Karyawan',
         'Founder / Co-Founder',
         'Freelancer',
         'Wirausaha Lainnya',
         'Melanjutkan Pendidikan',
+        'Tidak memenuhi klasifikasi',
     ];
 
     /**
@@ -246,7 +247,8 @@ class IkuS1AnalyticsService
         $valid = $classified
             ->whereIn('career_category', self::VALID_CAREER_CATEGORIES)
             ->filter(fn (array $row): bool => $row['weight'] > 0);
-        $comparable = $valid->filter(fn (array $row): bool => $row['salary_above_threshold'] !== null);
+        // Pembanding UMP mencakup seluruh responden terklasifikasi yang memiliki data gaji dan UMP valid.
+        $comparable = $classified->filter(fn (array $row): bool => $row['salary_above_threshold'] !== null);
         $above = $comparable->filter(fn (array $row): bool => $row['salary_above_threshold'] === true)->count();
         $roleStats = $classified->groupBy(fn (array $row): string => $row['career_category'] ?: 'Tidak memenuhi klasifikasi')
             ->map(function (Collection $categoryRows, string $label): array {

@@ -247,7 +247,16 @@ const views = computed(() => [
             statusBadge: 'Sebaran Kuartil Terpadu',
             badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
             lead: `Pada tingkat universitas, median masa tunggu alumni adalah ${formatNumber(medianMonths.value, 1)} bulan dengan rentang interkuartil Q1 sebesar ${formatNumber(p25Months.value, 1)} bulan dan Q3 sebesar ${formatNumber(p75Months.value, 1)} bulan.`,
-            detail: 'Analisis jarak ke median menunjukkan bahwa sebagian besar program studi teknik dan bisnis memiliki rentang interkuartil (IQR) yang sempit (1 sampai 2 bulan), membuktikan konsistensi dan kecepatan serapan lulusan yang homogen. Program studi dengan dispersi kuartil lebih lebar mencerminkan adanya segmen alumni yang menempuh sertifikasi profesi atau uji kompetensi terlebih dahulu sebelum menandatangani kontrak kerja formal.',
+            detail: (() => {
+                const stats = prodiStats.value.filter((p) => p.count > 0);
+                if (stats.length === 0) return 'Data waktu tunggu antarprogram studi sedang dihimpun.';
+                const minIqr = Math.min(...stats.map((s) => s.iqr));
+                const maxIqr = Math.max(...stats.map((s) => s.iqr));
+                const sortedByIqr = [...stats].sort((a, b) => b.iqr - a.iqr);
+                const widest = sortedByIqr.slice(0, 2);
+                const widestText = widest.map((w) => `${w.prodi} ${formatNumber(w.iqr, 1)}`).join(' dan ');
+                return `Rentang interkuartil (IQR) program studi berada pada kisaran ${formatNumber(minIqr, 1)} sampai ${formatNumber(maxIqr, 1)} bulan, dengan dispersi terlebar tercatat pada ${widestText} bulan. Jarak antarkuartil mencerminkan variasi dinamika transisi lulusan sebelum memperoleh pekerjaan.`;
+            })(),
         },
         drillDownColumns: [
             { key: 'nama', label: 'Nama Alumni' },

@@ -34,19 +34,18 @@ const records = computed(() => props.chart?.records || []);
 const alumniList = computed(() => props.chart?.alumni_list || []);
 const validResponses = computed(() => props.chart?.summary?.answered_count || props.chart?.summary?.response_count || records.value.length);
 
-// Menghubungkan daftar alumni terpadu agar memiliki field prodi dan nilai tahapan individual untuk drill-down klik
+// Menghubungkan daftar alumni terpadu tanpa duplikasi alias kolom untuk tampilan tabel dan ekspor Excel
 const enrichedRows = computed(() => {
     const list = alumniList.value;
     if (list && list.length > 0) {
         return list.map((a) => ({
-            ...a,
-            nama_alumni: a.nama,
-            prodi: a.nama_prodi,
-            dilamar: a.f6,
-            merespon: a.f7,
-            wawancara: a.f7a,
-            category: a.nama_prodi,
-            target: a.nama_prodi,
+            nim: a.nim,
+            nama: a.nama,
+            nama_prodi: a.nama_prodi,
+            ipk: a.ipk,
+            f6: a.f6,
+            f7: a.f7,
+            f7a: a.f7a,
         }));
     }
 
@@ -115,162 +114,23 @@ const prodiPipelineData = computed(() => {
 });
 
 // -----------------------------------------------------------------------------
-// 1. STACKED BAR 1: Lamaran vs Respons per Prodi (100% Horizontal Stacked)
-// Mengamati proporsi lamaran yang berhasil direspons perusahaan (Basis: 100% Lamaran).
-// - Merah (#B91C1C): Mengirim Lamaran (belum/tidak direspons)
+// STACKED BAR: Pipeline Rekrutmen per Prodi (100% Horizontal Stacked)
+// Mengamati proporsi proses seleksi kerja: Mengirim Lamaran -> Direspons -> Diwawancara.
+// - Merah (#B91C1C): Mengirim Lamaran (F6)
 // - Kuning (#EAB308): Direspons (F7)
-// -----------------------------------------------------------------------------
-const pipelineLamaranOption = computed(() => {
-    const list = prodiPipelineData.value;
-    const categories = ['Mengirim Lamaran', 'Direspons'];
-    const colors = ['#B91C1C', '#EAB308'];
-    const labelColors = ['#FFFFFF', '#1E293B'];
-
-    const fmtCount = (val) => {
-        if (val === null || val === undefined) return '0';
-        return val % 1 === 0 ? formatNumber(val, 0) : formatNumber(val, 1);
-    };
-
-    return {
-        ...baseOption(records.value.length),
-        legend: {
-            data: categories,
-            top: 8,
-            left: 'center',
-            icon: 'rect',
-            itemWidth: 14,
-            itemHeight: 12,
-            itemGap: 28,
-            textStyle: { color: '#334155', fontWeight: 600, fontSize: 12 },
-        },
-        grid: { left: 16, right: 48, top: 48, bottom: 28, containLabel: true },
-        xAxis: {
-            type: 'value',
-            min: 0,
-            max: 100,
-            axisLabel: { formatter: '{value}%', color: '#64748B' },
-            splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
-        },
-        yAxis: {
-            type: 'category',
-            inverse: true,
-            data: list.map((item) => `${item.prodi} (n=${item.count})`),
-            axisLabel: { color: '#334155', width: 190, overflow: 'truncate', fontWeight: 500 },
-        },
-        tooltip: {
-            ...baseOption().tooltip,
-            trigger: 'axis',
-            axisPointer: { type: 'shadow' },
-            formatter: (params) => {
-                const item = list[params[0]?.dataIndex ?? 0] || {};
-                const dilamar = Number(item.dilamar || 0);
-                const merespon = Number(item.merespon || 0);
-                const pctResp = dilamar > 0 ? (merespon / dilamar) * 100 : 0;
-                const pctBelum = Math.max(0, 100 - pctResp);
-
-                return `
-                    <div class="font-sans text-xs">
-                        <div class="font-bold text-slate-900 border-b border-slate-200 pb-1 mb-1.5">${escapeHtml(item.prodi)} (n=${item.count} alumni)</div>
-                        <div class="text-slate-700 mb-1">• <span class="font-semibold text-rose-700">Mengirim Lamaran:</span> <strong>${Math.round(pctBelum)}%</strong> <span class="text-slate-500">(${fmtCount(Math.max(0, dilamar - merespon))} perus. belum direspons)</span></div>
-                        <div class="text-slate-700 mb-1">• <span class="font-semibold text-amber-600">Direspons (F7):</span> <strong>${Math.round(pctResp)}%</strong> <span class="text-slate-500">(median ${fmtCount(merespon)} dari ${fmtCount(dilamar)} perus.)</span></div>
-                        <div class="text-[11px] text-slate-400 border-t border-slate-100 pt-1 mt-1">Klik batang untuk memfilter alumni prodi ini.</div>
-                    </div>
-                `;
-            },
-        },
-        series: [
-            {
-                name: 'Mengirim Lamaran',
-                type: 'bar',
-                stack: 'lamaran',
-                barMaxWidth: 26,
-                itemStyle: {
-                    color: colors[0],
-                    borderRadius: [4, 0, 0, 4],
-                },
-                label: {
-                    show: true,
-                    position: 'inside',
-                    formatter: ({ data }) => {
-                        const val = data?.value;
-                        const count = data?.count;
-                        if (!val || val < 10) return '';
-                        return `${Math.round(val)}% (${fmtCount(count)} perus.)`;
-                    },
-                    color: labelColors[0],
-                    fontWeight: 700,
-                    fontSize: 11,
-                },
-                data: list.map((item) => {
-                    const dilamar = Number(item.dilamar || 0);
-                    const merespon = Number(item.merespon || 0);
-                    const pctResp = dilamar > 0 ? (merespon / dilamar) * 100 : 0;
-                    const pctBelum = Math.max(0, 100 - pctResp);
-
-                    return {
-                        name: item.prodi,
-                        prodi: item.prodi,
-                        category: 'Mengirim Lamaran',
-                        value: Number(pctBelum.toFixed(1)),
-                        count: Math.max(0, dilamar - merespon),
-                        dilamar,
-                        merespon,
-                    };
-                }),
-            },
-            {
-                name: 'Direspons',
-                type: 'bar',
-                stack: 'lamaran',
-                barMaxWidth: 26,
-                itemStyle: {
-                    color: colors[1],
-                    borderRadius: [0, 4, 4, 0],
-                },
-                label: {
-                    show: true,
-                    position: 'inside',
-                    formatter: ({ data }) => {
-                        const val = data?.value;
-                        const count = data?.count;
-                        if (!val || val < 10) return '';
-                        return `${Math.round(val)}% (${fmtCount(count)} perus.)`;
-                    },
-                    color: labelColors[1],
-                    fontWeight: 700,
-                    fontSize: 11,
-                },
-                data: list.map((item) => {
-                    const dilamar = Number(item.dilamar || 0);
-                    const merespon = Number(item.merespon || 0);
-                    const pctResp = dilamar > 0 ? (merespon / dilamar) * 100 : 0;
-
-                    return {
-                        name: item.prodi,
-                        prodi: item.prodi,
-                        category: 'Direspons',
-                        value: Number(pctResp.toFixed(1)),
-                        count: merespon,
-                        dilamar,
-                        merespon,
-                    };
-                }),
-            },
-        ],
-    };
-});
-
-// -----------------------------------------------------------------------------
-// 2. STACKED BAR 2: Respons vs Wawancara per Prodi (100% Horizontal Stacked)
-// Mengamati proporsi respons yang berlanjut ke tahap wawancara (Basis: 100% Respons).
-// - Kuning (#EAB308): Direspons (belum/tidak diwawancara)
 // - Hijau (#0D542B): Diwawancara (F7a)
 // -----------------------------------------------------------------------------
-const pipelineWawancaraOption = computed(() => {
+const pipelineStackedBarOption = computed(() => {
     const list = prodiPipelineData.value;
-    const categories = ['Direspons', 'Diwawancara'];
-    const colors = ['#EAB308', '#0D542B'];
-    const labelColors = ['#1E293B', '#FFFFFF'];
+    const categories = ['Mengirim Lamaran', 'Direspons', 'Diwawancara'];
+    const stageKeys = ['dilamar', 'merespon', 'wawancara'];
+    const colors = ['#B91C1C', '#EAB308', '#0D542B'];
+    const labelColors = ['#FFFFFF', '#1E293B', '#FFFFFF'];
+    const rows = list.map((item) => {
+        const total = Number(item.dilamar || 0) + Number(item.merespon || 0) + Number(item.wawancara || 0);
+
+        return { ...item, total };
+    });
 
     const fmtCount = (val) => {
         if (val === null || val === undefined) return '0';
@@ -286,7 +146,7 @@ const pipelineWawancaraOption = computed(() => {
             icon: 'rect',
             itemWidth: 14,
             itemHeight: 12,
-            itemGap: 28,
+            itemGap: 18,
             textStyle: { color: '#334155', fontWeight: 600, fontSize: 12 },
         },
         grid: { left: 16, right: 48, top: 48, bottom: 28, containLabel: true },
@@ -300,7 +160,7 @@ const pipelineWawancaraOption = computed(() => {
         yAxis: {
             type: 'category',
             inverse: true,
-            data: list.map((item) => `${item.prodi} (n=${item.count})`),
+            data: rows.map((item) => `${item.prodi} (n=${item.count})`),
             axisLabel: { color: '#334155', width: 190, overflow: 'truncate', fontWeight: 500 },
         },
         tooltip: {
@@ -308,101 +168,65 @@ const pipelineWawancaraOption = computed(() => {
             trigger: 'axis',
             axisPointer: { type: 'shadow' },
             formatter: (params) => {
-                const item = list[params[0]?.dataIndex ?? 0] || {};
-                const merespon = Number(item.merespon || 0);
-                const wawancara = Number(item.wawancara || 0);
-                const pctIntv = merespon > 0 ? (wawancara / merespon) * 100 : 0;
-                const pctBelum = Math.max(0, 100 - pctIntv);
+                const item = rows[params[0]?.dataIndex ?? 0] || {};
 
                 return `
                     <div class="font-sans text-xs">
                         <div class="font-bold text-slate-900 border-b border-slate-200 pb-1 mb-1.5">${escapeHtml(item.prodi)} (n=${item.count} alumni)</div>
-                        <div class="text-slate-700 mb-1">• <span class="font-semibold text-amber-600">Direspons:</span> <strong>${Math.round(pctBelum)}%</strong> <span class="text-slate-500">(${fmtCount(Math.max(0, merespon - wawancara))} perus. tanpa wawancara)</span></div>
-                        <div class="text-slate-700 mb-1">• <span class="font-semibold text-emerald-800">Diwawancara (F7a):</span> <strong>${Math.round(pctIntv)}%</strong> <span class="text-slate-500">(median ${fmtCount(wawancara)} dari ${fmtCount(merespon)} perus.)</span></div>
-                        <div class="text-[11px] text-slate-400 border-t border-slate-100 pt-1 mt-1">Klik batang untuk memfilter alumni prodi ini.</div>
+                        ${categories.map((category, index) => {
+                            const key = stageKeys[index];
+                            const value = Number(item[key] || 0);
+                            const percentage = item.total > 0 ? (value / item.total) * 100 : 0;
+
+                            return `<div class="text-slate-600 mb-0.5">• ${category}: <strong>${fmtCount(value)} perusahaan (${formatNumber(percentage, 1)}%)</strong></div>`;
+                        }).join('')}
+                        <div class="text-[11px] text-slate-400 border-t border-slate-100 pt-1 mt-1">Klik batang untuk memfilter rincian alumni prodi ini.</div>
                     </div>
                 `;
             },
         },
-        series: [
-            {
-                name: 'Direspons',
+        series: categories.map((category, index) => {
+            const key = stageKeys[index];
+
+            return {
+                name: category,
                 type: 'bar',
-                stack: 'wawancara',
-                barMaxWidth: 26,
+                stack: 'pipeline',
+                stackOrder: index + 1,
+                barMaxWidth: 24,
                 itemStyle: {
-                    color: colors[0],
-                    borderRadius: [4, 0, 0, 4],
+                    color: colors[index],
+                    borderRadius: index === 0 ? [4, 0, 0, 4] : (index === categories.length - 1 ? [0, 4, 4, 0] : [0, 0, 0, 0]),
                 },
                 label: {
                     show: true,
                     position: 'inside',
                     formatter: ({ data }) => {
-                        const val = data?.value;
+                        const pct = data?.percentage;
                         const count = data?.count;
-                        if (!val || val < 10) return '';
-                        return `${Math.round(val)}% (${fmtCount(count)} perus.)`;
+                        if (!pct || pct < 8) return '';
+                        return `${Math.round(pct)}% (${fmtCount(count)})`;
                     },
-                    color: labelColors[0],
+                    color: labelColors[index],
                     fontWeight: 700,
-                    fontSize: 11,
+                    fontSize: 10,
                 },
-                data: list.map((item) => {
-                    const merespon = Number(item.merespon || 0);
-                    const wawancara = Number(item.wawancara || 0);
-                    const pctIntv = merespon > 0 ? (wawancara / merespon) * 100 : 0;
-                    const pctBelum = Math.max(0, 100 - pctIntv);
+                data: rows.map((item) => {
+                    const value = Number(item[key] || 0);
+                    const percentage = item.total > 0 ? (value / item.total) * 100 : 0;
 
                     return {
                         name: item.prodi,
                         prodi: item.prodi,
-                        category: 'Direspons',
-                        value: Number(pctBelum.toFixed(1)),
-                        count: Math.max(0, merespon - wawancara),
-                        merespon,
-                        wawancara,
+                        category,
+                        stageKey: ['f6', 'f7', 'f7a'][index],
+                        value: Number(percentage.toFixed(2)),
+                        percentage,
+                        count: value,
                     };
                 }),
-            },
-            {
-                name: 'Diwawancara',
-                type: 'bar',
-                stack: 'wawancara',
-                barMaxWidth: 26,
-                itemStyle: {
-                    color: colors[1],
-                    borderRadius: [0, 4, 4, 0],
-                },
-                label: {
-                    show: true,
-                    position: 'inside',
-                    formatter: ({ data }) => {
-                        const val = data?.value;
-                        const count = data?.count;
-                        if (!val || val < 10) return '';
-                        return `${Math.round(val)}% (${fmtCount(count)} perus.)`;
-                    },
-                    color: labelColors[1],
-                    fontWeight: 700,
-                    fontSize: 11,
-                },
-                data: list.map((item) => {
-                    const merespon = Number(item.merespon || 0);
-                    const wawancara = Number(item.wawancara || 0);
-                    const pctIntv = merespon > 0 ? (wawancara / merespon) * 100 : 0;
-
-                    return {
-                        name: item.prodi,
-                        prodi: item.prodi,
-                        category: 'Diwawancara',
-                        value: Number(pctIntv.toFixed(1)),
-                        count: wawancara,
-                        merespon,
-                        wawancara,
-                    };
-                }),
-            },
-        ],
+            };
+        }),
     };
 });
 
@@ -1052,37 +876,20 @@ const views = computed(() => {
 
     return [
         {
-            key: 'pipeline_lamaran',
+            key: 'pipeline_prodi',
             chartType: 'grouped_horizontal_bar',
-            tabLabel: 'Lamaran vs Respons',
-            title: 'Pipeline Lamaran vs Respons per Prodi',
-            description: 'Proporsi perbandingan lamaran terkirim (Merah) dan respons perusahaan (Kuning) per program studi.',
-            option: pipelineLamaranOption.value,
+            tabLabel: 'Pipeline per Prodi',
+            title: 'Pipeline Rekrutmen per Prodi',
+            description: 'Proporsi median perusahaan dilamar, direspons, dan wawancara.',
+            option: pipelineStackedBarOption.value,
             tableData: pipelineLineTable.value,
             height: 480,
             analysis: {
-                title: 'Kilas Lamaran ke Respons',
-                statusBadge: 'Tahap 1: Lamaran',
+                title: 'Kilas Efisiensi Rekrutmen Prodi',
+                statusBadge: 'Pipeline Antarjurusan',
                 badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
-                lead: 'Komparasi proporsi lamaran yang berhasil memperoleh respons perusahaan di setiap program studi.',
-                detail: 'Diagram batang bertumpuk 100% horizontal memperlihatkan persentase dan median jumlah perusahaan yang direspons.',
-            },
-        },
-        {
-            key: 'pipeline_wawancara',
-            chartType: 'grouped_horizontal_bar',
-            tabLabel: 'Respons vs Wawancara',
-            title: 'Pipeline Respons vs Wawancara per Prodi',
-            description: 'Proporsi perbandingan respons perusahaan (Kuning) dan panggilan wawancara (Hijau) per program studi.',
-            option: pipelineWawancaraOption.value,
-            tableData: pipelineLineTable.value,
-            height: 480,
-            analysis: {
-                title: 'Kilas Respons ke Wawancara',
-                statusBadge: 'Tahap 2: Wawancara',
-                badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
-                lead: 'Komparasi proporsi respons perusahaan yang berhasil berlanjut ke panggilan wawancara kerja di setiap program studi.',
-                detail: 'Diagram batang bertumpuk 100% horizontal memperlihatkan efisiensi seleksi lanjutan setelah lamaran direspons.',
+                lead: 'Komparasi proporsi proses seleksi kerja dari tahap lamaran, respons perusahaan, hingga wawancara di masing-masing prodi.',
+                detail: 'Proporsi bertumpuk memudahkan identifikasi disparitas efisiensi lamaran antarprogram studi.',
             },
         },
         {
@@ -1156,18 +963,18 @@ const views = computed(() => {
         {
             key: 'scatter_applications_interviews',
             chartType: 'table',
-            tabLabel: 'Pivot Lamaran vs Diterima',
-            title: 'Pivot Lamaran vs Diterima',
-            description: 'Tabel pivot perbandingan lamaran (F6) dan undangan wawancara / diterima (F7a) per program studi.',
+            tabLabel: 'Pivot Lamaran vs Wawancara',
+            title: 'Pivot Lamaran vs Wawancara',
+            description: 'Tabel pivot perbandingan lamaran (F6) dan undangan wawancara (F7a) per program studi.',
             tableOnly: true,
             option: null,
             tableData: scatter3Table.value,
             analysis: {
-                title: 'Kilas Lamaran dan Diterima',
+                title: 'Kilas Lamaran dan Wawancara',
                 statusBadge: `N = ${formatNumber(props.chart?.summary?.answered_count || 0, 0)}`,
                 badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
-                lead: 'Rasio end-to-end dari seluruh berkas lamaran yang dikirim hingga panggilan wawancara kerja/diterima.',
-                detail: 'Tabel pivot menyajikan distribusi rata-rata per program studi.',
+                lead: 'Rasio end-to-end dari seluruh berkas lamaran yang dikirim hingga panggilan wawancara kerja yang diperoleh alumni.',
+                detail: 'Tabel pivot menyajikan distribusi median per program studi.',
             },
         },
     ];

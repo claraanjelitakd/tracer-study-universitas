@@ -170,7 +170,7 @@ const timingStackSegments = [
     {
         key: 'over_12_or_not_searching',
         label: '≥12 bulan / Tidak mencari kerja',
-        shortLabel: '≥12 bulan (Tidak Berbobot)',
+        shortLabel: '≥12 bulan',
         color: '#DC2626',
         labelColor: '#FFFFFF',
         stackOrder: 1,
@@ -569,7 +569,7 @@ const views = computed(() => [
                     <span class="text-slate-300 hidden sm:inline">|</span>
                     <span class="inline-flex items-center gap-1.5">
                         <span class="h-3 w-3 rounded-xs bg-[#DC2626]"></span>
-                        <span><strong>Merah:</strong> &ge;12 bulan (Tidak Berbobot)</span>
+                        <span><strong>Merah:</strong> &ge;12 bulan</span>
                     </span>
                     <span class="text-slate-300 hidden sm:inline">|</span>
                     <span class="inline-flex items-center gap-1.5">

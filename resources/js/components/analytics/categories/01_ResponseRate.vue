@@ -452,10 +452,10 @@ const rankingChartOption = computed(() => {
     };
 });
 
-// Status dan warna partisipasi berdasarkan ambang capaian absolut:
-// Hijau : rate >= 50% -> Capaian baik
-// Kuning: rate >= 30% && rate < 50% -> Perlu ditingkatkan
-// Merah : rate < 30% -> Perlu perhatian dan tindak lanjut
+// Status dan warna partisipasi berdasarkan ambang capaian terhadap target standar:
+// Hijau : rate >= target (default 60%) -> Memenuhi Target
+// Kuning: rate >= 30% && rate < target -> Perlu Ditingkatkan
+// Merah : rate < 30% -> Perlu Perhatian
 const getParticipationStatus = (rate) => {
     if (rate && typeof rate === 'object' && rate.status_label) {
         return {
@@ -470,12 +470,13 @@ const getParticipationStatus = (rate) => {
     }
 
     const numRate = Number(rate || 0);
+    const targetVal = Number(currentTarget.value || 60);
 
-    if (numRate >= 50) {
+    if (numRate >= targetVal) {
         return {
             key: 'met',
-            label: 'Capaian Baik',
-            meaning: '50% atau lebih',
+            label: 'Memenuhi Target',
+            meaning: `${formatNumber(targetVal, 0)}% atau lebih`,
             color: '#0D542B', // Hijau Institusi UKDW
             badgeClass: 'bg-emerald-50 text-[#0D542B] border-emerald-300',
         };
@@ -484,7 +485,7 @@ const getParticipationStatus = (rate) => {
         return {
             key: 'warning',
             label: 'Perlu Ditingkatkan',
-            meaning: '30% hingga kurang dari 50%',
+            meaning: `30% hingga kurang dari ${formatNumber(targetVal, 0)}%`,
             color: '#D97706', // Kuning/Amber
             badgeClass: 'bg-amber-50 text-amber-700 border-amber-300',
         };
@@ -940,12 +941,12 @@ const downloadExcel = (statusTarget = null) => {
                     <span class="text-slate-300 hidden sm:inline">|</span>
                     <div class="flex items-center gap-1.5">
                         <span class="inline-block h-3 w-3 rounded-xs bg-[#0D542B]"></span>
-                        <span><strong>Hijau:</strong> &ge; 50% (Baik)</span>
+                        <span><strong>Hijau:</strong> &ge; {{ formatNumber(currentTarget, 0) }}% (Memenuhi Target)</span>
                     </div>
                     <span class="text-slate-300 hidden sm:inline">|</span>
                     <div class="flex items-center gap-1.5">
                         <span class="inline-block h-3 w-3 rounded-xs bg-[#D97706]"></span>
-                        <span><strong>Kuning:</strong> 30%–&lt;50% (Perlu Ditingkatkan)</span>
+                        <span><strong>Kuning:</strong> 30%–&lt;{{ formatNumber(currentTarget, 0) }}% (Perlu Ditingkatkan)</span>
                     </div>
                     <span class="text-slate-300 hidden sm:inline">|</span>
                     <div class="flex items-center gap-1.5">

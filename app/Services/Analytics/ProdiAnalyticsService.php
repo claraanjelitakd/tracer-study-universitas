@@ -152,6 +152,12 @@ class ProdiAnalyticsService
 
                 return $q;
             });
+
+        // Pertanyaan Teologi (PFK) hanya diperuntukkan bagi Program Studi Filsafat Keilahian (kode prodi 31).
+        if ($selectedProdi->kode_prodi !== '31') {
+            $questions = $questions->filter(fn ($q) => ! str_starts_with((string) ($q->code ?? ''), 'PFK-'))->values();
+        }
+
         $responses = $this->getResponses($selectedProdi->kode_prodi, $questions, $selectedYear);
         $totalRespondents = $responses->pluck('biodata_id')->unique()->count();
         $totalPopulation = $this->getPopulationCount($selectedProdi->kode_prodi, $selectedYear);

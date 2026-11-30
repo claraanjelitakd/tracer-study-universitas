@@ -285,14 +285,23 @@ const waitTableData = computed(() => ({
     }),
 }));
 
-// Narasi ringkas menjelaskan cakupan seluruh data, bukan hanya baris berbobot positif.
-const analysis = computed(() => ({
-    title: 'Kilas Pendapatan, Masa Tunggu, dan Bobot IKU S1',
-    statusBadge: `${formatPercentage(summary.value.above_threshold_percentage)} di atas ambang`,
-    badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
-    lead: `${formatNumber(records.value.length, 0)} records lulusan ditampilkan; ${formatNumber(summary.value.comparable_count, 0)} memiliki gaji dan ambang UMP yang dapat dibandingkan.`,
-    detail: `Total skor bobot ${formatNumber(summary.value.weighted_score, 2)} dari ${formatNumber(summary.value.valid_respondents, 0)} responden valid. Baris tanpa bobot tetap ditampilkan agar alasan tidak memenuhi dapat ditelusuri.`,
-}));
+// Narasi ringkas menjelaskan cakupan seluruh data, dihitung dinamis dari data aktif.
+const analysis = computed(() => {
+    const totalRecords = records.value.length;
+    const comparable = Number(summary.value.comparable_count || 0);
+    const above = Number(summary.value.above_threshold_count || 0);
+    const below = Number(summary.value.below_threshold_count || 0);
+    const unavailable = Math.max(0, totalRecords - comparable);
+    const pct = summary.value.above_threshold_percentage || 0;
+
+    return {
+        title: 'Kilas Pendapatan, Masa Tunggu, dan Bobot IKU S1',
+        statusBadge: `${formatPercentage(pct)} di atas ambang`,
+        badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
+        lead: `${formatNumber(totalRecords, 0)} lulusan ditampilkan; ${formatNumber(comparable, 0)} dapat dibandingkan (${formatNumber(above, 0)} di atas, ${formatNumber(below, 0)} di bawah, ${formatNumber(unavailable, 0)} belum), dengan tingkat pemenuhan ambang ${formatPercentage(pct)}.`,
+        detail: `Total skor bobot ${formatNumber(summary.value.weighted_score, 2)} dari ${formatNumber(summary.value.valid_respondents, 0)} responden valid berbobot. Baris tanpa bobot tetap ditampilkan agar alasan tidak memenuhi dapat ditelusuri.`,
+    };
+});
 
 // Dua view audit memisahkan pembanding gaji dan masa tunggu terhadap standar IKU.
 const views = computed(() => [

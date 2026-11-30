@@ -269,12 +269,17 @@ const dynamicDegreeAnalysis = computed(() => {
     const bottom = list[list.length - 1];
     const rincian = list.map((i, idx) => `${idx + 1}. ${i.label}: ${i.count} alumni (${formatPercentage(i.percentage)})`).join(', ');
 
+    const isSingle = list.length === 1 || top.label === bottom.label;
+    const leadText = isSingle
+        ? `Distribusi jenjang studi lanjut alumni UKDW terkonsentrasi pada jenjang ${top.label} (${top.count} alumni · ${formatPercentage(top.percentage)}).`
+        : `Distribusi jenjang studi lanjut alumni UKDW menunjukkan bahwa peminatan terbesar berada pada jenjang ${top.label} (${top.count} alumni · ${formatPercentage(top.percentage)}), sedangkan peminatan terkecil tercatat pada jenjang ${bottom.label} (${bottom.count} alumni · ${formatPercentage(bottom.percentage)}).`;
+
     return {
         title: 'Kilas Peminatan Jenjang Akademik',
         statusBadge: 'Jenjang Studi Lanjut',
         badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
-        lead: `Distribusi jenjang studi lanjut alumni UKDW menunjukkan bahwa peminatan terbesar berada pada jenjang ${top.label} (${top.count} alumni · ${formatPercentage(top.percentage)}), sedangkan peminatan terkecil tercatat pada jenjang ${bottom.label} (${bottom.count} alumni · ${formatPercentage(bottom.percentage)}).`,
-        detail: `Rincian lengkap 5 jenjang pendidikan tinggi: ${rincian}. Klik salah satu jenjang untuk melihat daftar perguruan tinggi tujuan di bawah grafik.`,
+        lead: leadText,
+        detail: `Rincian lengkap ${list.length} jenjang pendidikan: ${rincian}. Klik salah satu jenjang untuk melihat daftar perguruan tinggi tujuan di bawah grafik.`,
     };
 });
 

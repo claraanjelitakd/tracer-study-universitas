@@ -505,13 +505,13 @@ const stackedTable = computed(() => ({
     }),
 }));
 
-// Analisis dinamis Gambar 4.14 berdasarkan urutan capaian prodi
+// Analisis dinamis keselarasan vertikal berdasarkan urutan capaian prodi
 const dynamicVerticalAnalysis = computed(() => {
     const list = prodiVerticalMatchData.value;
     if (list.length === 0) {
         return {
-            title: 'Kilas Analisis Vertical Match (Gambar 4.14)',
-            statusBadge: 'Gambar 4.14',
+            title: 'Kilas Analisis Keselarasan Vertikal',
+            statusBadge: 'Keselarasan Vertikal',
             badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
             lead: 'Data keselarasan vertikal sedang dimuat.',
             detail: '',
@@ -523,10 +523,10 @@ const dynamicVerticalAnalysis = computed(() => {
     const rincian = list.map((i, idx) => `${idx + 1}. ${i.prodi}: ${i.percentage}%`).join(', ');
 
     return {
-        title: 'Kilas Analisis Vertical Match (Gambar 4.14)',
-        statusBadge: 'Gambar 4.14 Dinamis',
+        title: 'Kilas Analisis Keselarasan Vertikal',
+        statusBadge: 'Keselarasan Vertikal',
         badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
-        lead: `Data pada Gambar 4.14 menunjukkan keselarasan tingkat pendidikan dengan pekerjaan (vertical match) per program studi. Capaian keselarasan tertinggi diraih oleh ${top.prodi} (${top.percentage}%), sedangkan capaian terendah tercatat pada ${bottom.prodi} (${bottom.percentage}%).`,
+        lead: `Data menunjukkan keselarasan tingkat pendidikan dengan pekerjaan (vertical match) per program studi. Capaian keselarasan tertinggi diraih oleh ${top.prodi} (${top.percentage}%), sedangkan capaian terendah tercatat pada ${bottom.prodi} (${bottom.percentage}%).`,
         detail: `Rincian persentase alumni yang bekerja pada tingkat pendidikan yang sama untuk seluruh program studi secara berurutan: ${rincian}.`,
     };
 });
@@ -538,7 +538,7 @@ const views = computed(() => [
         chartType: 'percentage_line',
         tabLabel: 'Vertical Match Garis',
         title: 'Keselarasan tingkat pendidikan sesuai pekerjaan per prodi (Diagram Garis)',
-        description: 'Diagram garis respon alumni terhadap tingkat pendidikan sesuai pekerjaan per program studi (mengadopsi Gambar 4.14 Laporan Tracer Study UKDW).',
+        description: 'Diagram garis respon alumni terhadap tingkat pendidikan sesuai pekerjaan per program studi.',
         option: verticalMatchOption.value,
         tableData: verticalMatchTable.value,
         height: 410,
