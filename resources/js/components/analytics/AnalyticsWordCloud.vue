@@ -60,6 +60,9 @@ const stopWords = new Set([
     'pula', 'tentu', 'pasti', 'agak', 'cukup', 'amat', 'terlalu', 'paling', 'kurang',
     'sedikit', 'bila', 'jika', 'kalau', 'supaya', 'biar', 'mohon', 'tolong', 'silakan',
     'baik', 'bagus', 'terima', 'kasih', 'makasih', 'halo', 'hai', 'hehe', 'ya', 'tidak',
+    // Kata umum aspirasi dan pengisi kalimat yang tidak informatif
+    'semoga', 'sebaiknya', 'perlu', 'semakin', 'harap', 'harapan', 'depan', 'depannya',
+    'ditingkatkan', 'moga', 'hendaknya', 'seyogianya', 'tentunya', 'kiranya', 'adapun',
     // Kata umum Bahasa Inggris
     'the', 'and', 'to', 'of', 'in', 'for', 'on', 'with', 'is', 'at', 'by', 'from',
     'as', 'it', 'an', 'are', 'this', 'that', 'be', 'or', 'was', 'have', 'has', 'had',

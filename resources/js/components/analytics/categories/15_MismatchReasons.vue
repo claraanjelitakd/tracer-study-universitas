@@ -154,16 +154,27 @@ const views = computed(() => {
             chartType: 'horizontal_bar',
             tabLabel: 'Distribusi Alasan',
             title: 'Alasan mengambil pekerjaan yang tidak sesuai pendidikan',
-            description: 'Respon alumni terhadap alasan mengambil pekerjaan yang tidak sesuai pendidikan (mengadopsi Gambar 4.16 Laporan Tracer Study UKDW).',
+            description: 'Respon alumni terhadap alasan mengambil pekerjaan yang tidak sesuai pendidikan.',
             option: barOption.value,
             tableData: barTable.value,
             height: Math.max(560, series.value.length * 38 + 90),
             analysis: {
-                title: 'Kilas Analisis Alasan Ketidaksesuaian (Subbab 4.16)',
-                statusBadge: 'Gambar 4.16',
+                title: 'Kilas Analisis Alasan Ketidaksesuaian',
+                statusBadge: 'Alasan Ketidaksesuaian',
                 badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
-                lead: 'Pada bagian ini responden dapat memilih alternatif pilihan jawaban lebih dari 1 (multiple choice). Gambar 4.16 memberikan informasi mengenai alasan alumni tidak mengambil pekerjaan sesuai dengan jalur pendidikannya.',
-                detail: 'Sebagian besar alumni menyatakan bekerja di tempat yang sesuai dengan pendidikannya. Bagi alumni yang memilih pekerjaan tidak sesuai pendidikan, alasan dominan didorong oleh prospek karier yang lebih baik, pekerjaan yang lebih menarik, pendapatan yang lebih tinggi, serta faktor kenyamanan dan kedekatan lokasi tempat kerja.',
+                lead: (() => {
+                    const sorted = [...series.value].filter((s) => (s.count || 0) > 0).sort((a, b) => (b.count || 0) - (a.count || 0));
+                    const top = sorted[0];
+                    if (!top) return 'Data alasan ketidaksesuaian tersaji lengkap.';
+                    const nextList = sorted.slice(1);
+                    const nextCount = nextList[0]?.count;
+                    const nextTies = nextCount !== undefined ? nextList.filter((s) => s.count === nextCount) : [];
+                    const nextText = nextTies.length > 0
+                        ? `, disusul oleh ${nextTies.map((s) => `"${s.label}"`).join(' dan ')} masing-masing ${nextCount} pilihan (${formatPercentage(nextTies[0].percentage)})`
+                        : '';
+                    return `Alasan terbanyak yang disampaikan alumni adalah "${top.label}" dengan ${top.count} pilihan (${formatPercentage(top.percentage)})${nextText}.`;
+                })(),
+                detail: 'Instrumen F16 bersifat pilihan ganda (multiple choice) di mana responden dapat memilih lebih dari satu alasan yang mendasari keputusan bekerja di luar bidang pendidikan.',
             },
         },
     ];

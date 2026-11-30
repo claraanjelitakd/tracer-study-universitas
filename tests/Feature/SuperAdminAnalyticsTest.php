@@ -15,6 +15,7 @@ use App\Models\Prodi;
 use App\Models\Propinsi;
 use App\Models\Ump;
 use App\Models\User;
+use App\Services\Analytics\IkuS1AnalyticsService;
 use App\Services\Analytics\TracerAnalyticsService;
 use App\Services\Export\ResponseRateExcelExporter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -505,10 +506,10 @@ class SuperAdminAnalyticsTest extends TestCase
     }
 
     /**
-     * Kategori Lainnya F11 harus dikeluarkan dari seri pembanding agar hanya
-     * ditampilkan sebagai isian bebas pada awan kata di antarmuka.
+     * Kategori Lainnya F11 ditampilkan pada seri ringkasan agar seluruh kategori
+     * aktif tampil dan total responden mencapai 100%.
      */
-    public function test_workplace_type_excludes_other_category_from_comparison_series(): void
+    public function test_workplace_type_includes_other_category_in_comparison_series(): void
     {
         $prodi = Prodi::create(['kode_prodi' => '75', 'nama_prodi' => 'Akuntansi']);
         $user = User::create([
@@ -545,7 +546,7 @@ class SuperAdminAnalyticsTest extends TestCase
 
         $chart = app(TracerAnalyticsService::class)->buildUniversityChart('workplace_type', (string) now()->year)['chart'];
 
-        $this->assertNotContains('Lainnya', array_column($chart['series'], 'label'));
+        $this->assertContains('Lainnya', array_column($chart['series'], 'label'));
         $this->assertSame('Lainnya', $chart['records'][0]['category']);
         $this->assertSame('Konsultan independen', $chart['records'][0]['jenis_perusahaan_lainnya']);
     }
@@ -988,5 +989,50 @@ class SuperAdminAnalyticsTest extends TestCase
         $this->assertGreaterThan(0, $conv['stages'][0]['percentage']);
         $this->assertGreaterThan(0, $conv['stages'][1]['percentage']);
         $this->assertGreaterThan(0, $conv['stages'][2]['percentage']);
+    }
+
+    /**
+     * Tabel pivot relasi pipeline tahapan lamaran menggunakan metrik median.
+     */
+    public function test_pipeline_relation_tables_use_median_metric(): void
+    {
+        $chart = app(TracerAnalyticsService::class)->buildUniversityChart('application_pipeline')['chart'];
+        $this->assertArrayHasKey('relation_tables', $chart);
+        $summaryCols = $chart['relation_tables']['applications_responses']['summary']['columns'];
+        $colLabels = array_column($summaryCols, 'label');
+
+        $this->assertTrue(collect($colLabels)->contains(fn ($l) => str_starts_with($l, 'Median')));
+        $this->assertFalse(collect($colLabels)->contains(fn ($l) => str_starts_with($l, 'Rata-rata')));
+    }
+
+    /**
+     * Opsi F16 yang memuat titik-koma tidak terpecah menjadi fragmen teks palsu.
+     */
+    public function test_mismatch_reasons_preserves_semicolon_phrase_without_splitting(): void
+    {
+        $chart = app(TracerAnalyticsService::class)->buildUniversityChart('mismatch_reasons')['chart'];
+        $seriesLabels = array_column($chart['series'], 'label');
+
+        $this->assertNotContains('Pertanyaan tidak sesuai', $seriesLabels);
+        $this->assertNotContains('pekerjaan saya sekarang sudah sesuai dengan pendidikan saya', $seriesLabels);
+    }
+
+    /**
+     * Grafik capaian IKU S1 menyertakan kategori Tidak memenuhi klasifikasi dalam seri tampilan.
+     */
+    public function test_outcome_chart_includes_unclassified_category_in_series(): void
+    {
+        $this->assertContains('Tidak memenuhi klasifikasi', IkuS1AnalyticsService::DISPLAY_CAREER_CATEGORIES);
+    }
+
+    /**
+     * Jenjang studi lanjut di luar pendidikan tinggi dinormalisasi menjadi Lainnya.
+     */
+    public function test_further_study_normalizes_non_higher_education_degree_to_other(): void
+    {
+        $chart = app(TracerAnalyticsService::class)->buildUniversityChart('further_study')['chart'];
+        $seriesLabels = array_column($chart['series'], 'label');
+
+        $this->assertNotContains('High School Diploma', $seriesLabels);
     }
 }

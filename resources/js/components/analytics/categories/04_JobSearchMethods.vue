@@ -178,9 +178,28 @@ const lainnyaTable = computed(() => ({
 
 // Konfigurasi views untuk kontainer terpadu
 const views = computed(() => {
-    const filledSeries = series.value.filter((item) => seriesMetric(item) > 0);
+    const filledSeries = [...series.value.filter((item) => seriesMetric(item) > 0)]
+        .sort((a, b) => (b.count || 0) - (a.count || 0));
     const topMethod = filledSeries[0];
-    const secondMethod = filledSeries[1];
+
+    let leadText = 'Data saluran pencarian kerja tersaji lengkap.';
+    let detailText = `Sebanyak ${formatNumber(validResponses.value, 0)} alumni berkontribusi pada penelusuran saluran perolehan kerja.`;
+
+    if (topMethod) {
+        const nextList = filledSeries.slice(1);
+        const secondCount = nextList[0]?.count ?? null;
+        const secondTies = secondCount !== null ? nextList.filter((m) => m.count === secondCount) : [];
+
+        if (secondTies.length > 1) {
+            leadText = `Saluran terbanyak yang digunakan alumni adalah "${topMethod.label}" (${topMethod.count} alumni · ${formatPercentage(topMethod.percentage)}), disusul oleh ${secondTies.length} saluran yang masing-masing memperoleh ${secondCount} alumni (${formatPercentage(secondTies[0].percentage)}).`;
+            detailText = `Saluran dengan perolehan berimbang tersebut mencakup: ${secondTies.map((m) => `"${m.label}"`).join(', ')}. Responden dapat memilih lebih dari satu saluran pada instrumen F4.`;
+        } else if (secondTies.length === 1) {
+            leadText = `Saluran paling dominan yang digunakan alumni adalah "${topMethod.label}" (${topMethod.count} alumni · ${formatPercentage(topMethod.percentage)}), disusul oleh "${secondTies[0].label}" (${secondTies[0].count} alumni · ${formatPercentage(secondTies[0].percentage)}).`;
+            detailText = `Responden dapat memilih lebih dari satu saluran pada instrumen F4. Seluruh pilihan saluran dihimpun untuk mengevaluasi efektivitas kanal transisi kerja lulusan.`;
+        } else {
+            leadText = `Saluran yang tercatat adalah "${topMethod.label}" (${topMethod.count} alumni · ${formatPercentage(topMethod.percentage)}).`;
+        }
+    }
 
     const list = [
         {
@@ -196,10 +215,8 @@ const views = computed(() => {
                 title: 'Kilas Analisis Saluran Pencarian Kerja',
                 statusBadge: 'Saluran Utama',
                 badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
-                lead: topMethod?.label
-                    ? `Data menunjukkan saluran paling dominan yang digunakan alumni adalah "${topMethod.label}" (${topMethod.count} alumni · ${formatPercentage(topMethod.percentage)}), disusul oleh "${secondMethod?.label || '-'}" (${secondMethod?.count || 0} alumni · ${formatPercentage(secondMethod?.percentage || 0)}).`
-                    : 'Data saluran pencarian kerja tersaji lengkap.',
-                detail: 'Kanal digital dan internet menjadi instrumen paling efektif bagi alumni rumpun teknologi (Informatika dan Sistem Informasi) serta bisnis (Manajemen dan Akuntansi). Di sisi lain, jejaring penempatan magang dan relasi personal (dosen, keluarga, jejaring alumni) memegang peranan krusial bagi lulusan Desain Produk, Biologi, Arsitektur, serta Kedokteran/Profesi Dokter yang memiliki spesialisasi profesi terarah. Evaluasi ini menekankan pentingnya Pusat Karir (CDC UKDW) untuk memperluas kemitraan industri digital dan menguatkan bursa kerja terpadu bagi seluruh fakultas.',
+                lead: leadText,
+                detail: detailText,
             },
         },
     ];

@@ -172,8 +172,13 @@ const views = computed(() => {
                 title: 'Kilas Keaktifan dan Transisi Karir Alumni',
                 statusBadge: 'Instrumen F10 Dikti',
                 badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
-                lead: 'Instrumen F10 merekam status keaktifan alumni dalam mencari kerja pada 4 minggu terakhir sebelum melangkah ke instrumen evaluasi kompetensi F17.',
-                detail: 'Sebagian besar alumni memilih opsi "Tidak" karena telah berstatus bekerja atau menempuh studi lanjut. Bagi lulusan yang berada pada masa transisi, kategori didominasi oleh mereka yang sedang menunggu pengumuman hasil lamaran kerja serta yang telah memiliki kepastian waktu mulai bekerja dalam 2 minggu ke depan.',
+                lead: (() => {
+                    const sorted = [...filledSeries.value].sort((a, b) => (b.count || 0) - (a.count || 0));
+                    const top = sorted[0];
+                    if (!top) return 'Data keaktifan mencari pekerjaan tersaji lengkap.';
+                    return `Pilihan terbanyak adalah "${top.label}" dengan proporsi ${formatPercentage(top.percentage)} (${formatNumber(top.count, 0)} dari ${formatNumber(validResponses.value, 0)} responden).`;
+                })(),
+                detail: 'Responden terdistribusi ke dalam berbagai kondisi transisi karir pada 4 minggu terakhir sebelum melangkah ke instrumen F17, termasuk alumni yang telah bekerja, menempuh studi lanjut, sedang menunggu hasil lamaran, atau telah memiliki kepastian mulai bekerja.',
             },
         },
     ];

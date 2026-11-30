@@ -375,6 +375,11 @@ const detailFieldLabels = Object.freeze({
     degree: 'Jenjang Studi Lanjut',
     study_program: 'Program Studi Lanjut',
     university: 'Perguruan Tinggi Lanjut',
+    study_univ: 'Perguruan Tinggi Lanjut',
+    study_prodi: 'Program Studi Lanjut',
+    study_jenjang: 'Jenjang Studi Lanjut',
+    tanggal_masuk_studi: 'Tanggal Masuk Studi Lanjut',
+    workplace_type: 'Jenis Tempat Kerja',
     funding_source: 'Sumber Pembiayaan',
     status: 'Status',
     category: 'Kategori',
@@ -410,7 +415,7 @@ const detailFieldLabels = Object.freeze({
     wawancara: 'Undangan Wawancara (F7a)',
 });
 
-// Field teknis, kontak pribadi, atau field status duplikasi tidak ditampilkan pada tabel analitik.
+// Field teknis, kontak pribadi, kolom internal atau field status duplikasi tidak ditampilkan pada tabel analitik & ekspor.
 const hiddenDetailFields = new Set([
     'id',
     'academic_id',
@@ -431,6 +436,17 @@ const hiddenDetailFields = new Set([
     'status_karier',
     'employment_status',
     'role',
+    'target',
+    'is_excluded',
+    'phase_key',
+    'range_key',
+    'segment_key',
+    'raw_answer',
+    'province_code',
+    'kode_provinsi',
+    'kode_kabupaten',
+    'kode_negara',
+    'status_key',
 ]);
 
 // Menemukan seluruh kolom yang benar-benar tersedia pada records indikator aktif.
@@ -1593,7 +1609,7 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                 <figcaption class="mt-2 px-1 text-xs leading-relaxed text-slate-500">
                     <span class="font-semibold text-slate-700">Caption:</span>
                     {{ currentView.caption || currentView.description || currentView.title }}
-                    <span class="mt-1 block text-slate-400">Petunjuk: Klik elemen grafik untuk melihat rincian responden pada tabel di bawah. Data lengkap tersedia pada tab Data Ringkasan.</span>
+                    <span class="mt-1 block text-slate-400">Petunjuk: Klik elemen grafik untuk melihat rincian responden pada tabel di bawah. Data lengkap tersedia pada tab Data.</span>
                 </figcaption>
             </figure>
 

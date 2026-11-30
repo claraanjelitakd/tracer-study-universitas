@@ -211,6 +211,7 @@ const analysisContext = computed(() => {
     const bottomMethod = sorted.length > 1 ? sorted[sorted.length - 1] : null;
     const bottomScoreInt = bottomMethod ? Math.round(Number(bottomMethod.score ?? bottomMethod.average ?? 3)) : 3;
     const bottomScoreLabel = scaleDescriptions[bottomScoreInt] || '-';
+    const bottomAvgStr = bottomMethod?.average ? formatNumber(bottomMethod.average, 2) : String(bottomScoreInt);
 
     return {
         totalAlumni,
@@ -226,6 +227,7 @@ const analysisContext = computed(() => {
         bottomMethod,
         bottomScoreInt,
         bottomScoreLabel,
+        bottomAvgStr,
     };
 });
 
@@ -247,8 +249,8 @@ const radarAnalysis = computed(() => {
         title: 'Analisis Profil Keseimbangan 7 Dimensi',
         statusBadge: '7 Dimensi Pembelajaran',
         badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
-        lead: `Visualisasi jaring laba-laba memperlihatkan bentuk profil kurikulum pembelajaran yang melebar kuat ke arah ${ctx.topMethod.label} (terluar, skor ${ctx.topScoreInt} · ${ctx.topScoreLabel}), sementara dimensi ${ctx.bottomMethod?.label || 'proyek riset'} menguncup ke bagian dalam (skor ${ctx.bottomScoreInt} · ${ctx.bottomScoreLabel}).`,
-        detail: `Bentuk poligon mengindikasikan bahwa proses transfer ilmu selama menempuh studi di UKDW dominan bertumpu pada perkuliahan tatap muka dan metode terstruktur, sedangkan partisipasi riset dan lapangan masih memiliki ruang penguatan lebih lanjut. Sebanyak ${formatNumber(ctx.totalAlumni, 0)} alumni berkontribusi pada penilaian 7 dimensi ini.`,
+        lead: `Visualisasi jaring laba-laba memperlihatkan bentuk profil penekanan kurikulum dengan rata-rata tertinggi pada ${ctx.topMethod.label} (rata-rata ${ctx.topAvgStr} · skor ${ctx.topScoreInt}), sementara penekanan terendah tercatat pada ${ctx.bottomMethod?.label || 'metode pembelajaran'} (rata-rata ${ctx.bottomAvgStr} · skor ${ctx.bottomScoreInt}).`,
+        detail: `Bentuk poligon mengindikasikan distribusi penekanan metode pembelajaran di UKDW. Sebanyak ${formatNumber(ctx.totalAlumni, 0)} alumni berkontribusi pada penilaian 7 dimensi ini.`,
     };
 });
 
@@ -266,15 +268,39 @@ const stackedAnalysis = computed(() => {
         };
     }
 
-    const topDistPercentage = ctx.topMethod.distribution?.[0]?.percentage || 54.7;
-    const topDistCount = ctx.topMethod.distribution?.[0]?.count || 187;
+    // Hitung metode dengan proporsi 'Sangat Besar' tertinggi dan rentang penilaian negatif (skala 1 dan 2)
+    let maxSangatBesarMethod = null;
+    let maxSangatBesarPct = 0;
+    let maxSangatBesarCount = 0;
+    let minNegPct = 100;
+    let maxNegPct = 0;
+
+    ctx.list.forEach((m) => {
+        const dist = Array.isArray(m.distribution) ? m.distribution : [];
+        const d5 = dist.find((d) => Number(d.score) === 5);
+        const d1 = dist.find((d) => Number(d.score) === 1);
+        const d2 = dist.find((d) => Number(d.score) === 2);
+        const p5 = Number(d5?.percentage || 0);
+        const c5 = Number(d5?.count || 0);
+        const negPct = Number(d1?.percentage || 0) + Number(d2?.percentage || 0);
+
+        if (p5 >= maxSangatBesarPct) {
+            maxSangatBesarPct = p5;
+            maxSangatBesarCount = c5;
+            maxSangatBesarMethod = m;
+        }
+        if (negPct < minNegPct) minNegPct = negPct;
+        if (negPct > maxNegPct) maxNegPct = negPct;
+    });
+
+    const targetMethodLabel = maxSangatBesarMethod?.label || ctx.topMethod.label;
 
     return {
         title: 'Analisis Konsensus Pilihan Skala Responden',
         statusBadge: 'Konsensus Respon Alumni',
         badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
-        lead: `Sebaran proporsi respon menunjukkan konsensus tertinggi pada metode ${ctx.topMethod.label}, di mana mayoritas alumni (${formatNumber(topDistPercentage, 1)}% atau ${formatNumber(topDistCount, 0)} lulusan) serempak menyatakan penekanan berada pada skala "Sangat Besar".`,
-        detail: `Secara keseluruhan instrumen, akumulasi pilihan alumni terpusat padat pada skala positif (Sangat Besar dan Besar). Penilaian negatif (skala Kurang dan Tidak Sama Sekali) hanya menyumbang proporsi minoritas (< 3%), membuktikan kebermaknaan metode belajar di mata alumni.`,
+        lead: `Sebaran pilihan skala memperlihatkan proporsi "Sangat Besar" tertinggi berada pada metode ${targetMethodLabel} (${formatPercentage(maxSangatBesarPct)} atau ${formatNumber(maxSangatBesarCount, 0)} lulusan).`,
+        detail: `Akumulasi penilaian skala 1 dan 2 (Tidak Sama Sekali dan Kurang) berkisar antara ${formatPercentage(minNegPct)} hingga ${formatPercentage(maxNegPct)} pada seluruh metode pembelajaran.`,
     };
 });
 
@@ -292,18 +318,33 @@ const heatmapAnalysis = computed(() => {
         };
     }
 
-    const prodiList = prodiSummaries.value;
+    const prodiList = [...prodiSummaries.value].sort((a, b) => {
+        const diff = Number(b.average || 0) - Number(a.average || 0);
+        if (diff !== 0) return diff;
+        return Number(b.score || 0) - Number(a.score || 0);
+    });
     const topProdi = prodiList.length > 0 ? prodiList[0] : null;
     const bottomProdi = prodiList.length > 1 ? prodiList[prodiList.length - 1] : null;
+
+    let prodiComparisonText = '';
+    if (topProdi && bottomProdi && topProdi.prodi !== bottomProdi.prodi) {
+        const topAvg = formatNumber(topProdi.average, 2);
+        const botAvg = formatNumber(bottomProdi.average, 2);
+        if (topAvg === botAvg) {
+            prodiComparisonText = `Program studi menunjukkan capaian yang relatif homogen dan berada pada skor yang sama (${topProdi.scoreInt} · ${topProdi.scoreLabel}, rata-rata ${topAvg}).`;
+        } else {
+            prodiComparisonText = `Program studi dengan rata-rata penekanan metode pembelajaran tertinggi adalah ${topProdi.prodi} (rata-rata ${topAvg} · skor ${topProdi.scoreInt}), sedangkan terendah tercatat pada ${bottomProdi.prodi} (rata-rata ${botAvg} · skor ${bottomProdi.scoreInt}).`;
+        }
+    } else if (topProdi) {
+        prodiComparisonText = `Program studi ${topProdi.prodi} mencatatkan rata-rata penekanan ${formatNumber(topProdi.average, 2)} (skor ${topProdi.scoreInt}).`;
+    }
 
     return {
         title: 'Analisis Perbandingan Metode per Program Studi',
         statusBadge: `${prodis.value.length} Program Studi`,
         badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
-        lead: `Matriks perbandingan penekanan pembelajaran menunjukkan konsistensi mutu akademik di ${prodis.value.length} program studi UKDW dengan capaian kumulatif universitas berada di kategori ${ctx.overallLabel.toLowerCase()} (Skor = ${ctx.overallInt}).`,
-        detail: topProdi
-            ? `Program studi dengan intensitas penekanan metode pembelajaran tertinggi adalah ${topProdi.prodi} (Skor ${topProdi.scoreInt} · ${topProdi.scoreLabel})${bottomProdi && bottomProdi.prodi !== topProdi.prodi ? `, sementara penekanan terendah tercatat pada ${bottomProdi.prodi} (Skor ${bottomProdi.scoreInt} · ${bottomProdi.scoreLabel})` : ''}. Klik salah satu sel matriks untuk membedah data rincian metode.`
-            : `Sebanyak ${formatNumber(ctx.totalAlumni, 0)} alumni memberikan penilaian pada instrumen ini.`,
+        lead: `Matriks perbandingan penekanan pembelajaran menunjukkan konsistensi mutu akademik di ${prodis.value.length} program studi UKDW dengan capaian kumulatif universitas berada di kategori ${ctx.overallLabel.toLowerCase()} (rata-rata ${formatNumber(ctx.overallAvgNum, 2)} · skor ${ctx.overallInt}).`,
+        detail: `${prodiComparisonText} Klik salah satu sel matriks untuk membedah data rincian metode.`,
     };
 });
 

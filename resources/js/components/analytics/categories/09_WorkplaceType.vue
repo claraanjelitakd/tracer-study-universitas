@@ -611,8 +611,13 @@ const views = computed(() => {
                 title: 'Kilas Pola Sektor Antarjurusan',
                 statusBadge: 'Sebaran Program Studi',
                 badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
-                lead: `Komposisi sektor kerja bervariasi secara khas sesuai profil kompetensi lulusan di ${prodis.value.length} program studi.`,
-                detail: 'Lulusan program studi rumpun teknologi informasi serta ekonomi bisnis menunjukkan konsentrasi serapan tinggi pada sektor swasta dan BUMN, sedangkan Kedokteran dan Pendidikan Bahasa Inggris terserap kuat pada instansi pemerintah dan organisasi nirlaba.',
+                lead: `Komposisi sektor kerja bervariasi sesuai profil lulusan di ${prodis.value.length} program studi yang berpartisipasi.`,
+                detail: (() => {
+                    const totalSwasta = records.value.filter((r) => String(r.category || r.answer || '').includes('swasta')).length;
+                    const totalWiraswasta = records.value.filter((r) => String(r.category || r.answer || '').toLowerCase().includes('wiraswasta')).length;
+                    const totalBumn = records.value.filter((r) => String(r.category || r.answer || '').includes('BUMN')).length;
+                    return `Sebagian besar alumni terkonsentrasi pada perusahaan swasta (${totalSwasta} alumni), wiraswasta (${totalWiraswasta} alumni), dan BUMN/BUMD (${totalBumn} alumni), sementara sektor publik dan organisasi nirlaba menyerap sebagian kecil lulusan. Klik segmen batang untuk melihat rincian alumni per program studi.`;
+                })(),
             },
         },
     ];

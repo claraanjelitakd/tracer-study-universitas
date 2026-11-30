@@ -186,13 +186,21 @@ const tableData = computed(() => ({
 }));
 
 // Narasi ringkas menjelaskan cakupan dan capaian AEE rasio kelulusan aktual.
-const analysis = computed(() => ({
-    title: 'Kilas AEE S1: Rasio Kelulusan Tepat Waktu (Maks. 4 Tahun)',
-    statusBadge: `${formatPercentage(summary.value.aee_pt)} capaian AEE PT`,
-    badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
-    lead: `${formatNumber(summary.value.on_time_count, 0)} dari ${formatNumber(summary.value.eligible_count, 0)} lulusan S1 berhasil lulus tepat waktu dalam batas maksimal 4 tahun (8 semester).`,
-    detail: `AEE (Apparent Educational Efficiency) menghitung rasio kelulusan tepat waktu mahasiswa S1 dengan masa studi maksimal 4 tahun berstatus Lulus. Target universitas ${formatPercentage(statusTarget.value)}. Mahasiswa dengan status aktif, cuti, pindah, atau drop out tidak masuk populasi kelulusan.`,
-}));
+const analysis = computed(() => {
+    const realization = Number(summary.value.aee_realization || 0);
+    const onTime = Number(summary.value.on_time_count || 0);
+    const eligible = Number(summary.value.eligible_count || 0);
+    const aeePt = Number(summary.value.aee_pt || 0);
+    const aeeIdeal = Number(summary.value.aee_ideal || 25);
+
+    return {
+        title: 'Kilas AEE S1: Rasio Kelulusan Tepat Waktu (Maks. 4 Tahun)',
+        statusBadge: `AEE Realisasi: ${formatPercentage(realization)} (${formatNumber(onTime, 0)}/${formatNumber(eligible, 0)})`,
+        badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
+        lead: `AEE realisasi tercatat sebesar ${formatPercentage(realization)} (${formatNumber(onTime, 0)} dari ${formatNumber(eligible, 0)} lulusan S1 lulus tepat waktu <= 4 tahun), melampaui target universitas ${formatPercentage(statusTarget.value)}.`,
+        detail: `Capaian AEE PT tercatat ${formatPercentage(aeePt, 1)}, yang dihitung dari perbandingan realisasi terhadap standar AEE ideal S1 sebesar ${formatPercentage(aeeIdeal, 0)}. Mahasiswa dengan status aktif, cuti, pindah, atau drop out tidak masuk populasi kelulusan.`,
+    };
+});
 
 // Konfigurasi tampilan grafik dan tabel AEE Rasio Kelulusan Tepat Waktu.
 const views = computed(() => [{

@@ -928,6 +928,17 @@ class TracerAnalyticsService
             });
         }
 
+        if ($chartKey === 'workplace_type') {
+            $records = $records->map(function (array $rec): array {
+                $raw = trim((string) ($rec['answer'] ?? ''));
+                if ($raw === 'Wiraswasta') {
+                    $rec['answer'] = 'Wiraswasta/perusahaan sendiri';
+                }
+
+                return $rec;
+            });
+        }
+
         $records = $records->map(function (array $rec): array {
             $raw = $rec['answer'] ?? '';
             if (preg_match('/^(?:lainnya|other)\s*:\s*(.+)$/i', $raw, $m)) {
@@ -1015,10 +1026,8 @@ class TracerAnalyticsService
         }
 
         if (in_array($chartKey, ['mismatch_reasons', 'workplace_type'], true)) {
-            // Opsi bernilai nol tidak menjadi batang kosong. Lainnya hanya menjadi pintu
-            // ke rincian teks bebas/awan kata agar tidak mencampurkan klasifikasi baku.
+            // Opsi bernilai nol tidak menjadi batang kosong agar seluruh kategori aktif tampil (total 100%).
             $series = collect($series)
-                ->reject(fn (array $item): bool => str_contains(mb_strtolower(trim((string) ($item['label'] ?? ''))), 'lainnya'))
                 ->filter(fn (array $item): bool => (int) ($item['count'] ?? 0) > 0)
                 ->values()
                 ->all();
@@ -1339,7 +1348,7 @@ class TracerAnalyticsService
         $relationTables = [
             'applications_responses' => $this->pipelineRelationTable($alumniCollection, 'f6', 'f7', 'Lamaran (F6)', 'Respons (F7)'),
             'responses_interviews' => $this->pipelineRelationTable($alumniCollection, 'f7', 'f7a', 'Respons (F7)', 'Wawancara (F7a)'),
-            'applications_interviews' => $this->pipelineRelationTable($alumniCollection, 'f6', 'f7a', 'Lamaran (F6)', 'Wawancara / Diterima (F7a)'),
+            'applications_interviews' => $this->pipelineRelationTable($alumniCollection, 'f6', 'f7a', 'Lamaran (F6)', 'Wawancara (F7a)'),
         ];
         $conversionIpkStats = $this->conversionIpkStats($alumniCollection);
 
@@ -1486,33 +1495,35 @@ class TracerAnalyticsService
                 ];
             })->sortByDesc(fn (array $row): float => $row['persentase'] ?? -1)->values();
 
-        // 1. Pivot per Program Studi (Tanpa metrik IPK)
+        // 1. Pivot per Program Studi (Menggunakan metrik Median sesuai visualisasi grafik)
         $pivot = $detail->groupBy('prodi')->map(function (Collection $rows, string $prodi): array {
             $validPercentages = $rows->pluck('persentase')->filter(fn (mixed $value): bool => $value !== null)->all();
 
-            $avgAwal = $this->average($rows->pluck('tahap_awal')->all());
-            $avgAkhir = $this->average($rows->pluck('tahap_akhir')->all());
+            $medAwal = $this->median($rows->pluck('tahap_awal')->all());
+            $medAkhir = $this->median($rows->pluck('tahap_akhir')->all());
+            $medPersentase = $this->median($validPercentages);
 
             return [
                 'prodi' => $prodi,
                 'alumni_valid' => $rows->count(),
-                'rata_awal' => $avgAwal !== null ? (int) round($avgAwal) : null,
-                'rata_akhir' => $avgAkhir !== null ? (int) round($avgAkhir) : null,
-                'rata_persentase' => $this->average($validPercentages) !== null ? round($this->average($validPercentages), 1) : null,
+                'rata_awal' => $medAwal !== null ? (int) round($medAwal) : null,
+                'rata_akhir' => $medAkhir !== null ? (int) round($medAkhir) : null,
+                'rata_persentase' => $medPersentase !== null ? round($medPersentase, 1) : null,
             ];
         })->sortByDesc('alumni_valid')->values()->all();
 
         // Baris Total Universitas untuk Pivot Program Studi
         $allValidPercentages = $detail->pluck('persentase')->filter(fn (mixed $value): bool => $value !== null)->all();
-        $allAvgAwal = $this->average($detail->pluck('tahap_awal')->all());
-        $allAvgAkhir = $this->average($detail->pluck('tahap_akhir')->all());
+        $allMedAwal = $this->median($detail->pluck('tahap_awal')->all());
+        $allMedAkhir = $this->median($detail->pluck('tahap_akhir')->all());
+        $allMedPersentase = $this->median($allValidPercentages);
 
         $totalProdiRow = [
             'prodi' => 'Semua Program Studi (Universitas)',
             'alumni_valid' => $detail->count(),
-            'rata_awal' => $allAvgAwal !== null ? (int) round($allAvgAwal) : null,
-            'rata_akhir' => $allAvgAkhir !== null ? (int) round($allAvgAkhir) : null,
-            'rata_persentase' => $this->average($allValidPercentages) !== null ? round($this->average($allValidPercentages), 1) : null,
+            'rata_awal' => $allMedAwal !== null ? (int) round($allMedAwal) : null,
+            'rata_akhir' => $allMedAkhir !== null ? (int) round($allMedAkhir) : null,
+            'rata_persentase' => $allMedPersentase !== null ? round($allMedPersentase, 1) : null,
             'is_total' => true,
         ];
 
@@ -1530,9 +1541,9 @@ class TracerAnalyticsService
                 'columns' => [
                     ['key' => 'prodi', 'label' => 'Program Studi'],
                     ['key' => 'alumni_valid', 'label' => 'Alumni Valid', 'align' => 'right'],
-                    ['key' => 'rata_awal', 'label' => 'Rata-rata '.$firstLabel, 'align' => 'right'],
-                    ['key' => 'rata_akhir', 'label' => 'Rata-rata '.$secondLabel, 'align' => 'right'],
-                    ['key' => 'rata_persentase', 'label' => 'Rata-rata Persentase', 'align' => 'right'],
+                    ['key' => 'rata_awal', 'label' => 'Median '.$firstLabel, 'align' => 'right'],
+                    ['key' => 'rata_akhir', 'label' => 'Median '.$secondLabel, 'align' => 'right'],
+                    ['key' => 'rata_persentase', 'label' => 'Median Persentase', 'align' => 'right'],
                 ],
                 'rows' => $pivot,
                 'total_row' => $totalProdiRow,
@@ -1825,7 +1836,23 @@ class TracerAnalyticsService
                     $degree = 'S1';
                 }
             }
-            if (empty($degree)) {
+
+            // Normalisasi jenjang studi lanjut ke klasifikasi kanonik pendidikan tinggi: S2, S3, Spesialis, Profesi, atau Lainnya
+            if (! empty($degree)) {
+                $degLower = strtolower($degree);
+                if ($degree === 'S2' || str_contains($degLower, 'magister')) {
+                    $degree = 'S2';
+                } elseif ($degree === 'S3' || str_contains($degLower, 'doktor')) {
+                    $degree = 'S3';
+                } elseif (str_contains($degLower, 'spesialis')) {
+                    $degree = 'Spesialis';
+                } elseif (str_contains($degLower, 'profesi')) {
+                    $degree = 'Profesi';
+                } else {
+                    // Jenjang non-perguruan tinggi (misal High School Diploma) dipetakan sebagai 'Lainnya'
+                    $degree = 'Lainnya';
+                }
+            } else {
                 $degree = ! empty($f18cAnswer) ? 'Lainnya' : 'S2';
             }
 
@@ -2345,7 +2372,13 @@ class TracerAnalyticsService
     private function employmentStatusChart(Collection $rows, array $responses): array
     {
         $status = $this->employmentStatus($rows, $responses);
-        $records = $rows->map(function (object $row) use ($responses): ?array {
+        $biodataIds = $rows->pluck('biodata_id')->unique()->filter()->all();
+        $biodataExtra = DB::table('biodata')
+            ->whereIn('id', $biodataIds)
+            ->get(['id', 'pendidikan_tingkat', 'perguruan_tinggi', 'pendidikan_prodi'])
+            ->keyBy('id');
+
+        $records = $rows->map(function (object $row) use ($responses, $biodataExtra): ?array {
             $answer = property_exists($row, 'f8_answer')
                 ? $row->f8_answer
                 : ($responses[(int) $row->biodata_id]['F8']['answer'] ?? null);
@@ -2356,9 +2389,11 @@ class TracerAnalyticsService
             }
 
             $alumniResponses = $responses[(int) $row->biodata_id] ?? [];
-            $studyUniv = $alumniResponses['F18b']['answer'] ?? $alumniResponses['F18a']['answer'] ?? null;
-            $studyProdi = $alumniResponses['F18c']['answer'] ?? null;
-            $studyJenjang = $alumniResponses['F18d']['answer'] ?? null;
+            $bioExtra = $biodataExtra->get((int) $row->biodata_id);
+            $studyUniv = $alumniResponses['F18b']['answer'] ?? $alumniResponses['F18a']['answer'] ?? ($bioExtra?->perguruan_tinggi ?: null);
+            $studyProdi = $alumniResponses['F18c']['answer'] ?? ($bioExtra?->pendidikan_prodi ?: null);
+            $studyJenjang = $bioExtra?->pendidikan_tingkat ?: null;
+            $studyTanggalMasuk = $alumniResponses['F18d']['answer'] ?? null;
             $companyName = property_exists($row, 'nama_perusahaan') && $row->nama_perusahaan
                 ? $row->nama_perusahaan
                 : ($alumniResponses['F5B']['answer'] ?? $alumniResponses['F2E']['answer'] ?? null);
@@ -2381,6 +2416,7 @@ class TracerAnalyticsService
                 'study_univ' => $studyUniv,
                 'study_prodi' => $studyProdi,
                 'study_jenjang' => $studyJenjang,
+                'tanggal_masuk_studi' => $studyTanggalMasuk,
             ];
         })->filter()->values();
         $prodiSeries = $records->groupBy('nama_prodi')->map(function (Collection $prodiRows, string $prodi): array {
@@ -3432,7 +3468,7 @@ class TracerAnalyticsService
                 ],
             ],
             'education_alignment' => [
-                'formula' => 'Vertical Match Prodi p (%) = (n_{p, Tingkat yang sama} / n_p) × 100% (Gambar 4.14)  |  Proporsi Kualifikasi k pada Prodi p (%) = (n_{p,k} / n_p) × 100%',
+                'formula' => 'Vertical Match Prodi p (%) = (n_{p, Tingkat yang sama} / n_p) × 100%  |  Proporsi Kualifikasi k pada Prodi p (%) = (n_{p,k} / n_p) × 100%',
                 'denominator' => 'n_p = jumlah alumni pada program studi p yang memberikan jawaban valid pada instrumen keselarasan tingkat pendidikan (F15).',
                 'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan = F15, jawaban_teks), kuesioner_opsi (pertanyaan_id, label), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_alignment (indicator_code = F15), v_analytics_population',
                 'tables' => [
@@ -3445,7 +3481,7 @@ class TracerAnalyticsService
                 'charts' => [
                     [
                         'key' => 'vertical_match',
-                        'title' => 'Diagram Garis Keselarasan Tingkat Pendidikan Sesuai Pekerjaan per Prodi (Gambar 4.14)',
+                        'title' => 'Diagram Garis Keselarasan Tingkat Pendidikan Sesuai Pekerjaan per Prodi',
                         'formula' => 'Vertical Match_p (%) = (COUNT(answer = "Tingkat yang sama" pada prodi p) / n_p) × 100%',
                         'source' => 'v_analytics_alignment WHERE indicator_code = "F15" per nama_prodi',
                     ],
@@ -3458,7 +3494,7 @@ class TracerAnalyticsService
                 ],
             ],
             'education_alignment_university' => [
-                'formula' => 'Proporsi Universitas k (%) = (n_k / N_valid_F15) × 100% (Gambar 4.15)  |  Proporsi Prodi (p, k) (%) = (n_{p,k} / n_p) × 100%',
+                'formula' => 'Proporsi Universitas k (%) = (n_k / N_valid_F15) × 100%  |  Proporsi Prodi (p, k) (%) = (n_{p,k} / n_p) × 100%',
                 'denominator' => 'N_valid_F15 = total seluruh alumni di tingkat universitas yang memberikan jawaban valid pada instrumen F15.',
                 'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan = F15, jawaban_teks), kuesioner_opsi (pertanyaan_id, label), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_alignment (indicator_code = F15), v_analytics_population',
                 'tables' => [
@@ -3477,7 +3513,7 @@ class TracerAnalyticsService
                     ],
                     [
                         'key' => 'pie',
-                        'title' => 'Diagram Donat Keselarasan Tingkat Pendidikan Tingkat Universitas (Gambar 4.15)',
+                        'title' => 'Diagram Donat Keselarasan Tingkat Pendidikan Tingkat Universitas',
                         'formula' => 'Proporsi_k (%) = (COUNT(answer_value = k) / N_valid_F15) × 100%',
                         'source' => 'v_analytics_alignment WHERE indicator_code = "F15" (agregat universitas)',
                     ],
@@ -3497,7 +3533,7 @@ class TracerAnalyticsService
                 'charts' => [
                     [
                         'key' => 'reasons_bar',
-                        'title' => 'Diagram Batang Horizontal Alasan Mengambil Pekerjaan Tidak Sesuai Pendidikan (Gambar 4.16)',
+                        'title' => 'Diagram Batang Horizontal Alasan Mengambil Pekerjaan Tidak Sesuai Pendidikan',
                         'formula' => 'n_r = COUNT(pilihan alasan r pada F16) ; Persentase_r (%) = (n_r / Total Respon F16) × 100%',
                         'source' => 'v_analytics_mismatch_reasons + kuesioner_opsi (F16)',
                     ],
@@ -3523,7 +3559,7 @@ class TracerAnalyticsService
                 'charts' => [
                     [
                         'key' => 'unified_gap',
-                        'title' => 'Diagram Kombinasi Batang & Garis Kompetensi Saat Lulus, Diperlukan Kerja, dan Gap (Gambar 4.17)',
+                        'title' => 'Diagram Kombinasi Batang & Garis Kompetensi Saat Lulus, Diperlukan Kerja, dan Gap',
                         'formula' => 'A_d = Rata-rata(F17a_d) ; B_d = Rata-rata(F17b_d) ; Selisih Surplus/Defisit = A_d - B_d (Surplus jika >= 0, Defisit jika < 0)',
                         'source' => 'v_analytics_competency_gap (pasangan kode F17a1..7 dan F17b1..7)',
                     ],
@@ -3660,9 +3696,10 @@ class TracerAnalyticsService
         if ($values === [] && is_scalar($answer)) {
             $answerText = trim((string) $answer);
 
-            // Opsi pertanyaan resmi kuesioner yang mengandung tanda koma di dalam kalimatnya.
-            // Frase ini harus diekstraksi secara utuh agar tidak terpecah menjadi potongan aneh seperti 'dll)'.
+            // Opsi pertanyaan resmi kuesioner yang mengandung tanda koma atau titik-koma di dalam kalimatnya.
+            // Frase ini harus diekstraksi secara utuh agar tidak terpecah menjadi potongan aneh seperti 'dll)' atau terpisah di titik-koma.
             $knownPhrasesWithCommas = [
+                'Pertanyaan tidak sesuai; pekerjaan saya sekarang sudah sesuai dengan pendidikan saya',
                 'Melalui relasi (misalnya dosen, orang tua, saudara, teman, dll)',
                 'Melalui iklan di koran/majalah, brosur',
                 'Pekerjaan saya saat ini lebih memungkinkan saya mengambil pekerjaan tambahan/jadwal yang fleksibel, dll.',

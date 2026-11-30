@@ -134,6 +134,31 @@ class SimpanJawabanController extends Controller
             ->get()
             ->keyBy('pertanyaan_id');
 
+        // Validasi konsistensi pipeline rekrutmen: Wawancara (F7A) <= Respons (F7) <= Dilamar (F6)
+        $pertanyaanF6 = $pertanyaanModels->first(fn ($p) => strtoupper((string) $p->kode_pertanyaan) === 'F6');
+        $pertanyaanF7 = $pertanyaanModels->first(fn ($p) => strtoupper((string) $p->kode_pertanyaan) === 'F7');
+        $pertanyaanF7a = $pertanyaanModels->first(fn ($p) => strtoupper((string) $p->kode_pertanyaan) === 'F7A');
+
+        if ($pertanyaanF6 && $pertanyaanF7 && isset($jawabanMasuk[$pertanyaanF6->id], $jawabanMasuk[$pertanyaanF7->id])) {
+            $f6Val = is_numeric($jawabanMasuk[$pertanyaanF6->id]) ? (float) $jawabanMasuk[$pertanyaanF6->id] : null;
+            $f7Val = is_numeric($jawabanMasuk[$pertanyaanF7->id]) ? (float) $jawabanMasuk[$pertanyaanF7->id] : null;
+            if ($f6Val !== null && $f7Val !== null && $f7Val > $f6Val) {
+                return redirect()->back()->withErrors([
+                    'answers.'.$pertanyaanF7->id => 'Jumlah perusahaan yang merespons (F7) tidak boleh melebihi jumlah perusahaan yang dilamar (F6).',
+                ])->withInput();
+            }
+        }
+
+        if ($pertanyaanF7 && $pertanyaanF7a && isset($jawabanMasuk[$pertanyaanF7->id], $jawabanMasuk[$pertanyaanF7a->id])) {
+            $f7Val = is_numeric($jawabanMasuk[$pertanyaanF7->id]) ? (float) $jawabanMasuk[$pertanyaanF7->id] : null;
+            $f7aVal = is_numeric($jawabanMasuk[$pertanyaanF7a->id]) ? (float) $jawabanMasuk[$pertanyaanF7a->id] : null;
+            if ($f7Val !== null && $f7aVal !== null && $f7aVal > $f7Val) {
+                return redirect()->back()->withErrors([
+                    'answers.'.$pertanyaanF7a->id => 'Jumlah panggilan wawancara (F7a) tidak boleh melebihi jumlah perusahaan yang merespons (F7).',
+                ])->withInput();
+            }
+        }
+
         $hasProfileFieldChanges = false;
 
         foreach ($jawabanMasuk as $idPertanyaan => $jawaban) {

@@ -419,15 +419,21 @@ const dynamicSalaryAnalysis = computed(() => {
         };
     }
 
-    const top = list[0];
-    const bottom = list[list.length - 1];
-    const rincian = list.map((i, idx) => `${idx + 1}. ${i.prodi}: Median ${formatCompactCurrency(i.median)} (Q1: ${formatCompactCurrency(i.q1)}, Q3: ${formatCompactCurrency(i.q3)})`).join(', ');
+    // Urutkan berdasarkan median dari tertinggi ke terendah serta deteksi nilai seri.
+    const sorted = [...list].sort((a, b) => Number(b.median || 0) - Number(a.median || 0));
+    const maxMedian = sorted[0]?.median;
+    const minMedian = sorted[sorted.length - 1]?.median;
+    const tops = sorted.filter((i) => Number(i.median) === Number(maxMedian));
+    const bottoms = sorted.filter((i) => Number(i.median) === Number(minMedian));
+    const topText = tops.map((i) => i.prodi).join(' dan ') + ` (${formatFullCurrency(maxMedian)})`;
+    const bottomText = bottoms.map((i) => i.prodi).join(' dan ') + ` (${formatFullCurrency(minMedian)})`;
+    const rincian = sorted.map((i, idx) => `${idx + 1}. ${i.prodi}: Median ${formatCompactCurrency(i.median)} (Q1: ${formatCompactCurrency(i.q1)}, Q3: ${formatCompactCurrency(i.q3)})`).join(', ');
 
     return {
         title: 'Kilas Capaian Finansial Alumni',
         statusBadge: 'Distribusi Lengkap',
         badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
-        lead: `Distribusi pendapatan alumni per program studi menunjukkan perbandingan sebaran 5 angka statistik. Program studi dengan median pendapatan tertinggi adalah ${top.prodi} (${formatFullCurrency(top.median)}), sedangkan terendah adalah ${bottom.prodi} (${formatFullCurrency(bottom.median)}).`,
+        lead: `Distribusi pendapatan alumni per program studi menunjukkan perbandingan sebaran 5 angka statistik. Program studi dengan median pendapatan tertinggi adalah ${topText}, sedangkan terendah adalah ${bottomText}.`,
         detail: `Rincian median dan rentang interkuartil (Q1 - Q3) seluruh program studi: ${rincian}.`,
     };
 });
@@ -444,15 +450,25 @@ const dynamicUmpProdiAnalysis = computed(() => {
         };
     }
 
-    const top = list[0];
-    const bottom = list[list.length - 1];
-    const rincian = list.map((i, idx) => `${idx + 1}. ${i.prodi}: ${i.meetsPct}% (${i.meets}/${i.total} alumni)`).join(', ');
+    // Urutkan berdasarkan persentase pemenuhan ambang tertinggi dan tangani kondisi seri.
+    const sorted = [...list].sort((a, b) => {
+        const diff = Number(b.meetsPct || 0) - Number(a.meetsPct || 0);
+        if (diff !== 0) return diff;
+        return Number(b.meets || 0) - Number(a.meets || 0);
+    });
+    const maxPct = sorted[0]?.meetsPct;
+    const minPct = sorted[sorted.length - 1]?.meetsPct;
+    const tops = sorted.filter((i) => Number(i.meetsPct) === Number(maxPct));
+    const bottoms = sorted.filter((i) => Number(i.meetsPct) === Number(minPct));
+    const topText = tops.map((i) => `${i.prodi} (${i.meetsPct}%)`).join(' dan ');
+    const bottomText = bottoms.map((i) => `${i.prodi} (${i.meetsPct}%)`).join(' dan ');
+    const rincian = sorted.map((i, idx) => `${idx + 1}. ${i.prodi}: ${i.meetsPct}% (${i.meets}/${i.total} alumni)`).join(', ');
 
     return {
         title: 'Kilas Kelayakan Pendapatan Wilayah',
         statusBadge: 'Standar 1,2× UMP',
         badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
-        lead: `Sebanyak ${formatPercentage(summary.value.meeting_percentage || 0)} alumni yang dapat dibandingkan telah memenuhi atau melampaui ambang 1,2× UMP provinsi tempat bekerja. Program studi dengan tingkat pemenuhan tertinggi adalah ${top.prodi} (${top.meetsPct}%), sedangkan terendah adalah ${bottom.prodi} (${bottom.meetsPct}%).`,
+        lead: `Sebanyak ${formatPercentage(summary.value.meeting_percentage || 0)} alumni yang dapat dibandingkan telah memenuhi atau melampaui ambang 1,2× UMP provinsi tempat bekerja. Program studi dengan tingkat pemenuhan tertinggi adalah ${topText}, sedangkan terendah adalah ${bottomText}.`,
         detail: `Rincian persentase pemenuhan ambang 1,2× UMP per program studi: ${rincian}. Terdapat ${alumniBelowUmp.value.length} alumni yang belum memenuhi ambang.`,
     };
 });
