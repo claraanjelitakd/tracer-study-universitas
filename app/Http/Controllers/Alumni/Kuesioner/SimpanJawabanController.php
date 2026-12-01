@@ -3,14 +3,10 @@
 namespace App\Http\Controllers\Alumni\Kuesioner;
 
 use App\Http\Controllers\Controller;
-use App\Models\Atasan;
 use App\Models\Kuesioner;
 use App\Models\KuesionerJawaban;
 use App\Models\KuesionerPertanyaan;
 use App\Models\KuesionerSection;
-use App\Models\Perusahaan;
-use App\Models\QuestionMapping;
-use App\Services\Kuesioner\KuesionerSyncService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -18,23 +14,11 @@ use Illuminate\Http\Request;
  * SimpanJawabanController
  *
  * Menangani validasi dan persistensi array jawaban kuesioner tracer study alumni
- * ke basis data terpadu (kuesioner_jawaban) serta menyinkronkan atribut profil
- * biodata, perusahaan, dan kontak atasan pengguna lulusan.
+ * ke tabel `kuesioner_jawaban`. Pembaruan profil, perusahaan, dan atasan dikelola
+ * sepenuhnya melalui modul Profil & Karier (`SimpanProfilController`).
  */
 class SimpanJawabanController extends Controller
 {
-    /**
-     * Nilai yang diizinkan oleh enum perusahaan.skala.
-     *
-     * @var array<int, string>
-     */
-    private const COMPANY_SCALE_VALUES = [
-        'Lokal',
-        'Regional/Lokal',
-        'Nasional',
-        'Internasional',
-    ];
-
     /**
      * Simpan respon kuesioner tracer study
      */
@@ -108,21 +92,6 @@ class SimpanJawabanController extends Controller
             ->with(['opsi', 'sections'])
             ->get()
             ->keyBy('id');
-
-        // 4. Ambil aturan pemetaan kolom profil (QuestionMapping) jika relevan
-        $pemetaan = QuestionMapping::whereIn('table_name', ['biodata', 'biodatas', 'alumnis', 'data_akademik', 'data_akademiks', 'perusahaan', 'companies', 'atasan', 'atasans'])
-            ->whereIn('question_id', $kumpulanIdPertanyaan)
-            ->get()
-            ->keyBy('question_id');
-
-        // 5. Penampung pembaruan relasi profil alumni
-        $dataUpdateBiodata = [];
-        $dataUpdatePerusahaan = [];
-        $dataUpdateAtasan = [];
-
-        $kolomBiodata = $biodata->getFillable();
-        $kolomPerusahaan = (new Perusahaan)->getFillable();
-        $kolomAtasan = (new Atasan)->getFillable();
 
         $defaultUnivSection = KuesionerSection::where('target', 'univ')->first();
         $activeKuesionerId = Kuesioner::where('is_active', true)->value('id') ?? Kuesioner::value('id');
@@ -387,97 +356,6 @@ class SimpanJawabanController extends Controller
                     'pertanyaan_id' => $pertanyaan->id,
                 ], $payloadJawaban));
             }
-
-            // Jika pertanyaan adalah F8, sinkronkan kategori_pekerjaan
-            $kodeUpper = strtoupper(trim((string) $pertanyaan->kode_pertanyaan));
-            if ($kodeUpper === 'F8' && ! empty($answerText)) {
-                $ansLower = strtolower($answerText);
-                if (str_contains($ansLower, 'belum memungkinkan')) {
-                    $dataUpdateBiodata['kategori_pekerjaan'] = 'Belum Memungkinkan Bekerja';
-                } elseif (str_contains($ansLower, 'mencari kerja')) {
-                    $dataUpdateBiodata['kategori_pekerjaan'] = 'Mencari Kerja';
-                } elseif (str_contains($ansLower, 'melanjutkan pendidikan')) {
-                    $dataUpdateBiodata['kategori_pekerjaan'] = 'Melanjutkan Pendidikan';
-                } elseif (str_contains($ansLower, 'wiraswasta')) {
-                    $dataUpdateBiodata['kategori_pekerjaan'] = 'Wiraswasta';
-                } elseif (str_contains($ansLower, 'bekerja')) {
-                    $dataUpdateBiodata['kategori_pekerjaan'] = 'Pekerja';
-                }
-            }
-
-            // Jika pertanyaan adalah F505 (penghasilan / take home pay), sinkronkan langsung ke biodata.gaji
-            if ($kodeUpper === 'F505') {
-                $nominalGaji = null;
-                if (is_array($answerJson) && isset($answerJson['total']) && is_numeric($answerJson['total'])) {
-                    $nominalGaji = (int) $answerJson['total'];
-                } elseif (is_array($answerJson) && isset($answerJson['value']) && is_numeric($answerJson['value'])) {
-                    $nominalGaji = (int) $answerJson['value'];
-                } elseif (is_numeric($answerText)) {
-                    $nominalGaji = (int) $answerText;
-                }
-
-                if ($nominalGaji !== null && $nominalGaji >= 1000) {
-                    $dataUpdateBiodata['gaji'] = $nominalGaji;
-                }
-            }
-
-            // Sinkronisasi pemetaan kolom tabel lain
-            if (isset($pemetaan[$idPertanyaan]) && $answerText !== null) {
-                $kolom = $pemetaan[$idPertanyaan]->column_name;
-                $tabel = $pemetaan[$idPertanyaan]->table_name;
-
-                if (in_array($tabel, ['data_akademik', 'data_akademiks', 'biodata', 'biodatas', 'alumnis'], true) && in_array($kolom, $kolomBiodata, true)) {
-                    $dataUpdateBiodata[$kolom] = $answerText;
-                } elseif (in_array($tabel, ['perusahaan', 'companies'], true) && in_array($kolom, $kolomPerusahaan, true)) {
-                    if ($kolom === 'skala' && ! in_array(trim($answerText), self::COMPANY_SCALE_VALUES, true)) {
-                        continue;
-                    }
-                    $dataUpdatePerusahaan[$kolom] = $answerText;
-                } elseif (in_array($tabel, ['atasan', 'atasans'], true) && in_array($kolom, $kolomAtasan, true)) {
-                    $dataUpdateAtasan[$kolom] = $answerText;
-                }
-            }
-        }
-
-        if (! empty($dataUpdateBiodata)) {
-            $biodata->update($dataUpdateBiodata);
-        }
-
-        if (! empty($dataUpdatePerusahaan)) {
-            if ($biodata->perusahaan_id && $biodata->perusahaan) {
-                $biodata->perusahaan->update($dataUpdatePerusahaan);
-            } elseif (! empty($dataUpdatePerusahaan['nama_perusahaan'])) {
-                $comp = Perusahaan::create($dataUpdatePerusahaan);
-                $biodata->update(['perusahaan_id' => $comp->id]);
-            }
-        }
-
-        if (! empty($dataUpdateAtasan)) {
-            $namaAtasan = ! empty($dataUpdateAtasan['nama']) ? $dataUpdateAtasan['nama'] : ($biodata->atasan?->nama ?? 'Atasan');
-            $emailAtasan = ! empty($dataUpdateAtasan['email']) ? $dataUpdateAtasan['email'] : ($biodata->atasan?->email ?? null);
-            $teleponAtasan = ! empty($dataUpdateAtasan['telepon']) ? $dataUpdateAtasan['telepon'] : ($biodata->atasan?->telepon ?? null);
-
-            if ($biodata->atasan_id && $biodata->atasan) {
-                $biodata->atasan->update([
-                    'perusahaan_id' => $biodata->perusahaan_id ?: $biodata->atasan->perusahaan_id,
-                    'nama' => $namaAtasan,
-                    'email' => $emailAtasan,
-                    'telepon' => $teleponAtasan,
-                ]);
-            } elseif (! empty($namaAtasan) || ! empty($emailAtasan)) {
-                $atasan = Atasan::create([
-                    'perusahaan_id' => $biodata->perusahaan_id,
-                    'nama' => $namaAtasan,
-                    'email' => $emailAtasan,
-                    'telepon' => $teleponAtasan,
-                ]);
-                $biodata->update(['atasan_id' => $atasan->id]);
-            }
-        }
-
-        // Sinkronisasi field profil ke kuesioner_jawaban hanya jika ada pembaruan pada data profil
-        if (! empty($dataUpdateBiodata) || ! empty($dataUpdatePerusahaan) || ! empty($dataUpdateAtasan)) {
-            KuesionerSyncService::syncProfileResponses($biodata);
         }
 
         return redirect()->back()->with('success', 'Jawaban berhasil disimpan.');

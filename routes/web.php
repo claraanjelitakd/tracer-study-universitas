@@ -377,31 +377,20 @@ Route::middleware('auth')->group(function () {
             // Dashboard Utama Biro 3
             Route::get('/biro3/dashboard', [App\Http\Controllers\AdminBiroTiga\Dashboard\DashboardController::class, 'tampilkanDashboard'])->name('biro3.dashboard');
 
-            // Kelola Data Alumni, Verifikasi, & Sinkronisasi Profil LinkedIn
+            // Direktori & Ekspor Data Alumni Universitas (Read-Only)
             Route::get('/biro3/alumni', [DaftarAlumniController::class, 'tampilkanDaftarAlumni'])->name('biro3.alumni.index');
             Route::get('/biro3/alumni/export-excel-prodi', [DaftarAlumniController::class, 'exportExcelProdi'])->name('biro3.alumni.export-excel-prodi');
             Route::get('/biro3/alumni/export-zip', [DaftarAlumniController::class, 'exportZip'])->name('biro3.alumni.export-zip');
-            Route::post('/biro3/alumni/blast-email', [DaftarAlumniController::class, 'blastEmail'])->name('biro3.alumni.blast-email');
-            Route::post('/biro3/alumni/{id}/send-email', [DaftarAlumniController::class, 'sendReminderEmail'])->name('biro3.alumni.send-email');
             Route::get('/biro3/alumni/{id}', [DetailAlumniController::class, 'tampilkanDetailAlumni'])->name('biro3.alumni.show');
             Route::get('/biro3/alumni/{id}/export-excel', [DetailAlumniController::class, 'exportExcel'])->name('biro3.alumni.export-excel');
-            Route::post('/biro3/alumni/{id}/profile', [DetailAlumniController::class, 'updateProfile'])->name('biro3.alumni.profile.update');
 
-            // Analitik Tracer Study Biro 3
+            // Analitik Tracer Study Universitas & Evaluasi Atasan (Read-Only)
             Route::get('/biro3/analitik', [TracerAnalyticsController::class, 'index'])->name('biro3.analytics.index');
             Route::get('/biro3/analitik/data', [TracerAnalyticsController::class, 'data'])->name('biro3.analytics.data');
             Route::get('/biro3/analitik/export-response-rate', [TracerAnalyticsController::class, 'exportResponseRate'])->name('biro3.analytics.export_response_rate');
             Route::get('/biro3/analitik/alumni/{id}', [DetailAlumniController::class, 'tampilkanDetailAlumni'])->name('biro3.analytics.alumni.show');
-            Route::get('/biro3/analitik-prodi', [ProdiAnalyticsController::class, 'index'])->name('biro3.analytics-prodi.index');
-            Route::get('/biro3/analitik-prodi/data', [ProdiAnalyticsController::class, 'data'])->name('biro3.analytics-prodi.data');
             Route::get('/biro3/analitik-atasan', [AtasanAnalyticsController::class, 'index'])->name('biro3.analytics-atasan.index');
             Route::get('/biro3/analitik-atasan/data', [AtasanAnalyticsController::class, 'data'])->name('biro3.analytics-atasan.data');
-            Route::get('/biro3/atasan', [DaftarAtasanController::class, 'index'])->name('biro3.atasan.index');
-            Route::get('/biro3/atasan/export-excel', [DaftarAtasanController::class, 'exportExcel'])->name('biro3.atasan.export-excel');
-            Route::post('/biro3/atasan', [DaftarAtasanController::class, 'store'])->name('biro3.atasan.store');
-            Route::put('/biro3/atasan/{id}', [DaftarAtasanController::class, 'update'])->name('biro3.atasan.update');
-            Route::post('/biro3/atasan/perusahaan', [DaftarAtasanController::class, 'storePerusahaan'])->name('biro3.atasan.perusahaan.store');
-
         });
 
         // -----------------------------------------------------------------

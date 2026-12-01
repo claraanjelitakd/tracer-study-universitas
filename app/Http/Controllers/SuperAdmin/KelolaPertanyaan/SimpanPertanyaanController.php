@@ -7,6 +7,7 @@ use App\Models\KuesionerOpsi;
 use App\Models\KuesionerPertanyaan;
 use App\Models\KuesionerSectionPertanyaan;
 use App\Models\LogActivity;
+use App\Services\Kuesioner\CanonicalQuestionRegistry;
 use App\Services\Kuesioner\QuestionDefaultOptionsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -136,6 +137,19 @@ class SimpanPertanyaanController extends Controller
             'order' => 'nullable|integer',
         ]);
 
+        $submittedCode = trim($validated['kode_pertanyaan']);
+        $currentCode = trim((string) $pertanyaan->kode_pertanyaan);
+
+        // Kode pertanyaan kanonik terhubung langsung ke analitik, view database, dan modul profil sehingga kodenya tidak boleh diubah.
+        if (CanonicalQuestionRegistry::isCanonicalCode($currentCode) && strtoupper($submittedCode) !== strtoupper($currentCode)) {
+            $description = CanonicalQuestionRegistry::describe($currentCode);
+            $detail = $description ? " ({$description})" : '';
+
+            return redirect()->back()->withErrors([
+                'kode_pertanyaan' => "Kode pertanyaan kanonik [{$currentCode}]{$detail} tidak dapat diubah karena terhubung langsung ke sistem analitik dan modul profil.",
+            ]);
+        }
+
         $sectionId = (int) $validated['section_id'];
 
         DB::transaction(function () use ($pertanyaan, $validated, $sectionId) {
@@ -181,6 +195,15 @@ class SimpanPertanyaanController extends Controller
     public function destroy(int $id): RedirectResponse
     {
         $pertanyaan = KuesionerPertanyaan::findOrFail($id);
+
+        if (CanonicalQuestionRegistry::isCanonicalCode($pertanyaan->kode_pertanyaan)) {
+            $description = CanonicalQuestionRegistry::describe($pertanyaan->kode_pertanyaan);
+            $detail = $description ? " ({$description})" : '';
+
+            return redirect()->back()->withErrors([
+                'message' => "Pertanyaan kanonik [{$pertanyaan->kode_pertanyaan}]{$detail} tidak dapat dihapus karena terhubung langsung ke sistem analitik dan modul profil.",
+            ]);
+        }
 
         KuesionerSectionPertanyaan::where('pertanyaan_id', $pertanyaan->id)->delete();
 
