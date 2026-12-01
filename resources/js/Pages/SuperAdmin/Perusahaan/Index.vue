@@ -422,12 +422,23 @@ watch(
     { immediate: true },
 );
 
+// Hanya Superadmin yang dapat mengganti/konsolidasi perusahaan berstatus Terverifikasi.
+const canConsolidateActiveReview = computed(() => {
+    if (!activeCompanyForReview.value) {
+        return false;
+    }
+
+    return isSuperAdmin.value || activeCompanyForReview.value.status_verifikasi !== 'Terverifikasi';
+});
+
 const openReviewModal = async (company) => {
     activeCompanyForReview.value = company;
     showReviewModal.value = true;
 
-    // Jika rekomendasi belum dimuat, ambil secara asinkron saat modal dibuka
-    if (company && company.recommendations === undefined) {
+    const allowRecommendations = isSuperAdmin.value || company?.status_verifikasi !== 'Terverifikasi';
+
+    // Jika rekomendasi belum dimuat dan diizinkan untuk peran ini, ambil secara asinkron saat modal dibuka
+    if (allowRecommendations && company && company.recommendations === undefined) {
         isLoadingRecommendations.value = true;
         await fetchCompanyRecommendations(company);
         isLoadingRecommendations.value = false;
@@ -1899,8 +1910,8 @@ const handleVerificationAction = (company, event) => {
                     </div>
                 </div>
 
-                <!-- 3. Rekomendasi Master Kemiripan -->
-                <div class="space-y-2">
+                <!-- 3. Rekomendasi Master Kemiripan (khusus usulan belum terverifikasi atau Superadmin) -->
+                <div v-if="canConsolidateActiveReview" class="space-y-2">
                     <span class="font-bold text-slate-700 tracking-wider text-[11px] uppercase block">
                         3. REKOMENDASI MASTER TERVERIFIKASI (KONSOLIDASI DATA)
                     </span>

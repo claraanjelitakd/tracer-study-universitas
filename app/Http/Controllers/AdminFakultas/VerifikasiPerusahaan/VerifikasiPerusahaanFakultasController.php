@@ -210,6 +210,12 @@ class VerifikasiPerusahaanFakultasController extends Controller
     {
         $pendingCompany = $this->findCompanyInScope($id);
 
+        if ($pendingCompany->status_verifikasi === 'Terverifikasi') {
+            return redirect()->back()->withErrors([
+                'message' => 'Perusahaan yang sudah berstatus Terverifikasi hanya dapat diganti oleh Superadmin.',
+            ]);
+        }
+
         $validated = $request->validate([
             'target_company_id' => 'required|exists:perusahaan,id',
         ]);

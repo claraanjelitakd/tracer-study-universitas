@@ -10,6 +10,7 @@ use App\Models\KuesionerSection;
 use App\Models\KuesionerSectionPertanyaan;
 use App\Models\LogActivity;
 use App\Services\Export\EvaluasiAtasanExcelExporter;
+use App\Services\Kuesioner\CanonicalQuestionRegistry;
 use App\Services\Kuesioner\QuestionDefaultOptionsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -635,9 +636,12 @@ class KelolaEvaluasiAtasanController extends Controller
             'bentuk_perusahaan', 'skala_perusahaan', 'jumlah_pegawai', 'jumlah_alumni_ukdw', 'standar_gaji_pertama',
         ];
 
-        if (in_array($question->kode_pertanyaan, $companyFieldCodes, true)) {
+        if (CanonicalQuestionRegistry::isCanonicalCode($question->kode_pertanyaan) || in_array($question->kode_pertanyaan, $companyFieldCodes, true)) {
+            $description = CanonicalQuestionRegistry::describe($question->kode_pertanyaan);
+            $detail = $description ? " ({$description})" : '';
+
             return redirect()->back()->withErrors([
-                'message' => 'Pertanyaan karakteristik perusahaan tidak dapat dihapus karena terhubung langsung ke entitas master perusahaan.',
+                'message' => "Pertanyaan kanonik [{$question->kode_pertanyaan}]{$detail} tidak dapat dihapus karena terhubung langsung ke entitas perusahaan atau analitik evaluasi atasan.",
             ]);
         }
 
