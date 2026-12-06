@@ -76,8 +76,9 @@ class DatabaseSeeder extends Seeder
         //    serta dataset variasi analitik nama aktual untuk pengujian grafik.
         $this->call([
             AlumniSimulationSeeder::class,
-            KuesionerAnswerConsistencySeeder::class,
             AlumniVariasiAnalitikSeeder::class,
+            KuesionerAnswerConsistencySeeder::class,
+            EvaluasiAtasanSimulationSeeder::class,
         ]);
 
         // 7. Seed calon akun alumni lulusan yudisium untuk pengujian modul sinkronisasi akun.

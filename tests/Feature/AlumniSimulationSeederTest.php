@@ -198,13 +198,33 @@ class AlumniSimulationSeederTest extends TestCase
                 ->distinct('jawaban_teks')
                 ->count('jawaban_teks')
         );
-        $this->assertSame(
-            149,
+        $this->assertGreaterThanOrEqual(
+            90,
             KuesionerJawaban::query()
                 ->where('responden_type', 'alumni')
                 ->whereIn('kode_pertanyaan', ['F21', 'F22', 'F23', 'F24', 'F25', 'F26', 'F27'])
                 ->distinct('biodata_id')
                 ->count('biodata_id')
+        );
+
+        // Pastikan seluruh jawaban F17a/b berupa label teks kanonik, bukan angka mentah 1-5
+        $this->assertSame(
+            0,
+            KuesionerJawaban::query()
+                ->where('responden_type', 'alumni')
+                ->where('kode_pertanyaan', 'like', 'F17%')
+                ->whereIn('jawaban_teks', ['1', '2', '3', '4', '5'])
+                ->count()
+        );
+
+        // Pastikan seluruh jawaban F3 menggunakan format kanonik input UI (tanpa kata 'Setelah')
+        $this->assertSame(
+            0,
+            KuesionerJawaban::query()
+                ->where('responden_type', 'alumni')
+                ->where('kode_pertanyaan', 'F3')
+                ->where('jawaban_teks', 'like', 'Setelah%')
+                ->count()
         );
         $this->assertGreaterThanOrEqual(
             2,

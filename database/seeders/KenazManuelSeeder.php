@@ -28,8 +28,8 @@ class KenazManuelSeeder extends Seeder
         $nama = 'KENAZ MANUEL CHRIS NATALINO';
         $angkatan = 2020;
         $tahunLulus = 2026;
-        $tahunAkademikLulus = 'Ganjil 2025/2026';
-        $tahunAkademikMasuk = '2020/2021 (Semester Ganjil)';
+        $tahunAkademikLulus = 'Gasal 2025/2026';
+        $tahunAkademikMasuk = '2020/2021 (Semester Gasal)';
         $personalEmail = 'kenaz.manuel@gmail.com';
         $tanggalLahir = '2003-11-22'; // 22112003
         $passwordPlain = '22112003';

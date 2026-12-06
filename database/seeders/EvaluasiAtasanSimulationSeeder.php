@@ -35,6 +35,15 @@ class EvaluasiAtasanSimulationSeeder extends Seeder
         Biodata::query()
             ->whereNotNull('perusahaan_id')
             ->whereNotNull('atasan_id')
+            ->where(function ($query): void {
+                $query->whereNull('kategori_pekerjaan')
+                    ->orWhereNotIn('kategori_pekerjaan', [
+                        'Melanjutkan Pendidikan',
+                        'Mencari Kerja',
+                        'Belum Memungkinkan Bekerja',
+                        'Tidak Bekerja',
+                    ]);
+            })
             ->with(['perusahaan', 'atasan'])
             ->chunkById(100, function (Collection $biodatas) use ($questions): void {
                 foreach ($biodatas as $biodata) {
@@ -64,9 +73,43 @@ class EvaluasiAtasanSimulationSeeder extends Seeder
         $evaluation->respons()->delete();
 
         $categoryIndex = $this->careerCategoryIndex($biodata);
+        $company = $biodata->perusahaan;
+        $companyNameLower = strtolower((string) ($company?->nama_perusahaan ?? ''));
+        $companyType = (string) ($company?->jenis_perusahaan ?? '');
+        $companyScale = (string) ($company?->skala ?? 'Nasional');
+
+        $bentukPerusahaan = match (true) {
+            $companyType === 'BUMN/BUMD' || str_contains($companyNameLower, 'persero') => 'BUMN',
+            str_starts_with($companyNameLower, 'cv ') => 'CV',
+            str_contains($companyNameLower, 'studio') || str_contains($companyNameLower, 'mandiri alumni') => 'Firma',
+            in_array($companyType, ['Organisasi non-profit/LSM', 'Instansi pemerintah'], true) => 'Koperasi',
+            default => 'Perusahaan Terbatas',
+        };
+
+        $skalaPerusahaan = match ($companyScale) {
+            'Internasional' => 'Internasional',
+            'Nasional' => 'Nasional',
+            default => 'Lokal',
+        };
+
+        $jumlahPegawai = match ($bentukPerusahaan) {
+            'BUMN' => '> 500 Orang',
+            'Perusahaan Terbatas' => $skalaPerusahaan === 'Internasional' ? '> 500 Orang' : '151 - 300 Orang',
+            'Koperasi' => '51 - 100 Orang',
+            default => '< 50 Orang',
+        };
+
+        $jumlahAlumniUkdw = match ($bentukPerusahaan) {
+            'BUMN' => '11 - 20 Orang',
+            'Perusahaan Terbatas' => '6 - 10 Orang',
+            default => '< 5 Orang',
+        };
+
         $companyAnswers = [
-            'EVA_jumlah_pegawai' => '< 50 Orang',
-            'EVA_jumlah_alumni_ukdw' => '< 5 Orang',
+            'EVA_bentuk_perusahaan' => $bentukPerusahaan,
+            'EVA_skala_perusahaan' => $skalaPerusahaan,
+            'EVA_jumlah_pegawai' => $jumlahPegawai,
+            'EVA_jumlah_alumni_ukdw' => $jumlahAlumniUkdw,
             'EVA_standar_gaji_pertama' => $this->salaryOptionLabel((int) ($biodata->gaji ?? 0)),
         ];
 
@@ -126,10 +169,18 @@ class EvaluasiAtasanSimulationSeeder extends Seeder
         int $categoryIndex,
         int $biodataId
     ): string {
-        $preferredIndex = match ($questionCode) {
-            'EVA_tingkat_kesiapan_kerja' => $categoryIndex === 2 ? 1 : ($categoryIndex === 4 ? 2 : 0),
-            default => ($biodataId + strlen($questionCode)) % $options->count(),
-        };
+        if ($questionCode === 'EVA_tingkat_kesiapan_kerja') {
+            $readinessIdx = $categoryIndex === 4 ? 1 : (($biodataId % 5 === 0) ? 1 : 0);
+
+            return (string) ($options->get(min($readinessIdx, $options->count() - 1))?->label ?? $options->first()->label);
+        }
+
+        // Opsi likert_5 atasan terurut: 0=Sangat Tinggi, 1=Tinggi, 2=Cukup, 3=Kurang, 4=Sangat Kurang.
+        // Buat skor koheren dengan kesiapan kerja (dominan Sangat Tinggi, Tinggi, dan Cukup).
+        $scorePool = $categoryIndex === 4
+            ? [1, 1, 2, 2, 0]
+            : [0, 0, 1, 1, 2];
+        $preferredIndex = $scorePool[($biodataId + strlen($questionCode)) % count($scorePool)];
 
         return (string) ($options->get(min($preferredIndex, $options->count() - 1))?->label ?? $options->first()->label);
     }

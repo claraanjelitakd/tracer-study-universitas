@@ -29,7 +29,7 @@ class JovanMarllenSeeder extends Seeder
         $nama = 'Jovan Marllen Yulianto';
         $angkatan = 2023;
         $tahunLulus = 2026;
-        $tahunAkademikLulus = 'Ganjil 2026/2027';
+        $tahunAkademikLulus = 'Gasal 2025/2026';
         $personalEmail = 'jovan.marllen@gmail.com';
         $tanggalLahir = '2004-11-22'; // 22112004
 

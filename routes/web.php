@@ -388,6 +388,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/biro3/analitik', [TracerAnalyticsController::class, 'index'])->name('biro3.analytics.index');
             Route::get('/biro3/analitik/data', [TracerAnalyticsController::class, 'data'])->name('biro3.analytics.data');
             Route::get('/biro3/analitik/export-response-rate', [TracerAnalyticsController::class, 'exportResponseRate'])->name('biro3.analytics.export_response_rate');
+            Route::get('/biro3/analitik/export-all-data', [TracerAnalyticsController::class, 'exportAllData'])->name('biro3.analytics.export_all_data');
             Route::get('/biro3/analitik/alumni/{id}', [DetailAlumniController::class, 'tampilkanDetailAlumni'])->name('biro3.analytics.alumni.show');
             Route::get('/biro3/analitik-atasan', [AtasanAnalyticsController::class, 'index'])->name('biro3.analytics-atasan.index');
             Route::get('/biro3/analitik-atasan/data', [AtasanAnalyticsController::class, 'data'])->name('biro3.analytics-atasan.data');
@@ -459,6 +460,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/prodi/analitik', [TracerAnalyticsController::class, 'index'])->name('prodi.analytics.index');
             Route::get('/prodi/analitik/data', [TracerAnalyticsController::class, 'data'])->name('prodi.analytics.data');
             Route::get('/prodi/analitik/export-response-rate', [TracerAnalyticsController::class, 'exportResponseRate'])->name('prodi.analytics.export_response_rate');
+            Route::get('/prodi/analitik/export-all-data', [TracerAnalyticsController::class, 'exportAllData'])->name('prodi.analytics.export_all_data');
             Route::get('/prodi/analitik/alumni/{id}', [DaftarAlumniProdiController::class, 'show'])->name('prodi.analytics.alumni.show');
             Route::get('/prodi/analitik-prodi', [ProdiAnalyticsController::class, 'index'])->name('prodi.analytics-prodi.index');
             Route::get('/prodi/analitik-prodi/data', [ProdiAnalyticsController::class, 'data'])->name('prodi.analytics-prodi.data');
@@ -531,6 +533,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/fakultas/analitik', [TracerAnalyticsController::class, 'index'])->name('fakultas.analytics.index');
             Route::get('/fakultas/analitik/data', [TracerAnalyticsController::class, 'data'])->name('fakultas.analytics.data');
             Route::get('/fakultas/analitik/export-response-rate', [TracerAnalyticsController::class, 'exportResponseRate'])->name('fakultas.analytics.export_response_rate');
+            Route::get('/fakultas/analitik/export-all-data', [TracerAnalyticsController::class, 'exportAllData'])->name('fakultas.analytics.export_all_data');
             Route::get('/fakultas/analitik-prodi', [ProdiAnalyticsController::class, 'index'])->name('fakultas.analytics-prodi.index');
             Route::get('/fakultas/analitik-prodi/data', [ProdiAnalyticsController::class, 'data'])->name('fakultas.analytics-prodi.data');
             Route::get('/fakultas/analitik-atasan', [AtasanAnalyticsController::class, 'index'])->name('fakultas.analytics-atasan.index');
@@ -564,6 +567,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/superadmin/analitik', [TracerAnalyticsController::class, 'index'])->name('superadmin.analytics.index');
             Route::get('/superadmin/analitik/data', [TracerAnalyticsController::class, 'data'])->name('superadmin.analytics.data');
             Route::get('/superadmin/analitik/export-response-rate', [TracerAnalyticsController::class, 'exportResponseRate'])->name('superadmin.analytics.export_response_rate');
+            Route::get('/superadmin/analitik/export-all-data', [TracerAnalyticsController::class, 'exportAllData'])->name('superadmin.analytics.export_all_data');
             Route::get('/superadmin/analitik-prodi', [ProdiAnalyticsController::class, 'index'])->name('superadmin.analytics-prodi.index');
             Route::get('/superadmin/analitik-prodi/data', [ProdiAnalyticsController::class, 'data'])->name('superadmin.analytics-prodi.data');
             Route::get('/superadmin/analitik-atasan', [AtasanAnalyticsController::class, 'index'])->name('superadmin.analytics-atasan.index');

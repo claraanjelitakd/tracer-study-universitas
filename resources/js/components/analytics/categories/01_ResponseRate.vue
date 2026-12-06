@@ -789,6 +789,13 @@ const downloadExcel = (statusTarget = null) => {
     const url = `/${routePrefix.value}/analitik/export-response-rate?tahun=${encodeURIComponent(yearParam)}&kode_prodi=${encodeURIComponent(prodiIdParam)}&status=${encodeURIComponent(statusParam)}`;
     window.location.href = url;
 };
+
+// Unduh file Excel multi-sheet seluruh data periode (Rekapitulasi, Profil, Kuesioner Univ, Prodi, Atasan, LinkedIn) tanpa batasan prodi.
+const downloadAllDataExcel = () => {
+    const yearParam = props.selectedYear || activeYear.value || 'ALL';
+    const url = `/${routePrefix.value}/analitik/export-all-data?tahun=${encodeURIComponent(yearParam)}`;
+    window.location.href = url;
+};
 </script>
 
 <template>
@@ -844,6 +851,15 @@ const downloadExcel = (statusTarget = null) => {
                         title="Unduh laporan analisis lengkap kategori ini (PDF)"
                     >
                         Laporan PDF
+                    </button>
+                    <span class="mx-0.5 h-3.5 w-px bg-slate-300"></span>
+                    <button
+                        type="button"
+                        class="rounded-md px-3 py-1.5 font-semibold text-[#0D542B] hover:bg-white transition-all cursor-pointer whitespace-nowrap"
+                        @click="downloadAllDataExcel"
+                        title="Unduh seluruh data periode ini (Excel multi-sheet tanpa batasan prodi)"
+                    >
+                        Unduh Semua Data (Excel)
                     </button>
                 </div>
             </div>
