@@ -164,17 +164,56 @@ Aplikasi menggunakan arsitektur **Laravel + Inertia.js (Vue 3) + MySQL**:
 
 ---
 
-## 6. Direktori Alumni, Filter Multi-Dimensi, & Export Excel
+## 6. Direktori Alumni, Pencarian, Pemecahan Skills, & Export Excel
 
-- **Service Pusat**: `app/Services/Alumni/AlumniDirectoryQueryService.php`
-  - Membaca dari `v_alumni_audit_rekap` dengan pembatasan scope otomatis per peran (Universitas / Fakultas / Prodi).
-  - **Filter yang didukung**: `search` (NIM/Nama), `tahun`, `semester`, `target`, `status` (Selesai/Belum), `kode_prodi`, `linkedin_status`, `kode_negara`, `kode_provinsi` (termasuk `LUAR_NEGERI`), `kode_kabupaten`, `head_office` (perusahaan), `skills`, `bidang`, dan `unit` (divisi).
-- **Komponen UI**: `resources/js/Pages/Alumni/Components/AlumniDirectoryShared.vue` & `AlumniDetailShared.vue` (dipakai bersama oleh Superadmin, Biro 3, Fakultas, dan Prodi).
+### 6.1 Alur Pencarian & Filter Multi-Dimensi (Langkah 1–3)
+1. **Langkah 1 — Cakupan Role & Sumber Data**:
+   - `app/Services/Alumni/AlumniDirectoryQueryService.php` (`getDirectoryData()`) membaca view `v_alumni_audit_rekap` dan otomatis membatasi scope sesuai role (`superadmin`/`admin_biro3` seluruh universitas, `admin_fakultas` lintas prodi dalam fakultas, `admin_prodi` prodi sendiri).
+2. **Langkah 2 — Cascading Dependent Filter**:
+   - Pilihan filter (`skills`, `head_office`, `bidang`, `unit`) disaring secara dinamis mengikuti `tahun` dan `kode_prodi` yang sedang dipilih, dan otomatis di-reset jika kombinasi nilai menjadi tidak valid.
+   - **Pencarian (`search`)**: mencocokkan teks pada `nim` dan `nama` alumni.
+   - **Filter wilayah**: mendukung `kode_negara`, `kode_provinsi` (termasuk opsi khusus `LUAR_NEGERI`), dan `kode_kabupaten`.
+3. **Langkah 3 — Pemecahan & Normalisasi `skills` (`normalizeSkills()`)**:
+   - Pada database, keahlian alumni disimpan sebagai string teks di `biodata.skills` (mis. `"Analisis Data, Manajemen Risiko, Business Analysis"`).
+   - `AlumniDirectoryQueryService::normalizeSkills()` memecah string tersebut menjadi array item skill yang bersih (`skills_list`) untuk ditampilkan sebagai daftar tag per alumni serta dikumpulkan menjadi daftar unik `availableSkills` di dropdown filter.
+   - Saat admin memilih salah satu skill di filter, query menyaring alumni dengan pencocokan `LIKE '%skill%'`.
+
+### 6.2 Komponen UI & Export Excel
+- **Komponen UI**: `resources/js/Pages/Alumni/Components/AlumniDirectoryShared.vue` & `AlumniDetailShared.vue` (dipakai bersama oleh Superadmin, Biro 3, Fakultas, dan Prodi, lengkap dengan `FloatingTableScroll.vue` untuk geser horizontal tabel).
 - **Export Excel**:
   - `AlumniTracerExcelExporter.php` (direktori alumni universitas)
   - `AlumniProdiMultiSheetExcelExporter.php` (export multi-sheet per prodi)
-  - `ResponseRateExcelExporter.php` (export rincian response rate)
+  - `ResponseRateExcelExporter.php` (export rincian response rate berdasarkan `ref_prodi.kode_prodi`)
   - `EvaluasiAtasanExcelExporter.php` (export hasil evaluasi atasan)
+
+---
+
+## 6A. Pengisian Profil, Kuesioner, Autosync Jawaban, & Bank Soal
+
+### 6A.1 Alur Pengisian Profil & Autosync ke Kuesioner (`SimpanProfilController` & `KuesionerSyncService`)
+1. **Langkah 1 — Pengisian Form Profil (`/alumni/profile`)**:
+   - Alumni mengisi `FormPribadi` (kontak & domisili), `FormKarier` (status kerja, posisi, perusahaan, atasan, gaji), dan `FormAkademik`.
+   - Pada `SimpanProfilController.php` (dan `AdminAlumniProfileService.php`), berlaku aturan saling eksklusif: memilih `Pekerja` otomatis mengosongkan `posisi_wiraswasta`, memilih `Wiraswasta` mengosongkan `posisi_jabatan`, dan memilih status non-kerja mengosongkan seluruh atribut pekerjaan/perusahaan/gaji.
+   - Pada floating bar admin (`TabProfil.vue`), tersedia tombol **Batalkan** di sebelah **Simpan Sekarang** untuk mengembalikan isian ke data awal.
+2. **Langkah 2 — Autosync Profil → `kuesioner_jawaban` (`KuesionerSyncService::syncProfileResponses()`)**:
+   - Setiap kali profil disimpan, `KuesionerSyncService` otomatis menyinkronkan field kanonik profil (`F1`, `F2A`–`F2H`, `F5A1`–`F5D`, `F505`, `F8`, `F11`, dll.) ke tabel `kuesioner_jawaban` agar alumni tidak perlu mengisi ulang data yang sama di kuesioner.
+3. **Langkah 3 — Pengisian Kuesioner & Nominal Gaji (`SimpanJawabanController`)**:
+   - Kuesioner universitas (`/alumni/kuesioner`) dan prodi (`/alumni/kuesioner-prodi`) membaca aturan percabangan `jump_to` (mis. `F8` dan `F504`) secara dinamis.
+   - Input tipe `multiple_number` (`F505` / `F13`) menyimpan nominal Rupiah apa adanya (tanpa pengalian otomatis `* 1000`).
+   - Persentase kelengkapan dihitung terpusat oleh `KelengkapanTracerService` (`evaluasiProfil()`, `evaluasiKuesionerWajib()`, dan `evaluasiKuesionerProdi()`).
+
+### 6A.2 Bank Soal & Manajemen Kuesioner (`KelolaPertanyaanController` & `ProdiKuesionerController`)
+1. **Bank Soal Terpusat (`kuesioner_pertanyaan`)**:
+   - Pertanyaan disimpan terpisah dari penempatannya di `kuesioner_section_pertanyaan`. Satu butir pertanyaan dari Bank Soal dapat disematkan ulang ke beberapa bagian/kuesioner (universitas, prodi, maupun evaluasi atasan) serta diatur lokasi tampilnya (`tampil_di`: `kuesioner`, `profil`, atau `both`).
+2. **Proteksi Kode Kanonik (`CanonicalQuestionRegistry`)**:
+   - Kode pertanyaan standar Dikti/profil (`F1`–`F27`, `BIO_*`) dilindungi agar tidak dapat diubah kodenya atau dihapus secara tidak sengaja, sedangkan teks label dan opsi tetap dapat dikelola.
+
+### 6A.3 Master Wilayah, UMP, & Sinkronisasi Akun
+- **Master Wilayah & UMP (`MasterWilayahController`)**:
+  - Mengelola master `propinsi` (`kode_provinsi`), `kabupaten` (`kode_kabupaten`), `ref_negara` (`kode_negara`), serta standar **UMP** (`ump` / `ref_ump`) per provinsi & tahun (sumber awal dari `database/data/ump_2026.csv`, mendukung salin data UMP antartahun).
+  - Pada analitik gaji (`v_analytics_salary_ump`) dan IKU S1 (`v_iku_s1_lulusan`), pembanding `1,2 × UMP` selalu mengacu pada `perusahaan.kode_provinsi` (lokasi perusahaan), bukan domisili pribadi alumni.
+- **Manajemen & Sinkronisasi Akun (`ManajemenAkunController`, `AccountSyncController`)**:
+  - Mengelola role pengguna (`superadmin`, `admin_biro3`, `admin_fakultas`, `admin_prodi`, `alumni`) serta menyinkronkan data kelulusan `data_akademik`/`yudisium` menjadi akun `users` dan `biodata` awal.
 
 ---
 
@@ -211,23 +250,23 @@ Seluruh grafik dibangun menggunakan **Apache ECharts** melalui komponen bersama 
 | No | Indikator (`chartKey`) | File Komponen Vue (`categories/`) | Method Service | Sumber Tabel / View & Kolom | Rumus Perhitungan Persis |
 |---|---|---|---|---|---|
 | 01 | `response_rate` | `01_ResponseRate.vue` | `TracerAnalyticsService::build()` / `responseByProdi` | `v_analytics_population`, `v_analytics_response_rate` (`biodata`, `data_akademik`, `kuesioner_jawaban`) | `Response Rate (%) = (Jumlah Responden / Total Populasi) × 100%`; `Target Slovin: n = N / (1 + N × e²)` |
-| 02 | `learning_methods` | `02_LearningMethods.vue` | `learningMethodsChart()` | `v_analytics_learning_methods` (`F21`–`F37` di `kuesioner_jawaban`) | `Skor Rerata = ROUND(Σ skor_alumni(1..5) / n)`; `Proporsi Skala (%) = (n_skala / n_total) × 100%` |
-| 03 | `job_search_start` | `03_JobSearchStart.vue` | `jobSearchStartChart()` | `v_analytics_job_search_start` (`F3` / `F301` di `kuesioner_jawaban`) | `Proporsi Fase (%) = (n_fase / n_valid_F3) × 100%`; `Median Bulan = P_50(bulan_F3)` |
-| 04 | `job_search_methods` | `04_JobSearchMethods.vue` | `questionChart()` | `v_analytics_job_search_methods` (`F4` pilihan jamak di `kuesioner_jawaban`) | `Persentase Saluran (%) = (n_pemilih_saluran / n_responden_F4) × 100%` |
+| 02 | `learning_methods` | `02_LearningMethods.vue` | `learningMethodsChart()` | `v_analytics_tracer_answers` (`F21`–`F37` di `kuesioner_jawaban`) | `Skor Rerata = ROUND(Σ skor_alumni(1..5) / n)`; `Proporsi Skala (%) = (n_skala / n_total) × 100%` |
+| 03 | `job_search_start` | `03_JobSearchStart.vue` | `jobSearchStartChart()` | `v_analytics_tracer_answers` (`F3` / `F301` di `kuesioner_jawaban`) | `Proporsi Fase (%) = (n_fase / n_valid_F3) × 100%`; `Median Bulan = P_50(bulan_F3)` |
+| 04 | `job_search_methods` | `04_JobSearchMethods.vue` | `questionChart()` | `v_analytics_tracer_answers` (`F4` pilihan jamak di `kuesioner_jawaban`) | `Persentase Saluran (%) = (n_pemilih_saluran / n_responden_F4) × 100%` |
 | 05 | `wait_time` | `05_WaitTime.vue` | `waitTimeChart()` | `v_analytics_wait_time` (`F502`, `F504`, `F506` di `kuesioner_jawaban`) | `W_i = COALESCE(F502_i, F506_i)`; `Median = P_50(W)`, `Q1 = P_25(W)`, `Q3 = P_75(W)`, `IQR = Q3 - Q1` |
-| 06 | `application_pipeline` | `06_ApplicationPipeline.vue` | `applicationPipelineChart()` | `v_analytics_application_pipeline` (`F6`, `F7`, `F7A`) | `Rasio Respons = (Σ F7 / Σ F6) × 100%`; `Rasio Wawancara = (Σ F7A / Σ F7) × 100%`; `Konversi Akhir = (Σ F7A / Σ F6) × 100%`; korelasi Spearman (ρ) |
+| 06 | `application_pipeline` | `06_ApplicationPipeline.vue` | `applicationPipelineChart()` | `v_analytics_tracer_answers` (`F6`, `F7`, `F7A`) | `Rasio Respons = (Σ F7 / Σ F6) × 100%`; `Rasio Wawancara = (Σ F7A / Σ F7) × 100%`; `Konversi Akhir = (Σ F7A / Σ F6) × 100%`; korelasi Spearman (ρ) |
 | 07 | `employment_status` | `07_EmploymentStatus.vue` | `questionChart()` | `v_analytics_employment_status` (`F8` + `biodata.kategori_pekerjaan`) | `Proporsi Status (%) = (n_status / n_total_F8) × 100%` |
-| 08 | `job_search_activity` | `08_JobSearchActivity.vue` | `questionChart()` | `v_analytics_job_search_activity` (`F1001` / `F10`) | `Proporsi Aktif (%) = (n_opsi / n_valid_F10) × 100%` |
-| 09 | `workplace_type` | `09_WorkplaceType.vue` | `questionChart()` | `v_analytics_workplace_type` (`F1101` / `F11`) | `Proporsi Instansi (%) = (n_jenis / n_valid_F11) × 100%` |
-| 10 | `further_study` | `10_FurtherStudy.vue` | `furtherStudyChart()` | `v_analytics_further_study`, `biodata` (`pendidikan_tingkat`, `perguruan_tinggi`), `F12`/`F18*` | `Proporsi Jenjang (%) = (n_jenjang / n_studi_lanjut) × 100%` + drill-down kampus & biaya |
-| 11 | `salary_vs_ump` | `11_SalaryVsUmp.vue` | `salaryChart()` | `v_analytics_salary_ump`, `biodata.gaji` (`F505`), `perusahaan.kode_provinsi`, `ref_ump` | `Memenuhi jika Gaji_alumni >= 1,2 × UMP_provinsi`; `Capaian (%) = (n_memenuhi / n_valid_gaji) × 100%` |
+| 08 | `job_search_activity` | `08_JobSearchActivity.vue` | `questionChart()` | `v_analytics_tracer_answers` (`F1001` / `F10`) | `Proporsi Aktif (%) = (n_opsi / n_valid_F10) × 100%` |
+| 09 | `workplace_type` | `09_WorkplaceType.vue` | `questionChart()` | `v_analytics_tracer_answers` (`F1101` / `F11`) | `Proporsi Instansi (%) = (n_jenis / n_valid_F11) × 100%` |
+| 10 | `further_study` | `10_FurtherStudy.vue` | `furtherStudyChart()` | `v_analytics_tracer_answers`, `biodata` (`pendidikan_tingkat`, `perguruan_tinggi`), `F12`/`F18*` | `Proporsi Jenjang (%) = (n_jenjang / n_studi_lanjut) × 100%` + drill-down kampus & biaya |
+| 11 | `salary_vs_ump` | `11_SalaryVsUmp.vue` | `salaryChart()` | `v_analytics_salary_ump`, `biodata.gaji` (`F505`), `perusahaan.kode_provinsi`, `ump` | `Memenuhi jika Gaji_alumni >= 1,2 × UMP_provinsi`; `Capaian (%) = (n_memenuhi / n_valid_gaji) × 100%`; median mengecualikan gaji `NULL` |
 | 12 | `field_alignment` | `12_FieldAlignment.vue` | `alignmentChart('F14')` | `v_analytics_alignment` (`F14`) | `Horizontal Match (%) = ((n_{Sangat erat} + n_{Erat}) / N_valid_F14) × 100%` |
 | 13 | `education_alignment` | `13_EducationAlignment.vue` | `alignmentChart('F15')` | `v_analytics_alignment` (`F15`) | `Vertical Match (%) = (n_{Tingkat yang sama} / N_valid_F15) × 100%` |
-| 15 | `mismatch_reasons` | `15_MismatchReasons.vue` | `questionChart()` | `v_analytics_mismatch_reasons` (`F16` pilihan jamak) | `Persentase Alasan (%) = (n_alasan / Total_respon_F16) × 100%` |
-| 16 | `competency_gap` | `16_CompetencyGap.vue` | `competencyGapChart()` | `v_analytics_competency_gap`, `v_analytics_tracer_answers` (`F1761`–`F1782`) | `A_d = Σ skor_lulus / n`, `B_d = Σ skor_kerja / n`, `Gap Visual = ROUND(A_d) - ROUND(B_d)` |
+| 15 | `mismatch_reasons` | `15_MismatchReasons.vue` | `questionChart()` | `v_analytics_tracer_answers` (`F16` pilihan jamak) | `Persentase Alasan (%) = (n_alasan / Total_respon_F16) × 100%` |
+| 16 | `competency_gap` | `16_CompetencyGap.vue` | `competencyGapChart()` | `v_analytics_tracer_answers` (`F1761`–`F1782`) | `A_d = Σ skor_lulus / n`, `B_d = Σ skor_kerja / n`, `Gap Visual = ROUND(A_d - B_d)` |
 | 17 | `profile_completion` | `17_ProfileCompletion.vue` | `profileCompletionChart()` | `v_analytics_profile_completion`, `v_alumni_profile_summary` | `Kelengkapan (%) = (Σ is_profile_complete / N_populasi) × 100%` |
 | 18 | `work_location` | `18_WorkLocation.vue` | `workLocationChart()` | `v_analytics_work_location`, `perusahaan`, `propinsi`, `kabupaten`, `ref_negara` | `Proporsi Wilayah (%) = (n_provinsi / N_terpetakan) × 100%` (ditampilkan di Peta & Treemap) |
-| 19 | `iku_s1_aee` | `19_IkuS1Aee.vue` | `IkuS1AnalyticsService::buildAeeChart()` | `v_iku_s1_aee` (`data_akademik`, `ref_prodi`) | `AEE = (Lulusan S1 Tepat Waktu / Seluruh Lulusan S1 Berstatus Lulus) × 100%` (Ideal = `25%`) |
+| 19 | `iku_s1_aee` | `19_IkuS1Aee.vue` | `IkuS1AnalyticsService::buildAeeChart()` | `v_iku_s1_aee` (`data_akademik`, `ref_prodi`) | `AEE = (Lulusan S1 Tepat Waktu <= 4 thn / Seluruh Lulusan S1 Berstatus Lulus) × 100%` (`Target Ideal = 100%`) |
 | 20 | `iku_s1_outcomes` | `20_IkuS1Outcomes.vue` | `IkuS1AnalyticsService::buildOutcomeChart()` | `v_iku_s1_lulusan`, `ref_ump` | `IKU = Σ(nᵢ × kᵢ) / t × 100%` (`nᵢ` = responden kategori `i`, `kᵢ` = bobot kategori, `t` = total responden bekerja/wirausaha/studi lanjut) |
 | 21 | `iku_s1_ump_weighted` | `21_IkuS1UmpWeighted.vue` | `IkuS1AnalyticsService::buildUmpWeightedChart()` | `v_iku_s1_lulusan`, `ref_ump` | Pembobotan `kᵢ` IKU 1 berdasarkan masa tunggu kerja (`<= 6 bln` vs `> 6 bln`) dan rasio gaji terhadap `1,2 × UMP` |
 
