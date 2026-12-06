@@ -2,6 +2,7 @@ import { createApp, h, ref } from 'vue';
 import { createInertiaApp, router } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import PigoLoader from './components/ui/pigo-loader.vue';
+import FloatingTableScroll from './components/ui/FloatingTableScroll.vue';
 
 // Global loading state (hanya aktif saat navigasi rute/perpindahan halaman berlangsung)
 const isNavigating = ref(false);
@@ -69,8 +70,10 @@ createInertiaApp({
     setup({ el, App, props, plugin }) {
         const AppWrapper = {
             setup() {
+                // Pasang PigoLoader (loading navigasi) dan FloatingTableScroll (kontrol geser horizontal tabel lebar) secara global.
                 return () => h('div', [
                     h(PigoLoader, { isLoading: isNavigating.value }),
+                    h(FloatingTableScroll),
                     h(App, props)
                 ]);
             }

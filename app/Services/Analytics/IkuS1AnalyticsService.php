@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  */
 class IkuS1AnalyticsService
 {
-    private const DEFAULT_AEE_IDEAL_S1 = 25.0;
+    private const DEFAULT_AEE_IDEAL_S1 = 100.0;
 
     private const VALID_CAREER_CATEGORIES = [
         'Karyawan',
@@ -155,7 +155,7 @@ class IkuS1AnalyticsService
                 'is_lulus_tepat_waktu' => (bool) $row->is_lulus_tepat_waktu,
             ])->values()->all(),
             'methodology' => [
-                'formula' => 'AEE = lulusan tepat waktu / seluruh lulusan S1 dengan status akademik Lulus × 100%. AEE ideal S1 = 25%. AEE PT = rata-rata capaian AEE setiap program pendidikan.',
+                'formula' => 'AEE = lulusan tepat waktu / seluruh lulusan S1 dengan status akademik Lulus × 100%. Lulusan tepat waktu jika tahun lulus - angkatan masuk ≤ 4 tahun. Target 100% (persentase lulusan tepat waktu), sehingga capaian = realisasi dan tidak melebihi 100%. AEE PT = rata-rata capaian AEE setiap program pendidikan.',
                 'denominator' => 'Lulusan S1 dengan status akademik Lulus; status aktif, AR, AK, Drop Out, Pindah, dan Cuti tidak masuk populasi.',
                 'source' => 'v_iku_s1_aee dan data_akademik.prodi_id',
             ],
@@ -171,11 +171,12 @@ class IkuS1AnalyticsService
     public function buildOutcomeChart(?int $umpYear = null, ?string $selectedYear = null, ?string $prodiId = null, ?string $selectedAngkatan = null): array
     {
         $classified = $this->classifiedOutcomes($umpYear, $selectedYear, $prodiId, $selectedAngkatan);
-        $valid = $classified
-            ->whereIn('career_category', self::VALID_CAREER_CATEGORIES)
-            ->filter(fn (array $row): bool => $row['weight'] > 0);
+        // Penyebut t mencakup seluruh responden bekerja, berwirausaha, atau studi lanjut,
+        // termasuk yang bobotnya 0; baris berbobot 0 tidak menambah pembilang.
+        $valid = $classified->whereIn('career_category', self::VALID_CAREER_CATEGORIES);
+        $weightedRespondentCount = $valid->filter(fn (array $row): bool => $row['weight'] > 0)->count();
         $weightedScore = round($valid->sum('weight'), 4);
-        $score = $this->percentage($weightedScore, $valid->count());
+        $score = min($this->percentage($weightedScore, $valid->count()), 100.0);
         $series = collect(self::DISPLAY_CAREER_CATEGORIES)
             ->map(function (string $label) use ($classified, $valid): ?array {
                 $categoryRows = $classified->where('career_category', $label);
@@ -210,6 +211,7 @@ class IkuS1AnalyticsService
             'summary' => [
                 'population' => $classified->count(),
                 'valid_respondents' => $valid->count(),
+                'weighted_respondents' => $weightedRespondentCount,
                 'weighted_score' => $weightedScore,
                 'percentage' => $score,
                 'ump_year' => $this->resolveUmpYear($umpYear),
@@ -226,7 +228,7 @@ class IkuS1AnalyticsService
             'records' => $classified->values()->all(),
             'methodology' => [
                 'formula' => 'IKU = Σ(nᵢ × kᵢ) / t × 100%. t adalah responden lulusan S1 dengan status bekerja, berwirausaha, atau melanjutkan studi.',
-                'denominator' => 'Lulusan S1 yang status kariernya dapat diklasifikasikan; data tanpa status karier tidak masuk t.',
+                'denominator' => 'Seluruh lulusan S1 berstatus bekerja, berwirausaha (founder/freelancer), atau melanjutkan studi, termasuk yang bobotnya 0; data tanpa status karier atau berstatus tidak/belum bekerja tidak masuk t. Skor dibatasi maksimal 100%.',
                 'source' => 'v_iku_s1_lulusan, kuesioner_jawaban F8/F504/F502/F506/F18d, biodata.gaji, dan ump.',
             ],
         ];
@@ -244,9 +246,10 @@ class IkuS1AnalyticsService
     public function buildUmpWeightedChart(?int $umpYear = null, ?string $selectedYear = null, ?string $prodiId = null, ?string $selectedAngkatan = null): array
     {
         $classified = $this->classifiedOutcomes($umpYear, $selectedYear, $prodiId, $selectedAngkatan);
-        $valid = $classified
-            ->whereIn('career_category', self::VALID_CAREER_CATEGORIES)
-            ->filter(fn (array $row): bool => $row['weight'] > 0);
+        // Penyebut t mencakup seluruh responden bekerja, berwirausaha, atau studi lanjut,
+        // termasuk yang bobotnya 0; baris berbobot 0 tidak menambah pembilang.
+        $valid = $classified->whereIn('career_category', self::VALID_CAREER_CATEGORIES);
+        $weightedRespondentCount = $valid->filter(fn (array $row): bool => $row['weight'] > 0)->count();
         // Pembanding UMP mencakup seluruh responden terklasifikasi yang memiliki data gaji dan UMP valid.
         $comparable = $classified->filter(fn (array $row): bool => $row['salary_above_threshold'] !== null);
         $above = $comparable->filter(fn (array $row): bool => $row['salary_above_threshold'] === true)->count();
@@ -324,12 +327,13 @@ class IkuS1AnalyticsService
             'summary' => [
                 'population' => $classified->count(),
                 'valid_respondents' => $valid->count(),
+                'weighted_respondents' => $weightedRespondentCount,
                 'comparable_count' => $comparable->count(),
                 'above_threshold_count' => $above,
                 'below_threshold_count' => $comparable->count() - $above,
                 'above_threshold_percentage' => $this->percentage($above, $comparable->count()),
                 'weighted_score' => round($valid->sum('weight'), 4),
-                'percentage' => $this->percentage($valid->sum('weight'), $valid->count()),
+                'percentage' => min($this->percentage($valid->sum('weight'), $valid->count()), 100.0),
                 'ump_year' => $this->resolveUmpYear($umpYear),
                 'weight_confirmation_status' => config('iku.s1.weight_confirmation_status'),
             ],
@@ -654,6 +658,11 @@ class IkuS1AnalyticsService
     private function careerCategory(object $row): string
     {
         $status = mb_strtolower((string) ($row->profile_career_status ?: $row->status_karier));
+
+        if ($this->isNotWorkingStatus($status)) {
+            return 'Tidak memenuhi klasifikasi';
+        }
+
         $positionValue = $row->posisi_wiraswasta;
         if ($positionValue === null && (str_contains($status, 'wiraswasta') || str_contains($status, 'wirausaha'))) {
             $positionValue = $row->posisi_jabatan;
@@ -707,6 +716,21 @@ class IkuS1AnalyticsService
         }
 
         return 'Tidak memenuhi klasifikasi';
+    }
+
+    /**
+     * Mendeteksi status karier yang menyatakan alumni tidak atau belum bekerja.
+     *
+     * Status seperti "Tidak Bekerja", "Belum Bekerja", "Belum memungkinkan bekerja",
+     * dan "Tidak Kerja tetapi sedang mencari kerja" mengandung kata kerja/bekerja,
+     * sehingga harus disaring sebelum pencocokan kategori Karyawan.
+     *
+     * @param  string  $status  Status karier dalam huruf kecil.
+     */
+    private function isNotWorkingStatus(string $status): bool
+    {
+        return preg_match('/\b(tidak|belum)\b/u', $status) === 1
+            || str_contains($status, 'mencari kerja');
     }
 
     /**

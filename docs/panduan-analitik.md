@@ -452,11 +452,11 @@ Untuk dimensi kompetensi d:
 ```text
 Saat Lulus A_d = ROUND(Rata-rata(F17a_d))
 Diperlukan Kerja B_d = ROUND(Rata-rata(F17b_d))
-Gap Visual = A_d - B_d
-Gap Kebutuhan = B_d - A_d
+Gap Visual = ROUND(Rata-rata(F17a_d) - Rata-rata(F17b_d))
+Gap Kebutuhan = ROUND(Rata-rata(F17b_d) - Rata-rata(F17a_d))
 ```
 
-Nilai A, B, dan gap dibulatkan ke bilangan bulat terdekat karena sumbernya adalah skala Likert 1-5.
+Nilai tampilan A dan B dibulatkan ke bilangan bulat terdekat, sedangkan gap dihitung dari selisih rata-rata desimal terlebih dahulu baru dibulatkan ke bilangan bulat terdekat.
 
 Gap positif berarti penguasaan saat lulus lebih tinggi daripada kebutuhan. Gap negatif berarti masih ada kekurangan.
 

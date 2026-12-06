@@ -351,11 +351,11 @@ class SimpanProfilController extends Controller
 
             // Validasi otorisasi lingkup peran admin
             if ($user->role === 'admin_prodi' && $user->kode_prodi) {
-                if ((int) $biodata->kode_prodi !== $user->kode_prodi) {
+                if ((string) $biodata->kode_prodi !== (string) $user->kode_prodi) {
                     abort(403, 'Anda tidak memiliki akses ke data alumni program studi ini.');
                 }
             } elseif ($user->role === 'admin_fakultas' && $user->kode_fakultas) {
-                if ((int) $biodata->prodi?->kode_fakultas !== $user->kode_fakultas) {
+                if ((string) $biodata->prodi?->kode_fakultas !== (string) $user->kode_fakultas) {
                     abort(403, 'Anda tidak memiliki akses ke data alumni fakultas ini.');
                 }
             }

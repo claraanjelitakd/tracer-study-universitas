@@ -8,7 +8,8 @@
  */
 return [
     's1' => [
-        'aee_ideal' => 25.0,
+        // Target persentase lulusan S1 tepat waktu; capaian = realisasi / target × 100.
+        'aee_ideal' => 100.0,
         'ump_multiplier' => 1.2,
         'slovin_error' => 0.023,
         'aee_status_target' => 60.0,

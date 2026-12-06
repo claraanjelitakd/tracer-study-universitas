@@ -299,7 +299,7 @@ const analysis = computed(() => {
         statusBadge: `${formatPercentage(pct)} di atas ambang`,
         badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
         lead: `${formatNumber(totalRecords, 0)} lulusan ditampilkan; ${formatNumber(comparable, 0)} dapat dibandingkan (${formatNumber(above, 0)} di atas, ${formatNumber(below, 0)} di bawah, ${formatNumber(unavailable, 0)} belum), dengan tingkat pemenuhan ambang ${formatPercentage(pct)}.`,
-        detail: `Total skor bobot ${formatNumber(summary.value.weighted_score, 2)} dari ${formatNumber(summary.value.valid_respondents, 0)} responden valid berbobot. Baris tanpa bobot tetap ditampilkan agar alasan tidak memenuhi dapat ditelusuri.`,
+        detail: `Total skor bobot ${formatNumber(summary.value.weighted_score, 2)} dari ${formatNumber(summary.value.valid_respondents, 0)} responden bekerja, berwirausaha, atau studi lanjut (${formatNumber(summary.value.weighted_respondents ?? summary.value.valid_respondents, 0)} berbobot). Baris tanpa bobot tetap ditampilkan agar alasan tidak memenuhi dapat ditelusuri.`,
     };
 });
 

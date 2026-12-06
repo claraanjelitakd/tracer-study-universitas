@@ -3,6 +3,7 @@
 namespace App\Services\Perusahaan;
 
 use App\Models\Biodata;
+use App\Models\LinkedinSyncResult;
 use App\Models\LogActivity;
 use App\Models\Perusahaan;
 use App\Models\Prodi;
@@ -159,6 +160,8 @@ class PerusahaanVerificationService
             return $company;
         });
 
+        $this->attachLinkedInReference($companies->getCollection());
+
         return $companies;
     }
 
@@ -260,7 +263,101 @@ class PerusahaanVerificationService
             return $company;
         });
 
+        $this->attachLinkedInReference($companies->getCollection());
+
         return $companies;
+    }
+
+    /**
+     * Melampirkan konteks hasil scraping LinkedIn (tautan halaman perusahaan, lokasi kerja,
+     * industri, dan cuplikan raw JSON) pada daftar perusahaan yang berasal dari plotting LinkedIn.
+     *
+     * @param  \Illuminate\Support\Collection<int, Perusahaan>  $companies
+     */
+    public function attachLinkedInReference(\Illuminate\Support\Collection $companies): void
+    {
+        if ($companies->isEmpty()) {
+            return;
+        }
+
+        $biodataIds = $companies
+            ->flatMap(function (Perusahaan $company): array {
+                $ids = $company->biodata?->pluck('id')->all() ?? [];
+                if ($company->creator?->biodata?->id) {
+                    $ids[] = $company->creator->biodata->id;
+                }
+
+                return $ids;
+            })
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($biodataIds === []) {
+            return;
+        }
+
+        $syncByBiodata = LinkedinSyncResult::query()
+            ->whereIn('biodata_id', $biodataIds)
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy('biodata_id');
+
+        foreach ($companies as $company) {
+            $targetName = mb_strtolower(trim((string) $company->nama_perusahaan));
+            $candidateBiodataIds = collect($company->biodata?->pluck('id')->all() ?? []);
+            if ($company->creator?->biodata?->id) {
+                $candidateBiodataIds->push($company->creator->biodata->id);
+            }
+
+            $matchedRef = null;
+            foreach ($candidateBiodataIds->unique() as $biodataId) {
+                $results = $syncByBiodata->get($biodataId, collect());
+                foreach ($results as $syncResult) {
+                    $preview = $syncResult->getPreviewData();
+                    $raw = is_array($syncResult->scraped_data) ? $syncResult->scraped_data : [];
+                    $item = (isset($raw[0]) && is_array($raw[0])) ? $raw[0] : $raw;
+                    $currentPos = (isset($item['currentPosition'][0]) && is_array($item['currentPosition'][0]))
+                        ? $item['currentPosition'][0]
+                        : null;
+
+                    $previewCompany = mb_strtolower(trim((string) ($preview['current_company'] ?? ($currentPos['companyName'] ?? ''))));
+                    if ($previewCompany === '' || $previewCompany !== $targetName) {
+                        continue;
+                    }
+
+                    $profileLoc = $item['location']['parsed']['text']
+                        ?? ($item['location']['linkedinText'] ?? ($preview['location'] ?? null));
+
+                    $matchedRef = [
+                        'alumni_nama' => $syncResult->biodata?->dataAkademik?->nama
+                            ?? ($syncResult->biodata?->user?->name ?? ($preview['full_name'] ?? null)),
+                        'linkedin_url' => $syncResult->linkedin_url,
+                        'company_linkedin_url' => $currentPos['companyLinkedinUrl'] ?? null,
+                        'company_universal_name' => $currentPos['companyUniversalName'] ?? null,
+                        'company_location' => $currentPos['location'] ?? ($preview['current_company_location'] ?? null),
+                        'profile_location' => $profileLoc,
+                        'industry' => $preview['industry'] ?? ($item['industry']['name'] ?? null),
+                        'position' => $currentPos['position'] ?? ($preview['current_job'] ?? null),
+                        'raw_company_json' => array_filter([
+                            'companyName' => $currentPos['companyName'] ?? ($preview['current_company'] ?? null),
+                            'position' => $currentPos['position'] ?? ($preview['current_job'] ?? null),
+                            'location' => $currentPos['location'] ?? ($preview['current_company_location'] ?? null),
+                            'companyLinkedinUrl' => $currentPos['companyLinkedinUrl'] ?? null,
+                            'alumniLinkedinUrl' => $syncResult->linkedin_url,
+                            'industry' => $item['industry'] ?? ($preview['industry'] ?? null),
+                            'profile_location' => $item['location'] ?? ($profileLoc ?: null),
+                        ], static fn (mixed $v): bool => $v !== null),
+                    ];
+                    break 2;
+                }
+            }
+
+            if ($matchedRef !== null) {
+                $company->setAttribute('linkedin_reference', $matchedRef);
+            }
+        }
     }
 
     /**
@@ -666,13 +763,10 @@ class PerusahaanVerificationService
                     ->where('jawaban_teks', $pendingName)
                     ->update(['jawaban_teks' => $verifiedName]);
 
-                // Alihkan butir kuesioner penanda instansi/perusahaan tempat kerja (F5B / F2E)
+                // Alihkan butir kuesioner penanda instansi/perusahaan tempat kerja (hanya F5B%; F2E1-F2E3 adalah data atasan)
                 DB::table('kuesioner_jawaban')
                     ->whereIn('biodata_id', $affectedBiodataIds)
-                    ->where(function ($q) {
-                        $q->where('kode_pertanyaan', 'LIKE', 'F5B%')
-                            ->orWhere('kode_pertanyaan', 'LIKE', 'F2E%');
-                    })
+                    ->where('kode_pertanyaan', 'LIKE', 'F5B%')
                     ->update(['jawaban_teks' => $verifiedName]);
             }
 

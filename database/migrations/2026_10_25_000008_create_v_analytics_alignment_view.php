@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Membuat view jawaban keselarasan F14 dan F15.
@@ -13,6 +14,12 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // MySQL menolak view yang merujuk view lain yang belum ada; pada fresh install
+        // v_analytics_tracer_answers baru dibuat oleh migration 000010.
+        if (! Schema::hasView('v_analytics_tracer_answers')) {
+            (require __DIR__.'/2026_10_25_000010_create_v_analytics_tracer_answers_view.php')->up();
+        }
+
         DB::statement('DROP VIEW IF EXISTS v_analytics_alignment');
         DB::statement(<<<'SQL'
 CREATE VIEW v_analytics_alignment AS

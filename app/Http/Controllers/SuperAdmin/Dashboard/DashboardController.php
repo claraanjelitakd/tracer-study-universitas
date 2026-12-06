@@ -26,10 +26,6 @@ use Inertia\Response;
  */
 class DashboardController extends Controller
 {
-    private const RESPONSE_RATE_YELLOW_THRESHOLD = 50.0;
-
-    private const RESPONSE_RATE_GREEN_THRESHOLD = 75.0;
-
     /**
      * Tampilkan Dashboard Superadmin beserta metrik ringkasan sistem.
      */
@@ -145,7 +141,8 @@ class DashboardController extends Controller
                 'total_pending_perusahaan' => $totalPendingPerusahaan,
                 'response_rate' => $responseRate,
                 'total_linkedin' => $totalLinkedIn,
-                'response_rate_status' => $this->getResponseRateStatus($responseRate),
+                'response_rate_target' => $stats['response_rate_target'],
+                'response_rate_status' => $dashboardData->responseRateStatus($responseRate, (float) $stats['response_rate_target']),
             ],
             'companySummary' => $dashboardRoleData['companySummary'],
             'sectionsList' => $dashboardRoleData['sectionsList'],
@@ -299,31 +296,6 @@ class DashboardController extends Controller
             'applicant_role' => $company->creator?->role ?: 'admin_prodi',
             'applicant_prodi' => $company->createdProdi?->nama_prodi,
             'created_at' => $company->created_at?->diffForHumans() ?: '-',
-        ];
-    }
-
-    /**
-     * @return array{code: string, label: string}
-     */
-    private function getResponseRateStatus(float $rate): array
-    {
-        if ($rate < self::RESPONSE_RATE_YELLOW_THRESHOLD) {
-            return [
-                'code' => 'red',
-                'label' => 'Di bawah 50%',
-            ];
-        }
-
-        if ($rate < self::RESPONSE_RATE_GREEN_THRESHOLD) {
-            return [
-                'code' => 'yellow',
-                'label' => '50–74,9%',
-            ];
-        }
-
-        return [
-            'code' => 'green',
-            'label' => '75% atau lebih',
         ];
     }
 }

@@ -20,7 +20,7 @@ class ResponseRateExcelExporter
      * Mengunduh file Excel (.xls SpreadsheetML) secara streaming berdasarkan filter aktif.
      *
      * @param  string  $year  Tahun kelulusan kohort
-     * @param  int|null  $prodiId  ID program studi (opsional)
+     * @param  string|null  $prodiId  Kode program studi (opsional)
      * @param  string  $status  Filter status: 'all', 'sudah', atau 'belum'
      */
     public static function download(string $year, ?string $prodiId = null, string $status = 'all'): StreamedResponse
@@ -44,7 +44,7 @@ class ResponseRateExcelExporter
 
         $prodiName = 'Seluruh_Prodi';
         if ($prodiId) {
-            $prodi = DB::table('prodi')->where('id', $prodiId)->first(['nama_prodi']);
+            $prodi = DB::table('ref_prodi')->where('kode_prodi', $prodiId)->first(['nama_prodi']);
             if ($prodi) {
                 $prodiName = preg_replace('/[^a-zA-Z0-9_-]/', '_', $prodi->nama_prodi);
             }
@@ -74,7 +74,7 @@ class ResponseRateExcelExporter
         $exportTime = now()->format('d/m/Y H:i:s');
         $prodiLabel = 'Seluruh Program Studi';
         if ($prodiId) {
-            $prodi = DB::table('prodi')->where('id', $prodiId)->first(['nama_prodi']);
+            $prodi = DB::table('ref_prodi')->where('kode_prodi', $prodiId)->first(['nama_prodi']);
             if ($prodi) {
                 $prodiLabel = $prodi->nama_prodi;
             }

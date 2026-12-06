@@ -283,14 +283,11 @@ class TracerAnalyticsService
             'work_location' => $this->workLocationChart($rows),
             'employment_status' => $this->employmentStatusChart($rows, $responses),
             'field_alignment' => $this->alignmentChart($rows, $responses, 'F14', 'Hubungan bidang studi dengan pekerjaan'),
-            'education_alignment', 'education_alignment_university' => $this->alignmentChart(
+            'education_alignment' => $this->alignmentChart(
                 $rows,
                 $responses,
                 'F15',
-                $chartKey === 'education_alignment'
-                    ? 'Keselarasan tingkat pendidikan per program studi'
-                    : 'Keselarasan tingkat pendidikan tingkat universitas',
-                $chartKey,
+                'Keselarasan tingkat pendidikan per program studi',
             ),
             'response_rate' => $this->responseRateChart($rows, $this->resolveTargetResponseRate($selectedYear)),
             'profile_completion' => $this->profileCompletionChart($rows),
@@ -503,60 +500,6 @@ class TracerAnalyticsService
     }
 
     /**
-     * Menyamakan metadata sembilan alias view dengan read-model kanonik.
-     *
-     * Alias masih ada untuk kompatibilitas database lama, tetapi tidak boleh
-     * muncul sebagai sumber utama setelah service memfilter view kanonik.
-     *
-     * @param  array<string, mixed>  $methodology
-     * @return array<string, mixed>
-     */
-    private function normalizeLegacyViewMetadata(array $methodology, string $chartKey): array
-    {
-        if (! isset(self::QUESTION_CHART_CODES[$chartKey])) {
-            return $methodology;
-        }
-
-        $legacyViews = [
-            'v_analytics_learning_methods',
-            'v_analytics_job_search_start',
-            'v_analytics_job_search_methods',
-            'v_analytics_application_pipeline',
-            'v_analytics_job_search_activity',
-            'v_analytics_workplace_type',
-            'v_analytics_further_study',
-            'v_analytics_mismatch_reasons',
-            'v_analytics_competency_gap',
-        ];
-
-        $normalize = function (mixed $value) use (&$normalize, $legacyViews): mixed {
-            if (is_array($value)) {
-                $normalized = [];
-                foreach ($value as $key => $item) {
-                    $normalized[$key] = $normalize($item);
-                }
-
-                if (array_is_list($normalized)) {
-                    return array_values(array_unique($normalized, SORT_REGULAR));
-                }
-
-                return $normalized;
-            }
-
-            if (is_string($value)) {
-                return str_replace($legacyViews, 'v_analytics_tracer_answers', $value);
-            }
-
-            return $value;
-        };
-
-        /** @var array<string, mixed> $normalizedMethodology */
-        $normalizedMethodology = $normalize($methodology);
-
-        return $normalizedMethodology;
-    }
-
-    /**
      * Mengambil tahun lulusan yang tersedia pada populasi analitik.
      *
      * Daftar tahun bersumber dari data, bukan menambahkan tahun kalender
@@ -693,10 +636,6 @@ class TracerAnalyticsService
     {
         $requestedChart = trim((string) $requestedChart);
 
-        if ($requestedChart === 'education_alignment_university') {
-            return 'education_alignment';
-        }
-
         $availableKeys = array_column(self::UNIVERSITY_CHARTS, 'key');
 
         return in_array($requestedChart, $availableKeys, true)
@@ -743,7 +682,7 @@ class TracerAnalyticsService
             'salary_vs_ump' => 'v_analytics_salary_ump',
             'work_location' => 'v_analytics_work_location',
             'employment_status' => 'v_analytics_employment_status',
-            'field_alignment', 'education_alignment', 'education_alignment_university' => 'v_analytics_alignment',
+            'field_alignment', 'education_alignment' => 'v_analytics_alignment',
             'profile_completion' => 'v_analytics_profile_completion',
             default => 'v_analytics_population',
         };
@@ -755,7 +694,7 @@ class TracerAnalyticsService
             ->when($chartKey === 'salary_vs_ump', fn ($query) => $query->where(function ($umpQuery) use ($selectedUmpYear): void {
                 $umpQuery->where('ump_year', $selectedUmpYear)->orWhereNull('ump_year');
             }))
-            ->when(in_array($chartKey, ['field_alignment', 'education_alignment', 'education_alignment_university'], true), fn ($query) => $query->where('indicator_code', $chartKey === 'field_alignment' ? 'F14' : 'F15'))
+            ->when(in_array($chartKey, ['field_alignment', 'education_alignment'], true), fn ($query) => $query->where('indicator_code', $chartKey === 'field_alignment' ? 'F14' : 'F15'))
             ->get();
     }
 
@@ -1456,7 +1395,7 @@ class TracerAnalyticsService
             'methodology' => [
                 'formula' => 'Korelasi Spearman (ρ) & signifikansi p-value untuk hubungan F6 vs F7 dan F7 vs F7A dengan pemetaan warna IPK kontinum. Rasio konversi berbobot: Konversi = (Total Tahap Akhir / Total Tahap Awal) × 100%.',
                 'denominator' => 'Alumni dengan jawaban numerik valid pada masing-masing tahapan (F6 > 0 untuk konversi lamaran, F7 > 0 untuk konversi respons).',
-                'source' => 'v_analytics_application_pipeline (kuesioner F6, F7, F7A dan data akademik IPK)',
+                'source' => 'v_analytics_tracer_answers (kuesioner F6, F7, F7A dan data akademik IPK)',
             ],
         ];
     }
@@ -1963,7 +1902,7 @@ class TracerAnalyticsService
             'methodology' => [
                 'formula' => 'Jenjang pendidikan dihitung dari F18/biodata, didukung drill-down perguruan tinggi dan sumber biaya F12.',
                 'denominator' => 'Alumni dengan riwayat studi lanjut valid.',
-                'source' => 'v_analytics_further_study, biodata.pendidikan_tingkat, dan kuesioner_jawaban.F12',
+                'source' => 'v_analytics_tracer_answers, biodata.pendidikan_tingkat, dan kuesioner_jawaban.F12',
             ],
         ];
     }
@@ -2009,9 +1948,12 @@ class TracerAnalyticsService
             }
         }
         $series = $records->groupBy('competency')->map(function (Collection $group, string $label): array {
-            $gradScore = $this->averageInteger($group->pluck('graduation_score')->all());
-            $needScore = $this->averageInteger($group->pluck('need_score')->all());
-            $gap = ($gradScore !== null && $needScore !== null) ? ($gradScore - $needScore) : 0;
+            $gradAverage = $this->average($group->pluck('graduation_score')->all());
+            $needAverage = $this->average($group->pluck('need_score')->all());
+            $gradScore = $gradAverage === null ? null : (int) round($gradAverage);
+            $needScore = $needAverage === null ? null : (int) round($needAverage);
+            // Gap dihitung dari rata-rata desimal, baru dibulatkan setelah pengurangan.
+            $gap = ($gradAverage !== null && $needAverage !== null) ? (int) round($gradAverage - $needAverage) : 0;
 
             return [
                 'label' => $label,
@@ -2044,7 +1986,7 @@ class TracerAnalyticsService
             'records' => $records->all(),
             'methodology' => [
                 'formula' => 'Rata-rata skor A = Σ skor penguasaan saat lulus / n; rata-rata skor B = Σ skor kebutuhan kerja / n; Gap = rata-rata A - rata-rata B.',
-                'rounding' => 'ROUND ke bilangan bulat terdekat untuk skor A, skor B, dan gap visual.',
+                'rounding' => 'Skor A dan skor B ditampilkan sebagai ROUND ke bilangan bulat terdekat; gap dihitung dari selisih rata-rata desimal A - B, lalu dibulatkan ke bilangan bulat terdekat.',
                 'denominator' => 'Pasangan jawaban F17a dan F17b yang lengkap pada kompetensi yang sama.',
                 'source' => 'kuesioner_jawaban.F17a1-F17a7 dan kuesioner_jawaban.F17b1-F17b7 melalui v_analytics_tracer_answers',
             ],
@@ -2317,6 +2259,7 @@ class TracerAnalyticsService
      *
      * @return array<string, mixed>
      */
+    // (belum digunakan)
     private function workLocationChart(Collection $rows): array
     {
         $locations = $this->workLocation($rows);
@@ -2703,6 +2646,7 @@ class TracerAnalyticsService
      *
      * @return array<string, mixed>
      */
+    // (belum digunakan)
     private function profileCompletionChart(Collection $rows): array
     {
         $complete = $rows->where('is_profile_complete', 1)->count();
@@ -2712,7 +2656,7 @@ class TracerAnalyticsService
             'key' => 'profile_completion',
             'type' => 'categorical',
             'title' => 'Kelengkapan profil alumni',
-            'subtitle' => 'Status audit profil alumni pada tahun lulusan terpilih.',
+            'subtitle' => 'Status kelengkapan identitas dan kontak dasar alumni (nama, NIM, telepon, email) pada tahun lulusan terpilih.',
             'summary' => [
                 'population' => $rows->count(),
                 'complete_count' => $complete,
@@ -2777,10 +2721,12 @@ class TracerAnalyticsService
             $rate = $this->percentage($respondents, $population);
             $unansweredRate = $this->percentage($unanswered, $population);
             $gap = round($rate - $target, 1);
-            $status = $rate >= 50
-                ? ['key' => 'met', 'label' => 'Capaian Baik', 'meaning' => '50% atau lebih', 'color' => '#0D542B']
-                : ($rate >= 30
-                    ? ['key' => 'warning', 'label' => 'Perlu Ditingkatkan', 'meaning' => '30% hingga kurang dari 50%', 'color' => '#D97706']
+            $targetLabel = $this->formatPercentLabel($target);
+            $warningFloor = min(30.0, $target);
+            $status = $rate >= $target
+                ? ['key' => 'met', 'label' => 'Capaian Baik', 'meaning' => "{$targetLabel} atau lebih", 'color' => '#0D542B']
+                : ($rate >= $warningFloor
+                    ? ['key' => 'warning', 'label' => 'Perlu Ditingkatkan', 'meaning' => "30% hingga kurang dari {$targetLabel}", 'color' => '#D97706']
                     : ['key' => 'danger', 'label' => 'Perlu Perhatian', 'meaning' => 'Kurang dari 30%', 'color' => '#DC2626']);
 
             return [
@@ -2799,6 +2745,14 @@ class TracerAnalyticsService
                 'status_color' => $status['color'],
             ];
         })->sortByDesc('response_rate')->values()->all();
+    }
+
+    /**
+     * Memformat persentase target untuk label status, misalnya 50 menjadi "50%" dan 62.5 menjadi "62,5%".
+     */
+    private function formatPercentLabel(float $value): string
+    {
+        return rtrim(rtrim(number_format($value, 1, ',', ''), '0'), ',').'%';
     }
 
     /**
@@ -3159,84 +3113,84 @@ class TracerAnalyticsService
                 'formula' => 'Rerata Skor Metode (x̄_k) = (Σ_{i=1..n_k} Skor_{i,k}) / n_k  |  Skor Bulat (INT) = ROUND(x̄_k) pada Skala Likert 1..5  |  Proporsi Skala s (%) = (n_{k,s} / n_k) × 100%',
                 'scale_legend' => '1 = Tidak Sama Sekali | 2 = Kurang | 3 = Cukup Besar | 4 = Besar | 5 = Sangat Besar',
                 'denominator' => 'n_k = jumlah alumni yang memberikan jawaban valid skala 1–5 pada metode pembelajaran ke-k (instrumen F21 s.d. F27).',
-                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan IN [F21..F27], jawaban_teks, jawaban_json), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_learning_methods, v_analytics_tracer_answers, v_analytics_population',
+                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan IN [F21..F27], jawaban_teks, jawaban_json), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_tracer_answers, v_analytics_tracer_answers, v_analytics_population',
                 'tables' => [
                     ['table' => 'kuesioner_jawaban', 'columns' => 'biodata_id, kode_pertanyaan (F21..F27), jawaban_teks, jawaban_json', 'role' => 'Skor penilaian 7 metode pembelajaran (1–5)'],
                     ['table' => 'biodata', 'columns' => 'id, nim, prodi_id', 'role' => 'Relasi responden ke program studi'],
                     ['table' => 'data_akademik', 'columns' => 'nim, tahun_lulus', 'role' => 'Filter kohort tahun lulusan'],
                     ['table' => 'prodi', 'columns' => 'id, nama_prodi', 'role' => 'Agregasi per program studi'],
                 ],
-                'views' => ['v_analytics_learning_methods', 'v_analytics_tracer_answers', 'v_analytics_population'],
+                'views' => ['v_analytics_tracer_answers', 'v_analytics_tracer_answers', 'v_analytics_population'],
                 'charts' => [
                     [
                         'key' => 'radar',
                         'title' => 'Diagram Radar Penekanan 7 Metode Pembelajaran',
                         'formula' => 'Skor_k = ROUND((Σ Skor_{i,k}) / n_k) untuk k ∈ {F21..F27}',
-                        'source' => 'v_analytics_learning_methods (kode_pertanyaan F21–F27)',
+                        'source' => 'v_analytics_tracer_answers (kode_pertanyaan F21–F27)',
                     ],
                     [
                         'key' => 'line',
                         'title' => 'Diagram Garis Rata-rata Skor Penekanan Belajar (Gambar 4.3)',
                         'formula' => 'x̄_k = (Σ Skor_{i,k}) / n_k ; Skor INT_k = ROUND(x̄_k)',
-                        'source' => 'v_analytics_learning_methods (kode_pertanyaan F21–F27)',
+                        'source' => 'v_analytics_tracer_answers (kode_pertanyaan F21–F27)',
                     ],
                     [
                         'key' => 'stacked',
                         'title' => 'Distribusi Pilihan Skala Responden (100% Stacked Bar)',
                         'formula' => 'Proporsi_{k,s} (%) = (Jumlah Alumni memilih skala s pada metode k / n_k) × 100%, dengan Σ_{s=1..5} Proporsi_{k,s} = 100%',
-                        'source' => 'v_analytics_learning_methods (distribusi skala 1–5 per kode_pertanyaan)',
+                        'source' => 'v_analytics_tracer_answers (distribusi skala 1–5 per kode_pertanyaan)',
                     ],
                     [
                         'key' => 'heatmap',
                         'title' => 'Peta Panas (Heatmap) Penekanan Antarprogram Studi',
                         'formula' => 'Skor_{p,k} = ROUND((Σ_{i ∈ prodi p} Skor_{i,k}) / n_{p,k})',
-                        'source' => 'v_analytics_learning_methods dikelompokkan per (nama_prodi, kode_pertanyaan)',
+                        'source' => 'v_analytics_tracer_answers dikelompokkan per (nama_prodi, kode_pertanyaan)',
                     ],
                 ],
             ],
             'job_search_start' => [
                 'formula' => 'Proporsi Fase f & Rentang r (%) = (n_{f,r} / N_valid_F3) × 100%  |  Proporsi Fase f (%) = (Σ_r n_{f,r} / N_valid_F3) × 100%',
                 'denominator' => 'N_valid_F3 = jumlah alumni dengan jawaban valid pada instrumen waktu mulai mencari pekerjaan (F3).',
-                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan = F3, jawaban_teks, jawaban_json), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_job_search_start, v_analytics_tracer_answers',
+                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan = F3, jawaban_teks, jawaban_json), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_tracer_answers, v_analytics_tracer_answers',
                 'tables' => [
                     ['table' => 'kuesioner_jawaban', 'columns' => 'biodata_id, kode_pertanyaan (F3), jawaban_teks, jawaban_json', 'role' => 'Jawaban waktu mulai mencari kerja (sebelum/setelah lulus & bulan)'],
                     ['table' => 'biodata', 'columns' => 'id, nim, prodi_id', 'role' => 'Identitas alumni'],
                     ['table' => 'data_akademik', 'columns' => 'nim, tahun_lulus', 'role' => 'Filter kohort tahun lulusan'],
                     ['table' => 'prodi', 'columns' => 'id, nama_prodi', 'role' => 'Master program studi'],
                 ],
-                'views' => ['v_analytics_job_search_start', 'v_analytics_tracer_answers', 'v_analytics_population'],
+                'views' => ['v_analytics_tracer_answers', 'v_analytics_tracer_answers', 'v_analytics_population'],
                 'charts' => [
                     [
                         'key' => 'timing_stacked',
                         'title' => 'Diagram Batang Bertumpuk Rentang Waktu Mulai Mencari Kerja',
                         'formula' => 'Panjang batang fase = Σ n_{f,r}; label segmen (%) = (n_{f,r} / Σ_r n_{f,r}) × 100%. Fase sebelum lulus dan tidak mencari kerja tidak dipecah; fase setelah lulus memakai r ∈ {< 6 bulan, 6–12 bulan, > 12 bulan}.',
-                        'source' => 'v_analytics_job_search_start (kuesioner_jawaban.kode_pertanyaan = F3)',
+                        'source' => 'v_analytics_tracer_answers (kuesioner_jawaban.kode_pertanyaan = F3)',
                     ],
                 ],
             ],
             'job_search_methods' => [
                 'formula' => 'Frekuensi Saluran m = n_m (jumlah pilihan pada opsi m)  |  Proporsi Pilihan m (%) = (n_m / Σ_j n_j) × 100% (Pertanyaan Pilihan Jamak / Multiple Response F4)',
                 'denominator' => 'N_respon_F4 = total catatan pilihan saluran pencarian kerja valid yang dipilih alumni pada instrumen F4 (N_alumni = jumlah responden unik).',
-                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan = F4, jawaban_teks, jawaban_json), kuesioner_opsi (pertanyaan_id, label, urutan), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_job_search_methods, v_analytics_tracer_answers',
+                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan = F4, jawaban_teks, jawaban_json), kuesioner_opsi (pertanyaan_id, label, urutan), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_tracer_answers, v_analytics_tracer_answers',
                 'tables' => [
                     ['table' => 'kuesioner_jawaban', 'columns' => 'biodata_id, kode_pertanyaan (F4), jawaban_teks, jawaban_json', 'role' => 'Jawaban pilihan jamak saluran pencarian kerja'],
                     ['table' => 'kuesioner_opsi', 'columns' => 'pertanyaan_id, label, urutan', 'role' => 'Referensi opsi saluran resmi kuesioner F4'],
                     ['table' => 'biodata', 'columns' => 'id, nim, prodi_id', 'role' => 'Identitas alumni'],
                     ['table' => 'data_akademik', 'columns' => 'nim, tahun_lulus', 'role' => 'Filter kohort tahun lulusan'],
                 ],
-                'views' => ['v_analytics_job_search_methods', 'v_analytics_tracer_answers', 'v_analytics_population'],
+                'views' => ['v_analytics_tracer_answers', 'v_analytics_tracer_answers', 'v_analytics_population'],
                 'charts' => [
                     [
                         'key' => 'distribution',
                         'title' => 'Diagram Batang Horizontal Distribusi Saluran Pencarian Pekerjaan',
                         'formula' => 'n_m = COUNT(biodata_id memilih saluran m) ; Persentase_m (%) = (n_m / Total Respon F4) × 100%',
-                        'source' => 'v_analytics_job_search_methods + kuesioner_opsi (F4)',
+                        'source' => 'v_analytics_tracer_answers + kuesioner_opsi (F4)',
                     ],
                     [
                         'key' => 'lainnya_detail',
                         'title' => 'Tabel Rincian Isian Saluran Lainnya',
                         'formula' => 'Filter baris dengan answer LIKE "%lain%" atau jawaban bebas di luar opsi baku F4',
-                        'source' => 'v_analytics_job_search_methods (kolom nim, nama, nama_prodi, answer)',
+                        'source' => 'v_analytics_tracer_answers (kolom nim, nama, nama_prodi, answer)',
                     ],
                 ],
             ],
@@ -3263,32 +3217,32 @@ class TracerAnalyticsService
             'application_pipeline' => [
                 'formula' => 'Spearman Rank Correlation ρ(F6, F7) & ρ(F7, F7A) | Rasio Konversi Berbobot (Weighted Conversion Rate) = (Total Tahap Akhir / Total Tahap Awal) × 100%',
                 'denominator' => 'n_t = responden valid dengan jawaban numerik pada tahap terkait (F6 > 0 untuk konversi lamaran, F7 > 0 untuk konversi respons).',
-                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan IN [F6, F7, F7A], jawaban_teks), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus, ip_kumulatif), prodi (id, nama_prodi) — View: v_analytics_application_pipeline, v_analytics_tracer_answers, v_analytics_population',
+                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan IN [F6, F7, F7A], jawaban_teks), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus, ip_kumulatif), prodi (id, nama_prodi) — View: v_analytics_tracer_answers, v_analytics_tracer_answers, v_analytics_population',
                 'tables' => [
                     ['table' => 'kuesioner_jawaban', 'columns' => 'biodata_id, kode_pertanyaan (F6, F7, F7A), jawaban_teks', 'role' => 'Jumlah perusahaan dilamar (F6), merespon (F7), dan mewawancara (F7A)'],
                     ['table' => 'data_akademik', 'columns' => 'nim, tahun_lulus, ip_kumulatif', 'role' => 'Skala warna kontinu IPK (0–4) dan filter tahun kelulusan'],
                     ['table' => 'biodata', 'columns' => 'id, nim, prodi_id', 'role' => 'Identitas responden'],
                     ['table' => 'prodi', 'columns' => 'id, nama_prodi', 'role' => 'Filter program studi'],
                 ],
-                'views' => ['v_analytics_application_pipeline', 'v_analytics_tracer_answers', 'v_analytics_population'],
+                'views' => ['v_analytics_tracer_answers', 'v_analytics_tracer_answers', 'v_analytics_population'],
                 'charts' => [
                     [
                         'key' => 'scatter_applications_responses',
                         'title' => 'Scatter Plot Hubungan Jumlah Lamaran dengan Jumlah Respons (F6 vs F7)',
                         'formula' => 'Spearman ρ(F6, F7) & p-value | Garis tren linier y = mx + c | Titik diwarnai gradasi IPK (0–4)',
-                        'source' => 'v_analytics_application_pipeline (kolom answer F6, F7, dan ipk)',
+                        'source' => 'v_analytics_tracer_answers (kolom answer F6, F7, dan ipk)',
                     ],
                     [
                         'key' => 'scatter_responses_interviews',
                         'title' => 'Scatter Plot Hubungan Jumlah Respons dengan Undangan Wawancara (F7 vs F7A)',
                         'formula' => 'Spearman ρ(F7, F7A) & p-value | Garis tren linier y = mx + c | Titik diwarnai gradasi IPK (0–4)',
-                        'source' => 'v_analytics_application_pipeline (kolom answer F7, F7A, dan ipk)',
+                        'source' => 'v_analytics_tracer_answers (kolom answer F7, F7A, dan ipk)',
                     ],
                     [
                         'key' => 'conversion_stages',
                         'title' => 'Diagram Batang Horizontal Persentase Konversi Lamaran hingga Wawancara',
                         'formula' => 'Konversi Lamaran→Respons = (ΣF7/ΣF6)×100% ; Konversi Respons→Wawancara = (ΣF7A/ΣF7)×100% ; Konversi Lamaran→Wawancara = (ΣF7A/ΣF6)×100%',
-                        'source' => 'v_analytics_application_pipeline (total F6, F7, F7A berbobot)',
+                        'source' => 'v_analytics_tracer_answers (total F6, F7, F7A berbobot)',
                     ],
                 ],
             ],
@@ -3327,78 +3281,78 @@ class TracerAnalyticsService
             'job_search_activity' => [
                 'formula' => 'Proporsi Keaktifan k (%) = (n_k / N_valid_F10) × 100%',
                 'denominator' => 'N_valid_F10 = jumlah alumni yang memberikan jawaban valid pada instrumen keaktifan mencari pekerjaan dalam 4 minggu terakhir (F10).',
-                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan = F10, jawaban_teks, jawaban_json), kuesioner_opsi (pertanyaan_id, label), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_job_search_activity, v_analytics_tracer_answers',
+                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan = F10, jawaban_teks, jawaban_json), kuesioner_opsi (pertanyaan_id, label), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_tracer_answers, v_analytics_tracer_answers',
                 'tables' => [
                     ['table' => 'kuesioner_jawaban', 'columns' => 'biodata_id, kode_pertanyaan (F10), jawaban_teks, jawaban_json', 'role' => 'Jawaban status keaktifan mencari kerja 4 minggu terakhir'],
                     ['table' => 'kuesioner_opsi', 'columns' => 'pertanyaan_id, label, urutan', 'role' => 'Daftar opsi baku instrumen F10'],
                     ['table' => 'biodata', 'columns' => 'id, nim, prodi_id', 'role' => 'Identitas responden'],
                     ['table' => 'prodi', 'columns' => 'id, nama_prodi', 'role' => 'Program studi alumni'],
                 ],
-                'views' => ['v_analytics_job_search_activity', 'v_analytics_tracer_answers', 'v_analytics_population'],
+                'views' => ['v_analytics_tracer_answers', 'v_analytics_tracer_answers', 'v_analytics_population'],
                 'charts' => [
                     [
                         'key' => 'activity_bar',
                         'title' => 'Diagram Batang Horizontal Keaktifan Mencari Pekerjaan (F10)',
                         'formula' => 'n_k = COUNT(alumni dengan jawaban F10 = k) ; Persentase_k (%) = (n_k / N_valid_F10) × 100%',
-                        'source' => 'v_analytics_job_search_activity + kuesioner_opsi (F10)',
+                        'source' => 'v_analytics_tracer_answers + kuesioner_opsi (F10)',
                     ],
                 ],
             ],
             'workplace_type' => [
                 'formula' => 'Proporsi Jenis Instansi j (%) = (n_j / N_valid_F11) × 100%  |  Proporsi per Prodi (p, j) (%) = (n_{p,j} / n_p) × 100%',
                 'denominator' => 'N_valid_F11 = jumlah alumni yang menjawab jenis tempat/instansi bekerja pada instrumen F11.',
-                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan = F11, jawaban_teks, jawaban_json), kuesioner_opsi (pertanyaan_id, label), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_workplace_type, v_analytics_tracer_answers',
+                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan = F11, jawaban_teks, jawaban_json), kuesioner_opsi (pertanyaan_id, label), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_tracer_answers, v_analytics_tracer_answers',
                 'tables' => [
                     ['table' => 'kuesioner_jawaban', 'columns' => 'biodata_id, kode_pertanyaan (F11), jawaban_teks, jawaban_json', 'role' => 'Jawaban jenis instansi/perusahaan tempat bekerja'],
                     ['table' => 'kuesioner_opsi', 'columns' => 'pertanyaan_id, label, urutan', 'role' => 'Referensi kategori jenis tempat kerja F11'],
                     ['table' => 'biodata', 'columns' => 'id, nim, prodi_id', 'role' => 'Identitas responden'],
                     ['table' => 'prodi', 'columns' => 'id, nama_prodi', 'role' => 'Agregasi komposisi sektor per prodi'],
                 ],
-                'views' => ['v_analytics_workplace_type', 'v_analytics_tracer_answers', 'v_analytics_population'],
+                'views' => ['v_analytics_tracer_answers', 'v_analytics_tracer_answers', 'v_analytics_population'],
                 'charts' => [
                     [
                         'key' => 'univ_proportion',
                         'title' => 'Diagram Donat Proporsi Jenis Instansi Universitas',
                         'formula' => 'Proporsi_j (%) = (n_j / N_valid_F11) × 100%',
-                        'source' => 'v_analytics_workplace_type (kuesioner_jawaban.kode_pertanyaan = F11)',
+                        'source' => 'v_analytics_tracer_answers (kuesioner_jawaban.kode_pertanyaan = F11)',
                     ],
                     [
                         'key' => 'by_prodi',
                         'title' => 'Diagram Batang Bertumpuk 100% Komposisi Jenis Tempat Kerja per Prodi',
                         'formula' => 'Proporsi_{p,j} (%) = (n_{p,j} / n_p) × 100%, dengan Σ_j Proporsi_{p,j} = 100%',
-                        'source' => 'v_analytics_workplace_type dikelompokkan per (nama_prodi, answer)',
+                        'source' => 'v_analytics_tracer_answers dikelompokkan per (nama_prodi, answer)',
                     ],
                 ],
             ],
             'further_study' => [
                 'formula' => 'Proporsi Jenjang d (%) = (n_d / N_studi_lanjut) × 100%  |  Proporsi Sumber Biaya b (%) = (n_b / N_studi_lanjut) × 100%  |  Proporsi PT Tujuan u pada Jenjang d (%) = (n_{d,u} / n_d) × 100%',
                 'denominator' => 'N_studi_lanjut = jumlah alumni unik yang memiliki rekaman studi lanjut valid pada instrumen F12/F18 dan profil pendidikan lanjut.',
-                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan IN [F12, F18b, F18c, F18d], jawaban_teks), biodata (id, nim, prodi_id, pendidikan_tingkat, perguruan_tinggi, pendidikan_prodi), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_further_study, v_analytics_tracer_answers',
+                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan IN [F12, F18b, F18c, F18d], jawaban_teks), biodata (id, nim, prodi_id, pendidikan_tingkat, perguruan_tinggi, pendidikan_prodi), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_tracer_answers, v_analytics_tracer_answers',
                 'tables' => [
                     ['table' => 'kuesioner_jawaban', 'columns' => 'biodata_id, kode_pertanyaan (F12, F18b, F18c, F18d), jawaban_teks', 'role' => 'Sumber biaya (F12), perguruan tinggi (F18b), prodi lanjut (F18c), jenjang (F18d)'],
                     ['table' => 'biodata', 'columns' => 'id, nim, prodi_id, pendidikan_tingkat, perguruan_tinggi, pendidikan_prodi', 'role' => 'Atribut studi lanjut pada profil alumni'],
                     ['table' => 'data_akademik', 'columns' => 'nim, tahun_lulus', 'role' => 'Filter kohort tahun lulusan'],
                     ['table' => 'prodi', 'columns' => 'id, nama_prodi', 'role' => 'Program studi asal alumni di UKDW'],
                 ],
-                'views' => ['v_analytics_further_study', 'v_analytics_tracer_answers', 'v_analytics_population'],
+                'views' => ['v_analytics_tracer_answers', 'v_analytics_tracer_answers', 'v_analytics_population'],
                 'charts' => [
                     [
                         'key' => 'degree_view',
                         'title' => 'Diagram Batang Horizontal Distribusi Jenjang Studi Lanjut',
                         'formula' => 'Proporsi Jenjang d (%) = (n_d / N_studi_lanjut) × 100% ; Drill-down PT: Proporsi_{d,u} (%) = (n_{d,u} / n_d) × 100%',
-                        'source' => 'v_analytics_further_study + biodata (pendidikan_tingkat, perguruan_tinggi, F18b, F18c)',
+                        'source' => 'v_analytics_tracer_answers + biodata (pendidikan_tingkat, perguruan_tinggi, F18b, F18c)',
                     ],
                     [
                         'key' => 'funding_view',
                         'title' => 'Diagram Batang Horizontal Sumber Pembiayaan Studi (F12)',
                         'formula' => 'Proporsi Biaya b (%) = (n_b / N_studi_lanjut) × 100%',
-                        'source' => 'v_analytics_further_study (kuesioner_jawaban.kode_pertanyaan = F12)',
+                        'source' => 'v_analytics_tracer_answers (kuesioner_jawaban.kode_pertanyaan = F12)',
                     ],
                     [
                         'key' => 'records_view',
                         'title' => 'Tabel Tabulasi Lengkap Responden Studi Lanjut',
                         'formula' => 'Proyeksi individu: COALESCE(biodata.perguruan_tinggi, F18b), COALESCE(biodata.pendidikan_prodi, F18c), F12',
-                        'source' => 'v_analytics_further_study JOIN biodata',
+                        'source' => 'v_analytics_tracer_answers JOIN biodata',
                     ],
                 ],
             ],
@@ -3493,75 +3447,49 @@ class TracerAnalyticsService
                     ],
                 ],
             ],
-            'education_alignment_university' => [
-                'formula' => 'Proporsi Universitas k (%) = (n_k / N_valid_F15) × 100%  |  Proporsi Prodi (p, k) (%) = (n_{p,k} / n_p) × 100%',
-                'denominator' => 'N_valid_F15 = total seluruh alumni di tingkat universitas yang memberikan jawaban valid pada instrumen F15.',
-                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan = F15, jawaban_teks), kuesioner_opsi (pertanyaan_id, label), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_alignment (indicator_code = F15), v_analytics_population',
-                'tables' => [
-                    ['table' => 'kuesioner_jawaban', 'columns' => 'biodata_id, kode_pertanyaan (F15), jawaban_teks', 'role' => 'Jawaban kesesuaian tingkat pendidikan dengan pekerjaan (F15)'],
-                    ['table' => 'kuesioner_opsi', 'columns' => 'pertanyaan_id, label', 'role' => 'Referensi 4 kategori kualifikasi pendidikan F15'],
-                    ['table' => 'biodata', 'columns' => 'id, nim, prodi_id', 'role' => 'Identitas responden'],
-                    ['table' => 'prodi', 'columns' => 'id, nama_prodi', 'role' => 'Perbandingan distribusi antarprodi & universitas'],
-                ],
-                'views' => ['v_analytics_alignment', 'v_analytics_population'],
-                'charts' => [
-                    [
-                        'key' => 'stacked_prodi',
-                        'title' => 'Diagram Batang Bertumpuk 100% Komposisi Keselarasan Pendidikan per Prodi',
-                        'formula' => 'Proporsi_{p,k} (%) = (n_{p,k} / n_p) × 100%',
-                        'source' => 'v_analytics_alignment WHERE indicator_code = "F15" per (nama_prodi, answer_value)',
-                    ],
-                    [
-                        'key' => 'pie',
-                        'title' => 'Diagram Donat Keselarasan Tingkat Pendidikan Tingkat Universitas',
-                        'formula' => 'Proporsi_k (%) = (COUNT(answer_value = k) / N_valid_F15) × 100%',
-                        'source' => 'v_analytics_alignment WHERE indicator_code = "F15" (agregat universitas)',
-                    ],
-                ],
-            ],
             'mismatch_reasons' => [
                 'formula' => 'Frekuensi Alasan r = n_r (jumlah pilihan pada alasan r)  |  Proporsi Alasan r (%) = (n_r / Σ_j n_j) × 100% (Pertanyaan Pilihan Jamak F16)',
                 'denominator' => 'N_respon_F16 = total pilihan alasan ketidaksesuaian pekerjaan yang dicantumkan alumni pada instrumen F16 (N_alumni = responden unik F16).',
-                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan = F16, jawaban_teks, jawaban_json), kuesioner_opsi (pertanyaan_id, label, urutan), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_mismatch_reasons, v_analytics_tracer_answers',
+                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan = F16, jawaban_teks, jawaban_json), kuesioner_opsi (pertanyaan_id, label, urutan), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_tracer_answers, v_analytics_tracer_answers',
                 'tables' => [
                     ['table' => 'kuesioner_jawaban', 'columns' => 'biodata_id, kode_pertanyaan (F16), jawaban_teks, jawaban_json', 'role' => 'Jawaban pilihan jamak alasan mengambil pekerjaan tidak sesuai pendidikan'],
                     ['table' => 'kuesioner_opsi', 'columns' => 'pertanyaan_id, label, urutan', 'role' => 'Referensi opsi resmi alasan pada instrumen F16'],
                     ['table' => 'biodata', 'columns' => 'id, nim, prodi_id', 'role' => 'Identitas responden'],
                     ['table' => 'prodi', 'columns' => 'id, nama_prodi', 'role' => 'Program studi alumni'],
                 ],
-                'views' => ['v_analytics_mismatch_reasons', 'v_analytics_tracer_answers', 'v_analytics_population'],
+                'views' => ['v_analytics_tracer_answers', 'v_analytics_tracer_answers', 'v_analytics_population'],
                 'charts' => [
                     [
                         'key' => 'reasons_bar',
                         'title' => 'Diagram Batang Horizontal Alasan Mengambil Pekerjaan Tidak Sesuai Pendidikan',
                         'formula' => 'n_r = COUNT(pilihan alasan r pada F16) ; Persentase_r (%) = (n_r / Total Respon F16) × 100%',
-                        'source' => 'v_analytics_mismatch_reasons + kuesioner_opsi (F16)',
+                        'source' => 'v_analytics_tracer_answers + kuesioner_opsi (F16)',
                     ],
                     [
                         'key' => 'lainnya_detail',
                         'title' => 'Tabel Rincian Isian Alasan Lainnya (F16)',
                         'formula' => 'Filter baris dengan answer LIKE "%lain%" atau isian teks bebas di luar opsi baku F16',
-                        'source' => 'v_analytics_mismatch_reasons (kolom nim, nama, nama_prodi, answer)',
+                        'source' => 'v_analytics_tracer_answers (kolom nim, nama, nama_prodi, answer)',
                     ],
                 ],
             ],
             'competency_gap' => [
                 'formula' => 'Saat Lulus (A_d) = Rata-rata(F17a_d)  |  Diperlukan Kerja (B_d) = Rata-rata(F17b_d)  |  Gap Visual (Surplus/Defisit) = A_d - B_d  |  Gap Kebutuhan = B_d - A_d (Skala Likert 1-5)',
                 'denominator' => 'n_d = jumlah alumni yang memiliki pasangan jawaban lengkap F17a_d (saat lulus) dan F17b_d (kebutuhan kerja) pada dimensi kompetensi ke-d (d ∈ {1..7}).',
-                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan IN [F17a1..F17a7, F17b1..F17b7], jawaban_teks), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_competency_gap, v_analytics_tracer_answers',
+                'source' => 'Tabel: kuesioner_jawaban (biodata_id, kode_pertanyaan IN [F17a1..F17a7, F17b1..F17b7], jawaban_teks), biodata (id, nim, prodi_id), data_akademik (nim, tahun_lulus), prodi (id, nama_prodi) — View: v_analytics_tracer_answers, v_analytics_tracer_answers',
                 'tables' => [
                     ['table' => 'kuesioner_jawaban', 'columns' => 'biodata_id, kode_pertanyaan (F17a1–F17a7 & F17b1–F17b7), jawaban_teks', 'role' => 'Skor penguasaan kompetensi saat lulus (F17a) & tuntutan pekerjaan (F17b)'],
                     ['table' => 'biodata', 'columns' => 'id, nim, prodi_id', 'role' => 'Identitas responden'],
                     ['table' => 'data_akademik', 'columns' => 'nim, tahun_lulus', 'role' => 'Filter kohort tahun lulusan'],
                     ['table' => 'prodi', 'columns' => 'id, nama_prodi', 'role' => 'Program studi alumni'],
                 ],
-                'views' => ['v_analytics_competency_gap', 'v_analytics_tracer_answers', 'v_analytics_population'],
+                'views' => ['v_analytics_tracer_answers', 'v_analytics_tracer_answers', 'v_analytics_population'],
                 'charts' => [
                     [
                         'key' => 'unified_gap',
                         'title' => 'Diagram Kombinasi Batang & Garis Kompetensi Saat Lulus, Diperlukan Kerja, dan Gap',
                         'formula' => 'A_d = Rata-rata(F17a_d) ; B_d = Rata-rata(F17b_d) ; Selisih Surplus/Defisit = A_d - B_d (Surplus jika >= 0, Defisit jika < 0)',
-                        'source' => 'v_analytics_competency_gap (pasangan kode F17a1..7 dan F17b1..7)',
+                        'source' => 'v_analytics_tracer_answers (pasangan kode F17a1..7 dan F17b1..7)',
                     ],
                 ],
             ],
@@ -3639,7 +3567,7 @@ class TracerAnalyticsService
             default => [],
         };
 
-        return $this->normalizeLegacyViewMetadata($methodology, $chartKey);
+        return $methodology;
     }
 
     /**
@@ -3897,13 +3825,30 @@ class TracerAnalyticsService
     }
 
     /**
+     * Mengambil nilai numerik yang terisi saja.
+     *
+     * Nilai kosong (NULL, string kosong, atau teks non-numerik) dibuang sebelum
+     * dikonversi agar tidak berubah menjadi 0 dan ikut menggeser statistik.
+     *
+     * @param  array<int, mixed>  $values
+     * @return array<int, float>
+     */
+    private function numericValues(array $values): array
+    {
+        return array_values(array_filter(
+            array_map('floatval', array_filter($values, fn (mixed $value): bool => is_numeric($value))),
+            fn (float $value): bool => is_finite($value),
+        ));
+    }
+
+    /**
      * Menghitung median tanpa memaksakan nilai nol ke dalam distribusi.
      *
      * @param  array<int, mixed>  $values
      */
     private function median(array $values): ?float
     {
-        $values = array_values(array_filter(array_map('floatval', $values), fn (float $value): bool => is_finite($value)));
+        $values = $this->numericValues($values);
         if ($values === []) {
             return null;
         }
@@ -3924,7 +3869,7 @@ class TracerAnalyticsService
      */
     private function average(array $values): ?float
     {
-        $values = array_values(array_filter(array_map('floatval', $values), fn (float $value): bool => is_finite($value)));
+        $values = $this->numericValues($values);
         if ($values === []) {
             return null;
         }
@@ -3951,7 +3896,7 @@ class TracerAnalyticsService
 
     private function percentile(array $values, int $percentile): ?float
     {
-        $values = array_values(array_filter(array_map('floatval', $values), fn (float $value): bool => is_finite($value)));
+        $values = $this->numericValues($values);
         if ($values === []) {
             return null;
         }
