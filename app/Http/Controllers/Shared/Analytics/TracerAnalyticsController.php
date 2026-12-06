@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Shared\Analytics;
 
 use App\Http\Controllers\Controller;
 use App\Services\Analytics\TracerAnalyticsService;
+use App\Services\Export\AlumniProdiMultiSheetExcelExporter;
 use App\Services\Export\ResponseRateExcelExporter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -64,5 +65,17 @@ class TracerAnalyticsController extends Controller
         $status = $request->string('status')->toString() ?: 'all';
 
         return ResponseRateExcelExporter::download($year, $prodiId, $status);
+    }
+
+    /**
+     * Mengekspor seluruh data periode (Rekapitulasi, Profil, Kuesioner Univ,
+     * Kuesioner Prodi, Evaluasi Atasan, dan LinkedIn) ke Excel multi-sheet tanpa batasan prodi.
+     */
+    public function exportAllData(Request $request): StreamedResponse
+    {
+        $year = $request->string('tahun')->toString() ?: null;
+        $semester = $request->string('semester')->toString() ?: null;
+
+        return AlumniProdiMultiSheetExcelExporter::downloadAll($year, $semester);
     }
 }

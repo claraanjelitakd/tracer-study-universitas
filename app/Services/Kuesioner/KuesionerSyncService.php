@@ -330,7 +330,8 @@ class KuesionerSyncService
                             || ($vStr === 'melanjutkan pendidikan' && str_contains($optText, 'melanjutkan pendidikan'))
                             || ($vStr === 'wiraswasta' && str_contains($optText, 'wiraswasta'))
                             || ($vStr === 'pekerja' && str_contains($optText, 'bekerja') && ! str_contains($optText, 'belum'))
-                            || ($vStr === 'bekerja' && str_contains($optText, 'bekerja') && ! str_contains($optText, 'belum'))
+                            || (str_contains($vStr, 'bekerja') && ! str_contains($vStr, 'belum') && str_contains($optText, 'bekerja') && ! str_contains($optText, 'belum'))
+                            || (in_array($vStr, ['wirausaha', 'freelance / konsultan mandiri'], true) && str_contains($optText, 'wiraswasta'))
                             || ($vStr === 'tidak bekerja' && str_contains($optText, 'belum memungkinkan'))
                             || ($vStr === 'belum bekerja' && str_contains($optText, 'belum memungkinkan'));
                     });

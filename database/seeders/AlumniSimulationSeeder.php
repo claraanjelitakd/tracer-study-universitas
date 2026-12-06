@@ -6,6 +6,7 @@ use App\Models\Atasan;
 use App\Models\Biodata;
 use App\Models\DataAkademik;
 use App\Models\Kabupaten;
+use App\Models\Kuesioner;
 use App\Models\KuesionerJawaban;
 use App\Models\KuesionerPertanyaan;
 use App\Models\KuesionerSection;
@@ -14,7 +15,6 @@ use App\Models\Prodi;
 use App\Models\Propinsi;
 use App\Models\User;
 use App\Models\Yudisium;
-use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -330,14 +330,16 @@ class AlumniSimulationSeeder extends Seeder
         // Iterasi seluruh Program Studi dan satu kohort tahun 2026.
         foreach ($prodis as $kodeProdi => $prodi) {
             $kodeProdiStr = (string) $kodeProdi;
-            // Butir pertanyaan spesifik prodi (jika ada)
-            $prodiSection = KuesionerSection::where('target', 'prodi')
+            // Butir pertanyaan spesifik prodi dari seluruh section aktif milik prodi ini
+            $prodiSectionIds = KuesionerSection::where('target', 'prodi')
                 ->where('kode_prodi', $prodi->kode_prodi)
-                ->first();
-            $prodiQuestions = $prodiSection
-                ? KuesionerPertanyaan::whereHas('sections', fn ($sq) => $sq->where('kuesioner_section.id', $prodiSection->id))
-                    ->where('tipe', '!=', 'header')
-                    ->with('opsi')
+                ->where('is_active', true)
+                ->pluck('id');
+            $prodiQuestions = $prodiSectionIds->isNotEmpty()
+                ? KuesionerPertanyaan::where('is_active', true)
+                    ->whereNotIn('tipe', ['header', 'section_header'])
+                    ->whereHas('sections', fn ($sq) => $sq->whereIn('kuesioner_section.id', $prodiSectionIds))
+                    ->with(['opsi', 'sections'])
                     ->get()
                 : collect();
 
@@ -363,9 +365,10 @@ class AlumniSimulationSeeder extends Seeder
                 $alumniBio = $prodiNamaList[$i] ?? ['nama' => 'Alumni '.$kodeProdiStr.' '.$i, 'jk' => 'Laki-laki'];
                 $nama = $alumniBio['nama'];
                 $isLaki = ($alumniBio['jk'] === 'Laki-laki');
-                $birthYear = (int) $angkatan - 18;
-                $birthDate = $birthYear.'-08-15';
-                $defaultPassword = Carbon::parse($birthDate)->format('dmY');
+                $birthYear = (int) $angkatan - 18 - ($i % 2);
+                $birthMonth = str_pad((string) ((((int) $kodeProdiStr + $i) % 12) + 1), 2, '0', STR_PAD_LEFT);
+                $birthDay = str_pad((string) (((((int) $kodeProdiStr * 3) + ($i * 5)) % 27) + 1), 2, '0', STR_PAD_LEFT);
+                $birthDate = "{$birthYear}-{$birthMonth}-{$birthDay}";
 
                 $personalEmail = strtolower(str_replace(' ', '', explode(' ', $nama)[0])).$kodeProdiStr.($i + 1).'@gmail.com';
 
@@ -420,11 +423,27 @@ class AlumniSimulationSeeder extends Seeder
                     ]
                 );
 
-                // E. Bangun profil biodata dan jawaban lengkap dengan lima kategori
-                // karier yang berulang merata di semua program studi.
+                // E. Jika terdaftar dalam UNANSWERED_NIMS, buat profil dasar bersih tanpa karier/jawaban
+                if (in_array($nim, self::UNANSWERED_NIMS, true)) {
+                    $this->seedAlumniBelumMengisi(
+                        $user,
+                        $nim,
+                        $nama,
+                        $prodi,
+                        $dataAkademik,
+                        $yudisium,
+                        $cfg
+                    );
+
+                    continue;
+                }
+
+                // F. Bangun profil biodata dan jawaban lengkap dengan variasi kategori karier
+                //    (termasuk kategori Mencari Kerja pada indeks ke-6 agar indikator F10 terisi wajar).
                 $cleanUsername = strtolower(str_replace(' ', '', explode(' ', $nama)[0])).$nim;
+                $resolvedKategoriIdx = ($i === 6) ? 5 : ($i % 5);
                 $this->seedAlumniLengkap(
-                    $i % 5,
+                    $resolvedKategoriIdx,
                     $i,
                     $user,
                     $nim,
@@ -520,21 +539,22 @@ class AlumniSimulationSeeder extends Seeder
         $prodiQuestions
     ): void {
         // Data Perusahaan & Atasan Berdasarkan Kategori
-        $personalEmail = strtolower(str_replace(' ', '', explode(' ', $nama)[0])).$prodi->kode_prodi.($kategoriIdx + 1).'@gmail.com';
-        $nomorTelepon = '0812'.str_pad((string) (10000000 + $kategoriIdx), 8, '0', STR_PAD_LEFT);
-        $alamatSaatIni = 'Jl. Solo Km. '.($kategoriIdx + 4).' No. '.($kategoriIdx * 7 + 10).', Caturtunggal';
+        $nimDigits = substr(preg_replace('/\D/', '', $nim).'00000000', 0, 8);
+        $personalEmail = strtolower(str_replace(' ', '', explode(' ', $nama)[0])).$prodi->kode_prodi.($seedIndex + 1).'@gmail.com';
+        $nomorTelepon = '0812'.$nimDigits;
+        $alamatSaatIni = 'Jl. Solo Km. '.(($seedIndex % 6) + 4).' No. '.($seedIndex * 7 + 10).', Caturtunggal';
         $perusahaanId = null;
         $atasanId = null;
-        $kategoriPekerjaan = 'Bekerja (Full Time)';
-        $posisiJabatan = 'Professional Staff';
+        $kategoriPekerjaan = 'Pekerja';
+        $posisiJabatan = null;
         $posisiWiraswasta = null;
         $pendidikanTingkat = null;
         $perguruanTinggi = null;
         $pendidikanProdi = null;
-        $gaji = 8500000;
+        $gaji = null;
         if ($kategoriIdx === 0) {
             // Kategori 1: Bekerja Swasta / BUMN
-            $kategoriPekerjaan = 'Bekerja (Full Time)';
+            $kategoriPekerjaan = 'Pekerja';
             $posisiJabatan = ($prodi->kode_prodi === '71' || $prodi->kode_prodi === '72') ? 'Software Engineer' :
                 (($prodi->kode_prodi === '11' || $prodi->kode_prodi === '12') ? 'Senior Financial Analyst' :
                 (($prodi->kode_prodi === '21') ? 'Junior Architect' : 'Professional Specialist'));
@@ -561,7 +581,7 @@ class AlumniSimulationSeeder extends Seeder
                 [
                     'perusahaan_id' => $perusahaanId,
                     'nama' => 'Hartono Kusumo, S.E., MBA.',
-                    'telepon' => '081223344001',
+                    'telepon' => '0811'.$nimDigits,
                 ]
             );
             $atasanId = $atasan->id;
@@ -569,7 +589,7 @@ class AlumniSimulationSeeder extends Seeder
             // Kategori 2: Wiraswasta / Founder
             $kategoriPekerjaan = 'Wiraswasta';
             $posisiWiraswasta = 'Founder / Owner';
-            $posisiJabatan = 'Founder & Chief Executive Officer';
+            $posisiJabatan = null;
             $gaji = 15000000;
 
             $perusahaan = Perusahaan::firstOrCreate(
@@ -580,7 +600,7 @@ class AlumniSimulationSeeder extends Seeder
                     'alamat' => 'Jl. Kaliurang Km. 5, Pogung Kidul',
                     'sektor' => 'Industri Kreatif & Digital Agency',
                     'skala' => 'Nasional',
-                    'jenis_perusahaan' => 'Wiraswasta',
+                    'jenis_perusahaan' => 'Wiraswasta/perusahaan sendiri',
                     'jenis_lokasi' => 'Dalam Negeri',
                     'kode_negara' => 'ID',
                     'status_verifikasi' => 'Terverifikasi',
@@ -593,47 +613,22 @@ class AlumniSimulationSeeder extends Seeder
                 [
                     'perusahaan_id' => $perusahaanId,
                     'nama' => 'Rendra Pratama, S.Kom. (Co-Founder)',
-                    'telepon' => '081223344002',
+                    'telepon' => '0811'.$nimDigits,
                 ]
             );
             $atasanId = $atasan->id;
         } elseif ($kategoriIdx === 2) {
-            // Kategori 3: Melanjutkan Pendidikan S2
+            // Kategori 3: Melanjutkan Pendidikan S2 (murni studi lanjut tanpa perusahaan/atasan/gaji kerja)
             $kategoriPekerjaan = 'Melanjutkan Pendidikan';
             $pendidikanTingkat = 'S2';
             $perguruanTinggi = 'Universitas Gadjah Mada';
             $pendidikanProdi = 'Magister '.$prodi->nama_prodi;
-            $posisiJabatan = 'Mahasiswa Pascasarjana (Awardee Beasiswa LPDP)';
-            $gaji = 5000000; // Tunjangan hidup bulanan beasiswa
-
-            $perusahaan = Perusahaan::firstOrCreate(
-                ['nama_perusahaan' => 'Sekolah Pascasarjana Universitas Gadjah Mada'],
-                [
-                    'kode_provinsi' => $propinsiDiy?->kode_provinsi,
-                    'kode_kabupaten' => $kabSleman?->kode_kabupaten,
-                    'alamat' => 'Jl. Teknika Utara, Pogung',
-                    'sektor' => 'Pendidikan Tinggi & Riset',
-                    'skala' => 'Internasional',
-                    'jenis_perusahaan' => 'Instansi pemerintah',
-                    'jenis_lokasi' => 'Dalam Negeri',
-                    'kode_negara' => 'ID',
-                    'status_verifikasi' => 'Terverifikasi',
-                ]
-            );
-            $perusahaanId = $perusahaan->id;
-
-            $atasan = Atasan::updateOrCreate(
-                ['email' => 'kaprodi.s2.'.$nim.'@mail.ugm.ac.id'],
-                [
-                    'perusahaan_id' => $perusahaanId,
-                    'nama' => 'Prof. Dr. Ir. Wahyu Wibowo, M.Sc. (Dosen Pembimbing S2)',
-                    'telepon' => '081223344003',
-                ]
-            );
-            $atasanId = $atasan->id;
+            $posisiJabatan = null;
+            $posisiWiraswasta = null;
+            $gaji = null;
         } elseif ($kategoriIdx === 3) {
             // Kategori 4: Bekerja di Startup / Tech Multinasional (F504 = Tidak)
-            $kategoriPekerjaan = 'Bekerja (Full Time)';
+            $kategoriPekerjaan = 'Pekerja';
             $posisiJabatan = ($prodi->kode_prodi === '71' || $prodi->kode_prodi === '72') ? 'Product Data Analyst' : 'Business Development Specialist';
             $gaji = 11000000;
 
@@ -658,15 +653,21 @@ class AlumniSimulationSeeder extends Seeder
                 [
                     'perusahaan_id' => $perusahaanId,
                     'nama' => 'Maya Indrawati, S.T., M.Kom. (Engineering Manager)',
-                    'telepon' => '081223344004',
+                    'telepon' => '0811'.$nimDigits,
                 ]
             );
             $atasanId = $atasan->id;
+        } elseif ($kategoriIdx === 5) {
+            // Kategori 6: Sedang Mencari Pekerjaan (belum memiliki perusahaan/atasan/gaji)
+            $kategoriPekerjaan = 'Mencari Kerja';
+            $posisiJabatan = null;
+            $posisiWiraswasta = null;
+            $gaji = null;
         } else {
             // Kategori 5: Freelancer / Konsultan Mandiri (F504 = Tidak)
             $kategoriPekerjaan = 'Wiraswasta';
             $posisiWiraswasta = 'Freelancer / Konsultan Mandiri';
-            $posisiJabatan = 'Freelancer / Konsultan Mandiri';
+            $posisiJabatan = null;
             $gaji = 7000000;
 
             $perusahaan = Perusahaan::firstOrCreate(
@@ -676,8 +677,8 @@ class AlumniSimulationSeeder extends Seeder
                     'kode_kabupaten' => $kabSleman?->kode_kabupaten,
                     'alamat' => 'Jl. Gejayan No. '.($kategoriIdx + 10).', Caturtunggal',
                     'sektor' => 'Jasa Profesional dan Kreatif',
-                    'skala' => 'Lokal',
-                    'jenis_perusahaan' => 'Wiraswasta',
+                    'skala' => 'Regional/Lokal',
+                    'jenis_perusahaan' => 'Wiraswasta/perusahaan sendiri',
                     'jenis_lokasi' => 'Dalam Negeri',
                     'kode_negara' => 'ID',
                     'status_verifikasi' => 'Terverifikasi',
@@ -690,7 +691,7 @@ class AlumniSimulationSeeder extends Seeder
                 [
                     'perusahaan_id' => $perusahaanId,
                     'nama' => 'Dimas Prasetya, S.Kom. (Mitra Profesional)',
-                    'telepon' => '081223344005',
+                    'telepon' => '0811'.$nimDigits,
                 ]
             );
             $atasanId = $atasan->id;
@@ -765,30 +766,25 @@ class AlumniSimulationSeeder extends Seeder
 
         $answers = [];
 
-        // 1. Status Pekerjaan F8 (Standar Dikti)
-        if ($kategoriIdx === 0) {
+        // 1. Status Pekerjaan F8 (Standar Dikti) sesuai percabangan UI
+        if ($kategoriIdx === 0 || $kategoriIdx === 3) {
             $answers['F8'] = 'Bekerja (full time/part time)';
         } elseif ($kategoriIdx === 1 || $kategoriIdx === 4) {
             $answers['F8'] = 'Wiraswasta';
         } elseif ($kategoriIdx === 2) {
             $answers['F8'] = 'Melanjutkan Pendidikan';
         } else {
-            $answers['F8'] = 'Bekerja (full time/part time)';
+            $answers['F8'] = 'Tidak Kerja tetapi sedang mencari kerja';
         }
 
-        // F10 tetap diisi untuk seluruh alumni agar indikator aktivitas mencari
-        // pekerjaan tidak kosong ketika filter memakai kohort lengkap.
-        $activityLabel = $this->optionLabel(
-            $univQuestions->get('F10'),
-            ($variation + $kategoriIdx) % 5,
-        );
-        if ($activityLabel !== null) {
-            $answers['F10'] = $activityLabel;
-        }
-
-        // 3. Butir Kompetensi Wajib (F17a1 s/d F17b7) - Nilai skala 1 s/d 5.
-        //    Nilai F17a dan F17b dibuat berhubungan tetapi tidak selalu sama,
-        //    agar analitik dapat menampilkan kondisi defisit, selaras, dan surplus.
+        // 3. Butir Kompetensi Wajib (F17a1 s/d F17b7) - Label kanonik skala 1 s/d 5 sesuai input UI.
+        $competencyLabels = [
+            1 => 'Sangat Rendah',
+            2 => 'Rendah',
+            3 => 'Cukup',
+            4 => 'Tinggi',
+            5 => 'Sangat Tinggi',
+        ];
         $gapProfiles = [
             [3, 5],
             [4, 5],
@@ -802,8 +798,8 @@ class AlumniSimulationSeeder extends Seeder
             $adjustment = (($variation + $dimensionIndex) % 3) - 1;
             $graduation = max(1, min(5, $graduationScore + $adjustment));
             $need = max(1, min(5, $needScore + $adjustment));
-            $answers['F17a'.($dimensionIndex + 1)] = (string) $graduation;
-            $answers['F17b'.($dimensionIndex + 1)] = (string) $need;
+            $answers['F17a'.($dimensionIndex + 1)] = $competencyLabels[$graduation];
+            $answers['F17b'.($dimensionIndex + 1)] = $competencyLabels[$need];
         }
 
         // 3b. Penilaian metode pembelajaran F21 s.d. F27 dibuat dari opsi
@@ -819,8 +815,50 @@ class AlumniSimulationSeeder extends Seeder
             }
         }
 
-        // 4. Jalur Non-Pendidikan (Bekerja / Wiraswasta: Kategori 0, 1, 3, 4)
-        if ($kategoriIdx !== 2) {
+        $jsonPayloads = [];
+
+        // 4. Percabangan berdasarkan status F8 sesuai kontrak form kuesioner alumni
+        if ($kategoriIdx === 2) {
+            // Jalur Melanjutkan Pendidikan (hanya pertanyaan studi lanjut, tanpa pekerjaan/pencarian kerja)
+            $fundingQuestion = $univQuestions->get('F12');
+            $fundingOptions = $fundingQuestion?->opsi?->sortBy('order')->values();
+            $answers['F12'] = $fundingOptions?->get($variation % max(1, $fundingOptions->count()))?->label
+                ?? 'Beasiswa Pemerintah';
+            $answers['F18b'] = $biodata->perguruan_tinggi ?: 'Universitas Gadjah Mada';
+            $answers['F18c'] = $biodata->pendidikan_prodi ?: ('Magister '.$biodata->prodi?->nama_prodi);
+            $answers['F18d'] = $seedIndex % 2 === 0 ? '2026-08-01' : '2026-09-01';
+        } elseif ($kategoriIdx === 5) {
+            // Jalur Sedang Mencari Kerja (F10, F3, F4, F6, F7, F7A aktif sesuai percabangan)
+            $f10Options = [
+                'Ya, saya akan mulai bekerja dalam 2 minggu ke depan',
+                'Ya, tapi saya belum pasti akan bekerja dalam 2 minggu ke depan',
+                'Tidak, tetapi saya sedang menunggu hasil lamaran kerja',
+                'Tidak',
+            ];
+            $answers['F10'] = $f10Options[$variation % count($f10Options)];
+
+            $searchMonths = [1, 2, 3][$variation % 3];
+            $answers['F3'] = 'Sesudah lulus ... bulan: '.$searchMonths;
+            $jsonPayloads['F3'] = [
+                'selected' => 'Sesudah lulus ... bulan',
+                'input' => (string) $searchMonths,
+            ];
+
+            $f4Question = $univQuestions->get('F4');
+            $f4Options = $f4Question?->opsi?->sortBy('order')->values();
+            $f4Label = $f4Options?->get($variation % max(1, $f4Options->count()))?->label
+                ?? 'Mencari lewat internet/iklan online/milis';
+            $answers['F4'] = $f4Label;
+            $jsonPayloads['F4'] = [$f4Label];
+
+            $applications = 8 + ($variation % 8);
+            $responses = max(2, min($applications - 2, (int) round($applications * 0.45)));
+            $interviews = max(1, min($responses - 1, (int) round($responses * 0.5)));
+            $answers['F6'] = (string) $applications;
+            $answers['F7'] = (string) $responses;
+            $answers['F7A'] = (string) $interviews;
+        } else {
+            // Jalur Bekerja / Wiraswasta (Kategori 0, 1, 3, 4)
             $answers['F14'] = ['Sangat erat', 'Erat', 'Cukup erat'][$variation % 3];
             $answers['F15'] = ['Tingkat yang sama', 'Setingkat lebih tinggi', 'Setingkat lebih rendah'][$variation % 3];
 
@@ -830,28 +868,36 @@ class AlumniSimulationSeeder extends Seeder
                 $beforeMonths = [1, 3, 5][$variation % 3];
                 $answers['F502'] = (string) $beforeMonths;
                 $answers['F3'] = 'Sebelum lulus ... bulan: '.$beforeMonths;
+                $jsonPayloads['F3'] = [
+                    'selected' => 'Sebelum lulus ... bulan',
+                    'input' => (string) $beforeMonths,
+                ];
             } else {
-                // Mendapatkan kerja setelah lulus (Startup atau Freelancer)
+                // Mendapatkan kerja sesudah lulus (Startup atau Freelancer)
                 $answers['F504'] = 'Tidak';
                 $afterMonths = [2, 7, 14][$variation % 3];
                 $answers['F506'] = (string) $afterMonths;
-                $answers['F3'] = 'Setelah lulus ... bulan: '.$afterMonths;
+                $answers['F3'] = 'Sesudah lulus ... bulan: '.$afterMonths;
+                $jsonPayloads['F3'] = [
+                    'selected' => 'Sesudah lulus ... bulan',
+                    'input' => (string) $afterMonths,
+                ];
             }
 
             $f4Question = $univQuestions->get('F4');
             $f4Options = $f4Question?->opsi?->sortBy('order')->values();
-            $answers['F4'] = $f4Options?->get($variation % max(1, $f4Options->count()))?->label
+            $f4Label = $f4Options?->get($variation % max(1, $f4Options->count()))?->label
                 ?? 'Mencari lewat internet/iklan online/milis';
-            // F6: Berkas lamaran terkirim (basis penuh: 6 s/d 15 lamaran)
+            $answers['F4'] = $f4Label;
+            $jsonPayloads['F4'] = [$f4Label];
+
             $applications = 6 + ($variation % 10);
-            // F7: Respons perusahaan diterima (selalu di bawah lamaran, rasio 35%-55%)
             $responses = max(2, min($applications - 2, (int) round($applications * (0.35 + (($variation % 3) * 0.1)))));
-            // F7A: Undangan wawancara (selalu di bawah respons, karena wawancara otomatis adalah respons)
             $interviews = max(1, min($responses - 1, (int) round($responses * 0.5)));
             $answers['F6'] = (string) $applications;
             $answers['F7'] = (string) $responses;
             $answers['F7A'] = (string) $interviews;
-            $answers['F505'] = (string) ($biodata->gaji ?? 0);
+            $answers['F505'] = (string) (int) round((float) ($biodata->gaji ?? 0));
 
             $workplaceLabel = $this->optionLabel(
                 $univQuestions->get('F11'),
@@ -869,35 +915,39 @@ class AlumniSimulationSeeder extends Seeder
             $mismatchLabel = $this->optionLabel($univQuestions->get('F16'), $variation);
             if ($mismatchLabel !== null) {
                 $answers['F16'] = $mismatchLabel;
+                $jsonPayloads['F16'] = [$mismatchLabel];
             }
-        } else {
-            // Jalur Melanjutkan Pendidikan (Kategori 2 / Index 2)
-            $fundingQuestion = $univQuestions->get('F12');
-            $fundingOptions = $fundingQuestion?->opsi?->sortBy('order')->values();
-            $answers['F12'] = $fundingOptions?->get($variation % max(1, $fundingOptions->count()))?->label
-                ?? 'Beasiswa Pemerintah';
-            $answers['F18b'] = 'Universitas Gadjah Mada';
-            $answers['F18c'] = 'Program Magister Pascasarjana';
-            $answers['F18d'] = $seedIndex % 2 === 0 ? '2026-08-01' : '2026-09-01';
         }
 
-        // Simpan seluruh record ke tabel kuesioner_jawaban terpadu
+        // Simpan seluruh record ke tabel kuesioner_jawaban terpadu sesuai kontrak SimpanJawabanController
         foreach ($answers as $kode => $ans) {
-            $q = $univQuestions->get(strtoupper($kode));
+            $upperCode = strtoupper($kode);
+            $q = $univQuestions->get($upperCode);
             if ($q) {
-                $opsi = $q->opsi?->first(fn ($o) => mb_strtolower(trim($o->label)) === mb_strtolower(trim((string) $ans)));
-                KuesionerJawaban::create([
-                    'responden_type' => 'alumni',
-                    'biodata_id' => $biodata->id,
-                    'evaluasi_atasan_id' => null,
-                    'section_id' => $univSectionId,
-                    'pertanyaan_id' => $q->id,
-                    'kode_pertanyaan' => $q->kode_pertanyaan,
-                    'opsi_id' => $opsi?->id,
-                    'kode_opsi' => $opsi?->kode_opsi,
-                    'jawaban_teks' => (string) $ans,
-                    'jawaban_json' => null,
-                ]);
+                $opsi = null;
+                if ($upperCode === 'F3' && isset($jsonPayloads['F3']['selected'])) {
+                    $selectedF3 = $jsonPayloads['F3']['selected'];
+                    $opsi = $q->opsi?->first(fn ($o) => mb_strtolower(trim($o->label)) === mb_strtolower(trim($selectedF3)));
+                } else {
+                    $opsi = $q->opsi?->first(fn ($o) => mb_strtolower(trim($o->label)) === mb_strtolower(trim((string) $ans)));
+                }
+
+                KuesionerJawaban::withoutEvents(function () use ($biodata, $univSectionId, $q, $opsi, $ans, $kode, $jsonPayloads): void {
+                    $activeKuesionerId = Kuesioner::where('is_active', true)->value('id') ?? Kuesioner::value('id');
+                    KuesionerJawaban::create([
+                        'kuesioner_id' => $activeKuesionerId,
+                        'responden_type' => 'alumni',
+                        'biodata_id' => $biodata->id,
+                        'evaluasi_atasan_id' => null,
+                        'section_id' => $univSectionId,
+                        'pertanyaan_id' => $q->id,
+                        'kode_pertanyaan' => $q->kode_pertanyaan,
+                        'opsi_id' => $opsi?->id,
+                        'kode_opsi' => $opsi?->kode_opsi,
+                        'jawaban_teks' => (string) $ans,
+                        'jawaban_json' => $jsonPayloads[$kode] ?? null,
+                    ]);
+                });
             }
         }
     }
@@ -939,12 +989,18 @@ class AlumniSimulationSeeder extends Seeder
             return;
         }
 
-        $prodiSection = KuesionerSection::where('target', 'prodi')
+        $prodiSectionIds = KuesionerSection::where('target', 'prodi')
             ->where('kode_prodi', $biodata->kode_prodi)
-            ->first();
-        $sectionId = $prodiSection?->id ?: 1;
+            ->where('is_active', true)
+            ->pluck('id')
+            ->all();
+        $defaultSectionId = $prodiSectionIds[0] ?? 1;
 
         foreach ($prodiQuestions as $pq) {
+            $matchedSec = $pq->relationLoaded('sections')
+                ? $pq->sections->first(fn ($s) => in_array($s->id, $prodiSectionIds, true))
+                : null;
+            $sectionId = $matchedSec?->id ?: $defaultSectionId;
             $ans = '';
             $answerJson = null;
             $opsi = null;

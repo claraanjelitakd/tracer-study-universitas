@@ -60,14 +60,24 @@ class KuesionerJawaban extends Model
             $option ??= $question->opsi->first(function (KuesionerOpsi $candidate) use ($answer, $question): bool {
                 $answerText = mb_strtolower(trim((string) $answer->jawaban_teks));
                 $optionText = mb_strtolower(trim((string) $candidate->label));
+                $optionCode = mb_strtolower(trim((string) $candidate->kode_opsi));
+                $optionScore = $candidate->nilai_skor !== null ? (string) $candidate->nilai_skor : '';
 
-                if ($answerText === $optionText) {
+                if ($answerText !== '' && ($answerText === $optionText || $answerText === $optionCode || ($optionScore !== '' && $answerText === $optionScore))) {
                     return true;
                 }
 
-                return strtoupper((string) $question->kode_pertanyaan) === 'F8'
-                    && $answerText === 'wirausaha'
-                    && $optionText === 'wiraswasta';
+                $codeUpper = strtoupper((string) $question->kode_pertanyaan);
+                if ($codeUpper === 'F8') {
+                    if (in_array($answerText, ['wirausaha', 'freelance / konsultan mandiri'], true) && $optionText === 'wiraswasta') {
+                        return true;
+                    }
+                    if (in_array($answerText, ['pekerja', 'bekerja (full time)', 'bekerja'], true) && str_contains($optionText, 'bekerja') && ! str_contains($optionText, 'belum')) {
+                        return true;
+                    }
+                }
+
+                return false;
             });
 
             if (! $option) {
@@ -76,7 +86,18 @@ class KuesionerJawaban extends Model
 
             $answer->opsi_id = $option->id;
             $answer->kode_opsi = $option->kode_opsi;
-            $answer->jawaban_teks = $option->label;
+
+            $isRadioWithInput = in_array((string) $question->tipe, ['radio_input', 'radio_text'], true);
+            $jsonInput = is_array($answer->jawaban_json) ? trim((string) ($answer->jawaban_json['input'] ?? '')) : '';
+
+            if ($isRadioWithInput && $jsonInput !== '') {
+                $answer->jawaban_teks = "{$option->label}: {$jsonInput}";
+            } elseif ($isRadioWithInput && preg_match('/:\s*(.+)$/', trim((string) $answer->jawaban_teks), $matches)) {
+                $extractedInput = trim($matches[1]);
+                $answer->jawaban_teks = $extractedInput !== '' ? "{$option->label}: {$extractedInput}" : $option->label;
+            } else {
+                $answer->jawaban_teks = $option->label;
+            }
 
             if (is_array($answer->jawaban_json) && array_key_exists('selected', $answer->jawaban_json)) {
                 $answer->jawaban_json = [

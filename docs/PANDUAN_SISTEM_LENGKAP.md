@@ -1,0 +1,313 @@
+# Panduan Sistem Lengkap — Tracer Study UKDW
+
+Dokumen ini adalah peta belajar terpadu dari seluruh alur aplikasi **Tracer Study UKDW** (versi baseline sebelum penyelarasan 2026), mulai dari **routes**, **controller**, **service**, **model**, **database view**, **komponen Vue**, **rumus grafik**, hingga **Word Cloud**.
+
+---
+
+## 1. Arsitektur Umum & Peran Pengguna
+
+Aplikasi menggunakan arsitektur **Laravel + Inertia.js (Vue 3) + MySQL**:
+- **Routing & Middleware**: `routes/web.php`
+  - `auth` & `must_change_password`: wajib login dan wajib ganti password default bagi alumni baru (`UbahKataSandiController`).
+  - `role:alumni | superadmin | admin_prodi | admin_fakultas | admin_biro3`: pembatasan akses per peran (`app/Http/Middleware/RoleMiddleware.php`).
+- **6 Peran Utama**:
+  1. **Alumni**: Mengisi profil (`FormPribadi`, `FormKarier`, `FormAkademik`), kuesioner universitas, kuesioner prodi, dan mengirim undangan evaluasi atasan.
+  2. **Atasan / Tamu (Publik)**: Mengisi kuesioner evaluasi pengguna lulusan melalui *magic link* bertoken (`/evaluasi-atasan/{token}`).
+  3. **Admin Prodi**: Audit alumni prodi sendiri, kelola kuesioner prodi, verifikasi perusahaan prodi, lihat analitik prodi & atasan.
+  4. **Admin Fakultas**: Audit alumni lintas prodi dalam fakultasnya, verifikasi perusahaan fakultas, analitik universitas/prodi/atasan.
+  5. **Admin Biro 3**: Monitoring seluruh alumni universitas (*read-only* pada profil), analitik universitas/prodi/atasan, akses direktori & export.
+  6. **Super Admin**: Kendali penuh seluruh alumni, manajemen akun, master wilayah & UMP, master kuesioner universitas/prodi/atasan, verifikasi & replace perusahaan, sinkronisasi LinkedIn, dan log aktivitas.
+
+---
+
+## 2. Alur LinkedIn End-to-End (URL → Mock/Apify → Staging → Plotting)
+
+### 2.1 Ringkasan Alur
+1. **Input / Update URL LinkedIn Alumni**
+   - Route per peran (`routes/web.php`):
+     - Super Admin: `PATCH /superadmin/linkedin-sync/{id}/url`
+     - Admin Fakultas: `PATCH /fakultas/linkedin-sync/{id}/url`
+     - Admin Prodi: `PATCH /prodi/linkedin-sync/{id}/url`
+     - *(Catatan: **Admin Biro 3 tidak memiliki route `linkedin-sync`**; Biro 3 hanya melihat hasil LinkedIn secara read-only di detail alumni).*
+   - Controller: `app/Http/Controllers/Shared/LinkedInSyncController.php` → `updateUrl()`.
+   - Validasi format URL menggunakan `ApifyLinkedInProvider::isValidLinkedInUrl($linkedinUrl)` dan disimpan ke `biodata.linkedin_url`.
+2. **Penarikan Data (Single Sync vs Batch Sync)**
+   - Route: `POST /{superadmin|fakultas|prodi}/linkedin-sync/{id}` → `LinkedInSyncController::syncSingle()` (dan `POST .../linkedin-sync/batch` → `syncBatch()`).
+   - Pemilihan provider diatur oleh `config('linkedin.provider')` / `config('services.linkedin.provider')`:
+     - **`mock_apify`** → `app/Services/LinkedIn/Providers/MockApifyLinkedInProvider.php`
+       Membaca dataset JSON lokal di `storage/app/mock/apify` (berdasarkan handle URL profil) tanpa akses internet, lalu memprosesnya dengan normalizer Apify yang sama.
+     - **`apify`** → `app/Services/LinkedIn/Providers/ApifyLinkedInProvider.php`
+       Memanggil Apify Actor (`harvestapi/linkedin-profile-scraper`) dengan header `Authorization: Bearer {token}` dari `config('services.apify.api_token')`. Bulk sync (`syncBatch`) otomatis diblokir pada mode `apify` & `mock_apify` demi keamanan biaya (*cost safety*: 1 klik = 1 request).
+     - **`api` / `mock`** (jalur provider standar/legacy) → `ApiLinkedInProvider.php` / `MockLinkedInProvider.php` melalui `LinkedInProfileService.php` (juga dapat dijalankan lewat job antrean `app/Jobs/ScrapeLinkedInProfileJob.php`).
+3. **Penjelasan Struktur Folder `app/Services/LinkedIn/`**
+   - `Contracts/LinkedInProfileProvider.php`: Interface kontrak standar untuk semua provider LinkedIn.
+   - `DTOs/LinkedInProfile.php` & `DTOs/LinkedInPosition.php`: *Data Transfer Object* (cetakan objek terstruktur untuk profil & riwayat posisi kerja hasil tarikan provider `api`/`mock` agar seragam sebelum masuk ke mapper).
+   - `Exceptions/LinkedInProfileNotFoundException.php` & `LinkedInSyncException.php`: Exception khusus untuk membedakan profil tidak ditemukan/privat vs error koneksi/API.
+   - `Mappers/LinkedInProfileMapper.php`: Penerjemah payload LinkedIn ke kolom `biodata`, `perusahaan`, `skills`, `experience`, dan wilayah.
+   - `Providers/`: Implementasi 4 provider (`ApifyLinkedInProvider`, `MockApifyLinkedInProvider`, `ApiLinkedInProvider`, `MockLinkedInProvider`).
+   - `LinkedInProfileService.php`: Orkestrator pemanggilan provider pada mode `api`/`mock` dan batch job.
+3. **Penyimpanan Staging (`linkedin_sync_results`)**
+   - Hasil scraping disimpan sebagai record staging di tabel `linkedin_sync_results` dengan `status = 'pending'`, `raw_payload` (JSON asli), serta snapshot ringkas (`headline`, `posisi_saat_ini`, `nama_perusahaan`, `skills`, `experience`, dll.).
+   - Data utama `biodata` dan `perusahaan` **belum diubah** sampai admin menekan **Approve / Plot**.
+4. **Preview, Trace Mapping, & Plotting (`Approve` / `Plot Again` / `Reject`)**
+   - **Database View Pembanding**: `v_alumni_linkedin_plot` (`database/migrations/2026_09_02_000002_create_v_alumni_linkedin_plot_view.php`) membandingkan data aktif di `biodata` dengan hasil staging terbaru.
+   - **Service Trace**: `app/Services/Alumni/LinkedinTraceHelper.php` (`buildTraceMapping()`) & `app/Services/LinkedIn/Mappers/LinkedInProfileMapper.php`.
+   - **Aksi Admin**:
+     - `GET /superadmin/linkedin-sync/results/{id}` → `showResult()` (preview modal review).
+     - `POST /superadmin/linkedin-sync/results/{id}/approve` → `approveResult()` (mengubah status ke `approved` dan mem-plot data ke `biodata`: `posisi_jabatan`, `bidang_pekerjaan`, `divisi`, `skills`, `experience`, `kota`/`wilayah`, serta mencocokkan/menautkan `perusahaan_id`).
+     - `POST /superadmin/linkedin-sync/results/{id}/plot-again` → `plotAgain()` (memplot ulang snapshot yang sudah `approved` tanpa scraping ulang ke Apify).
+     - `POST /superadmin/linkedin-sync/results/{id}/reject` → `rejectResult()` (menandai `rejected` tanpa mengubah `biodata`).
+     - `GET /superadmin/linkedin-sync/alumni/{id}/history` → `history()` (riwayat 10 tarikan terakhir).
+
+---
+
+## 3. Alur Profil Alumni, Pengajuan Perusahaan, Replace, & Verifikasi
+
+### 3.1 Pengisian Profil Alumni
+- **Routes**:
+  - `GET /alumni/profile` → `app/Http/Controllers/Alumni/Profil/ProfilController.php` (`tampilkanHalamanProfil()`)
+  - `POST /alumni/profile` → `app/Http/Controllers/Alumni/Profil/SimpanProfilController.php` (`simpanPerubahanProfil()`)
+- **Komponen Frontend**: `resources/js/Pages/Alumni/Profil/Index.vue` yang memuat:
+  - `FormPribadi.vue` (identitas, kontak, alamat domisili)
+  - `FormKarier.vue` (status pekerjaan, posisi, bidang, divisi, gaji, studi lanjut, perusahaan, data atasan)
+  - `FormAkademik.vue` (data akademik & yudisium *read-only*)
+- **Sinkronisasi Otomatis ke Kuesioner**:
+  - Setiap simpan profil memanggil `KuesionerSyncService::syncProfileResponses($biodata)` (`app/Services/Kuesioner/KuesionerSyncService.php`) agar jawaban yang melekat di profil (`F8`, `F1101`, `F505`, `F18*`, dll.) tersinkron otomatis ke `kuesioner_jawaban`.
+  - Database View `v_alumni_kuesioner_autofill` (`2026_09_02_000001_create_v_alumni_kuesioner_autofill_view.php`) menyediakan data *autofill* antara `biodata` dan `kuesioner_jawaban`.
+- **Update Profil oleh Admin**: `app/Services/Alumni/AdminAlumniProfileService.php` (`buildFormData()` & `updateProfile()`), dipakai oleh Super Admin, Admin Fakultas, dan Admin Prodi via `TabProfil.vue`.
+
+### 3.2 Pengajuan, Verifikasi, & Auto-Replace Perusahaan
+- **Dari Sisi Alumni** (`SimpanProfilController.php`):
+  - `POST /alumni/company` → `tambahPerusahaanBaru()` (membuat kandidat perusahaan dengan `status_verifikasi = 'Menunggu Verifikasi'`).
+  - `POST /alumni/company/request-update` → `usulkanPembaruanPerusahaan()` (mengusulkan pembaruan data head office perusahaan).
+- **Dari Sisi Admin (Super Admin / Fakultas / Prodi)**:
+  - Controller: `VerifikasiPerusahaanSuperAdminController.php`, `VerifikasiPerusahaanFakultasController.php`, `VerifikasiPerusahaanProdiController.php`.
+  - Halaman Vue: `resources/js/Pages/SuperAdmin/Perusahaan/Index.vue`.
+- **Algoritma Kemiripan & Auto-Replace** (`app/Services/Perusahaan/PerusahaanVerificationService.php`):
+  - `getSimilarRecommendations()`: *Multi-level String Similarity Matching & Geographic Scoring* (normalisasi badan hukum `PT/CV/Yayasan`, irisan token kata, `similar_text()` untuk deteksi typo, serta kecocokan provinsi/kabupaten) menghasilkan `similarity_score`.
+  - `replaceCompany($pendingCompany, $verifiedCompany)` (**Auto-Replace**): Memindahkan seluruh relasi `biodata.perusahaan_id`, `atasan.perusahaan_id`, dan `evaluasi_atasan.perusahaan_id` dari perusahaan kandidat (`pending`) ke perusahaan master terverifikasi, lalu menghapus/membersihkan kandidat duplikat secara atomik.
+  - `verifyDirectly()`, `updateAndVerify()`, `rejectCompany()`: Verifikasi langsung, edit-lalu-verifikasi, atau penolakan usulan.
+
+---
+
+## 4. Alur Kuesioner (Universitas & Prodi) & Perhitungan Kelengkapan
+
+### 4.1 Pengisian oleh Alumni
+- **Kuesioner Universitas**:
+  - `GET /alumni/kuesioner` → `app/Http/Controllers/Alumni/Kuesioner/KuesionerController.php`
+  - `POST /alumni/kuesioner` → `app/Http/Controllers/Alumni/Kuesioner/SimpanJawabanController.php`
+  - Komponen Vue: `resources/js/Pages/Alumni/Kuesioner.vue`, `KartuPertanyaan.vue`, `TabelF2.vue` (metode pembelajaran `F21`–`F37`), `TabelF17.vue` (kompetensi lulusan `F17a`/`F17b`).
+  - Helper Parsing: `F3AnswerParser.php` (memecah jawaban `radio_input` `F3`/`F301` menjadi pilihan + jumlah bulan).
+- **Kuesioner Prodi**:
+  - `GET /alumni/kuesioner-prodi` & `POST /alumni/kuesioner-prodi` → `KuesionerProdiController.php` (`KuesionerProdi.vue`, `KartuPertanyaanProdi.vue`).
+- **Manajemen Instrumen & Proteksi Kanonik**:
+  - Kuesioner Universitas: `DaftarPertanyaanController.php`, `SimpanPertanyaanController.php`, `KelolaOpsiController.php`, `KelolaSectionController.php`, `KelolaKuesionerController.php`.
+  - Kuesioner Prodi: `Shared/Kuesioner/KelolaKuesionerProdiController.php` & `AdminProdi/KelolaPertanyaan/KelolaSectionProdiController.php`.
+  - **Proteksi Kode Kanonik**: `app/Services/Kuesioner/CanonicalQuestionRegistry.php` menjaga agar kode baku DIKTI (`F8`, `F14`, `F15`, `F17*`, `F21`–`F37`, `BIO_*`, `EVA_*`) tidak dapat diubah kodenya atau dihapus.
+
+### 4.2 Perhitungan Status & Persentase Kelengkapan
+- **Service PHP (`app/Services/Kuesioner/KelengkapanTracerService.php`)**:
+  - `evaluasiProfil($biodata)`: Mengevaluasi kelengkapan kolom wajib profil sesuai status pekerjaan.
+  - `evaluasiKuesionerWajib($biodata)`: Mengevaluasi butir wajib (`wajib = 1`) di luar butir yang dilewati oleh percabangan `F8` (`getSkippedQuestionCodes()`).
+  - `evaluasiKelengkapanTotal($biodata)`: Menggabungkan kelengkapan profil + kuesioner universitas.
+- **Database Views (untuk tabel direktori & analitik cepat)**:
+  - `v_alumni_profile_summary` (`2026_09_02_000003`)
+  - `v_alumni_tracer_univ_status` (`2026_09_02_000005`)
+  - `v_alumni_tracer_prodi_status` (`2026_09_02_000004`)
+  - `v_alumni_audit_rekap` (`2026_09_02_000006`) → menggabungkan profil, univ, dan prodi (`is_complete_total = 1` jika ketiganya lengkap).
+
+---
+
+## 5. Alur Evaluasi Atasan (Pengguna Lulusan)
+
+1. **Pengiriman Undangan & Pembuatan Token**
+   - Route: `POST /alumni/kirim-email-atasan` → `SimpanProfilController::kirimEmailAtasan()`.
+   - Membuat/memperbarui baris pada tabel `evaluasi_atasan` dengan `token = Str::random(40)` (40 karakter acak sebagai *magic link*).
+2. **Pengisian Form Publik oleh Atasan**
+   - Routes (tanpa login, dilindungi `throttle` & CSRF):
+     - `GET /evaluasi-atasan` → halaman panduan/info (`EvaluasiAtasanController::index()`).
+     - `GET /evaluasi-atasan/{token}` → `EvaluasiAtasanController::show()` (komponen `resources/js/Pages/Public/EvaluasiAtasanForm.vue`).
+     - `POST /evaluasi-atasan/{token}` → `EvaluasiAtasanController::store()` (menyimpan jawaban ke `kuesioner_jawaban` dengan `responden_type = 'atasan'` dan mengunci `is_submitted = true`).
+3. **Pengelolaan & Analitik Atasan**
+   - Kelola instrumen evaluasi atasan: `SuperAdmin/KelolaEvaluasiAtasanController.php` + export `EvaluasiAtasanExcelExporter.php`.
+   - Direktori daftar atasan: `Shared/DataAtasan/DaftarAtasanController.php` (`AtasanDirectoryQueryService.php`).
+   - Grafik evaluasi atasan: `Shared/Analytics/AtasanAnalyticsController.php` (`AtasanAnalyticsService.php` & `GrafikAtasan.vue`).
+
+---
+
+## 6. Direktori Alumni, Filter Multi-Dimensi, & Export Excel
+
+- **Service Pusat**: `app/Services/Alumni/AlumniDirectoryQueryService.php`
+  - Membaca dari `v_alumni_audit_rekap` dengan pembatasan scope otomatis per peran (Universitas / Fakultas / Prodi).
+  - **Filter yang didukung**: `search` (NIM/Nama), `tahun`, `semester`, `target`, `status` (Selesai/Belum), `kode_prodi`, `linkedin_status`, `kode_negara`, `kode_provinsi` (termasuk `LUAR_NEGERI`), `kode_kabupaten`, `head_office` (perusahaan), `skills`, `bidang`, dan `unit` (divisi).
+- **Komponen UI**: `resources/js/Pages/Alumni/Components/AlumniDirectoryShared.vue` & `AlumniDetailShared.vue` (dipakai bersama oleh Superadmin, Biro 3, Fakultas, dan Prodi).
+- **Export Excel**:
+  - `AlumniTracerExcelExporter.php` (direktori alumni universitas)
+  - `AlumniProdiMultiSheetExcelExporter.php` (export multi-sheet per prodi)
+  - `ResponseRateExcelExporter.php` (export rincian response rate)
+  - `EvaluasiAtasanExcelExporter.php` (export hasil evaluasi atasan)
+
+---
+
+## 7. Grafik Analitik, Warna, Komponen Vue, Sumber Database, & Rumus Detail
+
+### 7.1 Komponen Inti & Tempat Edit Warna Grafik
+Seluruh grafik dibangun menggunakan **Apache ECharts** melalui komponen bersama di `resources/js/components/analytics/`:
+- **`analyticsChartOptions.js`** — *Pusat palet warna & factory ECharts*:
+  - `analyticsColors`:
+    - `green`: `#0D542B` (hijau utama UKDW), `greenMid`: `#2F7D4A`, `greenSoft`: `#78B18B`, `greenPale`: `#B7D7C0`, `greenMist`: `#DCEBE0`
+    - `text`: `#334155`, `textStrong`: `#0F172A`, `grid`: `rgba(13, 84, 43, 0.14)`, `axis`: `rgba(13, 84, 43, 0.36)`
+  - `responseRatePalette`: `['#0D542B', '#94A3B8']` (hijau untuk terpenuhi/sudah mengisi, slate untuk belum mengisi).
+  - `analyticsScalePalette` (Skala Likert 1–5):
+    - `1` (`#B91C1C` Merah — Tidak Sama Sekali / Sangat Rendah)
+    - `2` (`#EA580C` Oranye — Kurang)
+    - `3` (`#FACC15` Kuning Emas — Cukup Besar / Sedang)
+    - `4` (`#5EBA7D` Hijau Muda — Besar / Baik)
+    - `5` (`#1E6B37` Hijau Tua — Sangat Besar / Sangat Baik)
+- **`AnalyticsEChart.vue`**: Wrapper komponen Apache ECharts (rendering SVG/Canvas responsif + event klik batang/segmen untuk drill-down).
+- **`AnalyticsTabbedContainer.vue`**: Kerangka tab switcher (`Grafik | Data | Ringkasan`), tabel drill-down inline, serta tombol export PDF (`analyticsPdfExporter.js`).
+- **`AnalyticsChartsPanel.vue`**: Panel pengatur daftar indikator grafik.
+- **`AnalyticsMap.vue`**: Peta geografis interaktif (MapLibre GL) untuk sebaran lokasi kerja alumni.
+- **`AnalyticsWordCloud.vue`**: Komponen SVG Word Cloud interaktif.
+
+> **Cara mengedit warna grafik**:
+> - Untuk mengubah warna **global** semua grafik, ubah konstanta di `resources/js/components/analytics/analyticsChartOptions.js`.
+> - Untuk mengubah warna **khusus 1 indikator** (misal warna batang, garis target, heatmap, atau badge status), edit file Vue indikator terkait di `resources/js/components/analytics/categories/XX_NamaIndikator.vue`.
+
+### 7.2 Rincian Lengkap 21 Indikator Grafik Universitas (`GrafikUniv.vue`)
+- **Controller**: `app/Http/Controllers/Shared/Analytics/TracerAnalyticsController.php`
+- **Service**: `app/Services/Analytics/TracerAnalyticsService.php` & `app/Services/Analytics/IkuS1AnalyticsService.php`
+- **Halaman Vue**: `resources/js/Pages/Shared/Analytics/GrafikUniv.vue`
+
+| No | Indikator (`chartKey`) | File Komponen Vue (`categories/`) | Method Service | Sumber Tabel / View & Kolom | Rumus Perhitungan Persis |
+|---|---|---|---|---|---|
+| 01 | `response_rate` | `01_ResponseRate.vue` | `TracerAnalyticsService::build()` / `responseByProdi` | `v_analytics_population`, `v_analytics_response_rate` (`biodata`, `data_akademik`, `kuesioner_jawaban`) | `Response Rate (%) = (Jumlah Responden / Total Populasi) × 100%`; `Target Slovin: n = N / (1 + N × e²)` |
+| 02 | `learning_methods` | `02_LearningMethods.vue` | `learningMethodsChart()` | `v_analytics_learning_methods` (`F21`–`F37` di `kuesioner_jawaban`) | `Skor Rerata = ROUND(Σ skor_alumni(1..5) / n)`; `Proporsi Skala (%) = (n_skala / n_total) × 100%` |
+| 03 | `job_search_start` | `03_JobSearchStart.vue` | `jobSearchStartChart()` | `v_analytics_job_search_start` (`F3` / `F301` di `kuesioner_jawaban`) | `Proporsi Fase (%) = (n_fase / n_valid_F3) × 100%`; `Median Bulan = P_50(bulan_F3)` |
+| 04 | `job_search_methods` | `04_JobSearchMethods.vue` | `questionChart()` | `v_analytics_job_search_methods` (`F4` pilihan jamak di `kuesioner_jawaban`) | `Persentase Saluran (%) = (n_pemilih_saluran / n_responden_F4) × 100%` |
+| 05 | `wait_time` | `05_WaitTime.vue` | `waitTimeChart()` | `v_analytics_wait_time` (`F502`, `F504`, `F506` di `kuesioner_jawaban`) | `W_i = COALESCE(F502_i, F506_i)`; `Median = P_50(W)`, `Q1 = P_25(W)`, `Q3 = P_75(W)`, `IQR = Q3 - Q1` |
+| 06 | `application_pipeline` | `06_ApplicationPipeline.vue` | `applicationPipelineChart()` | `v_analytics_application_pipeline` (`F6`, `F7`, `F7A`) | `Rasio Respons = (Σ F7 / Σ F6) × 100%`; `Rasio Wawancara = (Σ F7A / Σ F7) × 100%`; `Konversi Akhir = (Σ F7A / Σ F6) × 100%`; korelasi Spearman (ρ) |
+| 07 | `employment_status` | `07_EmploymentStatus.vue` | `questionChart()` | `v_analytics_employment_status` (`F8` + `biodata.kategori_pekerjaan`) | `Proporsi Status (%) = (n_status / n_total_F8) × 100%` |
+| 08 | `job_search_activity` | `08_JobSearchActivity.vue` | `questionChart()` | `v_analytics_job_search_activity` (`F1001` / `F10`) | `Proporsi Aktif (%) = (n_opsi / n_valid_F10) × 100%` |
+| 09 | `workplace_type` | `09_WorkplaceType.vue` | `questionChart()` | `v_analytics_workplace_type` (`F1101` / `F11`) | `Proporsi Instansi (%) = (n_jenis / n_valid_F11) × 100%` |
+| 10 | `further_study` | `10_FurtherStudy.vue` | `furtherStudyChart()` | `v_analytics_further_study`, `biodata` (`pendidikan_tingkat`, `perguruan_tinggi`), `F12`/`F18*` | `Proporsi Jenjang (%) = (n_jenjang / n_studi_lanjut) × 100%` + drill-down kampus & biaya |
+| 11 | `salary_vs_ump` | `11_SalaryVsUmp.vue` | `salaryChart()` | `v_analytics_salary_ump`, `biodata.gaji` (`F505`), `perusahaan.kode_provinsi`, `ref_ump` | `Memenuhi jika Gaji_alumni >= 1,2 × UMP_provinsi`; `Capaian (%) = (n_memenuhi / n_valid_gaji) × 100%` |
+| 12 | `field_alignment` | `12_FieldAlignment.vue` | `alignmentChart('F14')` | `v_analytics_alignment` (`F14`) | `Horizontal Match (%) = ((n_{Sangat erat} + n_{Erat}) / N_valid_F14) × 100%` |
+| 13 | `education_alignment` | `13_EducationAlignment.vue` | `alignmentChart('F15')` | `v_analytics_alignment` (`F15`) | `Vertical Match (%) = (n_{Tingkat yang sama} / N_valid_F15) × 100%` |
+| 15 | `mismatch_reasons` | `15_MismatchReasons.vue` | `questionChart()` | `v_analytics_mismatch_reasons` (`F16` pilihan jamak) | `Persentase Alasan (%) = (n_alasan / Total_respon_F16) × 100%` |
+| 16 | `competency_gap` | `16_CompetencyGap.vue` | `competencyGapChart()` | `v_analytics_competency_gap`, `v_analytics_tracer_answers` (`F1761`–`F1782`) | `A_d = Σ skor_lulus / n`, `B_d = Σ skor_kerja / n`, `Gap Visual = ROUND(A_d) - ROUND(B_d)` |
+| 17 | `profile_completion` | `17_ProfileCompletion.vue` | `profileCompletionChart()` | `v_analytics_profile_completion`, `v_alumni_profile_summary` | `Kelengkapan (%) = (Σ is_profile_complete / N_populasi) × 100%` |
+| 18 | `work_location` | `18_WorkLocation.vue` | `workLocationChart()` | `v_analytics_work_location`, `perusahaan`, `propinsi`, `kabupaten`, `ref_negara` | `Proporsi Wilayah (%) = (n_provinsi / N_terpetakan) × 100%` (ditampilkan di Peta & Treemap) |
+| 19 | `iku_s1_aee` | `19_IkuS1Aee.vue` | `IkuS1AnalyticsService::buildAeeChart()` | `v_iku_s1_aee` (`data_akademik`, `ref_prodi`) | `AEE = (Lulusan S1 Tepat Waktu / Seluruh Lulusan S1 Berstatus Lulus) × 100%` (Ideal = `25%`) |
+| 20 | `iku_s1_outcomes` | `20_IkuS1Outcomes.vue` | `IkuS1AnalyticsService::buildOutcomeChart()` | `v_iku_s1_lulusan`, `ref_ump` | `IKU = Σ(nᵢ × kᵢ) / t × 100%` (`nᵢ` = responden kategori `i`, `kᵢ` = bobot kategori, `t` = total responden bekerja/wirausaha/studi lanjut) |
+| 21 | `iku_s1_ump_weighted` | `21_IkuS1UmpWeighted.vue` | `IkuS1AnalyticsService::buildUmpWeightedChart()` | `v_iku_s1_lulusan`, `ref_ump` | Pembobotan `kᵢ` IKU 1 berdasarkan masa tunggu kerja (`<= 6 bln` vs `> 6 bln`) dan rasio gaji terhadap `1,2 × UMP` |
+
+### 7.3 Grafik Kuesioner Prodi & Evaluasi Atasan
+- **Grafik Prodi**:
+  - Controller & Service: `ProdiAnalyticsController.php` → `ProdiAnalyticsService.php`
+  - View Vue: `resources/js/Pages/Shared/Analytics/GrafikProdi.vue`
+  - Sumber data: `kuesioner_jawaban` (target `prodi`), `kuesioner_pertanyaan`, `kuesioner_opsi`. Menghitung distribusi pilihan per pertanyaan prodi, rata-rata skor rating, serta teks jawaban terbuka (dengan Word Cloud).
+- **Grafik Evaluasi Atasan**:
+  - Controller & Service: `AtasanAnalyticsController.php` → `AtasanAnalyticsService.php`
+  - View Vue: `resources/js/Pages/Shared/Analytics/GrafikAtasan.vue`
+  - Sumber data: `evaluasi_atasan` (`is_submitted = 1`) dan `kuesioner_jawaban` (`responden_type = 'atasan'`). Menghitung tingkat kepuasan pengguna lulusan per kompetensi & masukan tekstual.
+
+### 7.4 Cara Kerja Word Cloud (`AnalyticsWordCloud.vue`)
+- Lokasi: `resources/js/components/analytics/AnalyticsWordCloud.vue`.
+- **Proses**:
+  1. Menerima daftar kata (`words`) atau daftar teks mentah (`texts` / `records`).
+  2. `extractWordsFromTexts()` memecah teks menjadi token kata, membersihkan tanda baca, dan membuang *stop words* bahasa Indonesia & Inggris (`stopWords`).
+  3. Menghitung frekuensi kemunculan tiap kata, mengurutkan dari frekuensi tertinggi, dan membatasi hingga `maxWords` (default `150`).
+  4. `layoutWords` menghitung koordinat spiral SVG `(x, y)`, ukuran font proporsional terhadap frekuensi, warna tier, serta variasi rotasi horizontal/vertikal ala Wordle.
+  5. **Interaksi Drill-down**: Klik salah satu kata pada Word Cloud memicu event filter sehingga tabel rincian responden di bawah grafik langsung tersaring menampilkan alumni yang relevan dengan kata tersebut.
+
+---
+
+## 8. Peta Routes Utama (`routes/web.php`)
+- **Publik & Autentikasi**: `/`, `/login`, `/forgot-password`, `/reset-password/{token}`, `/logout`, `/change-password`, `/evaluasi-atasan`, `/evaluasi-atasan/{token}`, `/api/wilayah/kabupaten/{kodeProvinsi}`.
+- **Alumni (`/alumni/...`)**: `/alumni/dashboard`, `/alumni/profile`, `/alumni/company`, `/alumni/company/request-update`, `/alumni/kuesioner`, `/alumni/kuesioner-prodi`, `/alumni/kirim-email-atasan`.
+- **Super Admin (`/superadmin/...`)**:
+  - Dashboard & Analitik: `/superadmin/dashboard`, `/superadmin/analitik/*`
+  - Alumni & Atasan: `/superadmin/alumni`, `/superadmin/alumni/{id}`, `/superadmin/atasan`
+  - Kuesioner: `/superadmin/pertanyaan`, `/superadmin/prodi-kuesioner`, `/superadmin/evaluasi-atasan`
+  - Master & Verifikasi: `/superadmin/perusahaan`, `/superadmin/master-wilayah`, `/superadmin/manajemen-akun`, `/superadmin/logs`
+  - LinkedIn: `/superadmin/linkedin-sync`, `/superadmin/linkedin-sync/results/{id}/approve`, `/superadmin/linkedin-sync/results/{id}/plot-again`, `/superadmin/linkedin-sync/results/{id}/reject`
+- **Admin Biro 3 (`/admin-biro-tiga/...`), Admin Fakultas (`/admin-fakultas/...`), Admin Prodi (`/admin-prodi/...`)**: Memiliki prefix route masing-masing untuk dashboard, daftar & detail alumni, analitik, data atasan, verifikasi perusahaan (Fakultas & Prodi), dan kelola kuesioner prodi (Prodi).
+
+---
+
+## 9. Referensi Dokumentasi Pendukung di `docs/`
+Untuk pendalaman per topik, silakan buka dokumen spesifik berikut:
+- [ARCHITECTURE.md](file:///C:/study/tracer-ta-sebelum-perubahan/docs/ARCHITECTURE.md) — Arsitektur keseluruhan sistem.
+- [database-views.md](file:///C:/study/tracer-ta-sebelum-perubahan/docs/database-views.md) — Detail definisi SQL View.
+- [linkedin-mcp-integration.md](file:///C:/study/tracer-ta-sebelum-perubahan/docs/linkedin-mcp-integration.md) — Integrasi LinkedIn & Apify.
+- [verifikasi-perusahaan-similarity.md](file:///C:/study/tracer-ta-sebelum-perubahan/docs/verifikasi-perusahaan-similarity.md) — Algoritma kemiripan nama perusahaan & Auto-Replace.
+- [panduan-analitik.md](file:///C:/study/tracer-ta-sebelum-perubahan/docs/panduan-analitik.md) — Panduan indikator analitik.
+- [kuesioner-data-contract.md](file:///C:/study/tracer-ta-sebelum-perubahan/docs/kuesioner-data-contract.md) — Kontrak data kuesioner.
+- [BAB3/README.md](file:///C:/study/tracer-ta-sebelum-perubahan/docs/BAB3/README.md) & [BAB4/bab4-implementasi-sistem.md](file:///C:/study/tracer-ta-sebelum-perubahan/docs/BAB4/bab4-implementasi-sistem.md) — Dokumentasi BAB 3 & BAB 4.
+
+---
+
+## 10. Inventaris Lengkap Komponen Sistem
+
+### 10.1 Models & Tabel Database (`app/Models/`)
+- **Master & Referensi**: `RefFakultas` (`ref_fakultas`), `Prodi` (`ref_prodi`), `RefNegara` (`ref_negara`), `Propinsi` (`propinsi`), `Kabupaten` (`kabupaten`), `Ump` (`ref_ump`), `Perusahaan` (`perusahaan`), `Atasan` (`atasan`).
+- **Akademik, Alumni, & Autentikasi**: `User` (`users`), `DataAkademik` (`data_akademik`), `Yudisium` (`yudisium`), `Biodata` (`biodata`), `LogActivity` (`log_activities`).
+- **Kuesioner & Evaluasi**: `Kuesioner` (`kuesioner`), `KuesionerSection` (`kuesioner_section`), `KuesionerPertanyaan` (`kuesioner_pertanyaan`), `KuesionerSectionPertanyaan` (`kuesioner_section_pertanyaan`), `KuesionerOpsi` (`kuesioner_opsi`), `KuesionerJawaban` (`kuesioner_jawaban`), `QuestionMapping` (`question_mappings`), `EvaluasiAtasan` (`evaluasi_atasan`).
+- **LinkedIn Staging**: `LinkedinSyncResult` (`linkedin_sync_results`).
+- **Model Read-Only untuk Database Views**: `AlumniAuditRekap` (`v_alumni_audit_rekap`), `AlumniLinkedinPlot` (`v_alumni_linkedin_plot`), `AlumniProfileSummary` (`v_alumni_profile_summary`), `AlumniTracerProdiStatus` (`v_alumni_tracer_prodi_status`), `AlumniTracerUnivStatus` (`v_alumni_tracer_univ_status`).
+
+### 10.2 Seluruh Database Views (`database/migrations/*view*.php`)
+1. `v_question_mappings`
+2. `v_alumni_kuesioner_autofill`
+3. `v_alumni_linkedin_plot`
+4. `v_alumni_profile_summary`
+5. `v_alumni_tracer_prodi_status`
+6. `v_alumni_tracer_univ_status`
+7. `v_alumni_audit_rekap`
+8. `v_analytics_population`
+9. `v_analytics_response_rate`
+10. `v_analytics_profile_completion`
+11. `v_analytics_wait_time`
+12. `v_analytics_salary_ump`
+13. `v_analytics_work_location`
+14. `v_analytics_employment_status`
+15. `v_analytics_alignment`
+16. `v_analytics_tracer_answers`
+17. `v_analytics_learning_methods`
+18. `v_analytics_job_search_start`
+19. `v_analytics_job_search_methods`
+20. `v_analytics_application_pipeline`
+21. `v_analytics_job_search_activity`
+22. `v_analytics_workplace_type`
+23. `v_analytics_further_study`
+24. `v_analytics_mismatch_reasons`
+25. `v_analytics_competency_gap`
+26. `v_kuesioner_rekap_jawaban`
+27. `v_iku_s1_lulusan`
+28. `v_iku_s1_aee`
+
+### 10.3 Jobs, Mail, & Blade Views
+- **Jobs (`app/Jobs/`)**:
+  - `ScrapeLinkedInProfileJob.php`: Job antrean untuk penarikan profil LinkedIn secara asinkron (jalur provider `api`/`mock`).
+  - `SendBlastReminderEmailJob.php`: Job antrean untuk mengirim email pengingat kuesioner ke banyak alumni sekaligus (*blast reminder*).
+- **Mail (`app/Mail/`)**:
+  - `UndanganEvaluasiAtasanMail.php`, `KonfirmasiEvaluasiAtasanTerkirimMail.php`, `PengingatKuesionerAlumniMail.php`, `ResetPasswordMail.php`.
+- **Blade Views (`resources/views/`)**:
+  - `app.blade.php` (shell HTML utama untuk Inertia/Vue 3)
+  - `welcome.blade.php`
+  - `emails/layout.blade.php`, `emails/undangan_evaluasi_atasan.blade.php`, `emails/konfirmasi_evaluasi_atasan.blade.php`, `emails/pengingat_kuesioner_alumni.blade.php`, `emails/reset_password.blade.php`.
+
+### 10.4 Konfigurasi (`config/`)
+- `config/iku.php`: Konfigurasi target response rate & parameter perhitungan IKU S1.
+- `config/linkedin.php` & `config/services.php`: Pengaturan `LINKEDIN_PROVIDER` (`mock_apify`, `apify`, `api`, `mock`), `APIFY_API_TOKEN`, `APIFY_ACTOR_ID`, serta `mock_path`.
+- `config/database.php`, `config/auth.php`, `config/mail.php`, `config/queue.php`, `config/session.php`, `config/filesystems.php`, `config/logging.php`, `config/cache.php`, `config/app.php`.
+
+### 10.5 Halaman Vue (`resources/js/Pages/`)
+- **Tamu & Otentikasi**: `Tamu/Beranda.vue`, `Otentikasi/Login.vue`, `Otentikasi/ForgotPassword.vue`, `Otentikasi/ResetPassword.vue`, `Otentikasi/UbahKataSandi.vue`.
+- **Publik (Atasan)**: `Public/EvaluasiAtasanForm.vue`, `Public/EvaluasiAtasanNotFound.vue`.
+- **Alumni**: `Alumni/Dashboard.vue`, `Alumni/Profil/Index.vue`, `Alumni/Kuesioner.vue`, `Alumni/KuesionerProdi.vue`, beserta komponen di `Alumni/Components/` (`AlumniDirectoryShared.vue`, `AlumniDetailShared.vue`, `Navbar.vue`, `Kuesioner/*`, `KuesionerProdi/*`).
+- **Shared (Lintas Peran Admin)**: `Shared/Analytics/GrafikUniv.vue`, `Shared/Analytics/GrafikProdi.vue`, `Shared/Analytics/GrafikAtasan.vue`, `Shared/DataAtasan/Index.vue`, `Shared/Kuesioner/ProdiKuesionerIndex.vue`, `Shared/Components/Sidebar.vue`.
+- **Super Admin**: `SuperAdmin/Dashboard.vue`, `SuperAdmin/Alumni/Index.vue`, `SuperAdmin/Alumni/Show.vue`, `SuperAdmin/Perusahaan/Index.vue`, `SuperAdmin/Pertanyaan/Index.vue`, `SuperAdmin/Section/Index.vue`, `SuperAdmin/EvaluasiAtasan/Index.vue`, `SuperAdmin/MasterWilayah/Index.vue`, `SuperAdmin/ManajemenAkun/Index.vue`, `SuperAdmin/Logs/Index.vue`.
+- **Admin Fakultas / Prodi / Biro 3**: `AdminFakultas/Dashboard.vue`, `AdminFakultas/Alumni/{Index,Show}.vue`, `AdminProdi/Dashboard.vue`, `AdminProdi/Alumni/{Index,Show}.vue`, `AdminProdi/Section/Index.vue`, `AdminBiroTiga/Dashboard.vue`, `AdminBiroTiga/AlumniIndex.vue`, `AdminBiroTiga/AlumniShow.vue`.
+

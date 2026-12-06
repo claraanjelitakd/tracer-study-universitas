@@ -4,6 +4,7 @@ namespace App\Services\Export;
 
 use App\Models\EvaluasiAtasan;
 use App\Models\KuesionerJawaban;
+use App\Models\KuesionerOpsi;
 use App\Models\KuesionerPertanyaan;
 use App\Models\LinkedinSyncResult;
 use App\Models\Prodi;
@@ -53,7 +54,43 @@ class AlumniProdiMultiSheetExcelExporter
     }
 
     /**
-     * Menghasilkan string dokumen XML Spreadsheet 2003 (SpreadsheetML) multi-sheet.
+     * Unduh berkas Excel multi-sheet seluruh Program Studi dalam satu periode tanpa batasan prodi.
+     *
+     * @param  string|null  $tahun  Filter tahun kelulusan kohort (opsional; kosong/ALL untuk semua tahun).
+     * @param  string|null  $semester  Filter semester kelulusan Gasal/Genap (opsional).
+     */
+    public static function downloadAll(?string $tahun = null, ?string $semester = null): StreamedResponse
+    {
+        $normalizedYear = self::normalizeYearFilter($tahun);
+        $cleanTahun = $normalizedYear ? preg_replace('/[^a-zA-Z0-9_-]/', '_', $normalizedYear) : 'SemuaTahun';
+        $timestamp = now()->format('Ymd_His');
+        $filename = "Tracer_Semua_Data_{$cleanTahun}_{$timestamp}.xls";
+
+        return response()->streamDownload(function () use ($normalizedYear, $semester) {
+            echo self::generateAllSpreadsheetXml($normalizedYear, $semester);
+        }, $filename, [
+            'Content-Type' => 'application/vnd.ms-excel; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+            'Cache-Control' => 'max-age=0, no-cache, no-store, must-revalidate',
+            'Pragma' => 'no-cache',
+            'Expires' => '0',
+        ]);
+    }
+
+    /**
+     * Menghasilkan string dokumen XML Spreadsheet 2003 (SpreadsheetML) multi-sheet
+     * untuk seluruh program studi pada satu periode lengkap dengan sheet Rekapitulasi.
+     *
+     * @param  string|null  $tahun  Tahun kelulusan
+     * @param  string|null  $semester  Semester kelulusan
+     */
+    public static function generateAllSpreadsheetXml(?string $tahun = null, ?string $semester = null): string
+    {
+        return self::renderWorkbook(null, self::normalizeYearFilter($tahun), $semester);
+    }
+
+    /**
+     * Menghasilkan string dokumen XML Spreadsheet 2003 (SpreadsheetML) multi-sheet per Program Studi.
      *
      * @param  Prodi  $prodi  Model Program Studi
      * @param  string|null  $tahun  Tahun kelulusan
@@ -61,28 +98,95 @@ class AlumniProdiMultiSheetExcelExporter
      */
     public static function generateSpreadsheetXml(Prodi $prodi, ?string $tahun = null, ?string $semester = null): string
     {
-        // 1. Ambil data seluruh alumni prodi melalui view agregat v_alumni_audit_rekap
-        $queryAlumni = DB::table('v_alumni_audit_rekap')->where('kode_prodi', $prodi->kode_prodi);
+        return self::renderWorkbook($prodi, $tahun, $semester);
+    }
 
-        if ($tahun && $tahun !== 'all') {
+    /**
+     * Menormalisasi nilai filter tahun agar nilai kosong atau 'ALL'/'Semua Tahun' dianggap tanpa filter tahun.
+     */
+    private static function normalizeYearFilter(?string $tahun): ?string
+    {
+        $trimmed = trim((string) ($tahun ?? ''));
+        if ($trimmed === '' || in_array(strtolower($trimmed), ['all', 'semua tahun', 'semua'], true)) {
+            return null;
+        }
+
+        return $trimmed;
+    }
+
+    /**
+     * Menyusun dokumen XML SpreadsheetML baik untuk cakupan satu prodi maupun seluruh prodi.
+     */
+    private static function renderWorkbook(?Prodi $prodi, ?string $tahun = null, ?string $semester = null): string
+    {
+        $isAllProdi = $prodi === null;
+
+        // 1. Ambil data alumni melalui view agregat v_alumni_audit_rekap beserta provinsi/kabupaten perusahaan
+        $queryAlumni = DB::table('v_alumni_audit_rekap as ar')
+            ->leftJoin('perusahaan as comp_ref', 'comp_ref.id', '=', 'ar.perusahaan_id')
+            ->leftJoin('propinsi as comp_prov', 'comp_prov.kode_provinsi', '=', 'comp_ref.kode_provinsi')
+            ->leftJoin('kabupaten as comp_kab', 'comp_kab.kode_kabupaten', '=', 'comp_ref.kode_kabupaten')
+            ->select([
+                'ar.*',
+                'comp_prov.nama_provinsi as nama_provinsi_perusahaan',
+                'comp_kab.nama_kabupaten as nama_kabupaten_perusahaan',
+                'comp_ref.kode_pos as kode_pos_perusahaan',
+            ]);
+        if ($prodi !== null) {
+            $queryAlumni->where('ar.kode_prodi', $prodi->kode_prodi);
+        }
+
+        if ($tahun && ! in_array(strtolower($tahun), ['all', 'semua tahun', 'semua'], true)) {
             $tahunNormalized = preg_match('/(\d{4})/', (string) $tahun, $matches) ? $matches[1] : $tahun;
             $queryAlumni->where(function ($q) use ($tahun, $tahunNormalized) {
-                $q->where('tahun_lulus', $tahunNormalized)
-                    ->orWhere('tahun_lulus', $tahun);
+                $q->where('ar.tahun_lulus', $tahunNormalized)
+                    ->orWhere('ar.tahun_lulus', $tahun);
             });
         }
 
         if ($semester && $semester !== 'all') {
-            $queryAlumni->where('tahun_akademik_lulus', 'like', "%{$semester}%");
+            $queryAlumni->where('ar.tahun_akademik_lulus', 'like', "%{$semester}%");
         }
 
-        $alumnis = $queryAlumni->orderBy('nim', 'asc')->get();
+        $alumnis = $isAllProdi
+            ? $queryAlumni->orderBy('ar.nama_prodi', 'asc')->orderBy('ar.nim', 'asc')->get()
+            : $queryAlumni->orderBy('ar.nim', 'asc')->get();
         $biodataIds = $alumnis->pluck('biodata_id')->filter()->all();
 
         // 2. Ambil master instrumen pertanyaan (Universitas, Prodi, & Atasan) secara batch
         $univQuestions = self::getQuestionsByTarget('univ');
-        $prodiQuestions = self::getQuestionsByTarget('prodi', $prodi->kode_prodi);
+        $prodiQuestions = $isAllProdi
+            ? self::getQuestionsByTarget('prodi')->unique('id')->values()
+            : self::getQuestionsByTarget('prodi', $prodi->kode_prodi);
         $atasanQuestions = self::getQuestionsByTarget('atasan');
+
+        // 2b. Ambil master opsi jawaban dalam 1 kueri agregat untuk menyeragamkan kode opsi (mis. 1..5) ke label opsi
+        $allQuestionIds = $univQuestions->pluck('id')
+            ->merge($prodiQuestions->pluck('id'))
+            ->merge($atasanQuestions->pluck('id'))
+            ->unique()
+            ->values()
+            ->all();
+
+        $opsiLabelByQuestion = [];
+        $opsiLabelById = [];
+        if (! empty($allQuestionIds)) {
+            $opsiRows = KuesionerOpsi::whereIn('pertanyaan_id', $allQuestionIds)
+                ->get(['id', 'pertanyaan_id', 'kode_opsi', 'label', 'nilai_skor']);
+            foreach ($opsiRows as $opsi) {
+                $label = trim((string) $opsi->label);
+                if ($label === '') {
+                    continue;
+                }
+                $opsiLabelById[(int) $opsi->id] = $label;
+                if (filled($opsi->kode_opsi)) {
+                    $opsiLabelByQuestion[(int) $opsi->pertanyaan_id][trim((string) $opsi->kode_opsi)] = $label;
+                }
+                if ($opsi->nilai_skor !== null) {
+                    $opsiLabelByQuestion[(int) $opsi->pertanyaan_id][(string) $opsi->nilai_skor] ??= $label;
+                }
+            }
+        }
 
         // 3. Ambil data jawaban kuesioner alumni dalam 1 kueri agregat
         $savedAnswers = empty($biodataIds) ? collect() : KuesionerJawaban::whereIn('biodata_id', $biodataIds)
@@ -109,9 +213,9 @@ class AlumniProdiMultiSheetExcelExporter
 
         // 6. Susun berkas SpreadsheetML
         $exportTime = now()->format('d/m/Y H:i:s');
-        $namaProdi = $prodi->nama_prodi;
-        $namaFakultas = $prodi->fakultas?->nama_fakultas ?? 'Universitas Kristen Duta Wacana';
-        $filterTahunLabel = ($tahun && $tahun !== 'all') ? $tahun : 'Semua Angkatan';
+        $namaProdi = $prodi ? $prodi->nama_prodi : 'Seluruh Program Studi';
+        $namaFakultas = $prodi ? ($prodi->fakultas?->nama_fakultas ?? 'Universitas Kristen Duta Wacana') : 'Universitas Kristen Duta Wacana';
+        $filterTahunLabel = ($tahun && ! in_array(strtolower($tahun), ['all', 'semua tahun', 'semua'], true)) ? $tahun : 'Semua Angkatan';
 
         ob_start();
         echo '<?xml version="1.0" encoding="UTF-8"?>'."\n";
@@ -225,20 +329,25 @@ class AlumniProdiMultiSheetExcelExporter
  </Styles>
 
  <?php
-        // RENDER SHEET 1: PROFIL ALUMNI
-        self::renderSheetProfil($alumnis, $namaProdi, $namaFakultas, $filterTahunLabel, $exportTime);
+        if ($isAllProdi) {
+            // RENDER SHEET 1: REKAPITULASI HASIL AKHIR PERIODE
+            self::renderSheetRekapitulasi($alumnis, $evaluasiMap, $syncMap, $filterTahunLabel, $exportTime);
+        }
 
-        // RENDER SHEET 2: KUESIONER UNIVERSITAS
-        self::renderSheetKuesionerUniv($alumnis, $univQuestions, $answersLookup, $namaProdi, $filterTahunLabel);
+        // RENDER SHEET PROFIL ALUMNI
+        self::renderSheetProfil($alumnis, $namaProdi, $namaFakultas, $filterTahunLabel, $exportTime, $isAllProdi);
 
-        // RENDER SHEET 3: KUESIONER PRODI
-        self::renderSheetKuesionerProdi($alumnis, $prodiQuestions, $answersLookup, $namaProdi, $filterTahunLabel);
+        // RENDER SHEET KUESIONER UNIVERSITAS
+        self::renderSheetKuesionerUniv($alumnis, $univQuestions, $answersLookup, $namaProdi, $filterTahunLabel, $isAllProdi, $opsiLabelByQuestion, $opsiLabelById);
 
-        // RENDER SHEET 4: EVALUASI ATASAN
-        self::renderSheetEvaluasiAtasan($alumnis, $atasanQuestions, $evaluasiMap, $namaProdi, $filterTahunLabel);
+        // RENDER SHEET KUESIONER PRODI
+        self::renderSheetKuesionerProdi($alumnis, $prodiQuestions, $answersLookup, $namaProdi, $filterTahunLabel, $isAllProdi, $opsiLabelByQuestion, $opsiLabelById);
 
-        // RENDER SHEET 5: DATA LINKEDIN
-        self::renderSheetLinkedIn($alumnis, $syncMap, $namaProdi, $filterTahunLabel);
+        // RENDER SHEET EVALUASI ATASAN
+        self::renderSheetEvaluasiAtasan($alumnis, $atasanQuestions, $evaluasiMap, $namaProdi, $filterTahunLabel, $isAllProdi, $opsiLabelByQuestion, $opsiLabelById);
+
+        // RENDER SHEET DATA LINKEDIN
+        self::renderSheetLinkedIn($alumnis, $syncMap, $namaProdi, $filterTahunLabel, $isAllProdi);
         ?>
 </Workbook>
 <?php
@@ -246,14 +355,229 @@ class AlumniProdiMultiSheetExcelExporter
     }
 
     /**
+     * Lembar Kerja Rekapitulasi: Ringkasan Hasil Akhir Periode, Per Program Studi, dan Status Karier.
+     *
+     * @param  Collection<int, object>  $alumnis
+     * @param  Collection<int, EvaluasiAtasan>  $evaluasiMap
+     * @param  Collection<int, Collection<int, LinkedinSyncResult>>  $syncMap
+     */
+    private static function renderSheetRekapitulasi(
+        Collection $alumnis,
+        Collection $evaluasiMap,
+        Collection $syncMap,
+        string $tahun,
+        string $exportTime
+    ): void {
+        $totalPopulasi = $alumnis->count();
+        $totalUnivLengkap = 0;
+        $totalUnivSebagian = 0;
+        $totalUnivBelum = 0;
+        $totalProdiLengkap = 0;
+        $totalAtasanTerisi = 0;
+        $totalLinkedInSync = 0;
+        $prodiStats = [];
+        $karierCounts = [];
+
+        foreach ($alumnis as $row) {
+            $kodeProdi = (string) ($row->kode_prodi ?? '-');
+            if (! isset($prodiStats[$kodeProdi])) {
+                $prodiStats[$kodeProdi] = [
+                    'kode_prodi' => $kodeProdi,
+                    'nama_prodi' => (string) ($row->nama_prodi ?: $kodeProdi),
+                    'nama_fakultas' => (string) ($row->nama_fakultas ?: '-'),
+                    'populasi' => 0,
+                    'univ_lengkap' => 0,
+                    'univ_sebagian' => 0,
+                    'univ_belum' => 0,
+                    'prodi_lengkap' => 0,
+                    'atasan_terisi' => 0,
+                    'linkedin_sync' => 0,
+                ];
+            }
+
+            $prodiStats[$kodeProdi]['populasi']++;
+
+            $isUnivComplete = (bool) ($row->is_complete_univ ?? false);
+            $univAnswered = (int) ($row->total_answered_univ ?? 0);
+            if ($isUnivComplete) {
+                $totalUnivLengkap++;
+                $prodiStats[$kodeProdi]['univ_lengkap']++;
+            } elseif ($univAnswered > 0) {
+                $totalUnivSebagian++;
+                $prodiStats[$kodeProdi]['univ_sebagian']++;
+            } else {
+                $totalUnivBelum++;
+                $prodiStats[$kodeProdi]['univ_belum']++;
+            }
+
+            if ((bool) ($row->is_complete_prodi ?? false)) {
+                $totalProdiLengkap++;
+                $prodiStats[$kodeProdi]['prodi_lengkap']++;
+            }
+
+            $ev = $evaluasiMap->get($row->biodata_id);
+            if ($ev && (bool) ($ev->is_submitted ?? false)) {
+                $totalAtasanTerisi++;
+                $prodiStats[$kodeProdi]['atasan_terisi']++;
+            }
+
+            $syncList = $syncMap->get($row->biodata_id);
+            if ($syncList && $syncList->isNotEmpty()) {
+                $totalLinkedInSync++;
+                $prodiStats[$kodeProdi]['linkedin_sync']++;
+            }
+
+            $kategoriNormalized = self::normalizeCareerCategory($row->kategori_pekerjaan ?? null);
+            $kategoriLabel = $kategoriNormalized !== '-' ? $kategoriNormalized : 'Belum Mengisi';
+            $karierCounts[$kategoriLabel] = ($karierCounts[$kategoriLabel] ?? 0) + 1;
+        }
+
+        uasort($prodiStats, fn (array $a, array $b) => strcmp($a['nama_prodi'], $b['nama_prodi']));
+        arsort($karierCounts);
+
+        $totalSudahIsiUniv = $totalUnivLengkap + $totalUnivSebagian;
+        $responseRateUniv = $totalPopulasi > 0 ? round(($totalSudahIsiUniv / $totalPopulasi) * 100, 2) : 0.0;
+        $prodiRateTotal = $totalPopulasi > 0 ? round(($totalProdiLengkap / $totalPopulasi) * 100, 2) : 0.0;
+        ?>
+ <Worksheet ss:Name="Rekapitulasi">
+  <Table ss:DefaultRowHeight="20">
+   <Column ss:Width="45"/>
+   <Column ss:Width="95"/>
+   <Column ss:Width="220"/>
+   <Column ss:Width="180"/>
+   <Column ss:Width="95"/>
+   <Column ss:Width="105"/>
+   <Column ss:Width="105"/>
+   <Column ss:Width="105"/>
+   <Column ss:Width="120"/>
+   <Column ss:Width="115"/>
+   <Column ss:Width="115"/>
+   <Column ss:Width="115"/>
+
+   <Row ss:Height="26">
+    <Cell ss:MergeAcross="6" ss:StyleID="Title"><Data ss:Type="String">REKAPITULASI HASIL AKHIR TRACER STUDY SELURUH PROGRAM STUDI</Data></Cell>
+   </Row>
+   <Row ss:Height="18">
+    <Cell ss:MergeAcross="6" ss:StyleID="SubTitle"><Data ss:Type="String">Periode / Kohort: <?= self::xmlEscape($tahun) ?> | Tanggal Ekspor: <?= self::xmlEscape($exportTime) ?> WIB</Data></Cell>
+   </Row>
+   <Row ss:Height="12"/>
+
+   <!-- Bagian 1: Ringkasan Umum Periode -->
+   <Row ss:Height="24">
+    <Cell ss:MergeAcross="2" ss:StyleID="TableHeader"><Data ss:Type="String">RINGKASAN CAPAIAN PERIODE</Data></Cell>
+   </Row>
+   <?php
+   $summaryRows = [
+       ['Total Populasi Alumni', $totalPopulasi, 'Number'],
+       ['Sudah Mengisi Kuesioner Univ (Lengkap + Sebagian)', $totalSudahIsiUniv, 'Number'],
+       ['Kuesioner Univ Lengkap', $totalUnivLengkap, 'Number'],
+       ['Kuesioner Univ Sebagian', $totalUnivSebagian, 'Number'],
+       ['Belum Mengisi Kuesioner Univ', $totalUnivBelum, 'Number'],
+       ['Response Rate Kuesioner Univ (%)', number_format($responseRateUniv, 2, ',', '.').'%', 'String'],
+       ['Kuesioner Prodi Lengkap', $totalProdiLengkap, 'Number'],
+       ['Persentase Kuesioner Prodi Lengkap (%)', number_format($prodiRateTotal, 2, ',', '.').'%', 'String'],
+       ['Evaluasi Atasan Terisi', $totalAtasanTerisi, 'Number'],
+       ['Data LinkedIn Tersinkron', $totalLinkedInSync, 'Number'],
+   ];
+        foreach ($summaryRows as [$label, $val, $type]) {
+            ?>
+   <Row ss:Height="20">
+    <Cell ss:MergeAcross="1" ss:StyleID="MetaLabel"><Data ss:Type="String"><?= self::xmlEscape($label) ?></Data></Cell>
+    <Cell ss:StyleID="TableBodyRight"><Data ss:Type="<?= $type ?>"><?= self::xmlEscape((string) $val) ?></Data></Cell>
+   </Row>
+   <?php } ?>
+   <Row ss:Height="14"/>
+
+   <!-- Bagian 2: Rekapitulasi per Program Studi -->
+   <Row ss:Height="26">
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">No</Data></Cell>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Kode Prodi</Data></Cell>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Program Studi</Data></Cell>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Fakultas</Data></Cell>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Populasi (N)</Data></Cell>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Univ Lengkap</Data></Cell>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Univ Sebagian</Data></Cell>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Belum Mengisi</Data></Cell>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Response Rate Univ (%)</Data></Cell>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Prodi Lengkap</Data></Cell>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Evaluasi Atasan</Data></Cell>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">LinkedIn Sync</Data></Cell>
+   </Row>
+   <?php
+   $no = 1;
+        foreach ($prodiStats as $stat) {
+            $sudahProdi = $stat['univ_lengkap'] + $stat['univ_sebagian'];
+            $rateProdi = $stat['populasi'] > 0 ? round(($sudahProdi / $stat['populasi']) * 100, 2) : 0.0;
+            ?>
+   <Row ss:Height="20">
+    <Cell ss:StyleID="TableBodyCenter"><Data ss:Type="Number"><?= $no++ ?></Data></Cell>
+    <Cell ss:StyleID="TextFormat"><Data ss:Type="String"><?= self::xmlEscape($stat['kode_prodi']) ?></Data></Cell>
+    <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($stat['nama_prodi']) ?></Data></Cell>
+    <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($stat['nama_fakultas']) ?></Data></Cell>
+    <Cell ss:StyleID="TableBodyRight"><Data ss:Type="Number"><?= $stat['populasi'] ?></Data></Cell>
+    <Cell ss:StyleID="TableBodyRight"><Data ss:Type="Number"><?= $stat['univ_lengkap'] ?></Data></Cell>
+    <Cell ss:StyleID="TableBodyRight"><Data ss:Type="Number"><?= $stat['univ_sebagian'] ?></Data></Cell>
+    <Cell ss:StyleID="TableBodyRight"><Data ss:Type="Number"><?= $stat['univ_belum'] ?></Data></Cell>
+    <Cell ss:StyleID="TableBodyRight"><Data ss:Type="String"><?= number_format($rateProdi, 2, ',', '.') ?>%</Data></Cell>
+    <Cell ss:StyleID="TableBodyRight"><Data ss:Type="Number"><?= $stat['prodi_lengkap'] ?></Data></Cell>
+    <Cell ss:StyleID="TableBodyRight"><Data ss:Type="Number"><?= $stat['atasan_terisi'] ?></Data></Cell>
+    <Cell ss:StyleID="TableBodyRight"><Data ss:Type="Number"><?= $stat['linkedin_sync'] ?></Data></Cell>
+   </Row>
+   <?php } ?>
+   <Row ss:Height="22">
+    <Cell ss:MergeAcross="3" ss:StyleID="MetaLabel"><Data ss:Type="String">TOTAL KESELURUHAN</Data></Cell>
+    <Cell ss:StyleID="MetaLabel"><Data ss:Type="Number"><?= $totalPopulasi ?></Data></Cell>
+    <Cell ss:StyleID="MetaLabel"><Data ss:Type="Number"><?= $totalUnivLengkap ?></Data></Cell>
+    <Cell ss:StyleID="MetaLabel"><Data ss:Type="Number"><?= $totalUnivSebagian ?></Data></Cell>
+    <Cell ss:StyleID="MetaLabel"><Data ss:Type="Number"><?= $totalUnivBelum ?></Data></Cell>
+    <Cell ss:StyleID="MetaLabel"><Data ss:Type="String"><?= number_format($responseRateUniv, 2, ',', '.') ?>%</Data></Cell>
+    <Cell ss:StyleID="MetaLabel"><Data ss:Type="Number"><?= $totalProdiLengkap ?></Data></Cell>
+    <Cell ss:StyleID="MetaLabel"><Data ss:Type="Number"><?= $totalAtasanTerisi ?></Data></Cell>
+    <Cell ss:StyleID="MetaLabel"><Data ss:Type="Number"><?= $totalLinkedInSync ?></Data></Cell>
+   </Row>
+   <Row ss:Height="14"/>
+
+   <!-- Bagian 3: Distribusi Status Aktivitas / Karier Alumni -->
+   <Row ss:Height="24">
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">No</Data></Cell>
+    <Cell ss:MergeAcross="1" ss:StyleID="TableHeader"><Data ss:Type="String">Kategori Aktivitas / Karier Alumni</Data></Cell>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Jumlah Alumni</Data></Cell>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Persentase (%)</Data></Cell>
+   </Row>
+   <?php
+   $noKarier = 1;
+        foreach ($karierCounts as $kategori => $jumlah) {
+            $persenKarier = $totalPopulasi > 0 ? round(($jumlah / $totalPopulasi) * 100, 2) : 0.0;
+            ?>
+   <Row ss:Height="20">
+    <Cell ss:StyleID="TableBodyCenter"><Data ss:Type="Number"><?= $noKarier++ ?></Data></Cell>
+    <Cell ss:MergeAcross="1" ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape((string) $kategori) ?></Data></Cell>
+    <Cell ss:StyleID="TableBodyRight"><Data ss:Type="Number"><?= $jumlah ?></Data></Cell>
+    <Cell ss:StyleID="TableBodyRight"><Data ss:Type="String"><?= number_format($persenKarier, 2, ',', '.') ?>%</Data></Cell>
+   </Row>
+   <?php } ?>
+  </Table>
+ </Worksheet>
+        <?php
+    }
+
+    /**
      * Lembar Kerja 1: Profil & Identitas Lengkap Alumni
      *
      * @param  Collection<int, object>  $alumnis
      */
-    private static function renderSheetProfil(Collection $alumnis, string $prodi, string $fakultas, string $tahun, string $exportTime): void
-    {
+    private static function renderSheetProfil(
+        Collection $alumnis,
+        string $prodi,
+        string $fakultas,
+        string $tahun,
+        string $exportTime,
+        bool $includeProdiColumn = false
+    ): void {
         $headers = [
-            'No', 'NIM', 'Nama Lengkap', 'Jenis Kelamin', 'Tanggal Lahir', 'Warga Negara',
+            'No', 'NIM', 'Nama Lengkap',
+            ...($includeProdiColumn ? ['Program Studi', 'Fakultas'] : []),
+            'Jenis Kelamin', 'Tanggal Lahir', 'Warga Negara',
             'Status Mahasiswa', 'Angkatan Masuk', 'Tahun Lulus', 'Semester Lulus', 'IPK',
             'Email', 'Nomor Telepon/WA',
             'Alamat Domisili', 'Kelurahan', 'Kecamatan', 'Kabupaten/Kota', 'Provinsi', 'Kode Pos',
@@ -269,6 +593,10 @@ class AlumniProdiMultiSheetExcelExporter
    <Column ss:Width="40"/>
    <Column ss:Width="90"/>
    <Column ss:Width="180"/>
+   <?php if ($includeProdiColumn) { ?>
+   <Column ss:Width="160"/>
+   <Column ss:Width="160"/>
+   <?php } ?>
    <Column ss:Width="90"/>
    <Column ss:Width="90"/>
    <Column ss:Width="90"/>
@@ -343,7 +671,11 @@ class AlumniProdiMultiSheetExcelExporter
     <Cell ss:StyleID="TableBodyCenter"><Data ss:Type="Number"><?= $no++ ?></Data></Cell>
     <Cell ss:StyleID="TextFormat"><Data ss:Type="String"><?= self::xmlEscape($row->nim) ?></Data></Cell>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->nama) ?></Data></Cell>
-    <Cell ss:StyleID="TableBodyCenter"><Data ss:Type="String"><?= self::xmlEscape($row->jenis_kelamin === 'L' ? 'Laki-Laki' : ($row->jenis_kelamin === 'P' ? 'Perempuan' : ($row->jenis_kelamin ?: '-'))) ?></Data></Cell>
+    <?php if ($includeProdiColumn) { ?>
+    <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->nama_prodi ?: ($row->kode_prodi ?: '-')) ?></Data></Cell>
+    <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->nama_fakultas ?: '-') ?></Data></Cell>
+    <?php } ?>
+    <Cell ss:StyleID="TableBodyCenter"><Data ss:Type="String"><?= self::xmlEscape(self::normalizeGenderLabel($row->jenis_kelamin ?? null)) ?></Data></Cell>
     <Cell ss:StyleID="TableBodyCenter"><Data ss:Type="String"><?= self::xmlEscape($tglLahir) ?></Data></Cell>
     <Cell ss:StyleID="TableBodyCenter"><Data ss:Type="String"><?= self::xmlEscape($row->warga_negara ?: 'WNI') ?></Data></Cell>
     <Cell ss:StyleID="TableBodyCenter"><Data ss:Type="String"><?= self::xmlEscape($row->status_mahasiswa === 'L' ? 'Lulus' : ($row->status_mahasiswa ?: '-')) ?></Data></Cell>
@@ -365,11 +697,15 @@ class AlumniProdiMultiSheetExcelExporter
     <Cell ss:StyleID="<?= $badgeStyle ?>"><Data ss:Type="String"><?= $statusLabel ?></Data></Cell>
     <Cell ss:StyleID="TableBodyRight"><Data ss:Type="String"><?= round((float) ($row->univ_percentage ?? 0), 1) ?>%</Data></Cell>
     <Cell ss:StyleID="TableBodyRight"><Data ss:Type="String"><?= round((float) ($row->prodi_percentage ?? 0), 1) ?>%</Data></Cell>
-    <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->kategori_pekerjaan ?: '-') ?></Data></Cell>
+    <?php
+            $gajiProfil = (is_numeric($row->gaji) && (float) $row->gaji > 0) ? (string) (int) round((float) $row->gaji) : '-';
+            $kategoriProfil = self::normalizeCareerCategory($row->kategori_pekerjaan ?? null);
+            ?>
+    <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($kategoriProfil) ?></Data></Cell>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->posisi_jabatan ?: ($row->posisi_wiraswasta ?: '-')) ?></Data></Cell>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->bidang_pekerjaan ?: '-') ?></Data></Cell>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->divisi ?: '-') ?></Data></Cell>
-    <Cell ss:StyleID="TableBodyRight"><Data ss:Type="<?= is_numeric($row->gaji) ? 'Number' : 'String' ?>"><?= self::xmlEscape($row->gaji ? (string) $row->gaji : '-') ?></Data></Cell>
+    <Cell ss:StyleID="TableBodyRight"><Data ss:Type="<?= $gajiProfil !== '-' ? 'Number' : 'String' ?>"><?= self::xmlEscape($gajiProfil) ?></Data></Cell>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->nama_perusahaan ?: '-') ?></Data></Cell>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->sektor_perusahaan ?: '-') ?></Data></Cell>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->skala_perusahaan ?: '-') ?></Data></Cell>
@@ -397,14 +733,26 @@ class AlumniProdiMultiSheetExcelExporter
      * @param  Collection<int, object>  $questions
      * @param  array<int, array<int, mixed>>  $answersLookup
      */
-    private static function renderSheetKuesionerUniv(Collection $alumnis, Collection $questions, array $answersLookup, string $prodi, string $tahun): void
-    {
+    private static function renderSheetKuesionerUniv(
+        Collection $alumnis,
+        Collection $questions,
+        array $answersLookup,
+        string $prodi,
+        string $tahun,
+        bool $includeProdiColumn = false,
+        array $opsiLabelByQuestion = [],
+        array $opsiLabelById = []
+    ): void {
         ?>
  <Worksheet ss:Name="Kuesioner Univ">
   <Table ss:DefaultRowHeight="20">
    <Column ss:Width="40"/>
    <Column ss:Width="90"/>
    <Column ss:Width="180"/>
+   <?php if ($includeProdiColumn) { ?>
+   <Column ss:Width="160"/>
+   <Column ss:Width="160"/>
+   <?php } ?>
    <Column ss:Width="100"/>
    <?php foreach ($questions as $q) { ?>
    <Column ss:Width="200"/>
@@ -423,6 +771,10 @@ class AlumniProdiMultiSheetExcelExporter
     <Cell ss:StyleID="TableHeader"><Data ss:Type="String">No</Data></Cell>
     <Cell ss:StyleID="TableHeader"><Data ss:Type="String">NIM</Data></Cell>
     <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Nama Alumni</Data></Cell>
+    <?php if ($includeProdiColumn) { ?>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Program Studi</Data></Cell>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Fakultas</Data></Cell>
+    <?php } ?>
     <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Status Univ</Data></Cell>
     <?php foreach ($questions as $q) {
         $kode = trim((string) $q->kode_pertanyaan);
@@ -445,10 +797,14 @@ class AlumniProdiMultiSheetExcelExporter
     <Cell ss:StyleID="TableBodyCenter"><Data ss:Type="Number"><?= $no++ ?></Data></Cell>
     <Cell ss:StyleID="TextFormat"><Data ss:Type="String"><?= self::xmlEscape($row->nim) ?></Data></Cell>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->nama) ?></Data></Cell>
+    <?php if ($includeProdiColumn) { ?>
+    <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->nama_prodi ?: ($row->kode_prodi ?: '-')) ?></Data></Cell>
+    <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->nama_fakultas ?: '-') ?></Data></Cell>
+    <?php } ?>
     <Cell ss:StyleID="<?= $badgeStyle ?>"><Data ss:Type="String"><?= $statusLabel ?></Data></Cell>
     <?php foreach ($questions as $q) {
         $ans = $answersLookup[$row->biodata_id][$q->id] ?? null;
-        $val = self::resolveQuestionValue($row, $q, $ans);
+        $val = self::resolveQuestionValue($row, $q, $ans, $opsiLabelByQuestion, $opsiLabelById, true);
         ?>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($val) ?></Data></Cell>
     <?php } ?>
@@ -466,14 +822,26 @@ class AlumniProdiMultiSheetExcelExporter
      * @param  Collection<int, object>  $questions
      * @param  array<int, array<int, mixed>>  $answersLookup
      */
-    private static function renderSheetKuesionerProdi(Collection $alumnis, Collection $questions, array $answersLookup, string $prodi, string $tahun): void
-    {
+    private static function renderSheetKuesionerProdi(
+        Collection $alumnis,
+        Collection $questions,
+        array $answersLookup,
+        string $prodi,
+        string $tahun,
+        bool $includeProdiColumn = false,
+        array $opsiLabelByQuestion = [],
+        array $opsiLabelById = []
+    ): void {
         ?>
  <Worksheet ss:Name="Kuesioner Prodi">
   <Table ss:DefaultRowHeight="20">
    <Column ss:Width="40"/>
    <Column ss:Width="90"/>
    <Column ss:Width="180"/>
+   <?php if ($includeProdiColumn) { ?>
+   <Column ss:Width="160"/>
+   <Column ss:Width="160"/>
+   <?php } ?>
    <Column ss:Width="100"/>
    <?php foreach ($questions as $q) { ?>
    <Column ss:Width="200"/>
@@ -492,6 +860,10 @@ class AlumniProdiMultiSheetExcelExporter
     <Cell ss:StyleID="TableHeader"><Data ss:Type="String">No</Data></Cell>
     <Cell ss:StyleID="TableHeader"><Data ss:Type="String">NIM</Data></Cell>
     <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Nama Alumni</Data></Cell>
+    <?php if ($includeProdiColumn) { ?>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Program Studi</Data></Cell>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Fakultas</Data></Cell>
+    <?php } ?>
     <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Status Prodi</Data></Cell>
     <?php foreach ($questions as $q) {
         $kode = trim((string) $q->kode_pertanyaan);
@@ -514,10 +886,14 @@ class AlumniProdiMultiSheetExcelExporter
     <Cell ss:StyleID="TableBodyCenter"><Data ss:Type="Number"><?= $no++ ?></Data></Cell>
     <Cell ss:StyleID="TextFormat"><Data ss:Type="String"><?= self::xmlEscape($row->nim) ?></Data></Cell>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->nama) ?></Data></Cell>
+    <?php if ($includeProdiColumn) { ?>
+    <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->nama_prodi ?: ($row->kode_prodi ?: '-')) ?></Data></Cell>
+    <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->nama_fakultas ?: '-') ?></Data></Cell>
+    <?php } ?>
     <Cell ss:StyleID="<?= $badgeStyle ?>"><Data ss:Type="String"><?= $statusLabel ?></Data></Cell>
     <?php foreach ($questions as $q) {
         $ans = $answersLookup[$row->biodata_id][$q->id] ?? null;
-        $val = self::resolveQuestionValue($row, $q, $ans);
+        $val = self::resolveQuestionValue($row, $q, $ans, $opsiLabelByQuestion, $opsiLabelById, true);
         ?>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($val) ?></Data></Cell>
     <?php } ?>
@@ -535,14 +911,26 @@ class AlumniProdiMultiSheetExcelExporter
      * @param  Collection<int, object>  $questions
      * @param  Collection<int, EvaluasiAtasan>  $evaluasiMap
      */
-    private static function renderSheetEvaluasiAtasan(Collection $alumnis, Collection $questions, Collection $evaluasiMap, string $prodi, string $tahun): void
-    {
+    private static function renderSheetEvaluasiAtasan(
+        Collection $alumnis,
+        Collection $questions,
+        Collection $evaluasiMap,
+        string $prodi,
+        string $tahun,
+        bool $includeProdiColumn = false,
+        array $opsiLabelByQuestion = [],
+        array $opsiLabelById = []
+    ): void {
         ?>
  <Worksheet ss:Name="Evaluasi Atasan">
   <Table ss:DefaultRowHeight="20">
    <Column ss:Width="40"/>
    <Column ss:Width="90"/>
    <Column ss:Width="180"/>
+   <?php if ($includeProdiColumn) { ?>
+   <Column ss:Width="160"/>
+   <Column ss:Width="160"/>
+   <?php } ?>
    <Column ss:Width="160"/>
    <Column ss:Width="150"/>
    <Column ss:Width="150"/>
@@ -566,6 +954,10 @@ class AlumniProdiMultiSheetExcelExporter
     <Cell ss:StyleID="TableHeader"><Data ss:Type="String">No</Data></Cell>
     <Cell ss:StyleID="TableHeader"><Data ss:Type="String">NIM</Data></Cell>
     <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Nama Alumni</Data></Cell>
+    <?php if ($includeProdiColumn) { ?>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Program Studi</Data></Cell>
+    <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Fakultas</Data></Cell>
+    <?php } ?>
     <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Nama Perusahaan</Data></Cell>
     <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Nama Atasan</Data></Cell>
     <Cell ss:StyleID="TableHeader"><Data ss:Type="String">Email Atasan</Data></Cell>
@@ -607,6 +999,10 @@ class AlumniProdiMultiSheetExcelExporter
     <Cell ss:StyleID="TableBodyCenter"><Data ss:Type="Number"><?= $no++ ?></Data></Cell>
     <Cell ss:StyleID="TextFormat"><Data ss:Type="String"><?= self::xmlEscape($row->nim) ?></Data></Cell>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->nama) ?></Data></Cell>
+    <?php if ($includeProdiColumn) { ?>
+    <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->nama_prodi ?: ($row->kode_prodi ?: '-')) ?></Data></Cell>
+    <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->nama_fakultas ?: '-') ?></Data></Cell>
+    <?php } ?>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($perusahaanNama) ?></Data></Cell>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($atasanNama) ?></Data></Cell>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($atasanEmail) ?></Data></Cell>
@@ -615,7 +1011,7 @@ class AlumniProdiMultiSheetExcelExporter
     <Cell ss:StyleID="TableBodyCenter"><Data ss:Type="String"><?= self::xmlEscape($tglIsi) ?></Data></Cell>
     <?php foreach ($questions as $q) {
         $r = $evAnswerMap[$q->id] ?? null;
-        $val = self::formatAnswerValue($r);
+        $val = self::formatAnswerValue($r, $opsiLabelByQuestion[(int) $q->id] ?? [], $opsiLabelById);
         ?>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($val) ?></Data></Cell>
     <?php } ?>
@@ -632,10 +1028,17 @@ class AlumniProdiMultiSheetExcelExporter
      * @param  Collection<int, object>  $alumnis
      * @param  Collection<int, Collection<int, LinkedinSyncResult>>  $syncMap
      */
-    private static function renderSheetLinkedIn(Collection $alumnis, Collection $syncMap, string $prodi, string $tahun): void
-    {
+    private static function renderSheetLinkedIn(
+        Collection $alumnis,
+        Collection $syncMap,
+        string $prodi,
+        string $tahun,
+        bool $includeProdiColumn = false
+    ): void {
         $headers = [
-            'No', 'NIM', 'Nama Alumni', 'Status LinkedIn', 'URL Profil LinkedIn',
+            'No', 'NIM', 'Nama Alumni',
+            ...($includeProdiColumn ? ['Program Studi', 'Fakultas'] : []),
+            'Status LinkedIn', 'URL Profil LinkedIn',
             'Nama di LinkedIn', 'Headline LinkedIn', 'Tentang Profil (About)',
             'Perusahaan Terkini', 'Posisi Terkini', 'Divisi / Unit', 'Industri Perusahaan',
             'Periode Masa Kerja', 'Durasi Kerja', 'Lokasi Kerja',
@@ -648,6 +1051,10 @@ class AlumniProdiMultiSheetExcelExporter
    <Column ss:Width="40"/>
    <Column ss:Width="90"/>
    <Column ss:Width="180"/>
+   <?php if ($includeProdiColumn) { ?>
+   <Column ss:Width="160"/>
+   <Column ss:Width="160"/>
+   <?php } ?>
    <Column ss:Width="120"/>
    <Column ss:Width="200"/>
    <Column ss:Width="160"/>
@@ -709,12 +1116,12 @@ class AlumniProdiMultiSheetExcelExporter
             $rawItem = $latestSync ? $latestSync->getProfileItem() : [];
 
             $liUrl = $latestSync?->linkedin_url ?: ($row->linkedin_url ?: ($row->linkedin_username ?: '-'));
-            $liName = $preview['name'] ?? ($rawItem['full_name'] ?? ($rawItem['fullName'] ?? '-'));
-            $headline = $preview['headline'] ?? ($rawItem['headline'] ?? '-');
-            $about = $preview['about'] ?? ($rawItem['about'] ?? ($rawItem['summary'] ?? '-'));
-            $currentCompany = $preview['current_company'] ?? ($row->nama_perusahaan ?: '-');
-            $currentPosition = $preview['current_job'] ?? ($preview['current_position'] ?? ($row->posisi_jabatan ?: '-'));
-            $currentDivisi = $preview['current_divisi'] ?? ($row->divisi ?: '-');
+            $liName = $latestSync ? ($preview['name'] ?? ($rawItem['full_name'] ?? ($rawItem['fullName'] ?? '-'))) : '-';
+            $headline = $latestSync ? ($preview['headline'] ?? ($rawItem['headline'] ?? '-')) : '-';
+            $about = $latestSync ? ($preview['about'] ?? ($rawItem['about'] ?? ($rawItem['summary'] ?? '-'))) : '-';
+            $currentCompany = $latestSync ? ($preview['current_company'] ?? '-') : '-';
+            $currentPosition = $latestSync ? ($preview['current_job'] ?? ($preview['current_position'] ?? '-')) : '-';
+            $currentDivisi = $latestSync ? ($preview['current_divisi'] ?? '-') : '-';
 
             // Ekstraksi Industri Perusahaan dari Objek {id, name} maupun string
             $industry = $preview['industry'] ?? null;
@@ -762,12 +1169,14 @@ class AlumniProdiMultiSheetExcelExporter
             }
             $eduSummary = ! empty($eduLines) ? implode(' | ', $eduLines) : '-';
 
-            // Keahlian / Skills
-            $skillsList = ! empty($preview['skills']) && is_array($preview['skills']) ? implode(', ', $preview['skills']) : ($row->skills ?: '-');
+            // Keahlian / Skills (khusus hasil ekstraksi LinkedIn)
+            $skillsList = ($latestSync && ! empty($preview['skills']) && is_array($preview['skills']))
+                ? implode(', ', $preview['skills'])
+                : '-';
 
-            // Riwayat Pengalaman Kerja Lengkap
+            // Riwayat Pengalaman Kerja Lengkap (khusus hasil ekstraksi LinkedIn)
             $expLines = [];
-            if (! empty($preview['experiences']) && is_array($preview['experiences'])) {
+            if ($latestSync && ! empty($preview['experiences']) && is_array($preview['experiences'])) {
                 foreach ($preview['experiences'] as $exp) {
                     $t = $exp['position'] ?? ($exp['title'] ?? '');
                     $c = $exp['company'] ?? '';
@@ -781,7 +1190,7 @@ class AlumniProdiMultiSheetExcelExporter
                     }
                 }
             }
-            $expHistory = ! empty($expLines) ? implode(' | ', $expLines) : ($row->experience ?: '-');
+            $expHistory = ! empty($expLines) ? implode(' | ', $expLines) : '-';
 
             // Sertifikasi
             $certLines = [];
@@ -807,6 +1216,10 @@ class AlumniProdiMultiSheetExcelExporter
     <Cell ss:StyleID="TableBodyCenter"><Data ss:Type="Number"><?= $no++ ?></Data></Cell>
     <Cell ss:StyleID="TextFormat"><Data ss:Type="String"><?= self::xmlEscape($row->nim) ?></Data></Cell>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->nama) ?></Data></Cell>
+    <?php if ($includeProdiColumn) { ?>
+    <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->nama_prodi ?: ($row->kode_prodi ?: '-')) ?></Data></Cell>
+    <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($row->nama_fakultas ?: '-') ?></Data></Cell>
+    <?php } ?>
     <Cell ss:StyleID="<?= $badgeStyle ?>"><Data ss:Type="String"><?= $statusSync ?></Data></Cell>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($liUrl) ?></Data></Cell>
     <Cell ss:StyleID="TableBody"><Data ss:Type="String"><?= self::xmlEscape($liName) ?></Data></Cell>
@@ -845,7 +1258,14 @@ class AlumniProdiMultiSheetExcelExporter
             ->where('s.target', $target)
             ->where('kuesioner_pertanyaan.is_active', true)
             ->where('s.is_active', true)
+            ->where(function ($q) {
+                $q->whereNull('sp.is_active')->orWhere('sp.is_active', true);
+            })
             ->whereNotIn('kuesioner_pertanyaan.tipe', ['header', 'section_header']);
+
+        if ($target === 'univ') {
+            $query->where('kuesioner_pertanyaan.kode_pertanyaan', 'not like', 'BIO_%');
+        }
 
         if ($target === 'prodi' && $prodiId) {
             $query->where('s.kode_prodi', $prodiId);
@@ -865,27 +1285,59 @@ class AlumniProdiMultiSheetExcelExporter
     }
 
     /**
-     * Memecahkan nilai pertanyaan kuesioner dengan fallback otomatis ke field profil alumni
-     * untuk butir pertanyaan yang dikelola di modul profil (misal: BIO_WARGA_NEGARA, BIO_JK, BIO_TANGGAL_LAHIR).
+     * Memecahkan nilai pertanyaan kuesioner dengan fallback akurat ke field profil alumni
+     * hanya apabila alumni sudah mengisi kuesioner universitas.
      *
      * @param  object  $alumni  Data baris alumni dari view agregat
      * @param  object  $pertanyaan  Master butir pertanyaan kuesioner
      * @param  object|null  $jawaban  Jawaban kuesioner alumni jika ada
+     * @param  array<int, array<string, string>>  $opsiLabelByQuestion
+     * @param  array<int, string>  $opsiLabelById
      */
-    private static function resolveQuestionValue(object $alumni, object $pertanyaan, ?object $jawaban): string
-    {
-        // 1. Jika ada respons tersimpan di kuesioner_jawaban dan tidak kosong, gunakan nilai tersebut
-        $formatted = self::formatAnswerValue($jawaban);
+    private static function resolveQuestionValue(
+        object $alumni,
+        object $pertanyaan,
+        ?object $jawaban,
+        array $opsiLabelByQuestion = [],
+        array $opsiLabelById = [],
+        bool $isUnivTarget = false
+    ): string {
+        $kode = strtoupper(trim((string) ($pertanyaan->kode_pertanyaan ?? '')));
+
+        // 1. Jika ada respons tersimpan di kuesioner_jawaban dan tidak kosong, format sesuai tipe kanoniknya
+        $formatted = self::formatAnswerValue(
+            $jawaban,
+            $opsiLabelByQuestion[(int) ($pertanyaan->id ?? 0)] ?? [],
+            $opsiLabelById,
+            $kode
+        );
         if ($formatted !== '-') {
             return $formatted;
         }
 
-        // 2. Fallback ke field profil alumni jika kode pertanyaan terdaftar di profil
-        $kode = strtoupper(trim((string) ($pertanyaan->kode_pertanyaan ?? '')));
+        // 2. Untuk Kuesioner Univ, jangan mengisi fallback profil bila alumni sama sekali belum mengisi kuesioner
+        if ($isUnivTarget && (int) ($alumni->total_answered_univ ?? 0) === 0) {
+            return '-';
+        }
+
+        $careerCategory = self::normalizeCareerCategory($alumni->kategori_pekerjaan ?? null);
+        $isWorking = in_array($careerCategory, ['Pekerja', 'Wiraswasta'], true);
+
+        $companyAddressParts = array_filter([
+            $alumni->alamat_perusahaan ?? null,
+            ($alumni->jenis_lokasi_perusahaan ?? null) === 'Luar Negeri'
+                ? ($alumni->nama_negara_perusahaan ?? null)
+                : ($alumni->nama_kabupaten_perusahaan ?? null),
+            ($alumni->jenis_lokasi_perusahaan ?? null) === 'Luar Negeri'
+                ? null
+                : ($alumni->nama_provinsi_perusahaan ?? null),
+            $alumni->kode_pos_perusahaan ?? null,
+        ]);
+        $fullCompanyAddress = ! empty($companyAddressParts) ? implode(', ', $companyAddressParts) : '-';
 
         return match ($kode) {
             'BIO_WARGA_NEGARA' => (string) ($alumni->warga_negara ?: 'WNI'),
-            'BIO_JK' => $alumni->jenis_kelamin === 'L' ? 'Laki-Laki' : ($alumni->jenis_kelamin === 'P' ? 'Perempuan' : ($alumni->jenis_kelamin ?: '-')),
+            'BIO_JK' => self::normalizeGenderLabel($alumni->jenis_kelamin ?? null),
             'BIO_TANGGAL_LAHIR' => $alumni->tanggal_lahir ? date('d-m-Y', strtotime((string) $alumni->tanggal_lahir)) : '-',
             'BIO_TGL_LULUS' => $alumni->tanggal_lulus ? date('d-m-Y', strtotime((string) $alumni->tanggal_lulus)) : '-',
             'BIO_JUDUL_TA' => (string) ($alumni->judul_ta ?: '-'),
@@ -900,48 +1352,191 @@ class AlumniProdiMultiSheetExcelExporter
             'BIO_FACEBOOK_URL' => (string) ($alumni->facebook_url ?: '-'),
             'BIO_SKILLS' => (string) ($alumni->skills ?: '-'),
             'BIO_EXPERIENCE' => (string) ($alumni->experience ?: '-'),
-            'BIO_BIDANG_DIVISI' => (string) ($alumni->divisi ?: ($alumni->bidang_pekerjaan ?: '-')),
-            'BIO_INST_BENTUK' => (string) ($alumni->jenis_perusahaan ?: ($alumni->skala_perusahaan ?: '-')),
-            'BIO_INST_LOKASI' => (string) ($alumni->jenis_lokasi_perusahaan ?: ($alumni->alamat_perusahaan ?: '-')),
-            'BIO_INST_NEGARA' => (string) ($alumni->nama_negara_perusahaan ?: '-'),
+            'BIO_BIDANG_DIVISI' => $isWorking ? (string) ($alumni->divisi ?: ($alumni->bidang_pekerjaan ?: '-')) : '-',
+            'BIO_INST_BENTUK' => $isWorking ? (string) ($alumni->jenis_perusahaan ?: '-') : '-',
+            'BIO_INST_LOKASI' => $isWorking ? (string) ($alumni->jenis_lokasi_perusahaan ?: '-') : '-',
+            'BIO_INST_NEGARA' => $isWorking ? (string) ($alumni->nama_negara_perusahaan ?: '-') : '-',
             'BIO_PEND_TINGKAT' => (string) ($alumni->pendidikan_tingkat ?: '-'),
             'BIO_PEND_KAMPUS' => (string) ($alumni->perguruan_tinggi ?: '-'),
             'BIO_PEND_PRODI' => (string) ($alumni->pendidikan_prodi ?: '-'),
-            'F1' => "NIM: {$alumni->nim} | Nama: {$alumni->nama}",
-            'F505' => $alumni->gaji ? (string) $alumni->gaji : '-',
-            'F2A', 'F2B', 'F2C', 'F2D' => (string) ($alumni->kategori_pekerjaan ?: '-'),
-            'F5A1', 'F5A2', 'F5B', 'F5C', 'F5D' => (string) ($alumni->nama_perusahaan ?: '-'),
-            'F11' => (string) ($alumni->posisi_jabatan ?: ($alumni->posisi_wiraswasta ?: '-')),
+            'F1' => (string) ($alumni->nim ?: '-'),
+            'F2A' => (string) ($alumni->nama ?: '-'),
+            'F2B' => (string) ($alumni->nomor_telepon ?: '-'),
+            'F2C' => (string) ($alumni->email_pribadi ?: ($alumni->email ?: '-')),
+            'F2D' => (string) ($alumni->alamat ?: '-'),
+            'F2E', 'F5B' => $isWorking ? (string) ($alumni->nama_perusahaan ?: '-') : '-',
+            'F2E1' => $isWorking ? (string) ($alumni->nama_atasan ?: '-') : '-',
+            'F2E2' => $isWorking ? (string) ($alumni->telepon_atasan ?: '-') : '-',
+            'F2E3' => $isWorking ? (string) ($alumni->email_atasan ?: '-') : '-',
+            'F2F', 'F510' => $isWorking ? $fullCompanyAddress : '-',
+            'F2G' => $isWorking ? (string) ($alumni->posisi_jabatan ?: '-') : '-',
+            'F2H', 'F5D' => $isWorking ? (string) ($alumni->skala_perusahaan ?: '-') : '-',
+            'F5A1' => $isWorking
+                ? (string) (($alumni->jenis_lokasi_perusahaan ?? null) === 'Luar Negeri'
+                    ? ($alumni->nama_negara_perusahaan ?: '-')
+                    : ($alumni->nama_provinsi_perusahaan ?: '-'))
+                : '-',
+            'F5A2' => $isWorking
+                ? (string) (($alumni->jenis_lokasi_perusahaan ?? null) === 'Luar Negeri'
+                    ? ($alumni->nama_negara_perusahaan ?: '-')
+                    : ($alumni->nama_kabupaten_perusahaan ?: '-'))
+                : '-',
+            'F5C' => $careerCategory === 'Wiraswasta' ? (string) ($alumni->posisi_wiraswasta ?: '-') : '-',
+            'F11' => $isWorking ? (string) ($alumni->jenis_perusahaan ?: '-') : '-',
+            'F505' => ($isWorking && is_numeric($alumni->gaji) && (float) $alumni->gaji > 0)
+                ? (string) (int) round((float) $alumni->gaji)
+                : '-',
             default => '-',
         };
     }
 
     /**
-     * Memformat objek KuesionerJawaban menjadi string jawaban yang ramah dibaca manusia.
+     * Menyeragamkan label kategori karier agar konsisten dengan pilihan form profil alumni.
      */
-    private static function formatAnswerValue(?object $jawaban): string
+    private static function normalizeCareerCategory(?string $raw): string
+    {
+        $trimmed = trim((string) ($raw ?? ''));
+        if ($trimmed === '') {
+            return '-';
+        }
+
+        $lower = mb_strtolower($trimmed);
+        if (in_array($lower, ['pekerja', 'bekerja', 'bekerja (full time)', 'bekerja (part time)', 'bekerja (full time/part time)', 'pekerja / karyawan'], true)) {
+            return 'Pekerja';
+        }
+        if (in_array($lower, ['wiraswasta', 'wirausaha', 'freelance / konsultan mandiri', 'freelancer', 'wiraswasta/perusahaan sendiri'], true)) {
+            return 'Wiraswasta';
+        }
+        if (str_contains($lower, 'melanjutkan pendidikan')) {
+            return 'Melanjutkan Pendidikan';
+        }
+        if (str_contains($lower, 'mencari kerja')) {
+            return 'Mencari Kerja';
+        }
+        if (str_contains($lower, 'belum memungkinkan') || $lower === 'tidak bekerja' || $lower === 'belum bekerja') {
+            return 'Belum Memungkinkan Bekerja';
+        }
+
+        return $trimmed;
+    }
+
+    /**
+     * Menyeragamkan label jenis kelamin.
+     */
+    private static function normalizeGenderLabel(?string $raw): string
+    {
+        $trimmed = trim((string) ($raw ?? ''));
+        if ($trimmed === '') {
+            return '-';
+        }
+
+        $lower = mb_strtolower($trimmed);
+        if ($lower === 'l' || str_contains($lower, 'laki')) {
+            return 'Laki-laki';
+        }
+        if ($lower === 'p' || str_contains($lower, 'perempuan')) {
+            return 'Perempuan';
+        }
+
+        return $trimmed;
+    }
+
+    /**
+     * Memformat objek KuesionerJawaban menjadi string jawaban yang ramah dibaca manusia,
+     * serta menormalisasi kode opsi / opsi_id / format waktu F3 / angka desimal ke bentuk kanonik.
+     *
+     * @param  array<string, string>  $opsiMap
+     * @param  array<int, string>  $opsiById
+     */
+    private static function formatAnswerValue(?object $jawaban, array $opsiMap = [], array $opsiById = [], string $kode = ''): string
     {
         if (! $jawaban) {
             return '-';
         }
 
+        $kodeUpper = strtoupper($kode !== '' ? $kode : trim((string) ($jawaban->kode_pertanyaan ?? '')));
+
+        if ($kodeUpper === 'F3' && filled($jawaban->jawaban_teks ?? null)) {
+            return self::normalizeF3Text((string) $jawaban->jawaban_teks);
+        }
+
+        if ($kodeUpper === 'F505' && filled($jawaban->jawaban_teks ?? null) && is_numeric($jawaban->jawaban_teks)) {
+            $intVal = (int) round((float) $jawaban->jawaban_teks);
+
+            return $intVal > 0 ? (string) $intVal : '-';
+        }
+
+        if (in_array($kodeUpper, ['BIO_TANGGAL_LAHIR', 'BIO_TGL_LULUS'], true) && filled($jawaban->jawaban_teks ?? null)) {
+            $ts = strtotime((string) $jawaban->jawaban_teks);
+
+            return $ts !== false ? date('d-m-Y', $ts) : (string) $jawaban->jawaban_teks;
+        }
+
+        if (! empty($jawaban->opsi_id) && isset($opsiById[(int) $jawaban->opsi_id]) && $kodeUpper !== 'F3') {
+            return $opsiById[(int) $jawaban->opsi_id];
+        }
+
         if (filled($jawaban->jawaban_teks ?? null)) {
-            return (string) $jawaban->jawaban_teks;
+            $rawText = trim((string) $jawaban->jawaban_teks);
+            if ($rawText !== '' && isset($opsiMap[$rawText])) {
+                return $opsiMap[$rawText];
+            }
+
+            return $rawText;
         }
 
         if (! empty($jawaban->jawaban_json)) {
             $json = is_string($jawaban->jawaban_json) ? json_decode($jawaban->jawaban_json, true) : $jawaban->jawaban_json;
             if (is_array($json)) {
-                // Tangani bentuk format jawaban JSON seperti catatan atau daftar pilihan
                 if (isset($json['catatan'])) {
                     return (string) $json['catatan'];
                 }
 
-                return implode(', ', array_map('strval', $json));
+                if (isset($json['selected'])) {
+                    $sel = trim((string) $json['selected']);
+                    $inp = trim((string) ($json['input'] ?? ''));
+                    if ($kodeUpper === 'F3') {
+                        return self::normalizeF3Text($inp !== '' ? "{$sel}: {$inp}" : $sel);
+                    }
+
+                    return $inp !== '' ? "{$sel}: {$inp}" : ($opsiMap[$sel] ?? $sel);
+                }
+
+                $mapped = array_map(function ($item) use ($opsiMap): string {
+                    $val = trim((string) $item);
+
+                    return $opsiMap[$val] ?? (string) $item;
+                }, $json);
+
+                return implode(', ', $mapped);
             }
         }
 
         return '-';
+    }
+
+    /**
+     * Menyeragamkan teks jawaban F3 agar selalu sesuai format input UI alumni.
+     */
+    private static function normalizeF3Text(string $raw): string
+    {
+        $text = trim($raw);
+        if ($text === '') {
+            return '-';
+        }
+
+        if (stripos($text, 'tidak mencari kerja') !== false) {
+            return 'Saya tidak mencari kerja';
+        }
+
+        if (preg_match('/^(sebelum|sesudah|setelah)\s+lulus(?:\s*\.\.\.\s*bulan)?\s*:?\s*(\d+)?(?:\s*bulan)?$/iu', $text, $m)) {
+            $prefix = strtolower($m[1]) === 'sebelum' ? 'Sebelum lulus ... bulan' : 'Sesudah lulus ... bulan';
+            $months = isset($m[2]) && $m[2] !== '' ? trim($m[2]) : '';
+
+            return $months !== '' ? "{$prefix}: {$months}" : $prefix;
+        }
+
+        return $text;
     }
 
     /**
