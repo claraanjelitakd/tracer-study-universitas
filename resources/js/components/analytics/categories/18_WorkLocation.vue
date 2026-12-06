@@ -1,3 +1,4 @@
+<!-- (belum digunakan) -->
 <script setup>
 /**
  * Komponen Indikator 18: Sebaran Wilayah Kerja Alumni.

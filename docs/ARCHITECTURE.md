@@ -53,7 +53,7 @@ DashboardController mengambil metrik ringkasan dari satu agregasi v_alumni_audit
 
 Kartu gabungan hanya menganggap alumni lengkap apabila profil dan kuesioner universitas sama-sama lengkap. Kuesioner prodi tetap tersedia di modul audit, tetapi tidak memengaruhi panel kelengkapan Dashboard Superadmin pada tahap ini.
 
-Klasifikasi response rate bersifat eksplisit dan dapat diubah di controller: merah untuk <50%, kuning untuk 50–74,9%, dan hijau untuk >=75%. Frontend menerima kode status dari backend dan hanya memetakan kode tersebut ke kelas warna statis agar aman terhadap proses build Tailwind.
+Klasifikasi response rate mengikuti `kuesioner.target_response_rate` dari database (default `60%`): merah untuk `< min(30%, target)`, kuning untuk `30%` hingga `< target`, dan hijau (`#0D542B`) untuk `>= target`. Frontend menerima kode/warna status dari backend agar selaras dengan garis target grafik dan aman terhadap proses build Tailwind.
 
 ## Struktur Frontend
 

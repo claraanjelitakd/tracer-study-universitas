@@ -8,6 +8,7 @@ use App\Services\LinkedIn\DTOs\LinkedInPosition;
 use App\Services\LinkedIn\DTOs\LinkedInProfile;
 use App\Services\Perusahaan\PerusahaanVerificationService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 /**
  * Class LinkedInProfileMapper
@@ -98,9 +99,13 @@ class LinkedInProfileMapper
      * Kandidat yang belum pasti tetap dibuat agar nama perusahaan terlihat oleh
      * admin tanpa mengubah biodata alumni sebelum approval profil.
      *
+     * @param  string  $companyName  Nama perusahaan hasil ekstraksi LinkedIn.
+     * @param  string|null  $locationName  Lokasi entri pekerjaan aktif (tidak ditulis ke head office).
+     * @param  Biodata|null  $biodata  Biodata alumni pengusul untuk mencatat metadata pembuat.
+     * @param  string|null  $sektor  Industri/sektor dari profil LinkedIn sebagai nilai awal kandidat baru.
      * @return array{company: Perusahaan, status: string, match_type: string, similarity_score: int|null, created: bool, recommendation: array<string, mixed>|null}
      */
-    public function resolveCompany(string $companyName, ?string $locationName = null, ?Biodata $biodata = null): array
+    public function resolveCompany(string $companyName, ?string $locationName = null, ?Biodata $biodata = null, ?string $sektor = null): array
     {
         $cleanName = trim($companyName);
 
@@ -121,7 +126,7 @@ class LinkedInProfileMapper
             ];
         }
 
-        $candidate = $this->createPendingCompany($cleanName, $locationName, $biodata);
+        $candidate = $this->createPendingCompany($cleanName, $locationName, $biodata, $sektor);
         $recommendation = $this->verificationService()->getSimilarRecommendations($candidate, 1)[0] ?? null;
 
         // Skor 90 mengakomodasi variasi kecil dari provider seperti suffix "Official".
@@ -159,8 +164,13 @@ class LinkedInProfileMapper
 
     /**
      * Membuat kandidat master perusahaan berstatus menunggu verifikasi.
+     *
+     * @param  string  $cleanName  Nama perusahaan yang sudah di-trim.
+     * @param  string|null  $locationName  Lokasi pekerjaan LinkedIn (diabaikan untuk head office).
+     * @param  Biodata|null  $biodata  Biodata alumni terkait.
+     * @param  string|null  $sektor  Nilai sektor awal dari industry LinkedIn (fallback default jika kosong).
      */
-    private function createPendingCompany(string $cleanName, ?string $locationName = null, ?Biodata $biodata = null): Perusahaan
+    private function createPendingCompany(string $cleanName, ?string $locationName = null, ?Biodata $biodata = null, ?string $sektor = null): Perusahaan
     {
         // Lokasi LinkedIn adalah lokasi kerja/cabang, bukan head office master.
         // Lokasi tersebut tetap tersedia di payload staging dan tidak ditulis ke perusahaan.
@@ -171,6 +181,9 @@ class LinkedInProfileMapper
 
         $createdByUserId = $biodata?->user_id ?? Auth::id();
         $createdByProdiId = $biodata?->kode_prodi ?? (Auth::user()?->role === 'admin_prodi' ? Auth::user()?->kode_prodi : null);
+        $resolvedSektor = filled($sektor)
+            ? Str::limit(trim((string) $sektor), 100, '')
+            : 'Teknologi Informasi & Jasa Profesional';
 
         // Kandidat baru tidak langsung dianggap sebagai master resmi.
         return Perusahaan::create([
@@ -179,7 +192,7 @@ class LinkedInProfileMapper
             'kode_provinsi' => $kodeProvinsi,
             'kode_kabupaten' => null, // Jangan menebak kabupaten tanpa data pasti
             'kode_negara' => $kodeNegara,
-            'sektor' => 'Teknologi Informasi & Jasa Profesional',
+            'sektor' => $resolvedSektor,
             'skala' => 'Nasional',
             'created_by_user_id' => $createdByUserId,
             'created_by_kode_prodi' => $createdByProdiId,

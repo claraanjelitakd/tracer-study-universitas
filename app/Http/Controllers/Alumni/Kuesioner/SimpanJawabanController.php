@@ -260,9 +260,6 @@ class SimpanJawabanController extends Controller
                                 continue;
                             }
                             $num = is_numeric($v) ? (float) $v : 0;
-                            if ($num > 0 && $num < 1000000) {
-                                $num *= 1000;
-                            }
                             $intNum = (int) $num;
                             $formattedNumbers[$k] = $intNum;
                             $total += $intNum;
@@ -278,9 +275,6 @@ class SimpanJawabanController extends Controller
                         $answerText = implode(', ', $parts);
                     } elseif (is_numeric($jawaban)) {
                         $num = (float) $jawaban;
-                        if ($num > 0 && $num < 1000000) {
-                            $num *= 1000;
-                        }
                         $intNum = (int) $num;
                         $answerText = (string) $intNum;
                         $answerJson = ['value' => $intNum, 'total' => $intNum];

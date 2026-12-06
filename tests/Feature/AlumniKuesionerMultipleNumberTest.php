@@ -131,9 +131,9 @@ class AlumniKuesionerMultipleNumberTest extends TestCase
         $payload = [
             'answers' => [
                 $this->questionF13->id => [
-                    'F13-01' => 6500, // 6.500.000
-                    'F13-02' => 750,  // 750.000
-                    'F13-03' => 0,    // 0
+                    'F13-01' => 6500000,
+                    'F13-02' => 750000,
+                    'F13-03' => 0,
                 ],
             ],
         ];
@@ -165,8 +165,8 @@ class AlumniKuesionerMultipleNumberTest extends TestCase
         $this->actingAs($this->user)->post('/alumni/kuesioner', [
             'answers' => [
                 $this->questionF13->id => [
-                    'F13-01' => 5000,
-                    'F13-02' => 500,
+                    'F13-01' => 5000000,
+                    'F13-02' => 500000,
                     'F13-03' => 0,
                 ],
             ],
@@ -181,9 +181,9 @@ class AlumniKuesionerMultipleNumberTest extends TestCase
         $this->actingAs($this->user)->post('/alumni/kuesioner', [
             'answers' => [
                 $this->questionF13->id => [
-                    'F13-01' => 7000,
-                    'F13-02' => 500,
-                    'F13-03' => 1000,
+                    'F13-01' => 7000000,
+                    'F13-02' => 500000,
+                    'F13-03' => 1000000,
                 ],
             ],
         ]);

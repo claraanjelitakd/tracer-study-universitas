@@ -320,7 +320,7 @@ class SuperAdminAnalyticsTest extends TestCase
 
             if ($chartKey === 'competency_gap') {
                 $this->assertSame(
-                    'ROUND ke bilangan bulat terdekat untuk skor A, skor B, dan gap visual.',
+                    'Skor A dan skor B ditampilkan sebagai ROUND ke bilangan bulat terdekat; gap dihitung dari selisih rata-rata desimal A - B, lalu dibulatkan ke bilangan bulat terdekat.',
                     $result['chart']['methodology']['rounding'],
                 );
             }
@@ -814,6 +814,53 @@ class SuperAdminAnalyticsTest extends TestCase
     }
 
     /**
+     * Warna hijau grafik response rate per prodi mengikuti target kuesioner,
+     * bukan angka tetap.
+     */
+    public function test_response_rate_green_status_follows_configured_target(): void
+    {
+        $year = (int) now()->year;
+        Kuesioner::create([
+            'title' => 'Tracer Study Target 50',
+            'year' => $year,
+            'is_active' => true,
+            'target_response_rate' => 50.0,
+        ]);
+        $prodi = Prodi::create(['kode_prodi' => '72', 'nama_prodi' => 'Sistem Informasi']);
+
+        foreach (['72200021', '72200022'] as $index => $nim) {
+            $user = User::create([
+                'username' => 'target-'.$nim,
+                'name' => 'Alumni '.$nim,
+                'password' => Hash::make('password123'),
+                'role' => 'alumni',
+                'must_change_password' => false,
+            ]);
+            DataAkademik::create(['nim' => $nim, 'nama' => 'Alumni '.$nim, 'tahun_lulus' => $year]);
+            $biodata = Biodata::create(['user_id' => $user->id, 'nim' => $nim, 'kode_prodi' => $prodi->kode_prodi]);
+
+            if ($index === 0) {
+                $this->insertUnifiedAnswer($biodata->id, 'F3', 'Kapan mulai mencari pekerjaan?', 'Sebelum lulus', null, $year);
+            }
+        }
+
+        $series = app(TracerAnalyticsService::class)
+            ->buildUniversityChart('response_rate', (string) $year)['chart']['series'];
+
+        $this->assertSame(50.0, (float) $series[0]['response_rate']);
+        $this->assertSame('met', $series[0]['status_key']);
+        $this->assertSame('50% atau lebih', $series[0]['status_meaning']);
+
+        Kuesioner::where('year', $year)->update(['target_response_rate' => 62.5]);
+
+        $series = app(TracerAnalyticsService::class)
+            ->buildUniversityChart('response_rate', (string) $year)['chart']['series'];
+
+        $this->assertSame('warning', $series[0]['status_key']);
+        $this->assertSame('30% hingga kurang dari 62,5%', $series[0]['status_meaning']);
+    }
+
+    /**
      * Target response rate membaca konfigurasi kuesioner dinamis dari database.
      */
     public function test_response_rate_uses_configured_target_from_kuesioner(): void
@@ -1034,5 +1081,81 @@ class SuperAdminAnalyticsTest extends TestCase
         $seriesLabels = array_column($chart['series'], 'label');
 
         $this->assertNotContains('High School Diploma', $seriesLabels);
+    }
+
+    /**
+     * Ekspor response rate dengan filter program studi membaca nama dari ref_prodi.
+     */
+    public function test_response_rate_excel_can_filter_by_study_program(): void
+    {
+        $prodi = Prodi::create(['kode_prodi' => '72', 'nama_prodi' => 'Sistem Informasi']);
+        $records = DB::table('v_analytics_response_rate')->get();
+
+        $response = ResponseRateExcelExporter::download((string) now()->year, $prodi->kode_prodi, 'all');
+        $xml = ResponseRateExcelExporter::generateSpreadsheetXml((string) now()->year, $prodi->kode_prodi, 'all', $records);
+
+        $this->assertStringContainsString('Sistem_Informasi', (string) $response->headers->get('content-disposition'));
+        $this->assertStringContainsString('Sistem Informasi', $xml);
+    }
+
+    /**
+     * Gaji kosong tidak boleh dihitung sebagai Rp0 pada median pendapatan.
+     */
+    public function test_salary_median_ignores_alumni_without_salary(): void
+    {
+        $year = (int) now()->year;
+        $prodi = Prodi::create(['kode_prodi' => '72', 'nama_prodi' => 'Sistem Informasi']);
+        Propinsi::create(['kode_provinsi' => '34', 'nama_provinsi' => 'DI Yogyakarta']);
+        Ump::create(['kode_provinsi' => '34', 'tahun' => $year, 'besaran' => 2400000]);
+
+        foreach ([['72200031', 5000000], ['72200032', 7000000], ['72200033', null], ['72200034', null], ['72200035', null]] as [$nim, $salary]) {
+            $user = User::create([
+                'username' => 'salary-'.$nim,
+                'name' => 'Alumni '.$nim,
+                'password' => Hash::make('password123'),
+                'role' => 'alumni',
+                'must_change_password' => false,
+            ]);
+            DataAkademik::create(['nim' => $nim, 'nama' => 'Alumni '.$nim, 'status_mahasiswa' => 'Lulus', 'tahun_lulus' => $year]);
+            Biodata::create(['user_id' => $user->id, 'nim' => $nim, 'kode_prodi' => $prodi->kode_prodi, 'gaji' => $salary]);
+        }
+
+        $chart = app(TracerAnalyticsService::class)->buildUniversityChart('salary_vs_ump', (string) $year)['chart'];
+
+        $this->assertSame(6000000.0, $chart['summary']['median_salary']);
+    }
+
+    /**
+     * Gap kompetensi dihitung dari selisih rata-rata desimal, lalu dibulatkan.
+     */
+    public function test_competency_gap_rounds_after_subtracting_decimal_averages(): void
+    {
+        $year = (int) now()->year;
+        $prodi = Prodi::create(['kode_prodi' => '72', 'nama_prodi' => 'Sistem Informasi']);
+        $scores = [['72200041', '5', '4'], ['72200042', '4', '4'], ['72200043', '4', '3']];
+
+        foreach ($scores as [$nim, $graduation, $need]) {
+            $user = User::create([
+                'username' => 'gap-'.$nim,
+                'name' => 'Alumni '.$nim,
+                'password' => Hash::make('password123'),
+                'role' => 'alumni',
+                'must_change_password' => false,
+            ]);
+            DataAkademik::create(['nim' => $nim, 'nama' => 'Alumni '.$nim, 'status_mahasiswa' => 'Lulus', 'tahun_lulus' => $year]);
+            $biodata = Biodata::create(['user_id' => $user->id, 'nim' => $nim, 'kode_prodi' => $prodi->kode_prodi]);
+            $this->insertUnifiedAnswer($biodata->id, 'F17a5', 'Komunikasi saat lulus', $graduation, null, $year);
+            $this->insertUnifiedAnswer($biodata->id, 'F17b5', 'Komunikasi saat bekerja', $need, null, $year);
+        }
+
+        $series = collect(app(TracerAnalyticsService::class)
+            ->buildUniversityChart('competency_gap', (string) $year)['chart']['series'])
+            ->firstWhere('label', 'Komunikasi');
+
+        // Rata-rata A = 4,33 dan B = 3,67: gap desimal 0,67 dibulatkan menjadi 1, bukan 4 - 4 = 0.
+        $this->assertSame(4, $series['graduation_score']);
+        $this->assertSame(4, $series['need_score']);
+        $this->assertSame(1, $series['gap']);
+        $this->assertFalse($series['is_neutral']);
     }
 }

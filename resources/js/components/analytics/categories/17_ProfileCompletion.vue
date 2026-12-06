@@ -1,3 +1,4 @@
+<!-- (belum digunakan) -->
 <script setup>
 /**
  * Komponen Indikator 17: Kelengkapan Profil Alumni.

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Atasan;
 use App\Models\Biodata;
 use App\Models\DataAkademik;
+use App\Models\Kuesioner;
 use App\Models\KuesionerJawaban;
 use App\Models\KuesionerPertanyaan;
 use App\Models\KuesionerSection;
@@ -251,6 +252,55 @@ class SuperAdminDashboardTest extends TestCase
 
     public function test_dashboard_classifies_response_rate_by_three_thresholds(): void
     {
+        $superadmin = $this->seedResponseRateThresholdData();
+
+        $response = $this->actingAs($superadmin)->get('/superadmin/dashboard');
+
+        $response->assertInertia(fn ($page) => $page
+            ->where('dashboardStats.response_rate', 55.6)
+            ->where('dashboardStats.response_rate_target', 60)
+            ->where('dashboardStats.response_rate_status.code', 'yellow')
+            ->where('prodiSummaries', function ($summaries): bool {
+                $byCode = collect($summaries)->keyBy('kode_prodi');
+
+                return $byCode->get('71')['response_rate_status']['code'] === 'green'
+                    && $byCode->get('72')['response_rate_status']['code'] === 'yellow'
+                    && $byCode->get('73')['response_rate_status']['code'] === 'red';
+            })
+        );
+    }
+
+    public function test_dashboard_green_status_follows_kuesioner_target_response_rate(): void
+    {
+        $superadmin = $this->seedResponseRateThresholdData();
+        Kuesioner::create([
+            'title' => 'Tracer Study Target 50',
+            'year' => now()->year,
+            'is_active' => true,
+            'target_response_rate' => 50.0,
+        ]);
+
+        $response = $this->actingAs($superadmin)->get('/superadmin/dashboard');
+
+        $response->assertInertia(fn ($page) => $page
+            ->where('dashboardStats.response_rate_target', 50)
+            ->where('dashboardStats.response_rate_status.code', 'green')
+            ->where('dashboardStats.response_rate_status.label', '50% atau lebih')
+            ->where('prodiSummaries', function ($summaries): bool {
+                $byCode = collect($summaries)->keyBy('kode_prodi');
+
+                return $byCode->get('71')['response_rate_status']['code'] === 'green'
+                    && $byCode->get('72')['response_rate_status']['code'] === 'green'
+                    && $byCode->get('73')['response_rate_status']['code'] === 'red';
+            })
+        );
+    }
+
+    /**
+     * Menyiapkan tiga prodi dengan response rate 75%, 50%, dan 33,3% (total 55,6%).
+     */
+    private function seedResponseRateThresholdData(): User
+    {
         $univSection = KuesionerSection::create([
             'kode_section' => 'SEC_UNIV_DASH',
             'target' => 'univ',
@@ -331,19 +381,7 @@ class SuperAdminDashboardTest extends TestCase
             }
         }
 
-        $response = $this->actingAs($superadmin)->get('/superadmin/dashboard');
-
-        $response->assertInertia(fn ($page) => $page
-            ->where('dashboardStats.response_rate', 55.6)
-            ->where('dashboardStats.response_rate_status.code', 'yellow')
-            ->where('prodiSummaries', function ($summaries): bool {
-                $byCode = collect($summaries)->keyBy('kode_prodi');
-
-                return $byCode->get('71')['response_rate_status']['code'] === 'green'
-                    && $byCode->get('72')['response_rate_status']['code'] === 'yellow'
-                    && $byCode->get('73')['response_rate_status']['code'] === 'red';
-            })
-        );
+        return $superadmin;
     }
 
     public function test_audit_view_counts_active_mandatory_questions_instead_of_fixed_twenty(): void

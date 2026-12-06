@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mail\PengingatKuesionerAlumniMail;
+use App\Mail\UndanganEvaluasiAtasanMail;
 use App\Models\Biodata;
 use App\Models\DataAkademik;
 use App\Models\Prodi;
@@ -207,5 +208,48 @@ class AdminAlumniScopeEmailTest extends TestCase
             'kode_prodi' => $prodiId,
             'email_pribadi' => $email,
         ]);
+    }
+
+    /**
+     * Admin Prodi dapat mengirim undangan evaluasi atasan untuk alumni Prodi yang sama.
+     */
+    public function test_admin_prodi_can_send_supervisor_invitation_to_alumni_in_same_prodi(): void
+    {
+        Mail::fake();
+
+        $prodi = $this->createProdi('71', 'Informatika');
+        $admin = $this->createUser('admin-prodi-71', 'admin_prodi', $prodi->kode_prodi);
+        $alumni = $this->createAlumni($prodi->kode_prodi, 'alumni-71@example.test');
+
+        $response = $this->actingAs($admin)->post(route('alumni.kirim-email-atasan'), [
+            'biodata_id' => $alumni->id,
+            'email_atasan' => 'atasan-71@example.test',
+            'nama_atasan' => 'Atasan Informatika',
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('success');
+        Mail::assertQueued(UndanganEvaluasiAtasanMail::class);
+    }
+
+    /**
+     * Admin Prodi tetap ditolak saat mengirim undangan evaluasi atasan untuk Prodi lain.
+     */
+    public function test_admin_prodi_cannot_send_supervisor_invitation_to_another_prodi(): void
+    {
+        Mail::fake();
+
+        $prodiA = $this->createProdi('71', 'Informatika');
+        $prodiB = $this->createProdi('72', 'Sistem Informasi');
+        $admin = $this->createUser('admin-prodi-71', 'admin_prodi', $prodiA->kode_prodi);
+        $alumni = $this->createAlumni($prodiB->kode_prodi, 'alumni-72@example.test');
+
+        $response = $this->actingAs($admin)->post(route('alumni.kirim-email-atasan'), [
+            'biodata_id' => $alumni->id,
+            'email_atasan' => 'atasan-72@example.test',
+        ]);
+
+        $response->assertForbidden();
+        Mail::assertNothingQueued();
     }
 }

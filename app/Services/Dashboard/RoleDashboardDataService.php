@@ -6,6 +6,7 @@ use App\Models\KuesionerSection;
 use App\Models\KuesionerSectionPertanyaan;
 use App\Models\Perusahaan;
 use App\Models\Prodi;
+use App\Services\Analytics\TracerAnalyticsService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,11 @@ use Illuminate\Support\Facades\DB;
  */
 class RoleDashboardDataService
 {
+    /** Batas bawah warna kuning; di bawahnya status merah. */
+    private const RESPONSE_RATE_YELLOW_THRESHOLD = 50.0;
+
+    public function __construct(private TracerAnalyticsService $tracerAnalytics) {}
+
     /**
      * Membentuk data dashboard berdasarkan lingkup universitas, fakultas, atau prodi.
      *
@@ -28,6 +34,7 @@ class RoleDashboardDataService
     {
         $availableYears = $this->availableYears();
         $selectedYear = $this->resolveYear($requestedYear, $availableYears);
+        $targetResponseRate = $this->tracerAnalytics->resolveTargetResponseRate($selectedYear);
         $auditRows = $this->scopedAuditQuery($scope, $scopeId, $selectedYear)->get();
         $prodis = $this->scopedProdis($scope, $scopeId);
         $prodiIds = $prodis->pluck('kode_prodi')->all();
@@ -67,7 +74,8 @@ class RoleDashboardDataService
                 'total_alumni' => $totalAlumni,
                 'total_responden' => $totalRespondents,
                 'response_rate' => $responseRate,
-                'response_rate_status' => $this->responseRateStatus($responseRate),
+                'response_rate_target' => $targetResponseRate,
+                'response_rate_status' => $this->responseRateStatus($responseRate, $targetResponseRate),
                 'total_prodi' => $prodis->count(),
                 'total_linkedin' => $totalLinkedIn,
                 'total_pertanyaan' => $totalQuestions,
@@ -81,7 +89,7 @@ class RoleDashboardDataService
                 'profile_and_university' => $this->completionMetric('Profil dan Kuesioner Universitas', $overallComplete, $totalAlumni),
             ],
             'companySummary' => $this->buildCompanySummary($auditRows),
-            'prodiSummaries' => $this->buildProdiSummaries($prodis, $auditRows),
+            'prodiSummaries' => $this->buildProdiSummaries($prodis, $auditRows, $targetResponseRate),
             'recentAlumni' => $this->buildRecentAlumni($auditRows),
             'sectionsList' => $this->buildSections($scope, $scopeId),
         ];
@@ -150,9 +158,9 @@ class RoleDashboardDataService
      * @param  Collection<int, object>  $auditRows
      * @return Collection<int, array<string, mixed>>
      */
-    private function buildProdiSummaries(Collection $prodis, Collection $auditRows): Collection
+    private function buildProdiSummaries(Collection $prodis, Collection $auditRows, float $targetResponseRate): Collection
     {
-        return $prodis->map(function (Prodi $prodi) use ($auditRows): array {
+        return $prodis->map(function (Prodi $prodi) use ($auditRows, $targetResponseRate): array {
             $rows = $auditRows->where('kode_prodi', $prodi->kode_prodi);
             $total = $rows->count();
             $respondents = $rows->where('is_complete_univ', 1)->count();
@@ -164,7 +172,7 @@ class RoleDashboardDataService
                 'total_alumni' => $total,
                 'total_responden' => $respondents,
                 'response_rate' => $rate,
-                'response_rate_status' => $this->responseRateStatus($rate),
+                'response_rate_status' => $this->responseRateStatus($rate, $targetResponseRate),
             ];
         });
     }
@@ -271,19 +279,34 @@ class RoleDashboardDataService
     /**
      * Menentukan status warna response rate untuk indikator visual dashboard.
      *
+     * Hijau mengikuti target response rate kuesioner (menu Pertanyaan, tab Kuesioner).
+     * Kuning dimulai dari 50%, kecuali target lebih rendah dari 50%.
+     *
      * @return array{code: string, label: string}
      */
-    private function responseRateStatus(float $rate): array
+    public function responseRateStatus(float $rate, float $targetResponseRate): array
     {
-        if ($rate < 50) {
-            return ['code' => 'red', 'label' => 'Di bawah 50%'];
+        $yellowThreshold = min(self::RESPONSE_RATE_YELLOW_THRESHOLD, $targetResponseRate);
+        $yellowLabel = $this->formatPercentLabel($yellowThreshold);
+        $targetLabel = $this->formatPercentLabel($targetResponseRate);
+
+        if ($rate >= $targetResponseRate) {
+            return ['code' => 'green', 'label' => "{$targetLabel} atau lebih"];
         }
 
-        if ($rate < 75) {
-            return ['code' => 'yellow', 'label' => '50–74,9%'];
+        if ($rate >= $yellowThreshold) {
+            return ['code' => 'yellow', 'label' => "{$yellowLabel} hingga kurang dari {$targetLabel}"];
         }
 
-        return ['code' => 'green', 'label' => '75% atau lebih'];
+        return ['code' => 'red', 'label' => "Di bawah {$yellowLabel}"];
+    }
+
+    /**
+     * Memformat persentase untuk label status, misalnya 50 menjadi "50%" dan 62.5 menjadi "62,5%".
+     */
+    private function formatPercentLabel(float $value): string
+    {
+        return rtrim(rtrim(number_format($value, 1, ',', ''), '0'), ',').'%';
     }
 
     /**

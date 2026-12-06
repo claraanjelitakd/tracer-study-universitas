@@ -144,6 +144,8 @@ class VerifikasiPerusahaanSuperAdminController extends Controller
             return $company;
         });
 
+        $this->verificationService->attachLinkedInReference($companies->getCollection());
+
         $propinsis = Propinsi::select('kode_provinsi', 'nama_provinsi')->orderBy('nama_provinsi')->get();
         $kabupatens = ! empty($filters['kode_provinsi'])
             ? Kabupaten::where('kode_provinsi', $filters['kode_provinsi'])->select('kode_kabupaten', 'kode_provinsi', 'nama_kabupaten')->orderBy('nama_kabupaten')->get()

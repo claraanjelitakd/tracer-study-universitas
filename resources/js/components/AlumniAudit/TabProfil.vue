@@ -158,6 +158,35 @@ const submitForm = () => {
 };
 
 /**
+ * Membatalkan seluruh perubahan yang belum disimpan dan mengembalikan form ke data awal.
+ */
+const handleCancelChanges = () => {
+    Swal.fire({
+        title: 'Batalkan Semua Perubahan?',
+        text: 'Seluruh perubahan pada formulir profil alumni yang belum disimpan akan dikembalikan ke data awal.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#0D542B',
+        cancelButtonColor: '#6B7280',
+        confirmButtonText: 'Ya, Batalkan',
+        cancelButtonText: 'Lanjut Mengedit',
+    }).then((result) => {
+        if (result.isConfirmed) {
+            form.reset();
+            form.clearErrors();
+            Swal.fire({
+                toast: true,
+                position: 'top-end',
+                showConfirmButton: false,
+                timer: 2500,
+                icon: 'info',
+                title: 'Perubahan profil berhasil dibatalkan',
+            });
+        }
+    });
+};
+
+/**
  * Handle tombol enter keyboard untuk menyimpan perubahan secara silent.
  */
 const handleKeyDown = (e) => {
@@ -319,14 +348,24 @@ const scrollToBottom = () => {
                             </p>
                         </div>
                     </div>
-                    <button
-                        type="button"
-                        @click="submitForm"
-                        :disabled="form.processing"
-                        class="shrink-0 rounded-xl bg-[#0D542B] hover:bg-[#093d1f] px-4 py-2 text-xs font-bold text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
-                    >
-                        {{ form.processing ? 'Menyimpan...' : 'Simpan Sekarang' }}
-                    </button>
+                    <div class="flex items-center gap-2 shrink-0 justify-end">
+                        <button
+                            type="button"
+                            @click="handleCancelChanges"
+                            :disabled="form.processing"
+                            class="rounded-xl border border-gray-300 hover:border-gray-400 bg-white hover:bg-gray-50 px-3.5 py-2 text-xs font-bold text-gray-700 transition-all cursor-pointer disabled:opacity-50"
+                        >
+                            Batalkan
+                        </button>
+                        <button
+                            type="button"
+                            @click="submitForm"
+                            :disabled="form.processing"
+                            class="rounded-xl bg-[#0D542B] hover:bg-[#093d1f] px-4 py-2 text-xs font-bold text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                        >
+                            {{ form.processing ? 'Menyimpan...' : 'Simpan Sekarang' }}
+                        </button>
+                    </div>
                 </div>
             </div>
         </transition>

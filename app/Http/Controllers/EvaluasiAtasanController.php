@@ -203,6 +203,10 @@ class EvaluasiAtasanController extends Controller
 
         $refOptions = AdminAlumniProfileService::getRefOptions();
 
+        // Lepas relasi biodata dari $evaluasi agar field sensitif (gaji, telepon, alamat, email pribadi)
+        // tidak ikut terserialisasi ke props Inertia publik; halaman hanya memakai alumniInfo.
+        $evaluasi->unsetRelation('biodata');
+
         return Inertia::render('Public/EvaluasiAtasanForm', [
             'token' => $token,
             'evaluasi' => $evaluasi,

@@ -91,7 +91,8 @@ const gapDiagramOption = computed(() => {
     // Satu label gabungan mencegah teks Potential dan Performance bertumpuk saat nilainya sama.
     const isNeutral = gap === 0 || needScore === gradScore;
     const gapSign = gap > 0 ? `+${gap}` : `${gap}`;
-    const statusText = isNeutral
+    // Status mengikuti gap dari server yang dihitung dari rata-rata desimal.
+    const statusText = gap === 0
         ? 'Selaras (Tidak ada gap)'
         : (gap > 0 ? 'Surplus (Bekal Terpenuhi)' : 'Defisit (Kebutuhan Penguatan)');
 

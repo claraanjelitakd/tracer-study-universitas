@@ -80,8 +80,8 @@ class MultiRoleAnalyticsAndLinkedInAccessTest extends TestCase
         // 3. Verifikasi Biro 3
         $this->actingAs($adminBiro3)->get('/biro3/analitik')->assertStatus(200);
         $this->actingAs($adminBiro3)->get('/biro3/analitik/data')->assertStatus(200);
-        $this->actingAs($adminBiro3)->get('/biro3/analitik-prodi')->assertStatus(200);
-        $this->actingAs($adminBiro3)->get('/biro3/analitik-prodi/data')->assertStatus(200);
+        $this->actingAs($adminBiro3)->get('/biro3/analitik-prodi')->assertNotFound();
+        $this->actingAs($adminBiro3)->get('/biro3/analitik-prodi/data')->assertNotFound();
         $this->actingAs($adminBiro3)->get('/biro3/analitik-atasan')->assertStatus(200);
         $this->actingAs($adminBiro3)->get('/biro3/analitik-atasan/data')->assertStatus(200);
         $this->actingAs($adminBiro3)->get('/biro3/linkedin-sync')->assertNotFound();

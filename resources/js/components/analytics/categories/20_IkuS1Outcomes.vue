@@ -355,7 +355,7 @@ const weightAnalysis = computed(() => ({
     title: 'Kilas Distribusi Bobot Karier Lulusan S1',
     statusBadge: `${formatNumber(summary.value.weighted_score, 2)} Total Poin Bobot`,
     badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
-    lead: `Dari ${formatNumber(summary.value.population, 0)} responden lulusan S1, sebanyak ${formatNumber(summary.value.valid_respondents, 0)} alumni memenuhi kriteria berbobot IKU dengan akumulasi ${formatNumber(summary.value.weighted_score, 2)} poin bobot (Skor IKU Institusi: ${formatPercentage(summary.value.percentage)}).`,
+    lead: `Dari ${formatNumber(summary.value.population, 0)} responden lulusan S1, sebanyak ${formatNumber(summary.value.valid_respondents, 0)} alumni bekerja, berwirausaha, atau studi lanjut menjadi penyebut IKU, dan ${formatNumber(summary.value.weighted_respondents ?? summary.value.valid_respondents, 0)} di antaranya memenuhi kriteria berbobot dengan akumulasi ${formatNumber(summary.value.weighted_score, 2)} poin bobot (Skor IKU Institusi: ${formatPercentage(summary.value.percentage)}).`,
     detail: 'Grafik batang bertumpuk (stacked) menyajikan perolehan bobot per kategori karier. Angka n pada label sumbu kiri menunjukkan jumlah responden per kategori, sedangkan nilai di dalam segmen batang menunjukkan jumlah alumni beserta persentase perolehan bobotnya.',
 }));
 

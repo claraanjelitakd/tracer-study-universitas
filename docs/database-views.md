@@ -30,24 +30,17 @@ kanonik dan tidak menerima penulisan data bisnis.
 | v_analytics_employment_status | TracerAnalyticsService | Jawaban F8 yang diproyeksikan per alumni. |
 | v_analytics_alignment | TracerAnalyticsService | Jawaban F14/F15 yang diproyeksikan per alumni. |
 | v_analytics_tracer_answers | TracerAnalyticsService | Jawaban tracer terbaru per alumni dan pertanyaan untuk indikator gabungan F3-F27; riwayat lama tidak digandakan. |
-| v_analytics_learning_methods | Legacy alias | Proyeksi F21-F27; service kini memfilter `v_analytics_tracer_answers` langsung. |
-| v_analytics_job_search_start | Legacy alias | Proyeksi F3; service kini memfilter `v_analytics_tracer_answers` langsung. |
-| v_analytics_job_search_methods | Legacy alias | Proyeksi F4; service kini memfilter `v_analytics_tracer_answers` langsung. |
-| v_analytics_application_pipeline | Legacy alias | Proyeksi F6/F7/F7A; service kini memfilter `v_analytics_tracer_answers` langsung. |
-| v_analytics_job_search_activity | Legacy alias | Proyeksi F10; service kini memfilter `v_analytics_tracer_answers` langsung. |
-| v_analytics_workplace_type | Legacy alias | Proyeksi F11; service kini memfilter `v_analytics_tracer_answers` langsung. |
-| v_analytics_further_study | Legacy alias | Proyeksi F12/F18b/F18c/F18d; service kini memfilter `v_analytics_tracer_answers` langsung. |
-| v_analytics_mismatch_reasons | Legacy alias | Proyeksi F16; service kini memfilter `v_analytics_tracer_answers` langsung. |
-| v_analytics_competency_gap | Legacy alias | Proyeksi F17a/F17b; service kini memfilter `v_analytics_tracer_answers` langsung. |
-| v_iku_s1_aee | IkuS1AnalyticsService | Seluruh populasi akademik S1, status pengecualian, dan penanda lulus tepat waktu untuk AEE. |
+| v_iku_s1_aee | IkuS1AnalyticsService | Seluruh populasi akademik S1, status pengecualian, dan penanda lulus tepat waktu berbasis durasi studi (<= 4 tahun) untuk AEE. |
 | v_iku_s1_lulusan | IkuS1AnalyticsService | Lulusan S1 dengan status karier, masa tunggu, gaji, UMP/provinsi, dan tanggal studi lanjut untuk formula bobot IKU. |
+
+> Catatan: 9 view analitik legacy (`v_analytics_learning_methods`, `v_analytics_job_search_start`, `v_analytics_job_search_methods`, `v_analytics_application_pipeline`, `v_analytics_job_search_activity`, `v_analytics_workplace_type`, `v_analytics_further_study`, `v_analytics_mismatch_reasons`, dan `v_analytics_competency_gap`) telah dihapus oleh migrasi `2026_12_06_000001_drop_legacy_analytics_views` karena seluruh indikator terkait kini membaca `v_analytics_tracer_answers` secara langsung.
 
 ### Status setiap view
 
 | Status | View |
 | :--- | :--- |
 | **DERIVED/OPERASIONAL** | `v_alumni_profile_summary`, `v_alumni_tracer_univ_status`, `v_alumni_tracer_prodi_status`, `v_alumni_audit_rekap`, `v_alumni_kuesioner_autofill`, `v_question_mappings`, `v_alumni_linkedin_plot` |
-| **LEGACY ALIAS** | `v_kuesioner_rekap_jawaban`, `v_analytics_learning_methods`, `v_analytics_job_search_start`, `v_analytics_job_search_methods`, `v_analytics_application_pipeline`, `v_analytics_job_search_activity`, `v_analytics_workplace_type`, `v_analytics_further_study`, `v_analytics_mismatch_reasons`, `v_analytics_competency_gap` |
+| **LEGACY ALIAS** | `v_kuesioner_rekap_jawaban` (9 view analitik legacy sudah di-drop oleh `2026_12_06_000001_drop_legacy_analytics_views`) |
 | **KANONIK/AKTIF READ-MODEL** | `v_analytics_population`, `v_analytics_response_rate`, `v_analytics_profile_completion`, `v_analytics_wait_time`, `v_analytics_salary_ump`, `v_analytics_work_location`, `v_analytics_employment_status`, `v_analytics_alignment`, `v_analytics_tracer_answers`, `v_iku_s1_aee`, `v_iku_s1_lulusan` |
 
 Kode pertanyaan dan kode opsi pada output read-model berstatus

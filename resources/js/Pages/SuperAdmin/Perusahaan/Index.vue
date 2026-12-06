@@ -408,11 +408,12 @@ const fetchCompanyRecommendations = async (company) => {
 
 // Memuat rekomendasi hanya untuk perusahaan yang masih berstatus Menunggu Verifikasi pada halaman aktif.
 const loadPageRecommendations = async () => {
-    const pendingCompanies = (props.companies?.data || []).filter(
-        (company) => company.status_verifikasi === 'Menunggu Verifikasi'
+    // Untuk Superadmin, muat rekomendasi pada seluruh perusahaan (termasuk yang sudah terverifikasi).
+    const targetCompanies = (props.companies?.data || []).filter((company) =>
+        isSuperAdmin.value ? true : company.status_verifikasi === 'Menunggu Verifikasi'
     );
-    if (pendingCompanies.length === 0) return;
-    await Promise.all(pendingCompanies.map((company) => fetchCompanyRecommendations(company)));
+    if (targetCompanies.length === 0) return;
+    await Promise.all(targetCompanies.map((company) => fetchCompanyRecommendations(company)));
 };
 
 // Mengulang pemuatan hanya saat isi halaman berubah, misalnya setelah filter atau pindah halaman.
@@ -921,6 +922,9 @@ const submitCreateForm = () => {
 // MODAL 6: SUNTING DATA PERUSAHAAN (SESUAI FORM IDENTIK)
 // ========================================================
 const showEditModal = ref(false);
+// Referensi hasil scraping LinkedIn pada perusahaan yang sedang disunting dan toggle cuplikan raw JSON.
+const activeLinkedInRef = ref(null);
+const showRawLinkedInJson = ref(false);
 const isSubmittingEdit = ref(false);
 const editForm = ref({
     id: null,
@@ -942,6 +946,8 @@ const editForm = ref({
 });
 
 const openEditModal = async (company) => {
+    activeLinkedInRef.value = company.linkedin_reference || null;
+    showRawLinkedInJson.value = false;
     editForm.value = {
         id: company.id,
         jenis_lokasi: company.jenis_lokasi || 'Dalam Negeri',
@@ -975,6 +981,8 @@ const openEditModal = async (company) => {
 const closeEditModal = () => {
     showEditModal.value = false;
     editForm.value.id = null;
+    activeLinkedInRef.value = null;
+    showRawLinkedInJson.value = false;
     availableKabupatensForEdit.value = [];
 };
 
@@ -1431,6 +1439,11 @@ const handleVerificationAction = (company, event) => {
                                         <div class="text-slate-500 text-[11px] font-mono mt-0.5">
                                             {{ company.creator.biodata.nim || '-' }} - {{ getAlumniProdi(company.creator.biodata) }}
                                         </div>
+                                        <div v-if="company.linkedin_reference" class="mt-1 flex flex-wrap items-center gap-1">
+                                            <span class="inline-block text-[10px] font-semibold text-sky-800 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded leading-tight">
+                                                Sinkronisasi LinkedIn Alumni
+                                            </span>
+                                        </div>
                                         <div class="text-[10px] text-slate-400 mt-0.5">
                                             Diajukan: {{ formatDate(company.created_at) }}
                                         </div>
@@ -1844,6 +1857,62 @@ const handleVerificationAction = (company, event) => {
                                 <strong class="text-slate-900 break-words">{{ field.value }}</strong>
                             </div>
                         </div>
+                    </div>
+                </div>
+
+                <!-- Referensi LinkedIn di Modal Detail -->
+                <div v-if="activeCompanyForReview.linkedin_reference" class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-[#0D542B]">
+                            Referensi Hasil Scraping LinkedIn
+                        </span>
+                        <div class="flex items-center gap-2">
+                            <a
+                                v-if="activeCompanyForReview.linkedin_reference.company_linkedin_url"
+                                :href="activeCompanyForReview.linkedin_reference.company_linkedin_url"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="inline-flex items-center rounded-lg bg-[#0D542B] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#093d1f] transition-colors"
+                            >
+                                Halaman Perusahaan LinkedIn
+                            </a>
+                            <a
+                                v-else-if="activeCompanyForReview.linkedin_reference.linkedin_url"
+                                :href="activeCompanyForReview.linkedin_reference.linkedin_url"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="inline-flex items-center rounded-lg bg-[#0D542B] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#093d1f] transition-colors"
+                            >
+                                Profil LinkedIn Alumni
+                            </a>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-slate-700">
+                        <p v-if="activeCompanyForReview.linkedin_reference.position">
+                            <span class="font-semibold text-slate-500">Posisi:</span> {{ activeCompanyForReview.linkedin_reference.position }}
+                        </p>
+                        <p v-if="activeCompanyForReview.linkedin_reference.industry">
+                            <span class="font-semibold text-slate-500">Industri:</span> {{ activeCompanyForReview.linkedin_reference.industry }}
+                        </p>
+                        <p>
+                            <span class="font-semibold text-slate-500">Lokasi Kerja:</span> {{ activeCompanyForReview.linkedin_reference.company_location || 'Tidak dicantumkan' }}
+                        </p>
+                        <p v-if="activeCompanyForReview.linkedin_reference.profile_location">
+                            <span class="font-semibold text-slate-500">Lokasi Profil Alumni:</span> {{ activeCompanyForReview.linkedin_reference.profile_location }}
+                        </p>
+                    </div>
+                    <div v-if="activeCompanyForReview.linkedin_reference.raw_company_json">
+                        <button
+                            type="button"
+                            @click="showRawLinkedInJson = !showRawLinkedInJson"
+                            class="text-[11px] font-semibold text-[#0D542B] hover:underline cursor-pointer"
+                        >
+                            {{ showRawLinkedInJson ? 'Sembunyikan Cuplikan Raw JSON' : 'Lihat Cuplikan Raw JSON Perusahaan' }}
+                        </button>
+                        <pre
+                            v-if="showRawLinkedInJson"
+                            class="mt-2 max-h-44 overflow-auto rounded-lg border border-emerald-200 bg-white p-2.5 text-[10px] leading-relaxed text-slate-700 font-mono"
+                        >{{ JSON.stringify(activeCompanyForReview.linkedin_reference.raw_company_json, null, 2) }}</pre>
                     </div>
                 </div>
 
@@ -2428,6 +2497,60 @@ const handleVerificationAction = (company, event) => {
 
             <!-- Form Badan Modal -->
             <form @submit.prevent="submitEditForm" class="p-6 space-y-4 overflow-y-auto flex-1 text-xs">
+                <!-- Referensi LinkedIn (Muncul jika perusahaan berasal dari plotting LinkedIn) -->
+                <div v-if="activeLinkedInRef" class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5 space-y-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-[#0D542B]">
+                            Referensi Hasil Scraping LinkedIn
+                        </span>
+                        <a
+                            v-if="activeLinkedInRef.company_linkedin_url"
+                            :href="activeLinkedInRef.company_linkedin_url"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex items-center rounded-lg bg-[#0D542B] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#093d1f] transition-colors"
+                        >
+                            Buka Halaman Perusahaan LinkedIn
+                        </a>
+                        <a
+                            v-else-if="activeLinkedInRef.linkedin_url"
+                            :href="activeLinkedInRef.linkedin_url"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex items-center rounded-lg bg-[#0D542B] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#093d1f] transition-colors"
+                        >
+                            Buka Profil LinkedIn Alumni
+                        </a>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-slate-700">
+                        <p v-if="activeLinkedInRef.position">
+                            <span class="font-semibold text-slate-500">Posisi:</span> {{ activeLinkedInRef.position }}
+                        </p>
+                        <p v-if="activeLinkedInRef.industry">
+                            <span class="font-semibold text-slate-500">Industri:</span> {{ activeLinkedInRef.industry }}
+                        </p>
+                        <p>
+                            <span class="font-semibold text-slate-500">Lokasi Kerja:</span> {{ activeLinkedInRef.company_location || 'Tidak dicantumkan' }}
+                        </p>
+                        <p v-if="activeLinkedInRef.profile_location">
+                            <span class="font-semibold text-slate-500">Lokasi Profil Alumni:</span> {{ activeLinkedInRef.profile_location }}
+                        </p>
+                    </div>
+                    <div v-if="activeLinkedInRef.raw_company_json" class="pt-1">
+                        <button
+                            type="button"
+                            @click="showRawLinkedInJson = !showRawLinkedInJson"
+                            class="text-[11px] font-semibold text-[#0D542B] hover:underline cursor-pointer"
+                        >
+                            {{ showRawLinkedInJson ? 'Sembunyikan Cuplikan Raw JSON' : 'Lihat Cuplikan Raw JSON Perusahaan' }}
+                        </button>
+                        <pre
+                            v-if="showRawLinkedInJson"
+                            class="mt-2 max-h-44 overflow-auto rounded-lg border border-emerald-200 bg-white p-2.5 text-[10px] leading-relaxed text-slate-700 font-mono"
+                        >{{ JSON.stringify(activeLinkedInRef.raw_company_json, null, 2) }}</pre>
+                    </div>
+                </div>
+
                 <!-- 1. Jenis Lokasi -->
                 <div>
                     <label class="block font-semibold text-slate-700 mb-1.5">

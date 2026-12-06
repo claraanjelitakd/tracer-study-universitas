@@ -76,7 +76,9 @@ class IkuS1AnalyticsTest extends TestCase
         $this->assertSame(0, $chart['chart']['summary']['excluded_count']);
         $this->assertSame(1, $chart['chart']['summary']['on_time_count']);
         $this->assertSame(50.0, $chart['chart']['summary']['aee_realization']);
-        $this->assertSame(200.0, $chart['chart']['summary']['aee_pt']);
+        $this->assertSame(50.0, $chart['chart']['summary']['aee_pt']);
+        $this->assertSame(100.0, $chart['chart']['summary']['aee_ideal']);
+        $this->assertSame(50.0, $chart['chart']['series'][0]['achievement']);
         $this->assertSame(1, $chart['chart']['summary']['program_count']);
         $this->assertSame('Informatika', $chart['chart']['summary']['top_program_label']);
         $this->assertSame(50.0, $chart['chart']['summary']['top_program_aee']);
@@ -394,6 +396,17 @@ class IkuS1AnalyticsTest extends TestCase
     }
 
     /**
+     * Membuat perusahaan terverifikasi di provinsi tertentu agar UMP kerja dapat dibandingkan.
+     */
+    private function createCompanyInProvince(string $provinceCode): Perusahaan
+    {
+        return Perusahaan::create([
+            'nama_perusahaan' => 'Perusahaan IKU '.$provinceCode.'-'.Perusahaan::count(),
+            'kode_provinsi' => $provinceCode, 'kode_negara' => 'ID', 'status_verifikasi' => 'Terverifikasi',
+        ]);
+    }
+
+    /**
      * Menyimpan jawaban tracer sederhana pada section universitas.
      */
     private function answer(Biodata $biodata, KuesionerSection $section, string $code, string $value): void
@@ -406,5 +419,103 @@ class IkuS1AnalyticsTest extends TestCase
             'responden_type' => 'alumni', 'biodata_id' => $biodata->id, 'section_id' => $section->id,
             'pertanyaan_id' => $question->id, 'kode_pertanyaan' => $code, 'jawaban_teks' => $value,
         ]);
+    }
+
+    /**
+     * Tepat waktu ditentukan dari lama studi (tahun lulus - angkatan masuk <= 4),
+     * tidak bergantung pada penulisan semester Gasal atau Ganjil.
+     */
+    public function test_aee_on_time_uses_study_duration_instead_of_semester_label(): void
+    {
+        $prodi = Prodi::create(['kode_prodi' => '72', 'nama_prodi' => 'Sistem Informasi', 'jenjang' => 'S1']);
+
+        DataAkademik::create([
+            'nim' => '72220901', 'nama' => 'Lulus Gasal', 'kode_prodi' => $prodi->kode_prodi,
+            'angkatan_masuk' => 2022, 'tahun_akademik_masuk' => '2022/2023 (Semester Ganjil)',
+            'status_mahasiswa' => 'Lulus', 'tahun_akademik_lulus' => 'Gasal 2025/2026', 'tahun_lulus' => 2026,
+        ]);
+        DataAkademik::create([
+            'nim' => '72220902', 'nama' => 'Lulus Gasal Terlambat', 'kode_prodi' => $prodi->kode_prodi,
+            'angkatan_masuk' => 2022, 'tahun_akademik_masuk' => '2022/2023 (Semester Ganjil)',
+            'status_mahasiswa' => 'Lulus', 'tahun_akademik_lulus' => 'Gasal 2026/2027', 'tahun_lulus' => 2027,
+        ]);
+
+        $chart = app(TracerAnalyticsService::class)->buildUniversityChart('iku_s1_aee', 'ALL');
+
+        $this->assertSame(1, $chart['chart']['summary']['on_time_count']);
+        $this->assertSame(1, $chart['chart']['summary']['late_count']);
+        $this->assertSame(50.0, $chart['chart']['summary']['aee_realization']);
+    }
+
+    /**
+     * Status tidak/belum bekerja mengandung kata "bekerja" tetapi tidak boleh
+     * masuk kategori Karyawan maupun penyebut IKU.
+     */
+    public function test_not_working_statuses_are_not_classified_as_employee(): void
+    {
+        $prodi = Prodi::create(['kode_prodi' => '72', 'nama_prodi' => 'Sistem Informasi', 'jenjang' => 'S1']);
+        Propinsi::create(['kode_provinsi' => '34', 'nama_provinsi' => 'DI Yogyakarta']);
+        Ump::create(['kode_provinsi' => '34', 'tahun' => 2026, 'besaran' => 2000000]);
+
+        $this->createGraduate($prodi, '72180011', 'Pekerja', 6000000, 2025);
+        foreach (['Tidak Bekerja', 'Belum Bekerja', 'Belum Memungkinkan Bekerja', 'Tidak Kerja tetapi sedang mencari kerja'] as $index => $status) {
+            $this->createGraduate($prodi, '7218002'.$index, $status, null, 2025);
+        }
+
+        $chart = app(TracerAnalyticsService::class)->buildUniversityChart('iku_s1_outcomes', 'ALL', 2026)['chart'];
+        $categories = collect($chart['records'])->countBy('career_category');
+
+        $this->assertSame(1, $categories['Karyawan']);
+        $this->assertSame(4, $categories['Tidak memenuhi klasifikasi']);
+        $this->assertSame(1, $chart['summary']['valid_respondents']);
+    }
+
+    /**
+     * Responden bekerja yang bobotnya 0 tetap masuk penyebut IKU.
+     */
+    public function test_outcome_denominator_includes_zero_weight_respondents(): void
+    {
+        $prodi = Prodi::create(['kode_prodi' => '72', 'nama_prodi' => 'Sistem Informasi', 'jenjang' => 'S1']);
+        Propinsi::create(['kode_provinsi' => '34', 'nama_provinsi' => 'DI Yogyakarta']);
+        Ump::create(['kode_provinsi' => '34', 'tahun' => 2026, 'besaran' => 2000000]);
+        $section = KuesionerSection::create(['kode_section' => 'IKU-S1-ZERO', 'target' => 'univ', 'judul' => 'IKU S1']);
+        $company = $this->createCompanyInProvince('34');
+
+        $weighted = $this->createGraduate($prodi, '72180031', 'Pekerja', 6000000, 2025);
+        $unweighted = $this->createGraduate($prodi, '72180032', 'Pekerja', 6000000, 2025);
+        $weighted->update(['perusahaan_id' => $company->id]);
+        $unweighted->update(['perusahaan_id' => $company->id]);
+        $this->answer($weighted, $section, 'F504', 'Tidak');
+        $this->answer($weighted, $section, 'F506', '2');
+
+        $summary = app(TracerAnalyticsService::class)->buildUniversityChart('iku_s1_outcomes', 'ALL', 2026)['chart']['summary'];
+
+        $this->assertSame(2, $summary['valid_respondents']);
+        $this->assertSame(1, $summary['weighted_respondents']);
+        $this->assertSame(50.0, (float) $summary['percentage']);
+    }
+
+    /**
+     * Bobot founder 1,2 tidak boleh membuat skor IKU melebihi 100%.
+     */
+    public function test_outcome_percentage_is_capped_at_one_hundred(): void
+    {
+        $prodi = Prodi::create(['kode_prodi' => '72', 'nama_prodi' => 'Sistem Informasi', 'jenjang' => 'S1']);
+        Propinsi::create(['kode_provinsi' => '34', 'nama_provinsi' => 'DI Yogyakarta']);
+        Ump::create(['kode_provinsi' => '34', 'tahun' => 2026, 'besaran' => 2000000]);
+        $section = KuesionerSection::create(['kode_section' => 'IKU-S1-CAP', 'target' => 'univ', 'judul' => 'IKU S1']);
+        $company = $this->createCompanyInProvince('34');
+
+        foreach (['72180041', '72180042'] as $nim) {
+            $founder = $this->createGraduate($prodi, $nim, 'Wiraswasta', 6000000, 2025);
+            $founder->update(['posisi_wiraswasta' => 'Founder', 'perusahaan_id' => $company->id]);
+            $this->answer($founder, $section, 'F504', 'Tidak');
+            $this->answer($founder, $section, 'F506', '2');
+        }
+
+        $summary = app(TracerAnalyticsService::class)->buildUniversityChart('iku_s1_outcomes', 'ALL', 2026)['chart']['summary'];
+
+        $this->assertSame(2.4, (float) $summary['weighted_score']);
+        $this->assertSame(100.0, (float) $summary['percentage']);
     }
 }

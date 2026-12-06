@@ -1,5 +1,27 @@
 # UPDATE LOG - SERU (Sistem Ekosistem Rekam Jejak Alumni)
 
+## [2026-12-07] Audit Perhitungan Analitik, Integritas Data, & Sinkronisasi Dokumentasi
+
+- **Perbaikan Analitik & IKU S1**:
+  - **AEE (`v_iku_s1_aee`, `IkuS1AnalyticsService`)**: Perhitungan tepat waktu kini memakai durasi studi (`<= 4 tahun`) tanpa bergantung label semester `Ganjil`/`Gasal`, dan formula realisasi/capaian diselaraskan dengan populasi akademik lengkap.
+  - **IKU Berbobot (`IkuS1AnalyticsService`)**: Penyebut `buildOutcomeChart()` kini mencakup seluruh responden bekerja/wirausaha/studi lanjut (termasuk bobot `0`), skor dibatasi maks `100%`, dan `isNotWorkingStatus()` menyaring status "Tidak Bekerja" / "Belum Bekerja" / "Belum memungkinkan bekerja" sebelum klasifikasi `Karyawan`.
+  - **Median Gaji & Gap Kompetensi (`TracerAnalyticsService`)**: `median()` mengecualikan nilai `NULL`/kosong agar tidak terhitung `0`; selisih gap kompetensi dihitung dari rata-rata desimal sebelum pembulatan integer.
+  - **Response Rate Dinamis**: Ambang warna status mengikuti `kuesioner.target_response_rate` dari database.
+- **Perbaikan Operasional & Privasi**:
+  - **Ekspor Response Rate (`ResponseRateExcelExporter`)**: Filter prodi diselaraskan ke `ref_prodi.kode_prodi`.
+  - **Akses Admin Prodi/Fakultas (`SimpanProfilController`)**: Perbandingan `kode_prodi` tidak lagi memaksa cast `(int)` vs string sehingga kirim email atasan berjalan normal.
+  - **Verifikasi Perusahaan (`PerusahaanVerificationService::replaceCompany`)**: Penggantian nama perusahaan dibatasi hanya pada jawaban `F5B%`, tidak menimpa `F2E1`–`F2E3` (data atasan).
+  - **Kuesioner `multiple_number` (`SimpanJawabanController`)**: Menghapus pengalian otomatis `* 1000` untuk nominal `< 1.000.000`.
+  - **Privasi Evaluasi Atasan (`EvaluasiAtasanController`)**: Melepas relasi `biodata` dari `$evaluasi` pada halaman publik agar field sensitif tidak ikut terserialisasi ke props Inertia.
+- **Penghapusan Legacy Views & Konfigurasi Test**:
+  - Menghapus 9 view analitik legacy lewat `2026_12_06_000001_drop_legacy_analytics_views` (digantikan langsung oleh `v_analytics_tracer_answers`).
+  - Menambahkan `force="true"` pada `DB_CONNECTION=sqlite` dan `DB_DATABASE=:memory:` di `phpunit.xml` agar suite test terisolasi dari database MySQL runtime `ukdw_tracer`.
+- **Peningkatan UI & Alur Verifikasi Perusahaan / LinkedIn**:
+  - **Tombol Batalkan di Profil Admin (`TabProfil.vue`)**: Menambahkan tombol `Batalkan` beserta konfirmasi SweetAlert2 pada *floating action bar* form profil alumni untuk Superadmin, Admin Fakultas, dan Admin Prodi.
+  - **Kerapian Kartu Ringkasan Dashboard (`RoleDashboard.vue`)**: Menyamakan tinggi baris header kartu (`min-h-8`) agar angka sejajar dan menghapus `truncate` pada nama Perusahaan Utama agar tidak terpotong.
+  - **Kontrol Geser Tabel Melayang (`FloatingTableScroll.vue`, `app.js`)**: Menambahkan bar melayang otomatis untuk menggeser tabel lebar ke kiri/kanan di seluruh halaman.
+  - **Sektor & Referensi LinkedIn di Verifikasi Perusahaan (`LinkedInProfileMapper`, `PerusahaanVerificationService`, `SuperAdmin/Perusahaan/Index.vue`)**: Mengisi `perusahaan.sektor` kandidat baru dari `industry` LinkedIn (fallback default), melampirkan panel **Referensi Hasil Scraping LinkedIn** beserta tautan & cuplikan JSON di modal Detail/Sunting, menyeragamkan badge `Sinkronisasi LinkedIn Alumni`, serta membuka konsolidasi rekomendasi master pada baris `Terverifikasi` khusus Superadmin.
+
 ## [2026-11-23] Kalibrasi Sebaran Response Rate Kohort 2026 & Pembaruan Legenda Analitik
 
 - **Kalibrasi Sebaran Response Rate Kohort 2026**:
