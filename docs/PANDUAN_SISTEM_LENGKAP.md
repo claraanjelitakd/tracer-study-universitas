@@ -4,6 +4,35 @@ Dokumen ini adalah peta belajar terpadu dari seluruh alur aplikasi **Tracer Stud
 
 ---
 
+## 0. Ringkasan Alur Sistem Berurutan (Langkah 1, 2, 3, ...)
+
+Agar mudah memahami urutan proses dari hulu ke hilir saat demo maupun pengujian, berikut peta alur utama sistem:
+
+1. **Alur 1 — Persiapan Data Master & Akun**:
+   - Pertama: Superadmin menyiapkan master Fakultas (`ref_fakultas`), Prodi (`ref_prodi`), Wilayah (`propinsi`, `kabupaten`, `ref_negara`), dan standar **UMP** (`ump`) per tahun.
+   - Kedua: Data kelulusan (`data_akademik` & `yudisium`) disinkronkan menjadi akun pengguna (`users`) dan `biodata` awal alumni.
+2. **Alur 2 — Login & Pengisian Data oleh Alumni**:
+   - Pertama: Alumni login lewat `/login` (password bawaan tanggal lahir `DDMMYYYY`), lalu diarahkan ke `/change-password` jika `must_change_password = true`.
+   - Kedua: Alumni melengkapi **Profil & Karier** (`/alumni/profile` — `FormPribadi`, `FormKarier`, `FormAkademik`), termasuk memilih atau mengajukan nama perusahaan dan mengisi data atasan.
+   - Ketiga: Alumni mengisi **Kuesioner Universitas** (`/alumni/kuesioner`, dengan percabangan dinamis `F8`/`F504`) dan **Kuesioner Prodi** (`/alumni/kuesioner-prodi`).
+   - Keempat: Alumni (atau Admin) mengirim **Undangan Evaluasi Atasan** ke email atasan langsung.
+3. **Alur 3 — Evaluasi Atasan (Tanpa Login)**:
+   - Pertama: Atasan membuka tautan bertoken (`/evaluasi-atasan/{token}`) dari email undangan.
+   - Kedua: Atasan memeriksa info alumni & perusahaan, mengisi penilaian kompetensi, lalu mengirim formulir (token ditandai selesai agar tidak diisi ulang).
+4. **Alur 4 — Sinkronisasi LinkedIn & Plotting (`Approve / Plot`)**:
+   - Pertama: Admin (Superadmin / Fakultas / Prodi) memastikan URL LinkedIn alumni valid, lalu memicu scraping (mode `apify` live atau `mock_apify`).
+   - Kedua: Hasil mentah disimpan sementara di tabel staging `linkedin_sync_results` (`scraped_data`, status `pending`) tanpa menimpa `biodata`.
+   - Ketiga: Admin meninjau hasil di modal preview lalu menekan **Approve / Plot**: sistem memperbarui jabatan, bidang pekerjaan (`industry`), divisi, skills, experience, studi lanjut, serta menautkan perusahaan ke master atau membuat kandidat `Menunggu Verifikasi` dengan nilai awal `sektor` dari `industry`.
+5. **Alur 5 — Verifikasi & Konsolidasi Perusahaan**:
+   - Pertama: Perusahaan baru (dari input alumni, atasan, atau plotting LinkedIn) masuk daftar `Menunggu Verifikasi` di `/superadmin/perusahaan` (dan rute Prodi/Fakultas).
+   - Kedua: Admin memeriksa panel **Referensi Hasil Scraping LinkedIn** (tautan halaman LinkedIn & cuplikan JSON) serta **Rekomendasi Master** berdasarkan skor kemiripan.
+   - Ketiga: Admin memilih **Terima sebagai master resmi** (melengkapi lokasi *head office*), **Sinkronkan (`replaceCompany`)** ke master terverifikasi yang sudah ada (memindahkan relasi `biodata`, `evaluasi_atasan`, dan jawaban kuesioner `F5B%` saja tanpa menimpa data atasan `F2E1`–`F2E3`), atau **Tolak usulan**.
+6. **Alur 6 — Monitoring Dashboard, Analitik Grafik, & Ekspor**:
+   - Pertama: Pengelola memantau ringkasan pada `RoleDashboard` (Response Rate, Kelengkapan Gabungan, Populasi, Perusahaan Utama).
+   - Kedua: Pengelola menganalisis 18+ indikator Grafik Universitas (`TracerAnalyticsService`), IKU S1 (`IkuS1AnalyticsService`: AEE & capaian berbobot), Grafik Prodi (`ProdiAnalyticsService`), dan Grafik Atasan (`AtasanAnalyticsService`), serta mengunduh laporan Excel/PDF.
+
+---
+
 ## 1. Arsitektur Umum & Peran Pengguna
 
 Aplikasi menggunakan arsitektur **Laravel + Inertia.js (Vue 3) + MySQL**:
@@ -15,8 +44,8 @@ Aplikasi menggunakan arsitektur **Laravel + Inertia.js (Vue 3) + MySQL**:
   2. **Atasan / Tamu (Publik)**: Mengisi kuesioner evaluasi pengguna lulusan melalui *magic link* bertoken (`/evaluasi-atasan/{token}`).
   3. **Admin Prodi**: Audit alumni prodi sendiri, kelola kuesioner prodi, verifikasi perusahaan prodi, lihat analitik prodi & atasan.
   4. **Admin Fakultas**: Audit alumni lintas prodi dalam fakultasnya, verifikasi perusahaan fakultas, analitik universitas/prodi/atasan.
-  5. **Admin Biro 3**: Monitoring seluruh alumni universitas (*read-only* pada profil), analitik universitas/prodi/atasan, akses direktori & export.
-  6. **Super Admin**: Kendali penuh seluruh alumni, manajemen akun, master wilayah & UMP, master kuesioner universitas/prodi/atasan, verifikasi & replace perusahaan, sinkronisasi LinkedIn, dan log aktivitas.
+  5. **Admin Biro 3**: Monitoring seluruh alumni universitas (*read-only* pada profil), analitik universitas (GU) dan atasan (GA), akses direktori & export (tanpa rute mutasi LinkedIn maupun analitik prodi).
+  6. **Super Admin**: Kendali penuh seluruh alumni, manajemen akun, master wilayah & UMP, master kuesioner universitas/prodi/atasan, verifikasi & konsolidasi perusahaan (termasuk pada entitas terverifikasi), sinkronisasi LinkedIn, dan log aktivitas.
 
 ---
 
@@ -47,14 +76,14 @@ Aplikasi menggunakan arsitektur **Laravel + Inertia.js (Vue 3) + MySQL**:
    - `Providers/`: Implementasi 4 provider (`ApifyLinkedInProvider`, `MockApifyLinkedInProvider`, `ApiLinkedInProvider`, `MockLinkedInProvider`).
    - `LinkedInProfileService.php`: Orkestrator pemanggilan provider pada mode `api`/`mock` dan batch job.
 3. **Penyimpanan Staging (`linkedin_sync_results`)**
-   - Hasil scraping disimpan sebagai record staging di tabel `linkedin_sync_results` dengan `status = 'pending'`, `raw_payload` (JSON asli), serta snapshot ringkas (`headline`, `posisi_saat_ini`, `nama_perusahaan`, `skills`, `experience`, dll.).
+   - Hasil scraping disimpan sebagai record staging di tabel `linkedin_sync_results` dengan `status = 'pending'`, kolom `scraped_data` (JSON asli), serta snapshot ringkas (`headline`, `posisi_saat_ini`, `nama_perusahaan`, `skills`, `experience`, dll.).
    - Data utama `biodata` dan `perusahaan` **belum diubah** sampai admin menekan **Approve / Plot**.
 4. **Preview, Trace Mapping, & Plotting (`Approve` / `Plot Again` / `Reject`)**
    - **Database View Pembanding**: `v_alumni_linkedin_plot` (`database/migrations/2026_09_02_000002_create_v_alumni_linkedin_plot_view.php`) membandingkan data aktif di `biodata` dengan hasil staging terbaru.
    - **Service Trace**: `app/Services/Alumni/LinkedinTraceHelper.php` (`buildTraceMapping()`) & `app/Services/LinkedIn/Mappers/LinkedInProfileMapper.php`.
    - **Aksi Admin**:
      - `GET /superadmin/linkedin-sync/results/{id}` → `showResult()` (preview modal review).
-     - `POST /superadmin/linkedin-sync/results/{id}/approve` → `approveResult()` (mengubah status ke `approved` dan mem-plot data ke `biodata`: `posisi_jabatan`, `bidang_pekerjaan`, `divisi`, `skills`, `experience`, `kota`/`wilayah`, serta mencocokkan/menautkan `perusahaan_id`).
+     - `POST /superadmin/linkedin-sync/results/{id}/approve` → `approveResult()` (mengubah status ke `approved` dan mem-plot data ke `biodata`: `posisi_jabatan`/`posisi_wiraswasta`, `bidang_pekerjaan`, `divisi`, `skills`, `experience`, `foto`, `linkedin_username`, studi lanjut, serta mencocokkan/menautkan `perusahaan_id` dengan nilai awal `sektor` dari `industry`; domisili pribadi alumni dan *head office* perusahaan tidak ditimpa).
      - `POST /superadmin/linkedin-sync/results/{id}/plot-again` → `plotAgain()` (memplot ulang snapshot yang sudah `approved` tanpa scraping ulang ke Apify).
      - `POST /superadmin/linkedin-sync/results/{id}/reject` → `rejectResult()` (menandai `rejected` tanpa mengubah `biodata`).
      - `GET /superadmin/linkedin-sync/alumni/{id}/history` → `history()` (riwayat 10 tarikan terakhir).
