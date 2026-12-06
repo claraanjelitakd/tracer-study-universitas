@@ -249,6 +249,7 @@ class SimpanJawabanController extends Controller
                     break;
 
                 case 'multiple_number':
+                    // Simpan nominal Rupiah apa adanya tanpa pengalian otomatis * 1000 agar input < 1 juta tidak berubah ratusan juta.
                     if (is_array($jawaban)) {
                         $formattedNumbers = [];
                         $total = 0;

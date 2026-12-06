@@ -280,6 +280,7 @@ class PerusahaanVerificationService
             return;
         }
 
+        // Kumpulkan semua biodata_id terkait (alumni terhubung maupun pengusul awal) dalam 1 batch agar bebas N+1 query.
         $biodataIds = $companies
             ->flatMap(function (Perusahaan $company): array {
                 $ids = $company->biodata?->pluck('id')->all() ?? [];
@@ -298,6 +299,7 @@ class PerusahaanVerificationService
             return;
         }
 
+        // Ambil riwayat scraping LinkedIn terbaru per biodata dari kolom scraped_data.
         $syncByBiodata = LinkedinSyncResult::query()
             ->whereIn('biodata_id', $biodataIds)
             ->orderByDesc('id')
@@ -322,11 +324,13 @@ class PerusahaanVerificationService
                         ? $item['currentPosition'][0]
                         : null;
 
+                    // Cocokkan nama perusahaan dari hasil scraping dengan nama perusahaan pada baris tabel (case-insensitive).
                     $previewCompany = mb_strtolower(trim((string) ($preview['current_company'] ?? ($currentPos['companyName'] ?? ''))));
                     if ($previewCompany === '' || $previewCompany !== $targetName) {
                         continue;
                     }
 
+                    // Lokasi profil bersifat opsional sebagai referensi admin; bukan head office resmi perusahaan.
                     $profileLoc = $item['location']['parsed']['text']
                         ?? ($item['location']['linkedinText'] ?? ($preview['location'] ?? null));
 

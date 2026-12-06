@@ -224,7 +224,7 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
 
             <main class="relative z-10 -mt-10 flex w-full min-w-0 flex-1 flex-col gap-6 px-4 pb-12 sm:px-6 lg:px-8">
                 <!-- Kartu ringkasan utama dapat diklik untuk membuka panel detail. -->
-                <!-- Kartu utama menyajikan indikator yang berbeda tanpa mengulang angka yang sama. -->
+                <!-- Baris header memakai min-h-8 agar angka utama sejajar horizontal, dan nama perusahaan tidak di-truncate agar tampil utuh. -->
                 <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <button type="button" @click="focusPanel('response')" class="flex min-h-[176px] min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-shadow hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D542B]">
                         <div class="flex min-h-8 items-start justify-between gap-2">
