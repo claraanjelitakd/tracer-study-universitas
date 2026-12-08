@@ -77,6 +77,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             AlumniSimulationSeeder::class,
             AlumniVariasiAnalitikSeeder::class,
+            ExcelTracer2025Seeder::class,
             KuesionerAnswerConsistencySeeder::class,
             EvaluasiAtasanSimulationSeeder::class,
         ]);

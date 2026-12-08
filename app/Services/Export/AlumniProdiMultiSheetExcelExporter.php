@@ -661,7 +661,7 @@ class AlumniProdiMultiSheetExcelExporter
    <?php
    $no = 1;
         foreach ($alumnis as $row) {
-            $isComplete = (bool) ($row->is_complete_total ?? false);
+            $isComplete = (bool) ($row->is_complete_univ ?? false);
             $statusLabel = $isComplete ? 'Selesai' : 'Belum Selesai';
             $badgeStyle = $isComplete ? 'BadgeSudah' : 'BadgeBelum';
             $tglLahir = $row->tanggal_lahir ? date('d-m-Y', strtotime((string) $row->tanggal_lahir)) : '-';

@@ -287,9 +287,17 @@ const handlePivotSelectCategory = (selection) => {
     drillSearch.value = '';
 };
 
-// Menyimpan tab pertanyaan aktif agar kartu ringkasan selalu ikut berganti.
+// Menyimpan tab pertanyaan aktif agar kartu ringkasan dan tabel responden selalu mengikuti grafik aktif.
 const handleQuestionContext = (item) => {
+    const previousKey = activeQuestionContext.value?.key;
+    const nextKey = item?.key;
     activeQuestionContext.value = item || null;
+
+    if (previousKey && nextKey && String(previousKey) !== String(nextKey)) {
+        selectedItem.value = null;
+        drillCurrentPage.value = 1;
+        drillSearch.value = '';
+    }
 };
 
 // Menghapus filter drill-down agar grafik kembali ke ringkasan seluruh bagian.
@@ -315,30 +323,28 @@ const selectedItemHeadline = computed(() => {
     return `Butir: "${sel.item?.title || sel.label}" (Rata-rata: ${sel.value ? Number(sel.value).toFixed(2) : '-'} / 5)`;
 });
 
-// Memberikan styling badge highlight yang sangat jelas dan kontras tinggi sesuai nilai skor atau opsi pilihan
+// Styling netral tanpa warna-warni untuk jawaban terpilih pada tabel rincian.
 const getAnswerBadge = (record) => {
     if (record.skor !== null && record.skor !== undefined && !isNaN(Number(record.skor))) {
         const score = Number(record.skor);
-        if (score >= 4) {
-            return {
-                class: 'bg-[#DCFCE7] text-[#065F46] border border-[#86EFAC] font-bold',
-                label: `Skor ${score} · ${record.jawaban_label || (score === 5 ? 'Sangat Setuju' : 'Setuju')}`,
-            };
-        }
-        if (score === 3) {
-            return {
-                class: 'bg-slate-100 text-slate-700 border border-slate-300 font-semibold',
-                label: `Skor 3 · ${record.jawaban_label || 'Netral'}`,
-            };
-        }
+        const fallbackLabel = score === 5
+            ? 'Sangat Setuju'
+            : score === 4
+                ? 'Setuju'
+                : score === 3
+                    ? 'Netral'
+                    : score === 2
+                        ? 'Tidak Setuju'
+                        : 'Sangat Tidak Setuju';
+
         return {
-            class: 'bg-[#FFE4E6] text-[#9F1239] border border-[#FECDD3] font-bold',
-            label: `Skor ${score} · ${record.jawaban_label || (score === 1 ? 'Sangat Tidak Setuju' : 'Tidak Setuju')}`,
+            class: 'bg-slate-50 text-slate-800 border border-slate-200 font-medium',
+            label: `Skor ${score} · ${record.jawaban_label || fallbackLabel}`,
         };
     }
 
     return {
-        class: 'bg-[#F0FDF4] text-[#0D542B] border border-[#A7F3D0] font-bold',
+        class: 'bg-slate-50 text-slate-800 border border-slate-200 font-medium',
         label: record.jawaban_label || '-',
     };
 };
@@ -373,9 +379,18 @@ const selectedRecords = computed(() => {
     return questionRecords;
 });
 
-// Responden drill-down untuk tampilan panel grafik inline
+// Responden drill-down untuk tampilan panel grafik inline; dibatasi pada grafik/pertanyaan aktif jika tersedia.
 const drillRecords = computed(() => {
-    return selectedItem.value ? selectedRecords.value : records.value;
+    if (selectedItem.value) {
+        return selectedRecords.value;
+    }
+
+    const activeKey = activeQuestionContext.value?.key;
+    if (activeKey) {
+        return records.value.filter((record) => String(record.kode) === String(activeKey));
+    }
+
+    return records.value;
 });
 
 // Menyaring data responden drill-down berdasarkan kata kunci pencarian inline
@@ -407,26 +422,97 @@ const paginatedDrillRecords = computed(() => {
     return filteredDrillRecords.value.slice(start, start + drillRowsPerPage.value);
 });
 
-// Menyaring tabel tab Data berdasarkan kata kunci pencarian.
+// Sumber jawaban mentah untuk tab Data sesuai seleksi segmen/pivot bila aktif.
+const dataSourceRecords = computed(() => (selectedItem.value ? selectedRecords.value : records.value));
+
+// Daftar kolom pertanyaan menyamping (horizontal) pada bagian/section aktif.
+const sectionQuestionColumns = computed(() => {
+    const map = new Map();
+
+    // Pertahankan urutan butir sesuai definisi visualisasi bagian aktif terlebih dahulu.
+    (visualizations.value || []).forEach((item) => {
+        const kode = String(item?.key || item?.code || '').trim();
+        if (kode && !map.has(kode)) {
+            map.set(kode, {
+                kode,
+                aspek: item?.title || kode,
+            });
+        }
+    });
+
+    dataSourceRecords.value.forEach((record) => {
+        const kode = String(record?.kode || '').trim();
+        if (kode && !map.has(kode)) {
+            map.set(kode, {
+                kode,
+                aspek: record?.aspek || kode,
+            });
+        }
+    });
+
+    return Array.from(map.values());
+});
+
+// Mengelompokkan seluruh jawaban pada section aktif menjadi 1 baris per alumni.
+const groupedDataRows = computed(() => {
+    const grouped = new Map();
+
+    dataSourceRecords.value.forEach((record) => {
+        const key = String(record.biodata_id || record.nim || record.nama || Math.random());
+        if (!grouped.has(key)) {
+            grouped.set(key, {
+                key,
+                biodata_id: record.biodata_id,
+                nim: record.nim,
+                nama: record.nama,
+                tahun_lulus: record.tahun_lulus,
+                nama_perusahaan: record.nama_perusahaan,
+                posisi_jabatan: record.posisi_jabatan,
+                divisi: record.divisi,
+                bidang_pekerjaan: record.bidang_pekerjaan,
+                nomor_telepon: record.nomor_telepon,
+                email: record.email,
+                linkedin_url: record.linkedin_url,
+                answersByCode: {},
+            });
+        }
+
+        const entry = grouped.get(key);
+        const kode = String(record.kode || '').trim();
+        if (kode) {
+            const badge = getAnswerBadge(record);
+            const lainnya = record.jawaban_lainnya && record.jawaban_lainnya !== '-'
+                ? String(record.jawaban_lainnya)
+                : '';
+            entry.answersByCode[kode] = {
+                label: badge.label,
+                lainnya,
+            };
+        }
+    });
+
+    return Array.from(grouped.values());
+});
+
+// Menyaring baris alumni pada tab Data berdasarkan kata kunci pencarian (identitas atau seluruh jawaban).
 const filteredRecords = computed(() => {
-    const source = selectedItem.value ? selectedRecords.value : records.value;
+    const source = groupedDataRows.value;
     const query = tableSearch.value.trim().toLowerCase();
     if (!query) return source;
 
-    return source.filter((record) => [
-        record.nama,
-        record.nim,
-        record.tahun_lulus,
-        record.aspek,
-        record.jawaban_label,
-        record.jawaban_lainnya,
-        record.nama_perusahaan,
-        record.posisi_jabatan,
-        record.divisi,
-        record.bidang_pekerjaan,
-        record.skills,
-        record.kode,
-    ].some((value) => String(value || '').toLowerCase().includes(query)));
+    return source.filter((row) => {
+        const answerTexts = Object.values(row.answersByCode || {}).flatMap((ans) => [ans.label, ans.lainnya]);
+        return [
+            row.nama,
+            row.nim,
+            row.tahun_lulus,
+            row.nama_perusahaan,
+            row.posisi_jabatan,
+            row.divisi,
+            row.bidang_pekerjaan,
+            ...answerTexts,
+        ].some((value) => String(value || '').toLowerCase().includes(query));
+    });
 });
 
 // Membuat halaman tabel tab Data lokal tanpa mengubah jumlah data yang dihitung backend.
@@ -441,13 +527,13 @@ const printProdiReport = () => {
     const canvas = document.querySelector('main figure canvas, main canvas');
     const chartBase64 = canvas ? canvas.toDataURL('image/png') : null;
 
-    const headers = ['No', 'Nama Alumni', 'NIM', 'Pertanyaan / Aspek', 'Jawaban'];
-    const rows = (filteredRecords.value || []).map((rec, idx) => [
+    const cols = sectionQuestionColumns.value;
+    const headers = ['No', 'Nama Alumni', 'NIM', ...cols.map((col) => col.aspek)];
+    const rows = (filteredRecords.value || []).map((row, idx) => [
         idx + 1,
-        rec.nama || '-',
-        rec.nim || '-',
-        rec.aspek || rec.kode || '-',
-        rec.jawaban_label || '-',
+        row.nama || '-',
+        row.nim || '-',
+        ...cols.map((col) => row.answersByCode?.[col.kode]?.label || '-'),
     ]);
 
     const titleText = chart.value?.title || 'Analisis Kuesioner Khusus Program Studi';
@@ -623,8 +709,8 @@ watch(() => props.analytics, (newAnalytics) => {
                                 </template>
                                 <template v-else>
                                     <p class="text-xs font-bold uppercase tracking-wider text-[#0D542B]">Detail Data Responden</p>
-                                    <h2 class="mt-1 text-xl font-extrabold text-slate-900">{{ formatNumber(filteredRecords.length, 0) }} baris data sesuai filter</h2>
-                                    <p class="mt-1 text-xs text-slate-500">Data individual terhubung langsung dengan jawaban yang membentuk grafik.</p>
+                                    <h2 class="mt-1 text-xl font-extrabold text-slate-900">{{ formatNumber(filteredRecords.length, 0) }} responden sesuai filter</h2>
+                                    <p class="mt-1 text-xs text-slate-500">Setiap baris menampilkan satu alumni beserta seluruh jawaban pada bagian ini secara menyamping.</p>
                                 </template>
                             </div>
 
@@ -703,14 +789,14 @@ watch(() => props.analytics, (newAnalytics) => {
                                     <div class="min-w-0">
                                         <div class="flex items-center gap-2">
                                             <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider" :class="selectedItem ? 'bg-emerald-100 text-[#0D542B]' : 'bg-slate-100 text-slate-700'">
-                                                {{ selectedItem ? 'Fokus Analisis Terpilih' : 'Seluruh Responden Bagian Aktif' }}
+                                                {{ selectedItem ? 'Fokus Analisis Terpilih' : (activeQuestionContext?.key ? 'Responden Grafik Aktif' : 'Seluruh Responden Bagian Aktif') }}
                                             </span>
                                             <span class="text-xs font-semibold text-slate-500">
                                                 {{ formatNumber(filteredDrillRecords.length, 0) }} responden
                                             </span>
                                         </div>
                                         <h3 class="mt-1.5 text-base font-extrabold text-slate-900 break-words">
-                                            {{ selectedItem ? selectedItemHeadline : chart.title }}
+                                            {{ selectedItem ? selectedItemHeadline : (activeQuestionContext?.title || chart.title) }}
                                         </h3>
                                         <p class="mt-1 text-xs text-slate-500">
                                             {{ selectedItem ? 'Menampilkan alumni yang membentuk nilai/pilihan ini dengan highlight jawaban yang dipilih.' : 'Klik segmen grafik di atas atau butir pada pivot untuk memfokuskan data responden tertentu.' }}
@@ -899,17 +985,17 @@ watch(() => props.analytics, (newAnalytics) => {
                                             <th class="px-3 py-3 min-w-[160px]">Nama Alumni</th>
                                             <th class="px-3 py-3 text-center whitespace-nowrap">Tahun Lulus</th>
                                             <th class="px-3 py-3 min-w-[220px]">Pekerjaan &amp; Perusahaan</th>
-                                            <th class="px-3 py-3 min-w-[220px]">Pertanyaan / Aspek</th>
-                                            <th class="px-3 py-3 min-w-[200px]">Highlight Jawaban</th>
-                                            <th class="px-3 py-3 min-w-[180px]">Isian Lainnya</th>
+                                            <th v-for="col in sectionQuestionColumns" :key="col.kode" class="px-3 py-3 min-w-[210px] align-top">
+                                                {{ col.aspek }}
+                                            </th>
                                             <th class="px-3 py-3 text-center w-28 whitespace-nowrap">Aksi</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-slate-100 bg-white">
                                         <tr v-if="paginatedRecords.length === 0">
-                                            <td colspan="9" class="px-3 py-8 text-center text-slate-500">Tidak ada data responden yang sesuai.</td>
+                                            <td :colspan="6 + sectionQuestionColumns.length" class="px-3 py-8 text-center text-slate-500">Tidak ada data responden yang sesuai.</td>
                                         </tr>
-                                        <tr v-for="(row, index) in paginatedRecords" :key="row.response_id || index" class="transition-colors hover:bg-slate-50">
+                                        <tr v-for="(row, index) in paginatedRecords" :key="row.key || index" class="transition-colors hover:bg-slate-50">
                                             <td class="px-3 py-2.5 text-center font-mono text-slate-400">{{ (currentPage - 1) * rowsPerPage + index + 1 }}</td>
                                             <td class="px-3 py-2.5 font-mono text-slate-700 whitespace-nowrap">{{ row.nim }}</td>
                                             <td class="px-3 py-2.5 font-semibold text-slate-800 whitespace-nowrap">{{ row.nama }}</td>
@@ -921,13 +1007,17 @@ watch(() => props.analytics, (newAnalytics) => {
                                                     <p v-if="row.bidang_pekerjaan && row.bidang_pekerjaan !== '-'" class="text-[11px] text-slate-500">Bidang: {{ row.bidang_pekerjaan }}</p>
                                                 </div>
                                             </td>
-                                            <td class="px-3 py-2.5 leading-5 text-slate-700">{{ row.aspek }}</td>
-                                            <td class="px-3 py-2.5 align-middle">
-                                                <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs shadow-xs" :class="getAnswerBadge(row).class">
-                                                    {{ getAnswerBadge(row).label }}
-                                                </span>
+                                            <td v-for="col in sectionQuestionColumns" :key="`${row.key}-${col.kode}`" class="px-3 py-2.5 align-top text-slate-700">
+                                                <template v-if="row.answersByCode?.[col.kode]">
+                                                    <span class="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-800">
+                                                        {{ row.answersByCode[col.kode].label }}
+                                                    </span>
+                                                    <p v-if="row.answersByCode[col.kode].lainnya" class="mt-1 text-[11px] leading-4 text-slate-500">
+                                                        Isian lainnya: {{ row.answersByCode[col.kode].lainnya }}
+                                                    </p>
+                                                </template>
+                                                <span v-else class="text-slate-400">-</span>
                                             </td>
-                                            <td class="px-3 py-2.5 leading-5 text-slate-700">{{ row.jawaban_lainnya || '-' }}</td>
                                             <td class="px-3 py-2.5 text-center whitespace-nowrap">
                                                 <div class="inline-flex items-center justify-center gap-1">
                                                     <Link :href="detailUrl(row)" class="p-1.5 text-slate-600 hover:text-[#0D542B] hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer" title="Lihat Detail Alumni">

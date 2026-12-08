@@ -304,11 +304,11 @@ class AlumniDirectoryQueryService
             $query->where('divisi', $unitTerpilih);
         }
 
-        // Filter Status Kelengkapan Kuesioner (Selesai vs Belum Selesai)
+        // Filter Status Kelengkapan Kuesioner (Selesai vs Belum Selesai berdasarkan kuesioner universitas)
         if ($statusTerpilih === 'selesai') {
-            $query->where('is_complete_total', 1);
+            $query->where('is_complete_univ', 1);
         } elseif ($statusTerpilih === 'belum_selesai') {
-            $query->where('is_complete_total', 0);
+            $query->where('is_complete_univ', 0);
         }
 
         // Filter LinkedIn diterapkan di database agar pagination tidak menyisakan halaman kosong.
@@ -324,7 +324,7 @@ class AlumniDirectoryQueryService
 
         if ($serverPagination) {
             $summary = (clone $query)
-                ->selectRaw('COUNT(*) AS total_alumni, SUM(CASE WHEN is_complete_total = 1 THEN 1 ELSE 0 END) AS total_selesai')
+                ->selectRaw('COUNT(*) AS total_alumni, SUM(CASE WHEN is_complete_univ = 1 THEN 1 ELSE 0 END) AS total_selesai')
                 ->first();
 
             $totalSemua = (int) ($summary->total_alumni ?? 0);
@@ -416,7 +416,7 @@ class AlumniDirectoryQueryService
         $alumniList = [];
 
         foreach ($semuaAlumni as $item) {
-            $isComplete = (bool) $item->is_complete_total;
+            $isComplete = (bool) $item->is_complete_univ;
             if (! $serverPagination) {
                 if ($isComplete) {
                     $totalSelesai++;
@@ -532,7 +532,7 @@ class AlumniDirectoryQueryService
                 'pendidikan_tingkat' => $item->pendidikan_tingkat ?? null,
                 'perguruan_tinggi' => $item->perguruan_tinggi ?? null,
                 'pendidikan_prodi' => $item->pendidikan_prodi ?? null,
-                'status_pengisian' => $item->status_tracer_label ?? ($isComplete ? 'Selesai' : 'Belum Selesai'),
+                'status_pengisian' => $isComplete ? 'Selesai' : 'Belum Selesai',
                 'is_complete' => $isComplete,
                 'univ_percentage' => (int) ($item->univ_percentage ?? 0),
                 'is_complete_univ' => (bool) ($item->is_complete_univ ?? false),
@@ -563,7 +563,7 @@ class AlumniDirectoryQueryService
                 ],
                 'kelengkapan' => [
                     'is_complete' => $isComplete,
-                    'status' => $item->status_tracer_label ?? ($isComplete ? 'Selesai' : 'Belum Selesai'),
+                    'status' => $isComplete ? 'Selesai' : 'Belum Selesai',
                     'percentage' => (int) $item->univ_percentage,
                     'profile' => [
                         'is_complete' => (bool) $item->is_profile_complete,
