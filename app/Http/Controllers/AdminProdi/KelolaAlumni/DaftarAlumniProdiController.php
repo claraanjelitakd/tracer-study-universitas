@@ -233,7 +233,7 @@ class DaftarAlumniProdiController extends Controller
 
         $query = DB::table('v_alumni_audit_rekap')
             ->where('kode_prodi', $prodiId)
-            ->where('is_complete_total', 0);
+            ->where('is_complete_univ', 0);
 
         if ($tahun && $tahun !== 'all') {
             $tahunNormalized = preg_match('/(\d{4})/', (string) $tahun, $matches) ? $matches[1] : $tahun;

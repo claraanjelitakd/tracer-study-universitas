@@ -1185,7 +1185,7 @@ const formatTanggal = (dateStr) => {
                             {{ stats.total_selesai || 0 }}
                         </div>
                         <div class="text-[11px] text-slate-600 mt-1 font-medium truncate">
-                            Lengkap 100%
+                            Kuesioner universitas
                         </div>
                     </div>
 

@@ -87,7 +87,7 @@ class AlumniSimulationSeederTest extends TestCase
 
         $graduates = DataAkademik::query()->whereNotNull('tahun_lulus')->get();
 
-        $this->assertSame(160, $graduates->count());
+        $this->assertSame(346, $graduates->count());
         $this->assertSame([2025, 2026], $graduates->pluck('tahun_lulus')->unique()->sort()->values()->all());
         $this->assertSame(12, $graduates->pluck('kode_prodi')->unique()->count());
         $this->assertSame(0, $graduates->filter(fn (DataAkademik $academic): bool => blank($academic->nama) || $academic->nama === '-')->count());

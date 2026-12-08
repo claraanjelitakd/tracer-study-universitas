@@ -147,7 +147,7 @@ class DaftarAlumniFakultasController extends Controller
         $search = $request->input('search');
 
         $query = DB::table('v_alumni_audit_rekap')
-            ->where('is_complete_total', 0);
+            ->where('is_complete_univ', 0);
 
         if ($prodiIdInput && $prodiIdInput !== 'all') {
             $selectedProdiId = $prodiIdInput;

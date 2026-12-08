@@ -193,11 +193,20 @@ const analysis = computed(() => {
     const aeePt = Number(summary.value.aee_pt || 0);
     const aeeIdeal = Number(summary.value.aee_ideal || 100);
 
+    const target = Number(statusTarget.value || 60);
+    const meetsTarget = realization >= target;
+    const gap = Math.max(target - realization, 0);
+    const targetPhrase = meetsTarget
+        ? `memenuhi target universitas ${formatPercentage(target)}`
+        : `belum mencapai target universitas ${formatPercentage(target)} (selisih ${formatPercentage(gap)})`;
+
     return {
         title: 'Kilas AEE S1: Rasio Kelulusan Tepat Waktu (Maks. 4 Tahun)',
         statusBadge: `AEE Realisasi: ${formatPercentage(realization)} (${formatNumber(onTime, 0)}/${formatNumber(eligible, 0)})`,
-        badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
-        lead: `AEE realisasi tercatat sebesar ${formatPercentage(realization)} (${formatNumber(onTime, 0)} dari ${formatNumber(eligible, 0)} lulusan S1 lulus tepat waktu <= 4 tahun), melampaui target universitas ${formatPercentage(statusTarget.value)}.`,
+        badgeClass: meetsTarget
+            ? 'bg-emerald-50 text-[#0D542B] border border-emerald-200'
+            : 'bg-slate-100 text-slate-700 border border-slate-300',
+        lead: `AEE realisasi tercatat sebesar ${formatPercentage(realization)} (${formatNumber(onTime, 0)} dari ${formatNumber(eligible, 0)} lulusan S1 lulus tepat waktu <= 4 tahun), ${targetPhrase}.`,
         detail: `Capaian AEE PT tercatat ${formatPercentage(aeePt, 1)}, yang dihitung dari perbandingan realisasi terhadap target lulusan tepat waktu sebesar ${formatPercentage(aeeIdeal, 0)}. Mahasiswa dengan status aktif, cuti, pindah, atau drop out tidak masuk populasi kelulusan.`,
     };
 });
