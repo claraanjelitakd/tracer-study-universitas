@@ -7,14 +7,17 @@ import { computed } from 'vue';
 import { usePage } from '@inertiajs/vue3';
 import AdminSidebar from '@/components/AdminSidebar.vue';
 
+// Props untuk menerima data pengguna, menu aktif, dan role opsional.
 const props = defineProps({
     user: { type: Object, default: () => ({}) },
     activeMenu: { type: String, default: '' },
     role: { type: String, default: '' },
 });
 
+// Mengambil konteks halaman Inertia untuk membaca URL rute dan data autentikasi.
 const page = usePage();
 
+// Menentukan role aktif pengguna berdasarkan props, prefiks URL rute, atau data autentikasi.
 const currentRole = computed(() => {
     if (props.role) return props.role;
     const path = page.url || '';

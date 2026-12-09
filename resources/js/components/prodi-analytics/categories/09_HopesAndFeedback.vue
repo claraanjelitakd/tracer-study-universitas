@@ -29,6 +29,7 @@ const harapanItem = computed(() => {
     }) || props.items[0] || null;
 });
 
+// Mengambil item pertanyaan kategori saran dan masukan perbaikan program studi.
 const saranItem = computed(() => {
     return props.items.find((item) => {
         const title = (item.title || item.question_text || '').toLowerCase();
@@ -85,15 +86,18 @@ const filteredResponses = computed(() => {
     });
 });
 
+// Mengganti tab kategori aktif sekaligus mereset filter kata kunci.
 const switchTab = (tab) => {
     activeTab.value = tab;
     selectedKeyword.value = '';
 };
 
+// Menetapkan kata kunci yang dipilih saat kata di Word Cloud diklik.
 const handleWordSelect = (word) => {
     selectedKeyword.value = word;
 };
 
+// Mengosongkan filter kata kunci agar semua kartu respon tampil kembali.
 const handleWordReset = () => {
     selectedKeyword.value = '';
 };

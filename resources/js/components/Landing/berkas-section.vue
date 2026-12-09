@@ -1,7 +1,9 @@
 <script setup>
+// Komponen bagian daftar berkas dan dokumen resmi Tracer Study yang dapat diunduh.
 import { computed } from 'vue';
 import { Link } from '@inertiajs/vue3';
 
+// Properti kelas warna latar belakang yang dapat diatur dari halaman induk.
 const props = defineProps({
     // Background class yang dapat diatur dari Beranda.vue
     bgClass: {
@@ -16,6 +18,7 @@ const isLightBg = computed(() => {
     return bg.includes('white') || bg.includes('ffc700') || bg.includes('yellow') || bg.includes('amber') || bg.includes('slate-50') || bg.includes('slate-100') || bg.includes('gray-50') || bg.includes('gray-100');
 });
 
+// Daftar dokumen resmi Tracer Study beserta format dan tautan unduhannya.
 const berkasList = [
     {
         id: 1,

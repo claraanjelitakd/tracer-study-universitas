@@ -44,14 +44,17 @@ const getQuestionLabel = (code, fallback) => {
     return props.profileQuestionConfigs?.[code]?.subpertanyaan || fallback;
 };
 
+// Mengecek apakah pertanyaan pada kode tertentu bersifat wajib diisi sesuai konfigurasi admin.
 const isQuestionRequired = (code, fallback = true) => {
     return props.profileQuestionConfigs?.[code]?.wajib ?? fallback;
 };
 
+// Mengambil teks petunjuk atau keterangan tambahan untuk pertanyaan berdasarkan kodenya.
 const getQuestionHint = (code, fallback = '') => {
     return props.profileQuestionConfigs?.[code]?.keterangan || fallback;
 };
 
+// Menentukan apakah pertanyaan dengan kode tertentu perlu ditampilkan di form.
 const isQuestionVisible = (code) => {
     if (!props.profileQuestionConfigs || Object.keys(props.profileQuestionConfigs).length === 0) {
         return true;
@@ -59,13 +62,17 @@ const isQuestionVisible = (code) => {
     return Boolean(props.profileQuestionConfigs[code]);
 };
 
+// State untuk menyimpan URL pratinjau foto profil yang baru dipilih dari perangkat.
 const fotoPreview = ref(null);
+// Referensi elemen input file tersembunyi untuk memilih file foto profil.
 const fileInputRef = ref(null);
 
+// Memicu klik pada input file tersembunyi saat pengguna menekan tombol unggah foto.
 const triggerFileInput = () => {
     fileInputRef.value?.click();
 };
 
+// Memvalidasi format dan ukuran file foto yang dipilih lalu membuat pratinjau gambar.
 const handleFotoChange = (e) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -96,6 +103,7 @@ const handleFotoChange = (e) => {
     }
 };
 
+// Menampilkan modal pratinjau foto profil dalam ukuran lebih besar menggunakan SweetAlert.
 const previewFoto = () => {
     const fotoUrl = fotoPreview.value || (typeof props.form.foto === 'string' ? props.form.foto : null);
 
@@ -135,6 +143,7 @@ const handlePhoneInput = (e) => {
     props.form.nomor_telepon = e.target.value.replace(/[^0-9+]/g, '').slice(0, 15);
 };
 
+// Kelas CSS standar untuk kolom input data akademik yang dikunci dan tidak dapat diubah.
 const lockedInputClass = "block w-full border border-gray-200 bg-gray-100 text-gray-700 rounded-xl px-4 py-3 text-sm font-medium cursor-not-allowed select-none";
 </script>
 

@@ -5,11 +5,13 @@
   Deskripsi: Komponen bersama direktori mahasiswa dan alumni beserta audit kelengkapan tracer study, filter kohort, pencarian, dan aksi unduh rekap terpadu lintas peran (Super Admin, Fakultas, Prodi, Biro 3).
 -->
 <script setup>
+// Logika komponen direktori alumni lintas peran untuk filter, paginasi, ekspor Excel, kirim pengingat, dan tinjauan LinkedIn.
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed, watch } from 'vue';
 import Swal from 'sweetalert2';
 import AdminSidebar from '@/components/AdminSidebar.vue';
 
+// Properti data alumni, opsi filter, statistik ringkasan, dan konfigurasi peran dari server.
 const props = defineProps({
     user: {
         type: Object,
@@ -99,23 +101,41 @@ const props = defineProps({
 
 // State Filter
 const defaultTahun = props.filters.tahun || props.daftarTahun[0] || '';
+// State untuk menyimpan kata kunci pencarian nama atau NIM alumni.
 const search = ref(props.filters.search || '');
+// State untuk menyimpan filter tahun kelulusan yang dipilih.
 const tahun = ref(defaultTahun);
+// State untuk menyimpan filter semester kelulusan yang dipilih.
 const semester = ref(props.filters.semester || 'all');
+// State untuk menyimpan filter target tahun tracer study.
 const target = ref(props.filters.target || 'all');
+// State untuk menyimpan filter status kelengkapan kuesioner alumni.
 const status = ref(props.filters.status || 'all');
+// State untuk menyimpan filter program studi yang dipilih.
 const prodiId = ref(props.filters.kode_prodi || 'all');
+// State untuk menyimpan filter status sinkronisasi LinkedIn alumni.
 const linkedinStatus = ref(props.filters.linkedin_status || 'all');
+// State untuk menyimpan filter negara domisili atau kerja alumni.
 const negara = ref(props.filters.kode_negara || 'all');
+// State untuk menyimpan filter provinsi yang dipilih.
 const provinsi = ref(props.filters.kode_provinsi || 'all');
+// State untuk menyimpan filter kabupaten atau kota yang dipilih.
 const kabupaten = ref(props.filters.kode_kabupaten || 'all');
+// State untuk menyimpan teks pencarian pada dropdown provinsi.
 const provinsiSearch = ref('');
+// State untuk menyimpan teks pencarian pada dropdown kabupaten atau kota.
 const kabupatenSearch = ref('');
+// State untuk mengatur visibilitas dropdown pilihan provinsi.
 const showProvinsiDropdown = ref(false);
+// State untuk mengatur visibilitas dropdown pilihan kabupaten atau kota.
 const showKabupatenDropdown = ref(false);
+// State untuk menyimpan filter lokasi kantor pusat perusahaan alumni.
 const headOffice = ref(props.filters.head_office || 'all');
+// State untuk menyimpan filter keahlian (skills) alumni.
 const skills = ref(props.filters.skills || 'all');
+// State untuk menyimpan filter bidang pekerjaan alumni.
 const bidang = ref(props.filters.bidang || 'all');
+// State untuk menyimpan filter divisi atau unit kerja alumni.
 const unit = ref(props.filters.unit || 'all');
 
 // Sinkronkan state filter jika server mengembalikan props filters baru
@@ -183,8 +203,10 @@ watch(() => props.filterOptions, (newOptions) => {
 
 // Pagination server-side
 const perPage = ref(props.pagination?.per_page || 10);
+// State untuk menyimpan nomor halaman paginasi yang sedang aktif.
 const currentPage = ref(props.pagination?.current_page || 1);
 
+// Mengambil jumlah total halaman paginasi dari server.
 const totalPages = computed(() => {
     return props.pagination?.last_page || 1;
 });
@@ -194,6 +216,7 @@ const negaraOptions = computed(() => {
     return props.filterOptions?.wilayah?.negara || [];
 });
 
+// Mengatur ulang filter provinsi dan kabupaten saat negara non-Indonesia dipilih.
 const handleNegaraChange = () => {
     if (negara.value && negara.value !== 'ID' && negara.value !== 'all') {
         provinsi.value = 'all';
@@ -268,6 +291,7 @@ const selectKabupaten = (option) => {
     applyFilters(1);
 };
 
+// Menyusun daftar nomor halaman dan elipsis untuk navigasi paginasi.
 const paginationItems = computed(() => {
     const total = totalPages.value;
     const current = currentPage.value;
@@ -298,14 +322,19 @@ const paginationItems = computed(() => {
     return items;
 });
 
+// Mengembalikan daftar data alumni pada halaman yang aktif.
 const paginatedAlumnis = computed(() => {
     return props.alumnis;
 });
 
+// Nomor urut data pertama pada halaman yang sedang ditampilkan.
 const paginationFrom = computed(() => props.pagination?.from || 0);
+// Nomor urut data terakhir pada halaman yang sedang ditampilkan.
 const paginationTo = computed(() => props.pagination?.to || 0);
+// Total keseluruhan data alumni yang cocok dengan filter aktif.
 const paginationTotal = computed(() => props.pagination?.total || 0);
 
+// Menyinkronkan halaman aktif dan jumlah per halaman saat data paginasi dari server berubah.
 watch(() => props.pagination, (newPagination) => {
     if (newPagination) {
         currentPage.value = newPagination.current_page || 1;
@@ -313,16 +342,19 @@ watch(() => props.pagination, (newPagination) => {
     }
 }, { deep: true });
 
+// Memuat ulang daftar alumni ke halaman pertama saat jumlah data per halaman diubah.
 watch(perPage, () => {
     applyFilters(1);
 });
 
+// Berpindah ke halaman paginasi tertentu jika masih dalam rentang valid.
 const goToPage = (page) => {
     if (page >= 1 && page <= totalPages.value) {
         applyFilters(page);
     }
 };
 
+// Menghasilkan inisial maksimal dua huruf dari nama alumni sebagai fallback avatar.
 const getInitials = (name) => {
     if (!name) return 'M';
     const clean = name.trim().replace(/[^a-zA-Z\s]/g, '');
@@ -333,6 +365,7 @@ const getInitials = (name) => {
 };
 
 let searchTimeout = null;
+// Mengirim parameter filter dan paginasi ke server menggunakan Inertia router.
 const applyFilters = (page = 1) => {
     currentPage.value = page;
     router.get(`/${props.prefix}/alumni`, {
@@ -359,6 +392,7 @@ const applyFilters = (page = 1) => {
     });
 };
 
+// Mengaktifkan atau menonaktifkan filter cepat status pengisian kuesioner.
 const filterByStatus = (statusValue) => {
     linkedinStatus.value = 'all';
     if (statusValue === 'all') {
@@ -371,6 +405,7 @@ const filterByStatus = (statusValue) => {
     applyFilters();
 };
 
+// Mengaktifkan atau menonaktifkan filter cepat status sinkronisasi LinkedIn.
 const filterByLinkedin = (linkedinVal = 'sudah_sinkron') => {
     status.value = 'all';
     if (linkedinStatus.value === linkedinVal) {
@@ -381,6 +416,7 @@ const filterByLinkedin = (linkedinVal = 'sudah_sinkron') => {
     applyFilters();
 };
 
+// Menjalankan pencarian alumni dengan jeda debounce agar tidak membebani server.
 const handleSearchInput = () => {
     clearTimeout(searchTimeout);
     searchTimeout = setTimeout(() => {
@@ -388,6 +424,7 @@ const handleSearchInput = () => {
     }, 350);
 };
 
+// Mengembalikan seluruh filter direktori alumni ke nilai bawaan.
 const resetFilters = () => {
     search.value = '';
     tahun.value = props.daftarTahun[0] || '';
@@ -571,10 +608,14 @@ const handleDownloadZip = () => {
 
 // WhatsApp Modal
 const showWaModal = ref(false);
+// State untuk menyimpan data alumni yang akan dikirimi pesan WhatsApp.
 const activeWaAlumni = ref(null);
+// State untuk menyimpan nomor WhatsApp tujuan pada modal.
 const waRecipientPhone = ref('');
+// State untuk menyimpan isi pesan undangan WhatsApp yang dapat disunting.
 const waMessageText = ref('');
 
+// Memformat nomor telepon agar diawali kode negara 62 untuk tautan WhatsApp.
 const formatPhoneForWA = (rawPhone) => {
     if (!rawPhone) return '';
     let cleaned = String(rawPhone).replace(/\D/g, '');
@@ -597,6 +638,7 @@ const canContactAlumni = (alumni) => {
         && String(props.user?.kode_prodi || '') === alumniProdi;
 };
 
+// Membuka modal WhatsApp dan mengisi draf pesan pengingat tracer study untuk alumni.
 const openWhatsAppModal = (alumni) => {
     if (!canContactAlumni(alumni) || !alumni?.nomor_telepon) return;
 
@@ -611,6 +653,7 @@ const openWhatsAppModal = (alumni) => {
     showWaModal.value = true;
 };
 
+// Memvalidasi nomor tujuan dan membuka jendela WhatsApp Web dengan pesan yang disiapkan.
 const executeSendWa = () => {
     const formatted = formatPhoneForWA(waRecipientPhone.value);
     if (!formatted) {
@@ -683,16 +726,19 @@ const handleSendEmail = (alumni) => {
 
 // Preview foto alumni yang dipilih dari tabel direktori.
 const showPhotoPreview = ref(false);
+// State untuk menyimpan data alumni yang fotonya sedang dipratinjau.
 const activePhotoAlumni = ref(null);
 
 // Melacak URL foto yang gagal dimuat agar langsung fallback ke inisial nama tanpa membebani browser
 const brokenImages = ref({});
+// Menandai foto alumni yang gagal dimuat agar diganti dengan inisial nama.
 const handleImageError = (id) => {
     if (id) {
         brokenImages.value = { ...brokenImages.value, [id]: true };
     }
 };
 
+// Membuka modal pratinjau foto profil alumni berukuran penuh.
 const openPhotoPreview = (alumni) => {
     if (!alumni?.foto) {
         return;
@@ -861,9 +907,13 @@ const handleSyncLinkedIn = async (alumni) => {
 
 // State modal preview hasil staging LinkedIn dari tabel Data Alumni.
 const showLinkedInReviewModal = ref(false);
+// State untuk menyimpan data hasil staging LinkedIn yang sedang ditinjau.
 const activeLinkedInReview = ref(null);
+// State penanda proses pemuatan data pratinjau staging LinkedIn.
 const isLoadingLinkedInReview = ref(false);
+// State penanda proses pengiriman keputusan approval atau penolakan LinkedIn.
 const isSubmittingLinkedInReview = ref(false);
+// State formulir penyuntingan data hasil sinkronisasi LinkedIn sebelum disetujui.
 const linkedInReviewForm = ref({
     posisi_jabatan: '',
     nama_perusahaan: '',
@@ -1047,10 +1097,14 @@ const submitLinkedInReviewAction = async (alumni, action) => {
 
 // LinkedIn History Modal
 const showLinkedInHistoryModal = ref(false);
+// State untuk menyimpan data alumni yang riwayat sinkronisasi LinkedIn-nya dibuka.
 const activeLinkedInAlumni = ref(null);
+// State untuk menyimpan daftar riwayat sinkronisasi LinkedIn alumni.
 const linkedInHistoryList = ref([]);
+// State penanda proses pemuatan daftar riwayat sinkronisasi LinkedIn.
 const isLoadingHistory = ref(false);
 
+// Membuka modal riwayat sinkronisasi LinkedIn dan mengambil datanya dari server.
 const openLinkedInHistoryModal = async (alumni) => {
     activeLinkedInAlumni.value = alumni;
     showLinkedInHistoryModal.value = true;
@@ -1070,6 +1124,7 @@ const openLinkedInHistoryModal = async (alumni) => {
     }
 };
 
+// Memformat string tanggal menjadi format tanggal dan waktu Indonesia yang mudah dibaca.
 const formatTanggal = (dateStr) => {
     if (!dateStr) return '-';
     try {

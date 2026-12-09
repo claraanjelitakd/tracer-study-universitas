@@ -46,14 +46,17 @@ const getQuestionLabel = (code, fallback) => {
     return props.profileQuestionConfigs?.[code]?.subpertanyaan || fallback;
 };
 
+// Mengecek status wajib isi pertanyaan berdasarkan konfigurasi dari Super Admin.
 const isQuestionRequired = (code, fallback = true) => {
     return props.profileQuestionConfigs?.[code]?.wajib ?? fallback;
 };
 
+// Mengambil teks keterangan atau petunjuk pengisian pertanyaan dari konfigurasi.
 const getQuestionHint = (code, fallback = '') => {
     return props.profileQuestionConfigs?.[code]?.keterangan || fallback;
 };
 
+// Menentukan apakah field pertanyaan perlu ditampilkan sesuai konfigurasi aktif.
 const isQuestionVisible = (code) => {
     if (!props.profileQuestionConfigs || Object.keys(props.profileQuestionConfigs).length === 0) {
         return true;
@@ -71,8 +74,11 @@ if (!props.form.profile_answer_custom) {
 
 // Container refs untuk mendeteksi klik di luar area dropdown (click-outside)
 const provinsiContainerRef = ref(null);
+// Referensi elemen pembungkus dropdown kabupaten untuk deteksi klik di luar area.
 const kabupatenContainerRef = ref(null);
+// Referensi elemen pembungkus dropdown negara untuk deteksi klik di luar area.
 const negaraContainerRef = ref(null);
+// Referensi elemen pembungkus dropdown perusahaan untuk deteksi klik di luar area.
 const companyContainerRef = ref(null);
 
 // ============================================================================
@@ -202,6 +208,7 @@ const DEFAULT_BIDANG_PEKERJAAN_OPTIONS = [
     { value: 'Lainnya', label: '15 - Lainnya' },
 ];
 
+// Mengambil daftar pilihan bidang pekerjaan dari referensi atau menggunakan daftar bawaan.
 const bidangPekerjaanOptions = computed(() => {
     const configured = props.refOptions?.BIO_BIDANG_DIVISI || [];
     if (configured.length > 0) {
@@ -220,19 +227,23 @@ const bidangPekerjaanOptions = computed(() => {
     return DEFAULT_BIDANG_PEKERJAAN_OPTIONS;
 });
 
+// Mengecek apakah nilai opsi yang dipilih termasuk kategori pilihan "Lainnya".
 const isOtherOptionValue = (value) => {
     const normalized = String(value || '').trim().toLowerCase();
 
     return normalized.includes('lainnya') || normalized.includes('tuliskan') || normalized.includes('...');
 };
 
+// Mengecek apakah nilai bidang pekerjaan tersimpan cocok dengan daftar opsi resmi.
 const isConfiguredBidangPekerjaan = (value) => {
     const normalized = String(value || '').trim().toLowerCase();
 
     return bidangPekerjaanOptions.value.some(opt => opt.value.toLowerCase() === normalized && !isOtherOptionValue(opt.value));
 };
 
+// Menyimpan nilai awal bidang pekerjaan dari form dalam bentuk teks bersih.
 const bidangPekerjaanValue = String(props.form?.bidang_pekerjaan || '').trim();
+// State pilihan dropdown bidang pekerjaan yang mengarahkan nilai kustom ke opsi Lainnya.
 const bidangPekerjaanSelection = ref(
     bidangPekerjaanValue && isConfiguredBidangPekerjaan(bidangPekerjaanValue)
         ? bidangPekerjaanValue
@@ -249,6 +260,7 @@ if (isOtherOptionValue(bidangPekerjaanValue)) {
     props.form.bidang_pekerjaan_lainnya = '';
 }
 
+// Menyinkronkan pilihan dropdown atau isian kustom bidang pekerjaan ke objek form utama.
 const syncBidangPekerjaan = () => {
     if (isOtherOptionValue(bidangPekerjaanSelection.value)) {
         props.form.bidang_pekerjaan = props.form.bidang_pekerjaan_lainnya || '';
@@ -266,7 +278,9 @@ const isConfiguredPosisiJabatan = (value) => {
     return posisiJabatanOptions.value.some(opt => opt.value.toLowerCase() === normalized && !isOtherOptionValue(opt.value));
 };
 
+// Menyimpan nilai awal posisi jabatan struktural dari form dalam bentuk teks bersih.
 const posisiJabatanValue = String(props.form?.posisi_jabatan || '').trim();
+// State pilihan dropdown posisi jabatan struktural yang memisahkan nilai kustom ke Lainnya.
 const posisiJabatanSelection = ref(
     posisiJabatanValue && isConfiguredPosisiJabatan(posisiJabatanValue)
         ? posisiJabatanValue
@@ -275,12 +289,14 @@ const posisiJabatanSelection = ref(
             : ''
 );
 
+// State untuk menampung teks jabatan struktural kustom ketika opsi Lainnya dipilih.
 const posisiJabatanKustom = ref(
     posisiJabatanValue && !isConfiguredPosisiJabatan(posisiJabatanValue)
         ? posisiJabatanValue
         : ''
 );
 
+// Menyinkronkan nilai posisi jabatan terpilih atau isian kustom ke field form.
 const syncPosisiJabatan = () => {
     if (isOtherOptionValue(posisiJabatanSelection.value)) {
         props.form.posisi_jabatan = posisiJabatanKustom.value;
@@ -289,21 +305,25 @@ const syncPosisiJabatan = () => {
     }
 };
 
+// Mengecek apakah pertanyaan dinamis bertipe pilihan tunggal (radio).
 const isProfileQuestionRadio = (question) => {
     return ['radio', 'single_choice'].includes(question.tipe);
 };
 
+// Mengecek apakah pertanyaan dinamis bertipe dropdown atau pilihan dari daftar opsi.
 const isProfileQuestionSelect = (question) => {
     return ['dropdown', 'searchable_select'].includes(question.tipe)
         || (!question.tipe && (question.detils?.length > 0 || question.opsi?.length > 0));
 };
 
+// Mengecek apakah opsi jawaban profil termasuk pilihan "Lainnya" yang butuh isian teks.
 const isOtherProfileOption = (value) => {
     const normalized = String(value || '').trim().toLowerCase();
 
     return normalized.includes('lainnya') || normalized.includes('tuliskan') || normalized.includes('...');
 };
 
+// Pemetaan kode jenjang pendidikan lanjut ke label teks lengkap yang mudah dibaca.
 const pendidikanTingkatLabels = {
     D3: 'D3 (Diploma 3)',
     D4: 'D4 (Diploma 4 / Sarjana Terapan)',
@@ -315,6 +335,7 @@ const pendidikanTingkatLabels = {
     Lainnya: 'Lainnya',
 };
 
+// Menyusun daftar opsi jenjang pendidikan lanjut dari konfigurasi atau daftar bawaan.
 const pendidikanTingkatOptions = computed(() => {
     const configured = props.refOptions?.BIO_PEND_TINGKAT || [];
     const options = configured.map((option) => {
@@ -337,7 +358,9 @@ const pendidikanTingkatOptions = computed(() => {
     return options;
 });
 
+// Menyimpan nilai awal jenjang pendidikan lanjut yang sudah ada pada form.
 const pendidikanTingkatValue = String(props.form?.pendidikan_tingkat || '').trim();
+// State pilihan dropdown jenjang pendidikan lanjut pada bagian studi lanjut.
 const pendidikanTingkatSelection = ref(
     pendidikanTingkatValue && pendidikanTingkatOptions.value.some((option) => option.value.toLowerCase() === pendidikanTingkatValue.toLowerCase() && !isOtherOptionValue(option.value))
         ? pendidikanTingkatValue
@@ -345,12 +368,14 @@ const pendidikanTingkatSelection = ref(
             ? 'Lainnya'
             : ''
 );
+// State teks kustom jenjang pendidikan lanjut ketika pengguna memilih opsi Lainnya.
 const pendidikanTingkatLainnya = ref(
     pendidikanTingkatSelection.value === 'Lainnya' && !isOtherOptionValue(pendidikanTingkatValue)
         ? pendidikanTingkatValue
         : ''
 );
 
+// Menyinkronkan pilihan jenjang pendidikan atau teks kustomnya ke field form.
 const syncPendidikanTingkat = () => {
     if (isOtherOptionValue(pendidikanTingkatSelection.value)) {
         props.form.pendidikan_tingkat = pendidikanTingkatLainnya.value || 'Lainnya';
@@ -361,6 +386,7 @@ const syncPendidikanTingkat = () => {
     props.form.pendidikan_tingkat = pendidikanTingkatSelection.value || null;
 };
 
+// Mengecek apakah pertanyaan profil tertentu sedang memilih opsi yang butuh teks tambahan.
 const needsProfileQuestionCustomText = (question) => {
     return isOtherProfileOption(props.form.profile_answers?.[question.id]);
 };
@@ -403,6 +429,7 @@ if (props.form.kategori_pekerjaan) {
     }
 }
 
+// Mengubah status lanjut studi dan mereset field pendidikan bila toggle dimatikan.
 const toggleMelanjutkanStudi = () => {
     isMelanjutkanStudi.value = !isMelanjutkanStudi.value;
     if (!isMelanjutkanStudi.value) {
@@ -462,8 +489,11 @@ if (isNonWorkingInitial) {
 
 // Cache field pekerjaan agar tidak hilang hanya saat alumni berpindah antar kategori kerja (Pekerja <-> Wiraswasta)
 const cachedGaji = ref(isNonWorkingInitial ? null : (props.form.gaji || null));
+// Cache sementara nilai divisi kerja agar tidak hilang saat berpindah peran kerja.
 const cachedDivisi = ref(isNonWorkingInitial ? '' : (props.form.divisi || ''));
+// Cache sementara nilai bidang pekerjaan agar tetap terjaga saat berpindah peran kerja.
 const cachedBidang = ref(isNonWorkingInitial ? '' : (props.form.bidang_pekerjaan || ''));
+// Cache sementara nilai posisi jabatan saat alumni beralih peran sementara.
 const cachedJabatan = ref(isNonWorkingInitial ? '' : (props.form.posisi_jabatan || ''));
 
 // Mengisi data atasan otomatis dengan kontak alumni jika pemilik usaha
@@ -579,8 +609,10 @@ const selectRole = (newRole) => {
 // ============================================================================
 // 3. PENGIRIMAN MANUAL EMAIL KUESIONER EVALUASI ATASAN
 // ============================================================================
+// State loading untuk menandai proses pengiriman email undangan ke atasan.
 const sendingEmail = ref(false);
 
+// Memvalidasi email atasan, meminta konfirmasi, lalu mengirim undangan survei ke server.
 const handleKirimEmailAtasan = () => {
     const email = props.form.email_atasan?.trim();
     if (!email || !isValidEmail(email)) {
@@ -642,36 +674,47 @@ const handleKirimEmailAtasan = () => {
 watch(() => props.form.company_skala, (newVal) => {
     props.form.perusahaan_skala = newVal;
 });
+// Mengisi company_skala jika perusahaan_skala berubah dari sumber lain.
 watch(() => props.form.perusahaan_skala, (newVal) => {
     if (newVal && !props.form.company_skala) props.form.company_skala = newVal;
 });
+// Menyinkronkan bentuk perusahaan ke field alias perusahaan_bentuk.
 watch(() => props.form.company_bentuk, (newVal) => {
     props.form.perusahaan_bentuk = newVal;
 });
+// Mengisi company_bentuk jika perusahaan_bentuk lebih dulu terisi.
 watch(() => props.form.perusahaan_bentuk, (newVal) => {
     if (newVal && !props.form.company_bentuk) props.form.company_bentuk = newVal;
 });
+// Menyinkronkan nomor telepon/fax perusahaan ke field alias perusahaan_no_telp_fax.
 watch(() => props.form.company_no_telp_fax, (newVal) => {
     props.form.perusahaan_no_telp_fax = newVal;
 });
+// Mengisi company_no_telp_fax jika field alias perusahaan_no_telp_fax sudah ada.
 watch(() => props.form.perusahaan_no_telp_fax, (newVal) => {
     if (newVal && !props.form.company_no_telp_fax) props.form.company_no_telp_fax = newVal;
 });
+// Menyinkronkan alamat website perusahaan ke field alias perusahaan_homepage.
 watch(() => props.form.company_homepage, (newVal) => {
     props.form.perusahaan_homepage = newVal;
 });
+// Mengisi company_homepage jika field alias perusahaan_homepage sudah terisi.
 watch(() => props.form.perusahaan_homepage, (newVal) => {
     if (newVal && !props.form.company_homepage) props.form.company_homepage = newVal;
 });
+// Menyinkronkan alamat kantor pusat ke field alias perusahaan_alamat.
 watch(() => props.form.company_alamat, (newVal) => {
     props.form.perusahaan_alamat = newVal;
 });
+// Mengisi company_alamat jika field alias perusahaan_alamat sudah tersedia.
 watch(() => props.form.perusahaan_alamat, (newVal) => {
     if (newVal && !props.form.company_alamat) props.form.company_alamat = newVal;
 });
+// Menyinkronkan jenis perusahaan ke field alias perusahaan_jenis_perusahaan.
 watch(() => props.form.company_jenis_perusahaan, (newVal) => {
     props.form.perusahaan_jenis_perusahaan = newVal;
 });
+// Menyinkronkan isian jenis perusahaan lainnya ke field aliasnya.
 watch(() => props.form.company_jenis_perusahaan_lainnya, (newVal) => {
     props.form.perusahaan_jenis_perusahaan_lainnya = newVal;
 });
@@ -679,6 +722,7 @@ watch(() => props.form.company_jenis_perusahaan_lainnya, (newVal) => {
 // ============================================================================
 // 4. FORMATTING NOMINAL PENGHASILAN (GAJI) - SINGLE SOURCE OF TRUTH
 // ============================================================================
+// Memformat angka nominal gaji menjadi teks mata uang Rupiah berformat Indonesia.
 const formatRupiah = (val) => {
     if (!val && val !== 0) return 'Rp 0';
     let num = Number(val);
@@ -686,6 +730,7 @@ const formatRupiah = (val) => {
     return 'Rp ' + num.toLocaleString('id-ID');
 };
 
+// Computed getter/setter untuk menampilkan gaji bertitik ribuan sekaligus menyimpan angka murni.
 const formattedGaji = computed({
     get() {
         if (!props.form.gaji && props.form.gaji !== 0) return '';
@@ -701,7 +746,9 @@ const formattedGaji = computed({
 // ============================================================================
 // 5. DATA PERUSAHAAN & LOKASI
 // ============================================================================
+// Salinan reaktif daftar perusahaan agar perusahaan baru bisa langsung ditambahkan di UI.
 const localCompanies = ref([...(props.companies || [])]);
+// Memperbarui daftar perusahaan lokal apabila data props perusahaan dari induk berubah.
 watch(() => props.companies, (newVal) => {
     if (newVal) localCompanies.value = [...newVal];
 }, { deep: true });
@@ -716,6 +763,7 @@ if (!props.form.company_kode_negara && !props.form.perusahaan_kode_negara) {
     props.form.perusahaan_kode_negara = props.form.company_kode_negara;
 }
 
+// Menyesuaikan kode negara dan mereset wilayah Indonesia saat jenis lokasi perusahaan berubah.
 watch(() => props.form.company_jenis_lokasi, (newVal) => {
     props.form.perusahaan_jenis_lokasi = newVal;
     if (newVal === 'Luar Negeri') {
@@ -733,20 +781,24 @@ watch(() => props.form.company_jenis_lokasi, (newVal) => {
     }
 });
 
+// Menyinkronkan kode negara perusahaan ke field alias perusahaan_kode_negara.
 watch(() => props.form.company_kode_negara, (newVal) => {
     props.form.perusahaan_kode_negara = newVal;
 });
 
 // Dropdown Provinsi
 const showProvinsiDropdown = ref(false);
+// Kata kunci pencarian pada dropdown daftar provinsi perusahaan.
 const searchProvinsiQuery = ref('');
 
+// Mengambil nama provinsi terpilih berdasarkan kode provinsi pada form.
 const selectedProvinceName = computed(() => {
     if (!props.form.company_kode_provinsi || !props.provinces) return '';
     const prov = props.provinces.find(p => p.kode_provinsi == props.form.company_kode_provinsi);
     return prov ? prov.nama_provinsi : '';
 });
 
+// Menyaring daftar provinsi secara real-time sesuai kata kunci pencarian.
 const filteredProvinces = computed(() => {
     const list = props.provinces || [];
     if (!searchProvinsiQuery.value.trim()) return list;
@@ -754,6 +806,7 @@ const filteredProvinces = computed(() => {
     return list.filter(p => p.nama_provinsi.toLowerCase().includes(q));
 });
 
+// Memilih provinsi perusahaan, mereset kabupaten terkait, dan menutup dropdown.
 const selectProvinsi = (prov) => {
     props.form.company_kode_provinsi = prov.kode_provinsi;
     props.form.perusahaan_kode_provinsi = prov.kode_provinsi;
@@ -763,6 +816,7 @@ const selectProvinsi = (prov) => {
     searchProvinsiQuery.value = '';
 };
 
+// Mengosongkan pilihan provinsi dan kabupaten perusahaan pada form.
 const clearProvinsi = () => {
     props.form.company_kode_provinsi = null;
     props.form.perusahaan_kode_provinsi = null;
@@ -774,14 +828,17 @@ const clearProvinsi = () => {
 
 // Dropdown Kabupaten
 const showKabupatenDropdown = ref(false);
+// Kata kunci pencarian pada dropdown daftar kabupaten/kota perusahaan.
 const searchKabupatenQuery = ref('');
 
+// Mengambil nama kabupaten/kota terpilih berdasarkan kode kabupaten pada form.
 const selectedKabupatenName = computed(() => {
     if (!props.form.company_kode_kabupaten || !props.kabupatens) return '';
     const kab = props.kabupatens.find(k => k.kode_kabupaten == props.form.company_kode_kabupaten);
     return kab ? kab.nama_kabupaten : '';
 });
 
+// Menyaring daftar kabupaten berdasarkan provinsi terpilih dan kata kunci pencarian.
 const filteredKabupatens = computed(() => {
     let list = props.kabupatens || [];
     if (props.form.company_kode_provinsi) {
@@ -792,6 +849,7 @@ const filteredKabupatens = computed(() => {
     return list.filter(k => k.nama_kabupaten.toLowerCase().includes(q));
 });
 
+// Memilih kabupaten/kota perusahaan dan menutup dropdown pencarian.
 const selectKabupaten = (kab) => {
     props.form.company_kode_kabupaten = kab.kode_kabupaten;
     props.form.perusahaan_kode_kabupaten = kab.kode_kabupaten;
@@ -799,6 +857,7 @@ const selectKabupaten = (kab) => {
     searchKabupatenQuery.value = '';
 };
 
+// Mengosongkan pilihan kabupaten/kota perusahaan pada form.
 const clearKabupaten = () => {
     props.form.company_kode_kabupaten = null;
     props.form.perusahaan_kode_kabupaten = null;
@@ -808,13 +867,16 @@ const clearKabupaten = () => {
 
 // Dropdown Negara Luar Negeri
 const showNegaraDropdown = ref(false);
+// Kata kunci pencarian pada dropdown daftar negara luar negeri.
 const searchNegaraQuery = ref('');
 
+// Mengambil kode/nama negara luar negeri yang sedang dipilih selain Indonesia.
 const selectedNegaraName = computed(() => {
     if (!props.form.company_kode_negara || props.form.company_kode_negara === 'ID') return '';
     return props.form.company_kode_negara;
 });
 
+// Menyaring daftar negara selain Indonesia berdasarkan nama, benua, ibu kota, atau kode.
 const filteredNegaras = computed(() => {
     const list = (props.negaras || []).filter(n => n.nama_negara.toLowerCase() !== 'indonesia');
     if (!searchNegaraQuery.value.trim()) return list;
@@ -827,6 +889,7 @@ const filteredNegaras = computed(() => {
     );
 });
 
+// Memilih negara luar negeri untuk lokasi perusahaan dan menutup dropdown.
 const selectNegara = (neg) => {
     props.form.company_kode_negara = neg.kode_negara;
     props.form.perusahaan_kode_negara = neg.kode_negara;
@@ -834,6 +897,7 @@ const selectNegara = (neg) => {
     searchNegaraQuery.value = '';
 };
 
+// Mengosongkan pilihan negara luar negeri pada form perusahaan.
 const clearNegara = () => {
     props.form.company_kode_negara = '';
     props.form.perusahaan_kode_negara = '';
@@ -843,10 +907,12 @@ const clearNegara = () => {
 
 // Dropdown Perusahaan
 const showCompanyDropdown = ref(false);
+// Kata kunci pencarian perusahaan pada dropdown daftar master Head Office.
 const searchCompanyQuery = ref('');
 // Mode saring wilayah opsional (default false agar pencarian langsung ke seluruh master Head Office)
 const showWilayahFilter = ref(false);
 
+// Menyaring daftar perusahaan berdasarkan filter wilayah opsional dan kata kunci pencarian.
 const filteredCompanies = computed(() => {
     let list = localCompanies.value || [];
 
@@ -885,6 +951,7 @@ const filteredCompanies = computed(() => {
     });
 });
 
+// Membentuk teks ringkas wilayah lokasi kantor pusat perusahaan yang sedang dipilih.
 const companyWilayahDisplay = computed(() => {
     if (props.form.company_jenis_lokasi === 'Luar Negeri') {
         const neg = (props.negaras || []).find(n => n.kode_negara === props.form.company_kode_negara);
@@ -904,6 +971,7 @@ const companyWilayahDisplay = computed(() => {
 // Styling konsisten untuk input, select, dan textarea yang berstatus disabled/terkunci
 const lockedInputClass = 'block w-full border border-gray-300 bg-gray-100 text-gray-800 rounded-xl px-4 py-2.5 text-sm font-medium cursor-not-allowed select-none shadow-2xs';
 
+// Mengisi seluruh detail kantor pusat perusahaan ke dalam form saat perusahaan dipilih.
 const selectCompany = (company) => {
     props.form.nama_perusahaan = company.nama_perusahaan;
 
@@ -1237,9 +1305,13 @@ const submitNewCompany = async () => {
 // ============================================================================
 // 6B. MODAL USULAN PEMBARUAN DATA KANTOR PUSAT (REQUEST UPDATE HEAD OFFICE)
 // ============================================================================
+// State untuk mengontrol tampil atau tertutupnya modal usulan pembaruan kantor pusat.
 const isRequestUpdateModalOpen = ref(false);
+// State loading saat usulan pembaruan data perusahaan sedang dikirim ke server.
 const isSubmittingRequestUpdate = ref(false);
+// Menyimpan pesan error validasi atau kegagalan pengiriman usulan pembaruan.
 const requestUpdateError = ref('');
+// Objek form reaktif untuk menampung data usulan pembaruan kantor pusat.
 const requestUpdateForm = ref({
     nama_perusahaan: '',
     jenis_lokasi: 'Dalam Negeri',
@@ -1264,6 +1336,7 @@ const requestUpdateFilteredKabupatens = computed(() => {
     return (props.kabupatens || []).filter(k => String(k.kode_provinsi) === String(requestUpdateForm.value.kode_provinsi));
 });
 
+// Mereset kabupaten di modal usulan apabila provinsi berubah atau tidak lagi cocok.
 watch(() => requestUpdateForm.value.kode_provinsi, (newProvId) => {
     const isKabValid = requestUpdateFilteredKabupatens.value.some(k => String(k.kode_kabupaten) === String(requestUpdateForm.value.kode_kabupaten));
     if (!newProvId || !isKabValid) {
@@ -1271,6 +1344,7 @@ watch(() => requestUpdateForm.value.kode_provinsi, (newProvId) => {
     }
 });
 
+// Menyesuaikan field wilayah dan kode negara pada modal usulan saat jenis lokasi berubah.
 watch(() => requestUpdateForm.value.jenis_lokasi, (newLokasi) => {
     if (newLokasi === 'Luar Negeri') {
         requestUpdateForm.value.kode_provinsi = '';
@@ -1283,6 +1357,7 @@ watch(() => requestUpdateForm.value.jenis_lokasi, (newLokasi) => {
     }
 });
 
+// Membuka modal usulan pembaruan dan mengisi nilai awal dari data perusahaan yang sedang aktif.
 const openRequestUpdateModal = () => {
     requestUpdateError.value = '';
     const initialJenisLokasi = props.form.company_jenis_lokasi || 'Dalam Negeri';
@@ -1306,12 +1381,14 @@ const openRequestUpdateModal = () => {
     isRequestUpdateModalOpen.value = true;
 };
 
+// Menutup modal usulan pembaruan jika tidak sedang dalam proses pengiriman data.
 const closeRequestUpdateModal = () => {
     if (isSubmittingRequestUpdate.value) return;
     isRequestUpdateModalOpen.value = false;
     requestUpdateError.value = '';
 };
 
+// Mengirim usulan pembaruan data kantor pusat ke server untuk ditinjau administrator.
 const submitRequestUpdate = async () => {
     const selectedCompany = localCompanies.value.find(c => c.nama_perusahaan === props.form.nama_perusahaan);
     const companyId = selectedCompany?.id || props.form?.perusahaan_id;

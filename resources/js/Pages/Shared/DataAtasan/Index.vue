@@ -3,6 +3,7 @@
   Setiap baris berasal dari profil alumni, sehingga nama atasan dapat berulang.
 -->
 <script setup>
+// Logika direktori dan pengelolaan data atasan lintas peran admin.
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AdminSidebar from '@/components/AdminSidebar.vue';
@@ -38,14 +39,19 @@ const props = defineProps({
 
 // State filter lokal mengikuti pola filter pada master perusahaan.
 const search = ref(props.filters.search || '');
+// State untuk menyimpan kata kunci filter nama perusahaan.
 const companySearch = ref(props.filters.company || '');
+// State untuk menyimpan pilihan filter provinsi perusahaan.
 const selectedProvinsi = ref(props.filters.provinsi || '');
+// State untuk menyimpan filter kode program studi yang dipilih.
 const selectedProdiId = ref(props.filters.kode_prodi || '');
+// State untuk menyimpan jumlah baris data per halaman tabel.
 const perPage = ref(Number(props.filters.per_page || 10));
 
 // State searchable dropdown filter perusahaan head office
 const showCompanyFilterDropdown = ref(false);
 
+// Menyaring daftar opsi perusahaan head office berdasarkan kata kunci filter.
 const filteredCompanyFilterOptions = computed(() => {
     const query = companySearch.value.trim().toLowerCase();
     const list = props.masterOptions?.perusahaan || [];
@@ -58,12 +64,14 @@ const filteredCompanyFilterOptions = computed(() => {
     }).slice(0, 30);
 });
 
+// Memilih perusahaan dari dropdown filter lalu menerapkan pencarian.
 const selectCompanyFilter = (companyName) => {
     companySearch.value = companyName;
     showCompanyFilterDropdown.value = false;
     applyFilters();
 };
 
+// Menghapus pilihan filter perusahaan dan memuat ulang data tabel.
 const clearCompanyFilter = () => {
     companySearch.value = '';
     showCompanyFilterDropdown.value = false;
@@ -72,10 +80,15 @@ const clearCompanyFilter = () => {
 
 // State modal detail satu relasi alumni-atasan.
 const showDetailModal = ref(false);
+// Menyimpan data baris relasi alumni-atasan yang sedang dilihat detailnya.
 const activeRecord = ref(null);
+// Mengontrol tampil atau tersembunyinya modal form tambah/ubah data atasan.
 const showAtasanFormModal = ref(false);
+// Menandai status proses pengiriman form data atasan ke server.
 const isSubmittingAtasan = ref(false);
+// Menentukan mode form atasan yang aktif ('create' atau 'edit').
 const atasanFormMode = ref('create');
+// State reaktif untuk menampung input form tambah atau ubah data atasan.
 const atasanForm = ref({
     id: null,
     biodata_id: '',
@@ -87,8 +100,10 @@ const atasanForm = ref({
 
 // State pencarian alumni pada modal form atasan
 const alumniSearch = ref('');
+// Mengontrol tampilnya dropdown pencarian daftar alumni pada modal form.
 const showAlumniDropdown = ref(false);
 
+// Menyaring daftar alumni pada modal berdasarkan NIM, nama, atau prodi.
 const filteredAlumniOptions = computed(() => {
     const query = alumniSearch.value.trim().toLowerCase();
     const list = props.masterOptions?.alumni || [];
@@ -102,11 +117,13 @@ const filteredAlumniOptions = computed(() => {
     }).slice(0, 30);
 });
 
+// Mengambil objek data alumni yang sedang dipilih pada form atasan.
 const selectedAlumni = computed(() => {
     if (!atasanForm.value.biodata_id) return null;
     return (props.masterOptions?.alumni || []).find((a) => a.id === atasanForm.value.biodata_id);
 });
 
+// Menetapkan alumni terpilih ke form dan mengisi perusahaan bawaannya jika kosong.
 const selectAlumni = (alumni) => {
     atasanForm.value.biodata_id = alumni.id;
     if (alumni.perusahaan_id && !atasanForm.value.perusahaan_id) {
@@ -116,6 +133,7 @@ const selectAlumni = (alumni) => {
     alumniSearch.value = '';
 };
 
+// Menghapus pilihan alumni dan mengosongkan kata kunci pencariannya.
 const clearSelectedAlumni = () => {
     atasanForm.value.biodata_id = '';
     alumniSearch.value = '';
@@ -123,9 +141,12 @@ const clearSelectedAlumni = () => {
 
 // State modal Tambah Perusahaan Baru (Menunggu Verifikasi)
 const showCreateCompanyModal = ref(false);
+// Menandai status proses penyimpanan data perusahaan baru ke server.
 const isSubmittingCompany = ref(false);
+// Menyimpan pesan kesalahan validasi atau server pada modal tambah perusahaan.
 const companyError = ref('');
 
+// State reaktif untuk menampung input formulir perusahaan baru.
 const newCompanyForm = ref({
     jenis_lokasi: 'Dalam Negeri',
     nama_perusahaan: '',
@@ -141,6 +162,7 @@ const newCompanyForm = ref({
     no_telp_fax: '',
 });
 
+// Daftar pilihan jenis atau bentuk perusahaan standar tracer study.
 const jenisPerusahaanOptions = [
     '1 - Instansi pemerintah',
     '2 - Organisasi non-profit/LSM',
@@ -151,6 +173,7 @@ const jenisPerusahaanOptions = [
     '7 - Institusi/Organisasi Multilateral',
 ];
 
+// Menyaring daftar kabupaten/kota sesuai provinsi yang dipilih pada form perusahaan.
 const availableKabupatens = computed(() => {
     if (!newCompanyForm.value.kode_provinsi) return [];
     return (props.masterOptions?.kabupaten || []).filter(
@@ -158,6 +181,7 @@ const availableKabupatens = computed(() => {
     );
 });
 
+// Mereset form dan membuka modal untuk menambahkan perusahaan baru.
 const openCreateCompanyModal = () => {
     newCompanyForm.value = {
         jenis_lokasi: 'Dalam Negeri',
@@ -177,12 +201,14 @@ const openCreateCompanyModal = () => {
     showCreateCompanyModal.value = true;
 };
 
+// Menutup modal tambah perusahaan dan membersihkan pesan error.
 const closeCreateCompanyModal = () => {
     showCreateCompanyModal.value = false;
     isSubmittingCompany.value = false;
     companyError.value = '';
 };
 
+// Mengirim data perusahaan baru melalui API lalu langsung memilihnya di form atasan.
 const submitNewCompany = async () => {
     if (!newCompanyForm.value.nama_perusahaan?.trim()) {
         companyError.value = 'Nama perusahaan wajib diisi.';
@@ -375,6 +401,7 @@ const applyFilters = () => {
 
 // Debounce pencarian agar server tidak menerima request pada setiap ketikan.
 let searchTimeout = null;
+// Menjalankan pencarian dengan jeda debounce sebelum menerapkan filter.
 const handleSearch = () => {
     clearTimeout(searchTimeout);
     searchTimeout = setTimeout(() => applyFilters(), 400);

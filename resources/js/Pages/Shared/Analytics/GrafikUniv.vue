@@ -207,7 +207,9 @@ const selectedRecordsBase = computed(() => {
 
 // Menghitung jumlah per status kuesioner dari data yang tersaring
 const countSemua = computed(() => selectedRecordsBase.value.length);
+// Menghitung jumlah alumni yang sudah mengisi kuesioner dari data tersaring.
 const countSudah = computed(() => selectedRecordsBase.value.filter((record) => record.answered || record.status === 'Sudah Mengisi').length);
+// Menghitung jumlah alumni yang belum mengisi kuesioner dari data tersaring.
 const countBelum = computed(() => selectedRecordsBase.value.filter((record) => !record.answered && record.status !== 'Sudah Mengisi').length);
 
 // Menyaring daftar records responden alumni berdasarkan interaksi klik pada grafik dan tab filter status.
@@ -1048,7 +1050,9 @@ const resetGlobalFilters = () => {
     scheduleLoad();
 };
 
+// Mengembalikan paginasi ke halaman pertama saat kata kunci, ukuran halaman, atau filter status berubah.
 watch([tableSearch, rowsPerPage, statusFilter], () => { currentPage.value = 1; });
+// Menjaga halaman aktif agar tidak melebihi jumlah halaman yang tersedia.
 watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.value = pageCount.value; });
 </script>
 

@@ -46,6 +46,7 @@ const activeChartType = computed(() => ({
     stacked: analyticsChartTypes.stacked_horizontal_100,
     heatmap: analyticsChartTypes.heatmap,
 }[activeChartTab.value] || analyticsChartTypes.table));
+// Mengambil penjelasan alasan pemilihan jenis grafik yang sedang aktif.
 const activeChartReason = computed(() => ({
     radar: analyticsChartTypeReasons.radar,
     stacked: analyticsChartTypeReasons.stacked_horizontal_100,
@@ -58,6 +59,7 @@ const activeViewMode = ref('chart');
 // Referensi komponen EChart untuk unduh berkas gambar PNG
 const echartRef = ref(null);
 
+// Mengunduh gambar grafik metode pembelajaran yang sedang aktif dalam format PNG.
 const handleDownloadChart = () => {
     if (activeViewMode.value !== 'chart') activeViewMode.value = 'chart';
     setTimeout(() => {
@@ -65,6 +67,7 @@ const handleDownloadChart = () => {
     }, 120);
 };
 
+// Menyusun dan mengunduh laporan analisis metode pembelajaran dalam format PDF.
 const handleDownloadPdf = () => {
     const chartBase64 = echartRef.value?.getImageDataUrl ? echartRef.value.getImageDataUrl() : null;
 
@@ -134,8 +137,11 @@ const lightTooltipConfig = {
 
 // Ekstraksi data seri, catatan responden, dan ringkasan dari payload backend (100% dinamis).
 const series = computed(() => props.chart?.series || []);
+// Mengambil daftar catatan responden individu dari payload grafik.
 const records = computed(() => props.chart?.records || []);
+// Mengambil objek ringkasan statistik indikator dari payload grafik.
 const summary = computed(() => props.chart?.summary || {});
+// Menghitung total responden valid yang mengisi instrumen metode pembelajaran.
 const validResponses = computed(() => summary.value?.answered_count || records.value.length);
 
 // Sinkronisasi seleksi eksternal jika ada filter label yang dikirimkan dari panel induk.
@@ -819,6 +825,7 @@ const heatmapPalette = {
     5: { bg: '#0D542B', text: '#FFFFFF', label: 'Sangat Besar' },
 };
 
+// Menyusun data sel matriks heatmap skor metode pembelajaran per program studi.
 const heatmapData = computed(() => {
     if (props.chart?.prodi_series && props.chart.prodi_series.length > 0) {
         const listProdis = props.chart.prodi_series;
@@ -846,6 +853,7 @@ const heatmapData = computed(() => {
     return { values: [] };
 });
 
+// Mengatur konfigurasi grafik heatmap ECharts perbandingan antar program studi.
 const heatmapOption = computed(() => {
     const { values } = heatmapData.value;
     const methodLabels = series.value.map(seriesLabel);
@@ -1047,19 +1055,24 @@ const summaryTableData = computed(() => {
 
 // Kontrol pencarian dan paginasi tabel rincian responden per metode
 const respondentSearch = ref('');
+// State untuk menyimpan nomor halaman aktif pada tabel rincian responden.
 const respondentPage = ref(1);
+// Konstanta jumlah baris responden yang ditampilkan per halaman.
 const respondentPageSize = 10;
 
+// Mereset kata kunci pencarian dan halaman paginasi saat metode yang dipilih berubah.
 watch(selectedMethodKey, () => {
     respondentSearch.value = '';
     respondentPage.value = 1;
 });
 
+// Menyaring daftar catatan responden berdasarkan kode metode pembelajaran yang dipilih.
 const methodRecords = computed(() => {
     if (!selectedMethodKey.value) return [];
     return records.value.filter((r) => r.kode_pertanyaan === selectedMethodKey.value);
 });
 
+// Menyaring catatan responden metode terpilih sesuai kata kunci pencarian.
 const filteredMethodRecords = computed(() => {
     const q = respondentSearch.value.trim().toLowerCase();
     if (!q) return methodRecords.value;
@@ -1071,8 +1084,10 @@ const filteredMethodRecords = computed(() => {
     });
 });
 
+// Menghitung jumlah total halaman paginasi untuk tabel rincian responden.
 const totalRespondentPages = computed(() => Math.max(1, Math.ceil(filteredMethodRecords.value.length / respondentPageSize)));
 
+// Mengambil potongan data responden sesuai halaman paginasi yang sedang aktif.
 const paginatedMethodRecords = computed(() => {
     const start = (respondentPage.value - 1) * respondentPageSize;
     return filteredMethodRecords.value.slice(start, start + respondentPageSize);

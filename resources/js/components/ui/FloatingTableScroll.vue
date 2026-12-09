@@ -12,7 +12,9 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
 const activeContainer = ref(null);
 // Status visibilitas bar melayang dan posisi gulir horizontal saat ini.
 const isVisible = ref(false);
+// State untuk menyimpan posisi gulir horizontal tabel saat ini.
 const scrollLeft = ref(0);
+// State untuk menyimpan batas maksimum jarak gulir horizontal tabel.
 const maxScroll = ref(0);
 
 let rafId = null;

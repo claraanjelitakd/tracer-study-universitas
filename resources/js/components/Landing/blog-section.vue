@@ -1,6 +1,8 @@
 <script setup>
+// Komponen bagian warta kampus dan agenda alumni dengan kontrol geser horizontal.
 import { ref, computed } from 'vue';
 
+// Properti kelas warna latar belakang yang diterima dari halaman induk.
 const props = defineProps({
     // Background class yang dapat diatur dari Beranda.vue
     bgClass: {
@@ -15,6 +17,7 @@ const isLightBg = computed(() => {
     return bg.includes('white') || bg.includes('ffc700') || bg.includes('yellow') || bg.includes('amber') || bg.includes('slate-50') || bg.includes('slate-100') || bg.includes('gray-50') || bg.includes('gray-100');
 });
 
+// Daftar artikel blog dan agenda kampus statis yang ditampilkan pada kartu.
 const blogs = [
     {
         id: 1,
@@ -54,14 +57,17 @@ const blogs = [
     }
 ];
 
+// Referensi elemen kontainer kartu blog untuk mengontrol posisi gulir horizontal.
 const blogContainer = ref(null);
 
+// Menggeser daftar kartu blog ke arah kiri secara halus.
 const scrollLeft = () => {
     if (blogContainer.value) {
         blogContainer.value.scrollBy({ left: -300, behavior: 'smooth' });
     }
 };
 
+// Menggeser daftar kartu blog ke arah kanan secara halus.
 const scrollRight = () => {
     if (blogContainer.value) {
         blogContainer.value.scrollBy({ left: 300, behavior: 'smooth' });

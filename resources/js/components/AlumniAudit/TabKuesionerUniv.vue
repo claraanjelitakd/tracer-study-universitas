@@ -5,6 +5,7 @@
   Mendukung peran Super Admin, Fakultas, Prodi, dan Biro 3.
 -->
 <script setup>
+// Komponen tab untuk menampilkan dan menyaring jawaban kuesioner tracer study universitas alumni.
 import { ref, computed } from 'vue';
 
 /**
@@ -29,6 +30,7 @@ const activeSectionId = ref('all');
 /** Kueri teks pencarian butir pertanyaan / jawaban */
 const searchQueryUniv = ref('');
 
+// Menyaring seksi dan butir pertanyaan kuesioner universitas sesuai filter bagian dan kata kunci pencarian.
 const filteredSections = computed(() => {
     let result = props.sections || [];
 

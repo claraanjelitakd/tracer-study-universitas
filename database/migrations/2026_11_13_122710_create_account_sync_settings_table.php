@@ -18,7 +18,7 @@ return new class extends Migration
         Schema::create('account_sync_settings', function (Blueprint $table): void {
             $table->id();
             $table->boolean('is_open')->default(true);
-            $table->unsignedBigInteger('user_id')->nullable();
+            $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
         });
 

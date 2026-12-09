@@ -9,6 +9,8 @@
           - Input teks kustom otomatis untuk opsi Lainnya / Other / ...
 -->
 <script setup>
+// Logika tampilan dan pengelolaan input setiap tipe pertanyaan pada kuesioner program studi.
+// Properti blok pertanyaan prodi dan objek form jawaban alumni.
 const props = defineProps({
     block: {
         type: Object,
@@ -119,12 +121,14 @@ const getRadioSelected = (qId) => {
     return ans || '';
 };
 
+// Mengambil nilai isian teks atau angka tambahan pada pertanyaan bertipe radio_text atau radio_input.
 const getRadioInput = (qId) => {
     const ans = props.form.answers[qId];
     if (ans && typeof ans === 'object') return ans.input || '';
     return '';
 };
 
+// Menyimpan opsi radio yang dipilih sekaligus menjaga struktur objek jawaban radio_text dan radio_input.
 const handleRadioSelect = (qId, optionText) => {
     if (!props.form.answers[qId] || typeof props.form.answers[qId] !== 'object') {
         props.form.answers[qId] = {
@@ -136,6 +140,7 @@ const handleRadioSelect = (qId, optionText) => {
     }
 };
 
+// Memperbarui nilai input tambahan pada pertanyaan radio_text atau radio_input.
 const setRadioInput = (qId, val, optionText = null) => {
     if (!props.form.answers[qId] || typeof props.form.answers[qId] !== 'object') {
         props.form.answers[qId] = {
@@ -157,6 +162,7 @@ const isCheckboxChecked = (qId, optionText) => {
     return ans.includes(optionText);
 };
 
+// Menambah atau menghapus opsi checkbox di dalam array jawaban pertanyaan terkait.
 const toggleCheckboxOption = (qId, optionText) => {
     if (!Array.isArray(props.form.answers[qId])) {
         props.form.answers[qId] = [];
@@ -176,6 +182,7 @@ const filterNumberInput = (e) => {
     }
 };
 
+// Menambah atau mengurangi nilai angka jawaban sebanyak delta dengan batas minimal nol.
 const stepNumberInput = (qId, delta) => {
     const current = Number(props.form.answers[qId]) || 0;
     const updated = Math.max(0, current + delta);

@@ -12,9 +12,11 @@
           - text (teks bebas)
 -->
 <script setup>
+// Logika pengelolaan tampilan dan input setiap tipe kartu pertanyaan kuesioner alumni.
 import { computed } from 'vue';
 import SearchableSelect from '@/components/form/searchable-select.vue';
 
+// Properti butir pertanyaan, objek form jawaban, serta flag visibilitas dan tata letak berpasangan.
 const props = defineProps({
     subpertanyaan: {
         type: Object,
@@ -34,6 +36,7 @@ const props = defineProps({
     },
 });
 
+// Mengecek apakah butir pertanyaan merupakan F8 yang jawabannya disinkronkan dari profil alumni.
 const isF8Question = computed(() => {
     const code = (props.subpertanyaan?.kode_pertanyaan || props.subpertanyaan?.code || '').toUpperCase();
     return code === 'F8';
@@ -205,6 +208,7 @@ const getScaleGuide = (code) => {
     return { min: 'Tidak Sama Sekali / Sangat Buruk', max: 'Sangat Baik / Sangat Besar' };
 };
 
+// Pemetaan teks label skala Likert ke nilai angka 1 sampai 5 untuk pencocokan skor terpilih.
 const ratingScoresMap = {
     'Sangat Rendah': 1,
     'Rendah': 2,
@@ -223,6 +227,7 @@ const ratingScoresMap = {
     'Sangat Besar': 5,
 };
 
+// Mengecek apakah skor angka tertentu sedang dipilih pada pertanyaan bertipe rating_5.
 const isRatingScoreSelected = (qId, score) => {
     const val = props.form.answers[qId];
     if (val === undefined || val === null || val === '') return false;
@@ -232,6 +237,7 @@ const isRatingScoreSelected = (qId, score) => {
     return !isNaN(n) && n === score;
 };
 
+// Menyimpan nilai skor skala 1 sampai 5 yang dipilih alumni ke dalam form jawaban.
 const setRatingScore = (qId, score) => {
     props.form.answers[qId] = score;
 };
@@ -257,6 +263,7 @@ const getRadioInputVal = (qId, optId) => {
     return props.form.answers[qId].inputs?.[optId] ?? props.form.answers[qId].input ?? '';
 };
 
+// Menyimpan nilai isian pada opsi radio_input atau radio_text dan mengosongkan input opsi lain.
 const setRadioInputVal = (qId, optId, val, optText = null) => {
     if (!props.form.answers[qId] || typeof props.form.answers[qId] !== 'object') {
         props.form.answers[qId] = { selected: '', input: '', inputs: {} };
@@ -280,6 +287,7 @@ const setRadioInputVal = (qId, optId, val, optText = null) => {
     props.form.answers[qId].input = val;
 };
 
+// Menangani pemilihan opsi pada radio_input atau radio_text agar hanya satu input opsi yang aktif.
 const handleRadioOptionSelect = (qId, optId, optText = null) => {
     if (!props.form.answers[qId] || typeof props.form.answers[qId] !== 'object') {
         props.form.answers[qId] = { selected: '', input: '', inputs: {} };
@@ -345,6 +353,7 @@ const isCheckboxChecked = (qId, optionText) => {
     return Array.isArray(props.form.answers[qId]) && props.form.answers[qId].includes(optionText);
 };
 
+// Menambah atau menghapus pilihan opsi checkbox di dalam array jawaban pertanyaan terkait.
 const toggleCheckboxOption = (qId, optionText) => {
     if (!Array.isArray(props.form.answers[qId])) {
         props.form.answers[qId] = [];

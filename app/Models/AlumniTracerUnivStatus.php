@@ -26,6 +26,11 @@ class AlumniTracerUnivStatus extends Model
 
     protected $guarded = [];
 
+    /**
+     * Menentukan konversi tipe data (casting) untuk kolom-kolom status tracer universitas.
+     *
+     * @return array<string, string>
+     */
     protected function casts(): array
     {
         return [
@@ -38,6 +43,9 @@ class AlumniTracerUnivStatus extends Model
         ];
     }
 
+    /**
+     * Relasi ke model Biodata alumni terkait.
+     */
     public function biodata(): BelongsTo
     {
         return $this->belongsTo(Biodata::class, 'biodata_id');

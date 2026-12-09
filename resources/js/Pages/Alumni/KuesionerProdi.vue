@@ -10,6 +10,7 @@
           - Navigasi Kembali dan Lanjut / Selesai
 -->
 <script setup>
+// Logika pengisian kuesioner khusus program studi oleh alumni beserta validasi, jump logic, dan penyimpanan draf lokal.
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref, computed, watch, onMounted } from 'vue';
 import Swal from 'sweetalert2';
@@ -20,6 +21,7 @@ import Navigasi from './Components/KuesionerProdi/Navigasi.vue';
 import TabelMatriksProdi from './Components/KuesionerProdi/TabelMatriksProdi.vue';
 import KartuPertanyaanProdi from './Components/KuesionerProdi/KartuPertanyaanProdi.vue';
 
+// Properti data alumni, program studi, daftar bagian, pertanyaan, dan jawaban awal dari server.
 const props = defineProps({
     alumni: Object,
     prodi: Object,
@@ -66,8 +68,11 @@ const getQuestionnaireVersion = () => {
     return hashStorageValue(signature || 'empty-questionnaire-prodi');
 };
 
+// Prefix cakupan kunci localStorage berdasarkan alumni, prodi, dan versi kuesioner.
 const storageScope = `alumni_${props.alumni?.id || props.alumni?.nim || 'unknown'}_prodi_${props.prodi?.id || 'unknown'}_${getQuestionnaireVersion()}`;
+// Kunci localStorage untuk menyimpan draf jawaban kuesioner prodi.
 const STORAGE_ANSWERS_KEY = `tracerstudy_alumni_kuesioner_prodi_answers_${storageScope}`;
+// Kunci localStorage untuk menyimpan indeks bagian kuesioner prodi yang terakhir dibuka.
 const STORAGE_SECTION_KEY = `tracerstudy_alumni_kuesioner_prodi_sec_${storageScope}`;
 
 // Menentukan apakah nilai server atau draft lokal masih kosong.
@@ -109,6 +114,7 @@ const getInitialAnswers = () => {
     return base;
 };
 
+// Mengambil indeks bagian awal dari localStorage jika tersedia.
 const getInitialSectionIndex = () => {
     if (typeof window !== 'undefined') {
         try {
@@ -124,6 +130,7 @@ const getInitialSectionIndex = () => {
     return 0;
 };
 
+// State formulir Inertia untuk menampung jawaban kuesioner program studi.
 const form = useForm({
     answers: getInitialAnswers(),
 });
@@ -180,7 +187,9 @@ const resetAnswersToInitial = () => {
     });
 };
 
+// State untuk menyimpan indeks bagian kuesioner prodi yang sedang aktif.
 const activeSectionIndex = ref(getInitialSectionIndex());
+// State untuk menyimpan himpunan indeks bagian kuesioner prodi yang sudah selesai.
 const completedSectionIndices = ref(new Set());
 
 // Mengelompokkan pertanyaan berdasarkan Section
@@ -213,6 +222,7 @@ const groupedSections = computed(() => {
     }];
 });
 
+// Mengambil objek bagian kuesioner yang sedang aktif ditampilkan.
 const currentSection = computed(() => {
     if (!visibleSections.value || visibleSections.value.length === 0) return null;
     return visibleSections.value[activeSectionIndex.value] || visibleSections.value[0];
@@ -329,6 +339,7 @@ const getMatrixScaleOptions = (questions) => {
     ];
 };
 
+// Mencegah karakter non-angka tertentu pada input numerik.
 const filterNumberInput = (event) => {
     if (['e', 'E', '+', '-', '.'].includes(event.key)) {
         event.preventDefault();
@@ -429,6 +440,7 @@ const notifyIncompleteSection = (section) => {
     });
 };
 
+// Menentukan apakah garis penghubung antar langkah pada stepper sudah selesai.
 const isLineCompleted = (index) => {
     const currentCompleted = isSectionCompleted(index);
     const nextCompleted = isSectionCompleted(index + 1);
@@ -494,6 +506,7 @@ const setSection = (index) => {
     });
 };
 
+// Berpindah ke bagian kuesioner sebelumnya sambil menyimpan progres sementara.
 const prevSection = () => {
     if (activeSectionIndex.value > 0) {
         activeSectionIndex.value--;
@@ -511,10 +524,12 @@ const prevSection = () => {
     }
 };
 
+// Mengecek apakah bagian yang sedang dibuka merupakan bagian terakhir.
 const isLastSection = computed(() => {
     return activeSectionIndex.value >= visibleSections.value.length - 1;
 });
 
+// Memproses tombol lanjut ke bagian berikutnya atau mengirim jawaban akhir kuesioner.
 const handleNextOrSubmit = () => {
     if (!isSectionPassable(currentSection.value)) {
         notifyIncompleteSection(currentSection.value);
@@ -609,6 +624,7 @@ onMounted(() => {
     }
 });
 
+// Menyimpan indeks bagian aktif ke localStorage setiap kali pengguna berpindah bagian.
 watch(activeSectionIndex, (newIdx) => {
     if (typeof window !== 'undefined') {
         localStorage.setItem(STORAGE_SECTION_KEY, newIdx.toString());
@@ -623,6 +639,7 @@ watch(visibleSections, (sections) => {
 }, { immediate: true });
 
 let draftTimer = null;
+// Menyimpan draf jawaban ke localStorage dengan jeda debounce dan memperbarui status kelengkapan.
 watch(() => form.answers, (newAnswers) => {
     if (typeof window !== 'undefined') {
         clearTimeout(draftTimer);

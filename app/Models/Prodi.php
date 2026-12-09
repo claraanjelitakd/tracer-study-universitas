@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Model Prodi
@@ -52,21 +53,41 @@ class Prodi extends Model
         return $this->belongsTo(RefFakultas::class, 'kode_fakultas', 'kode_fakultas');
     }
 
+    /**
+     * Relasi ke daftar biodata alumni yang terdaftar pada Program Studi ini.
+     *
+     * @return HasMany
+     */
     public function biodata()
     {
         return $this->hasMany(Biodata::class, 'kode_prodi', 'kode_prodi');
     }
 
+    /**
+     * Alias dari relasi biodata() untuk kompatibilitas penamaan jamak.
+     *
+     * @return HasMany
+     */
     public function biodatas()
     {
         return $this->biodata();
     }
 
+    /**
+     * Relasi ke daftar section kuesioner milik Program Studi ini, diurutkan berdasarkan kolom order.
+     *
+     * @return HasMany
+     */
     public function questionSections()
     {
         return $this->hasMany(KuesionerSection::class, 'kode_prodi', 'kode_prodi')->orderBy('order');
     }
 
+    /**
+     * Relasi ke daftar pertanyaan kuesioner yang dimiliki oleh Program Studi ini.
+     *
+     * @return HasMany
+     */
     public function questions()
     {
         return $this->hasMany(KuesionerPertanyaan::class, 'pemilik_kode_prodi', 'kode_prodi');

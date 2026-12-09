@@ -13,10 +13,12 @@
  */
 import { computed, ref } from 'vue';
 
+// Props berisi daftar baris data pivot pertanyaan dari backend.
 const props = defineProps({
     pivot: { type: Array, default: () => [] },
 });
 
+// Event saat baris atau tombol kategori diklik untuk memfilter data responden.
 const emit = defineEmits(['select-category']);
 
 // Kata kunci pencarian tabel pivot

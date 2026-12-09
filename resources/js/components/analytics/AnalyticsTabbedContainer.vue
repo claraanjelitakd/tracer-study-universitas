@@ -112,6 +112,7 @@ const selectedPoint = ref(null);
 // Referensi komponen EChart untuk unduh berkas gambar PNG
 const echartRef = ref(null);
 
+// Mengaktifkan mode grafik jika perlu lalu mengunduh visualisasi aktif sebagai gambar PNG.
 const handleDownloadChart = () => {
     if (activeViewMode.value !== 'chart') {
         activeViewMode.value = 'chart';
@@ -123,6 +124,7 @@ const handleDownloadChart = () => {
     }, 120);
 };
 
+// Mengumpulkan gambar grafik, ringkasan narasi, dan tabel data untuk diekspor menjadi PDF.
 const handleDownloadPdf = () => {
     const chartBase64 = echartRef.value?.getImageDataUrl ? echartRef.value.getImageDataUrl() : null;
 
@@ -215,6 +217,7 @@ const handleDownloadExcel = () => {
 // State elemen grafik yang sedang diarahkan oleh kursor mouse (hover dinamis)
 const hoveredPoint = ref(null);
 
+// Menangkap data elemen grafik saat kursor diarahkan dan meneruskannya ke event hover.
 const handleChartHover = (params) => {
     const rawData = params?.data && typeof params.data === 'object' && !Array.isArray(params.data)
         ? params.data
@@ -239,6 +242,7 @@ const handleChartHover = (params) => {
     emit('hover', hoveredPoint.value);
 };
 
+// Mengosongkan state hover ketika kursor keluar dari elemen grafik.
 const handleChartHoverOut = () => {
     hoveredPoint.value = null;
     emit('hover-out');
@@ -246,9 +250,11 @@ const handleChartHoverOut = () => {
 
 // State filter kata kunci untuk visualisasi Word Cloud
 const wordCloudKeyword = ref('');
+// Menyimpan kata kunci terpilih dari Word Cloud untuk menyaring tabel rincian.
 const handleWordCloudSelect = (word) => {
     wordCloudKeyword.value = word;
 };
+// Menghapus filter kata kunci Word Cloud yang sedang aktif.
 const handleWordCloudReset = () => {
     wordCloudKeyword.value = '';
 };
@@ -336,9 +342,13 @@ const handleChartClick = (params) => {
 
 // Filter lokal pencarian pada tabel ringkasan
 const tableSearch = ref('');
+// Menyimpan indeks kolom yang sedang digunakan untuk mengurutkan tabel ringkasan.
 const sortColumn = ref(0);
+// Menyimpan arah pengurutan tabel ringkasan ('asc' atau 'desc').
 const sortDirection = ref('asc');
+// Menyimpan nomor halaman aktif untuk paginasi tabel ringkasan.
 const currentPage = ref(1);
+// Jumlah maksimum baris data yang ditampilkan per halaman pada tabel ringkasan.
 const rowsPerPage = 10;
 
 // Reset paginasi saat tab atau mode berganti
@@ -352,11 +362,16 @@ const activeColumns = computed(() => currentView.value.tableData?.columns || [])
 
 // Ringkasan pivot opsional ditampilkan sebelum tabel detail per alumni.
 const summaryColumns = computed(() => currentView.value.tableData?.summary?.columns || []);
+// Baris data tabel pivot ringkasan per program studi jika tersedia.
 const summaryRows = computed(() => currentView.value.tableData?.summary?.rows || []);
+// Baris total keseluruhan pada bagian bawah tabel pivot program studi.
 const summaryTotalRow = computed(() => currentView.value.tableData?.summary?.total_row || null);
 
+// Daftar kolom untuk tabel pivot ringkasan berdasarkan kategori IPK.
 const summaryIpkColumns = computed(() => currentView.value.tableData?.summary?.ipk_columns || []);
+// Baris data tabel pivot ringkasan berdasarkan rentang kategori IPK.
 const summaryIpkRows = computed(() => currentView.value.tableData?.summary?.ipk_rows || []);
+// Baris total keseluruhan pada bagian bawah tabel pivot kategori IPK.
 const summaryIpkTotalRow = computed(() => currentView.value.tableData?.summary?.ipk_total_row || null);
 
 // Label field detail memakai metadata yang stabil; nilai selalu berasal dari rows backend.
@@ -501,7 +516,9 @@ const formatDetailValue = (value, key = '') => {
 
 // Filter terpadu kelayakan IKU, aktivitas/karier, dan angkatan masuk
 const globalQualFilter = ref('all');
+// Filter global kategori aktivitas atau status karier alumni pada tabel rincian.
 const globalCareerFilter = ref('all');
+// Filter global tahun angkatan masuk alumni pada tabel rincian.
 const globalAngkatanFilter = ref('all');
 
 // Mengecek apakah nama instansi merupakan perguruan tinggi studi lanjut, bukan tempat kerja komersial.
@@ -590,14 +607,17 @@ const matchCriteria = (record) => {
     return true;
 };
 
+// Mengecek apakah dataset baris memiliki kolom status karier atau bobot IKU.
 const hasIkuOutcomeFields = computed(() => {
     return props.rows.some((r) => r.career_category !== undefined || r.weight !== undefined || r.career_status_label !== undefined);
 });
 
+// Mengecek apakah dataset baris memiliki informasi tahun angkatan masuk.
 const hasAngkatanField = computed(() => {
     return props.rows.some((r) => r.angkatan_masuk !== undefined && r.angkatan_masuk !== null && r.angkatan_masuk !== '');
 });
 
+// Menyusun opsi dropdown filter angkatan masuk beserta jumlah alumni di tiap angkatan.
 const angkatanFilterOptions = computed(() => {
     const base = (selectedPoint.value?.label || props.selectedLabel) ? drillDownRecords.value : props.rows;
     const counts = new Map();
@@ -617,6 +637,7 @@ const angkatanFilterOptions = computed(() => {
     ];
 });
 
+// Menyusun opsi dropdown filter status kelayakan IKU beserta jumlah datanya.
 const qualFilterOptions = computed(() => {
     const base = (selectedPoint.value?.label || props.selectedLabel) ? drillDownRecords.value : props.rows;
     const meetCount = base.filter((r) => Number(r.weight || 0) > 0 || r.qualifies === true || r.qualifies === 'Ya').length;
@@ -628,6 +649,7 @@ const qualFilterOptions = computed(() => {
     ];
 });
 
+// Menyusun opsi dropdown filter kategori aktivitas karier beserta jumlah masing-masing.
 const careerFilterOptions = computed(() => {
     const base = (selectedPoint.value?.label || props.selectedLabel) ? drillDownRecords.value : props.rows;
     const countKombinasi = base.filter((r) => recordIsCombination(r)).length;
@@ -664,9 +686,13 @@ const careerFilterOptions = computed(() => {
 
 // Kontrol pencarian dan paginasi tabel detail individu.
 const detailSearch = ref('');
+// Menyimpan nomor halaman aktif pada tabel rincian data individu.
 const detailPage = ref(1);
+// Jumlah maksimum baris per halaman pada tabel rincian data individu.
 const detailPageSize = 15;
+// Kunci kolom yang sedang dipakai untuk mengurutkan tabel rincian individu.
 const detailSortKey = ref('nim');
+// Arah pengurutan tabel rincian data individu ('asc' atau 'desc').
 const detailSortDirection = ref('asc');
 
 // Menyaring records nyata berdasarkan seleksi grafik aktif, kriteria terpadu, dan kata kunci pencarian.
@@ -712,6 +738,7 @@ const toggleDetailSort = (key) => {
 
 // Paginasi tabel detail agar jumlah baris besar tetap nyaman dibaca.
 const detailTotalPages = computed(() => Math.max(1, Math.ceil(sortedDetailRows.value.length / detailPageSize)));
+// Mengambil potongan baris rincian data individu untuk halaman yang sedang aktif.
 const paginatedDetailRows = computed(() => {
     const start = (detailPage.value - 1) * detailPageSize;
     return sortedDetailRows.value.slice(start, start + detailPageSize);
@@ -743,6 +770,7 @@ const tableCellClass = (column, row) => {
     ];
 };
 
+// Menyaring dan mengurutkan baris tabel ringkasan berdasarkan pencarian dan kolom sort aktif.
 const activeRows = computed(() => {
     const rawRows = currentView.value.tableData?.rows || [];
     const query = tableSearch.value.trim().toLowerCase();
@@ -767,6 +795,7 @@ const activeRows = computed(() => {
 
 // Paginasi tabel ringkasan
 const totalPages = computed(() => Math.max(1, Math.ceil(activeRows.value.length / rowsPerPage)));
+// Mengambil potongan baris tabel ringkasan untuk halaman paginasi saat ini.
 const paginatedRows = computed(() => {
     const start = (currentPage.value - 1) * rowsPerPage;
     return activeRows.value.slice(start, start + rowsPerPage);
@@ -785,6 +814,7 @@ const toggleSort = (colIndex) => {
 // -----------------------------------------------------------------------------
 // DRILL-DOWN INLINE RESPONDEN SESUAI LABEL TERPILIH
 // -----------------------------------------------------------------------------
+// Membentuk teks ringkas jawaban atau keterangan utama dari satu record responden.
 const recordDisplayAnswer = (rec) => {
     if (!rec) return '-';
     if (rec.jenis_perusahaan_lainnya && rec.jenis_perusahaan_lainnya !== '-') {
@@ -825,6 +855,7 @@ const recordDisplayAnswer = (rec) => {
     return activeSelectionLabel.value || '-';
 };
 
+// Menyaring daftar record responden yang sesuai dengan elemen atau kategori grafik yang diklik.
 const drillDownRecords = computed(() => {
     const rawTarget = cleanChartLabel(props.selectedLabel || selectedPoint.value?.label || '');
     if (!rawTarget) return [];
@@ -1128,6 +1159,7 @@ const drillDownRecords = computed(() => {
 // -----------------------------------------------------------------------------
 // ANALISIS NARATIF OTOMATIS & DINAMIS SAAT ELEMEN GRAFIK DIKLIK
 // -----------------------------------------------------------------------------
+// Menghasilkan ringkasan narasi analitik dinamis berdasarkan item terpilih, hover, atau data umum.
 const computedAnalysis = computed(() => {
     const selLabel = activeSelectionLabel.value;
     const rows = currentView.value.tableData?.rows || [];
@@ -1286,19 +1318,24 @@ const computedAnalysis = computed(() => {
     };
 });
 
+// Kata kunci pencarian lokal pada panel tabel drill-down data terpilih.
 const drillDownSearch = ref('');
 // Filter status tambahan untuk membedakan bekerja, bekerja sekaligus studi, dan studi murni.
 const drillDownCareerFilter = ref('all');
+// Menyimpan nomor halaman aktif pada paginasi tabel drill-down.
 const drillDownPage = ref(1);
+// Jumlah maksimum baris per halaman pada tabel drill-down.
 const drillDownPageSize = 8;
 
 // Kolom khusus drill-down ditentukan oleh view ketika kebutuhan datanya lebih kaya dari tabel generik.
 const customDrillDownColumns = computed(() => currentView.value.drillDownColumns || []);
 
+// Mengecek apakah data drill-down memiliki kolom nama perusahaan yang terisi.
 const drillDownHasCompany = computed(() => {
     return drillDownRecords.value.some((r) => r.nama_perusahaan && r.nama_perusahaan !== '-');
 });
 
+// Menentukan judul kolom program studi pada tabel drill-down sesuai konteks studi lanjut.
 const drillDownStudyProgramHeader = computed(() => {
     const hasStudyProgram = drillDownRecords.value.some((r) => r.study_program && r.study_program !== '-' && r.study_program !== r.nama_prodi);
     if (!hasStudyProgram) return 'Program Studi';
@@ -1308,6 +1345,7 @@ const drillDownStudyProgramHeader = computed(() => {
     return 'Program Studi Lanjut';
 });
 
+// Mengecek apakah record drill-down memiliki rincian kolom provinsi, kabupaten, atau negara.
 const drillDownHasRegionalSplit = computed(() => {
     return drillDownRecords.value.some((r) =>
         (r.provinsi && r.provinsi !== '-') ||
@@ -1316,6 +1354,7 @@ const drillDownHasRegionalSplit = computed(() => {
     );
 });
 
+// Mengecek apakah record drill-down memiliki informasi wilayah atau skala lokasi kerja.
 const drillDownHasRegion = computed(() => {
     return drillDownRecords.value.some((r) => (r.wilayah && r.wilayah !== '-') || (r.province_name && r.province_name !== '-') || (r.skala && r.skala !== '-'));
 });
@@ -1392,12 +1431,15 @@ const filteredDrillDownRecords = computed(() => {
     });
 });
 
+// Menghitung total halaman yang tersedia pada paginasi tabel drill-down.
 const drillDownTotalPages = computed(() => Math.max(1, Math.ceil(filteredDrillDownRecords.value.length / drillDownPageSize)));
+// Mengambil potongan record drill-down sesuai halaman aktif saat ini.
 const paginatedDrillDownRecords = computed(() => {
     const start = (drillDownPage.value - 1) * drillDownPageSize;
     return filteredDrillDownRecords.value.slice(start, start + drillDownPageSize);
 });
 
+// Mereset pencarian, filter karier, dan halaman drill-down ketika pilihan grafik berubah.
 watch(() => props.selectedLabel, () => {
     drillDownSearch.value = '';
     drillDownCareerFilter.value = 'all';

@@ -25,10 +25,21 @@ use Inertia\Response;
  */
 class VerifikasiPerusahaanFakultasController extends Controller
 {
+    /**
+     * Inisialisasi controller dengan menyuntikkan layanan verifikasi perusahaan.
+     *
+     * @param  PerusahaanVerificationService  $verificationService  Layanan logika verifikasi dan penggantian perusahaan.
+     */
     public function __construct(
         protected PerusahaanVerificationService $verificationService
     ) {}
 
+    /**
+     * Mencari data perusahaan berdasarkan ID dan memastikan masih dalam lingkup fakultas admin.
+     *
+     * @param  int  $id  ID perusahaan yang dicari.
+     * @return Perusahaan Model perusahaan yang ditemukan (atau abort 403/404 jika tidak sesuai lingkup).
+     */
     private function findCompanyInScope(int $id): Perusahaan
     {
         $fakultasId = Auth::user()?->kode_fakultas;

@@ -23,7 +23,9 @@ const emit = defineEmits(['select', 'reset']);
 
 // Seri rasio kelulusan per program studi dan catatan akademik individu.
 const series = computed(() => props.chart?.series || []);
+// Data baris detail mahasiswa S1 untuk tabel drill-down.
 const records = computed(() => props.chart?.records || []);
+// Ringkasan capaian AEE tingkat universitas dari backend.
 const summary = computed(() => props.chart?.summary || {});
 
 // State urutan grafik dan tabel; false berarti capaian tertinggi ditampilkan lebih dahulu.

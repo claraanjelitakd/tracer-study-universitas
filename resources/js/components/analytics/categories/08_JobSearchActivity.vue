@@ -32,7 +32,9 @@ const emit = defineEmits(['select', 'reset']);
 
 // Ekstraksi data seri dan catatan responden.
 const series = computed(() => props.chart?.series || []);
+// Daftar catatan detail responden untuk instrumen keaktifan mencari kerja.
 const records = computed(() => props.chart?.records || []);
+// Jumlah total responden valid yang menjawab instrumen F10.
 const validResponses = computed(() => props.chart?.summary?.answered_count || records.value.length);
 
 // Opsi kosong tidak ditampilkan pada grafik atau tabel agar pembacaan hanya berfokus pada data aktual.
@@ -41,6 +43,7 @@ const filledSeries = computed(() => series.value.filter((item) => seriesMetric(i
 // -----------------------------------------------------------------------------
 // HORIZONTAL BAR: Distribusi Keaktifan Mencari Kerja (F10)
 // -----------------------------------------------------------------------------
+// Konfigurasi grafik batang horizontal untuk distribusi jawaban keaktifan mencari kerja.
 const barOption = computed(() => {
     // Susun opsi F10 yang benar-benar terisi sesuai urutan resmi kuesioner Dikti.
     const rows = filledSeries.value.map((item, idx) => {
@@ -118,6 +121,7 @@ const barOption = computed(() => {
     };
 });
 
+// Data tabel ringkasan distribusi jawaban instrumen F10.
 const barTable = computed(() => ({
     columns: [
         { key: 'no', label: 'No.', align: 'center' },
@@ -141,6 +145,7 @@ const lainnyaRecords = computed(() => records.value.filter((record) => {
     return (category === 'lainnya' || category === 'other') && detail !== '';
 }));
 
+// Data tabel daftar isian bebas alumni yang memilih opsi Lainnya.
 const lainnyaTable = computed(() => ({
     columns: [
         { key: 'nim', label: 'NIM' },

@@ -14,6 +14,7 @@
  */
 import { computed, ref, watch } from 'vue';
 
+// Properti masukan dari komponen induk untuk sumber data dan tampilan word cloud.
 const props = defineProps({
     // Sumber data: bisa berupa array string teks, array objek record, atau array kata terformat
     texts: { type: Array, default: () => [] },
@@ -31,15 +32,21 @@ const props = defineProps({
     maxWords: { type: Number, default: 150 },
 });
 
+// Event yang dikirim ke komponen induk saat kata dipilih atau filter direset.
 const emit = defineEmits(['select', 'reset']);
 
 // State lokal kata yang dipilih dan tooltip
 const activeWord = ref(props.selectedWord || '');
+// State untuk menyimpan kata yang sedang disorot kursor.
 const hoveredWord = ref(null);
+// State untuk menyimpan posisi koordinat tooltip word cloud.
 const tooltipPos = ref({ x: 0, y: 0 });
+// Referensi elemen DOM pembungkus word cloud untuk menghitung posisi tooltip.
 const containerRef = ref(null);
+// State untuk menyimpan kata kunci pencarian di toolbar word cloud.
 const searchQuery = ref('');
 
+// Menyinkronkan kata aktif lokal saat prop selectedWord berubah dari induk.
 watch(() => props.selectedWord, (newVal) => {
     activeWord.value = newVal || '';
 });
@@ -342,6 +349,7 @@ const handleWordHover = (event, word) => {
     }
 };
 
+// Menghapus status sorotan kata saat kursor meninggalkan elemen teks.
 const handleWordLeave = () => {
     hoveredWord.value = null;
 };

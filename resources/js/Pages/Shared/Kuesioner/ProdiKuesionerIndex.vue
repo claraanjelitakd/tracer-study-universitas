@@ -7,6 +7,7 @@
   - Bebas Emoticon / Emojis (Menggunakan SVG Icons Resmi & Bahasa Formal).
 -->
 <script setup>
+// Logika pengelolaan bagian, pertanyaan, bank soal, dan opsi kuesioner program studi.
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
 import Swal from 'sweetalert2';
@@ -14,6 +15,7 @@ import SuperAdminSidebar from '@/Pages/SuperAdmin/Components/Sidebar.vue';
 import AdminFakultasSidebar from '@/Pages/AdminFakultas/Components/Sidebar.vue';
 import AdminProdiSidebar from '@/Pages/AdminProdi/Components/Sidebar.vue';
 
+// Mendefinisikan props data kuesioner prodi yang dikirim dari controller Inertia.
 const props = defineProps({
     user: Object,
     role: {
@@ -73,8 +75,11 @@ const props = defineProps({
     },
 });
 
+// Menentukan apakah pengguna yang login berperan sebagai Admin Fakultas.
 const isFaculty = computed(() => props.role === 'admin_fakultas');
+// Menentukan apakah pengguna yang login berperan sebagai Admin Prodi.
 const isProdi = computed(() => props.role === 'admin_prodi');
+// Menentukan judul tab browser sesuai peran admin yang sedang aktif.
 const pageTitle = computed(() => isFaculty.value
     ? 'Pengaturan Kuesioner Prodi - Admin Fakultas'
     : isProdi.value
@@ -145,6 +150,7 @@ const selectProdiAndSwitchTab = (kodeProdi, targetTab = 'sections') => {
 
 // Pencarian program studi pada tab ringkasan
 const prodiSearchQuery = ref('');
+// Menyaring daftar program studi pada tab ringkasan berdasarkan kata kunci pencarian.
 const filteredProdisSummary = computed(() => {
     if (!prodiSearchQuery.value.trim()) return props.prodis;
     const q = prodiSearchQuery.value.toLowerCase();
@@ -158,7 +164,9 @@ const filteredProdisSummary = computed(() => {
 // ========================================================
 // SECTION STATE & FILTERS
 // ========================================================
+// Menyimpan kata kunci pencarian untuk daftar bagian (section).
 const sectionSearchQuery = ref('');
+// Menyaring daftar bagian kuesioner berdasarkan judul atau deskripsi.
 const filteredSections = computed(() => {
     if (!sectionSearchQuery.value.trim()) return props.sections;
     const q = sectionSearchQuery.value.toLowerCase();
@@ -227,6 +235,7 @@ const handleQuestionContextChange = () => {
     syncPageContext();
 };
 
+// Pemetaan nama teknis tipe pertanyaan menjadi label Bahasa Indonesia yang mudah dibaca.
 const typeLabels = {
     single_choice: 'Pilihan Ganda (Radio)',
     radio: 'Pilihan Ganda (Radio)',
@@ -251,6 +260,7 @@ const typeLabels = {
     header: 'Header / Judul Bagian',
 };
 
+// Daftar tipe pertanyaan yang tersedia untuk dipilih saat membuat soal kuesioner prodi.
 const prodiSelectableTypes = {
     single_choice: 'Pilihan Ganda (Radio)',
     radio_text: 'Pilihan Ganda + Lainnya (Radio + Teks)',
@@ -269,6 +279,7 @@ const prodiSelectableTypes = {
     header: 'Header / Judul Bagian',
 };
 
+// Daftar tipe pertanyaan yang mendukung konfigurasi opsi jawaban.
 const OPTION_SUPPORTED_TYPES = [
     'single_choice',
     'radio',
@@ -286,6 +297,7 @@ const OPTION_SUPPORTED_TYPES = [
     'multiple_textbox',
 ];
 
+// Memeriksa apakah tipe pertanyaan tertentu memerlukan daftar opsi jawaban.
 const canHaveOptions = (type) => OPTION_SUPPORTED_TYPES.includes(type);
 
 /**
@@ -293,6 +305,7 @@ const canHaveOptions = (type) => OPTION_SUPPORTED_TYPES.includes(type);
  */
 const canEditQuestion = (question) => Boolean(question?.can_edit);
 
+// Menyaring daftar pertanyaan berdasarkan filter bagian, sifat wajib, dan kata kunci.
 const filteredQuestions = computed(() => {
     return props.questions.filter((q) => {
         if (selectedSectionFilter.value !== 'all') {
@@ -317,11 +330,17 @@ const filteredQuestions = computed(() => {
 // ========================================================
 // BANK PERTANYAAN (MODAL SELECTION & ATTACH)
 // ========================================================
+// Mengontrol visibilitas modal pemilihan pertanyaan dari Bank Soal.
 const isBankModalOpen = ref(false);
+// Menyimpan kata kunci pencarian pertanyaan di dalam modal Bank Soal.
 const bankSearchQuery = ref('');
+// Menyimpan filter asal instrumen pertanyaan pada modal Bank Soal.
 const bankOriginFilter = ref('all');
+// Menyimpan ID bagian (section) tujuan untuk menyematkan soal dari Bank Soal.
 const targetSectionIdForBank = ref(props.sections[0]?.id || '');
+// Menyimpan daftar ID pertanyaan Bank Soal yang sedang dicentang pengguna.
 const selectedBankQuestionIds = ref([]);
+// Menandai status loading saat menyematkan pertanyaan Bank Soal ke prodi.
 const isSubmittingBank = ref(false);
 
 // Menyelaraskan targetSectionIdForBank saat daftar bagian berubah
@@ -335,6 +354,7 @@ watch(() => props.sections, (newSections) => {
     }
 }, { deep: true, immediate: true });
 
+// Mengumpulkan daftar unik asal pertanyaan yang tersedia di Bank Soal.
 const availableOrigins = computed(() => {
     const list = new Set();
     props.bankQuestions.forEach(q => {
@@ -343,6 +363,7 @@ const availableOrigins = computed(() => {
     return Array.from(list);
 });
 
+// Menyaring daftar Bank Soal berdasarkan filter asal dan kata kunci pencarian.
 const filteredBankQuestions = computed(() => {
     return props.bankQuestions.filter(q => {
         if (bankOriginFilter.value !== 'all' && q.asal !== bankOriginFilter.value) {
@@ -359,6 +380,7 @@ const filteredBankQuestions = computed(() => {
     });
 });
 
+// Membuka modal Bank Soal setelah memastikan minimal satu bagian kuesioner sudah tersedia.
 const openBankModal = () => {
     if (!props.sections.length) {
         Swal.fire({
@@ -376,11 +398,13 @@ const openBankModal = () => {
     isBankModalOpen.value = true;
 };
 
+// Menutup modal Bank Soal dan mengosongkan daftar pertanyaan yang dicentang.
 const closeBankModal = () => {
     isBankModalOpen.value = false;
     selectedBankQuestionIds.value = [];
 };
 
+// Menambah atau menghapus ID pertanyaan dari daftar pilihan Bank Soal.
 const toggleBankSelection = (id) => {
     const idx = selectedBankQuestionIds.value.indexOf(id);
     if (idx > -1) {
@@ -390,6 +414,7 @@ const toggleBankSelection = (id) => {
     }
 };
 
+// Memvalidasi pilihan lalu mengirim pertanyaan Bank Soal terpilih ke server.
 const submitBankSelection = () => {
     if (!selectedBankQuestionIds.value.length) {
         Swal.fire({
@@ -577,6 +602,7 @@ const submitSectionForm = () => {
     }
 };
 
+// Mengirim permintaan perubahan urutan bagian kuesioner (naik atau turun) ke server.
 const handleReorderSection = (sectionId, direction) => {
     router.post(`${props.basePath}/sections/reorder`, {
         id: sectionId,
@@ -586,6 +612,7 @@ const handleReorderSection = (sectionId, direction) => {
     });
 };
 
+// Memastikan bagian kosong lalu menampilkan konfirmasi sebelum menghapus bagian kuesioner.
 const handleDeleteSection = (section) => {
     const qCount = section.questions_count ?? 0;
     if (qCount > 0) {
@@ -963,6 +990,7 @@ const submitQuestionForm = () => {
     }
 };
 
+// Mengubah posisi urutan pertanyaan dalam bagian kuesioner ke atas atau ke bawah.
 const handleReorderQuestion = (placementId, direction) => {
     router.post(`${props.basePath}/pertanyaan/reorder`, {
         kode_prodi: props.selectedProdi?.kode_prodi || selectedProdiId.value,
@@ -973,6 +1001,7 @@ const handleReorderQuestion = (placementId, direction) => {
     });
 };
 
+// Menampilkan dialog konfirmasi sebelum menghapus penempatan pertanyaan prodi.
 const handleDeleteQuestion = (question) => {
     Swal.fire({
         title: 'Hapus Pertanyaan Kuesioner?',
@@ -1141,6 +1170,7 @@ const submitOptionForm = () => {
     }
 };
 
+// Menampilkan konfirmasi penghapusan lalu menghapus opsi jawaban dari server.
 const handleDeleteOption = (opt) => {
     Swal.fire({
         title: 'Hapus Opsi Jawaban?',

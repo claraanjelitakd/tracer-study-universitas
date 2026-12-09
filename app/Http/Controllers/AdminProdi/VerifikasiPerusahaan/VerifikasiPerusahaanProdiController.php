@@ -24,10 +24,21 @@ use Inertia\Response;
  */
 class VerifikasiPerusahaanProdiController extends Controller
 {
+    /**
+     * Inisialisasi controller dengan menyuntikkan layanan verifikasi perusahaan.
+     *
+     * @param  PerusahaanVerificationService  $verificationService  Layanan logika verifikasi dan penggantian perusahaan.
+     */
     public function __construct(
         protected PerusahaanVerificationService $verificationService
     ) {}
 
+    /**
+     * Mencari data perusahaan berdasarkan ID dan memastikan masih dalam lingkup program studi admin.
+     *
+     * @param  int  $id  ID perusahaan yang dicari.
+     * @return Perusahaan Model perusahaan yang ditemukan (atau abort 403/404 jika tidak sesuai lingkup).
+     */
     private function findCompanyInScope(int $id): Perusahaan
     {
         $prodiId = Auth::user()?->kode_prodi;
@@ -38,6 +49,12 @@ class VerifikasiPerusahaanProdiController extends Controller
         return $this->companiesInScopeQuery($prodiId)->whereKey($id)->firstOrFail();
     }
 
+    /**
+     * Membangun query dasar perusahaan yang termasuk dalam lingkup program studi tertentu.
+     *
+     * @param  string  $prodiId  Kode program studi yang dijadikan batas lingkup.
+     * @return Builder Query builder untuk data perusahaan terkait prodi tersebut.
+     */
     private function companiesInScopeQuery(string $prodiId): Builder
     {
         return Perusahaan::query()->where(function (Builder $query) use ($prodiId) {

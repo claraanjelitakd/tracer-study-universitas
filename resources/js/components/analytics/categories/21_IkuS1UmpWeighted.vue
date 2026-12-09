@@ -26,6 +26,7 @@ const emit = defineEmits(['select', 'reset']);
 
 // Records dan ringkasan hanya dibaca untuk tabel detail dan metadata visual.
 const records = computed(() => props.chart?.records || []);
+// Ringkasan agregasi pemenuhan UMP dan skor bobot IKU dari backend.
 const summary = computed(() => props.chart?.summary || {});
 
 // Warna status konsisten dengan Response Rate: Abu-abu (kiri), Merah, Kuning, Hijau (kanan).
@@ -45,6 +46,7 @@ const CANONICAL_ROLE_ORDER = [
     'Tidak memenuhi klasifikasi',
 ];
 
+// Mengambil indeks urutan baku role karier agar tampilan selalu konsisten.
 const getRoleSortIndex = (role) => {
     const idx = CANONICAL_ROLE_ORDER.indexOf(role);
     return idx === -1 ? 99 : idx;

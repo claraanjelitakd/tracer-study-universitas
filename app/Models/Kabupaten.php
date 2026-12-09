@@ -28,11 +28,17 @@ class Kabupaten extends Model
         'nama_kabupaten',
     ];
 
+    /**
+     * Relasi ke Provinsi induk dari kabupaten/kota ini.
+     */
     public function propinsi()
     {
         return $this->belongsTo(Propinsi::class, 'kode_provinsi', 'kode_provinsi');
     }
 
+    /**
+     * Relasi ke daftar Perusahaan yang berlokasi di kabupaten/kota ini.
+     */
     public function perusahaan()
     {
         return $this->hasMany(Perusahaan::class, 'kode_kabupaten', 'kode_kabupaten');

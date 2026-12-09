@@ -14,6 +14,7 @@ import PaginationControls from '@/components/PaginationControls.vue';
 // Tahun default mengikuti kalender browser ketika backend belum mengirim daftar UMP.
 const currentYear = new Date().getFullYear();
 
+// Mendefinisikan props data wilayah, UMP, statistik, dan filter aktif dari server.
 const props = defineProps({
     user: Object,
     active_tab: {
@@ -67,15 +68,22 @@ const props = defineProps({
     },
 });
 
+// Mengakses konteks halaman Inertia aktif.
 const page = usePage();
 
 // State Navigasi Tab & Filter
 const currentTab = ref(props.active_tab || 'provinsi');
+// State untuk menyimpan kata kunci pencarian pada tab yang aktif.
 const search = ref(props.filters.search || '');
+// State untuk menyimpan tahun penetapan UMP yang dipilih.
 const selectedYear = ref(props.filters.tahun || currentYear);
+// State untuk menyimpan filter kode provinsi pada tab kabupaten.
 const selectedProvinsiId = ref(props.filters.kode_provinsi || '');
+// State untuk menyimpan filter benua pada tab master negara.
 const selectedBenua = ref(props.filters.benua || '');
+// State untuk menyimpan jumlah data per halaman pada tabel paginasi.
 const perPage = ref(props.filters.per_page || 15);
+// State untuk memfilter status penetapan UMP ('all', 'configured', atau 'unconfigured').
 const filterStatusUmp = ref('all'); // 'all', 'configured', 'unconfigured'
 
 // Format Rupiah Helper
@@ -87,8 +95,11 @@ const formatRupiah = (val) => {
 // ==========================================
 // STATE MODAL PROVINSI (MURNI CRUD)
 // ==========================================
+// Mengontrol tampil atau tersembunyinya modal form provinsi.
 const showProvinsiModal = ref(false);
+// Menandai mode edit (true) atau tambah baru (false) pada modal provinsi.
 const isEditingProvinsi = ref(false);
+// State reaktif untuk menampung input data provinsi.
 const formProvinsi = ref({
     id: null,
     kode_provinsi: '',
@@ -98,8 +109,11 @@ const formProvinsi = ref({
 // ==========================================
 // STATE MODAL KABUPATEN (MURNI CRUD)
 // ==========================================
+// Mengontrol tampil atau tersembunyinya modal form kabupaten/kota.
 const showKabupatenModal = ref(false);
+// Menandai mode edit (true) atau tambah baru (false) pada modal kabupaten/kota.
 const isEditingKabupaten = ref(false);
+// State reaktif untuk menampung input data kabupaten/kota.
 const formKabupaten = ref({
     id: null,
     kode_provinsi: '',
@@ -110,8 +124,11 @@ const formKabupaten = ref({
 // ==========================================
 // STATE MODAL UMP (PER PROVINSI)
 // ==========================================
+// Mengontrol tampil atau tersembunyinya modal form penetapan UMP.
 const showUmpModal = ref(false);
+// Menandai mode edit (true) atau tambah baru (false) pada modal UMP.
 const isEditingUmp = ref(false);
+// State reaktif untuk menampung input ketetapan UMP per provinsi.
 const formUmp = ref({
     id: null,
     kode_provinsi: '',
@@ -123,7 +140,9 @@ const formUmp = ref({
 // ==========================================
 // STATE MODAL SALIN UMP ANTAR TAHUN
 // ==========================================
+// Mengontrol tampil atau tersembunyinya modal salin UMP antar tahun.
 const showCopyYearModal = ref(false);
+// State reaktif untuk parameter penyalinan UMP dari tahun sumber ke tahun target.
 const formCopyYear = ref({
     source_year: currentYear,
     target_year: currentYear + 1,
@@ -135,6 +154,7 @@ const isSubmitting = ref(false);
 
 // Filter Handler
 let searchDebounce = null;
+// Menjalankan pencarian dengan jeda debounce pada tab kabupaten dan negara.
 const handleSearch = () => {
     // Pada tab provinsi dan UMP, penyaringan berjalan 100% instan di browser
     if (currentTab.value === 'provinsi' || currentTab.value === 'ump') {
@@ -146,6 +166,7 @@ const handleSearch = () => {
     }, 350);
 };
 
+// Berpindah tab wilayah, menyinkronkan query URL, dan memuat data negara bila belum ada.
 const switchTab = (tab) => {
     currentTab.value = tab;
     search.value = '';
@@ -169,6 +190,7 @@ const switchTab = (tab) => {
     }
 };
 
+// Mengirim filter aktif ke server dengan partial reload agar hanya data relevan yang dimuat.
 const applyFilters = () => {
     // Tentukan partial reload prop yang relevan agar server tidak mengirim ulang data yang tidak berubah
     const onlyProps = ['filters'];
@@ -192,6 +214,7 @@ const applyFilters = () => {
     });
 };
 
+// Mengembalikan seluruh filter pencarian ke kondisi awal pada tab aktif.
 const resetFilters = () => {
     search.value = '';
     selectedProvinsiId.value = '';
@@ -233,11 +256,13 @@ const filteredUmps = computed(() => {
     return list;
 });
 
+// Menghitung jumlah provinsi yang sudah memiliki ketetapan UMP pada tahun terpilih.
 const totalUmpConfiguredCount = computed(() => {
     if (!props.umps || !Array.isArray(props.umps)) return 0;
     return props.umps.filter(item => item.has_ump).length;
 });
 
+// Menghitung jumlah provinsi yang belum memiliki ketetapan UMP pada tahun terpilih.
 const totalUmpUnconfiguredCount = computed(() => {
     if (!props.umps || !Array.isArray(props.umps)) return 0;
     return props.umps.filter(item => !item.has_ump).length;
@@ -246,6 +271,7 @@ const totalUmpUnconfiguredCount = computed(() => {
 // ==========================================
 // ACTIONS PROVINSI (CRUD ONLY)
 // ==========================================
+// Mereset form dan membuka modal untuk menambah provinsi baru.
 const openCreateProvinsi = () => {
     isEditingProvinsi.value = false;
     formProvinsi.value = {
@@ -255,6 +281,7 @@ const openCreateProvinsi = () => {
     showProvinsiModal.value = true;
 };
 
+// Mengisi form dengan data provinsi terpilih lalu membuka modal sunting.
 const openEditProvinsi = (prov) => {
     isEditingProvinsi.value = true;
     formProvinsi.value = {
@@ -265,6 +292,7 @@ const openEditProvinsi = (prov) => {
     showProvinsiModal.value = true;
 };
 
+// Memvalidasi dan menyimpan data provinsi baru atau pembaruan ke server.
 const submitProvinsi = () => {
     if (!formProvinsi.value.kode_provinsi || !formProvinsi.value.nama_provinsi) {
         Swal.fire({
@@ -324,6 +352,7 @@ const submitProvinsi = () => {
     }
 };
 
+// Menampilkan konfirmasi lalu menghapus data provinsi yang dipilih.
 const confirmDeleteProvinsi = (prov) => {
     Swal.fire({
         title: 'Hapus Provinsi?',
@@ -359,6 +388,7 @@ const confirmDeleteProvinsi = (prov) => {
 // ==========================================
 // ACTIONS KABUPATEN (CRUD ONLY)
 // ==========================================
+// Mereset form dan membuka modal untuk menambah kabupaten/kota baru.
 const openCreateKabupaten = () => {
     isEditingKabupaten.value = false;
     formKabupaten.value = {
@@ -370,6 +400,7 @@ const openCreateKabupaten = () => {
     showKabupatenModal.value = true;
 };
 
+// Mengisi form dengan data kabupaten/kota terpilih lalu membuka modal sunting.
 const openEditKabupaten = (kab) => {
     isEditingKabupaten.value = true;
     formKabupaten.value = {
@@ -381,6 +412,7 @@ const openEditKabupaten = (kab) => {
     showKabupatenModal.value = true;
 };
 
+// Memvalidasi dan menyimpan data kabupaten/kota baru atau perubahan ke server.
 const submitKabupaten = () => {
     if (!formKabupaten.value.kode_provinsi || !formKabupaten.value.kode_kabupaten || !formKabupaten.value.nama_kabupaten) {
         Swal.fire({
@@ -434,6 +466,7 @@ const submitKabupaten = () => {
     }
 };
 
+// Menampilkan dialog konfirmasi sebelum menghapus data kabupaten/kota.
 const confirmDeleteKabupaten = (kab) => {
     Swal.fire({
         title: 'Hapus Kabupaten/Kota?',
@@ -469,6 +502,7 @@ const confirmDeleteKabupaten = (kab) => {
 // ==========================================
 // ACTIONS UMP (DITETAPKAN PER PROVINSI)
 // ==========================================
+// Mereset form dan membuka modal untuk menetapkan UMP baru.
 const openCreateUmp = () => {
     isEditingUmp.value = false;
     formUmp.value = {
@@ -481,6 +515,7 @@ const openCreateUmp = () => {
     showUmpModal.value = true;
 };
 
+// Mengisi form dengan data UMP provinsi terpilih lalu membuka modal pengaturan.
 const openConfigureUmp = (item) => {
     isEditingUmp.value = true;
     formUmp.value = {
@@ -493,6 +528,7 @@ const openConfigureUmp = (item) => {
     showUmpModal.value = true;
 };
 
+// Memvalidasi lalu menyimpan ketetapan UMP provinsi ke server.
 const submitUmp = () => {
     if (!formUmp.value.kode_provinsi || !formUmp.value.besaran || !formUmp.value.tahun) {
         Swal.fire({
@@ -530,6 +566,7 @@ const submitUmp = () => {
     });
 };
 
+// Menampilkan konfirmasi sebelum menghapus ketetapan UMP provinsi.
 const confirmDeleteUmp = (umpItem) => {
     if (!umpItem.id) return;
     Swal.fire({
@@ -607,6 +644,7 @@ const openCopyYearModal = () => {
     showCopyYearModal.value = true;
 };
 
+// Memvalidasi tahun sumber-target lalu menyalin ketetapan UMP antar tahun di server.
 const submitCopyYear = () => {
     if (formCopyYear.value.source_year === formCopyYear.value.target_year) {
         Swal.fire({

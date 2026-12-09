@@ -7,8 +7,10 @@
           Kolom B: Kebutuhan Saat Ini / Kontribusi Kampus UKDW (Kuning/Amber UKDW)
 -->
 <script setup>
+// Logika matriks evaluasi kompetensi F17 yang membandingkan penguasaan saat lulus dan kebutuhan saat ini.
 import { computed } from 'vue';
 
+// Properti data pertanyaan F17, daftar pasangan aspek kompetensi, dan objek form jawaban.
 const props = defineProps({
     question: {
         type: Object,
@@ -35,6 +37,7 @@ const defaultAspects = [
     { key: 'pengembangan_diri', aspectNumber: 7, name: 'Pengembangan diri' },
 ];
 
+// Pemetaan skor angka 1 sampai 5 ke label teks tingkat kompetensi standar.
 const scoreLabels = {
     1: 'Sangat Rendah',
     2: 'Rendah',
@@ -43,6 +46,7 @@ const scoreLabels = {
     5: 'Sangat Tinggi',
 };
 
+// Kamus konversi berbagai format teks maupun angka jawaban menjadi skor numerik 1 sampai 5.
 const ratingScores = {
     'Sangat Rendah': 1,
     'Rendah': 2,
@@ -62,10 +66,12 @@ const ratingScores = {
     '5': 5,
 };
 
+// Menentukan apakah tabel menggunakan mode matriks tunggal ketika prop pairs kosong.
 const isDualMatrixMode = computed(() => {
     return !props.pairs || props.pairs.length === 0;
 });
 
+// Menentukan daftar aspek kompetensi yang ditampilkan sesuai mode tabel yang aktif.
 const activeAspectsList = computed(() => {
     if (isDualMatrixMode.value) {
         return defaultAspects;
@@ -81,6 +87,7 @@ const getScoreA = (item) => {
     return props.form.answers[item.qA?.id] ?? null;
 };
 
+// Menyimpan skor Kolom A (penguasaan saat lulus) ke dalam form jawaban sesuai mode tabel.
 const setScoreA = (item, score) => {
     const val = scoreLabels[score] || score;
     if (isDualMatrixMode.value) {
@@ -96,6 +103,7 @@ const setScoreA = (item, score) => {
     }
 };
 
+// Mengambil nilai skor Kolom B (kebutuhan saat ini) untuk baris aspek tertentu.
 const getScoreB = (item) => {
     if (isDualMatrixMode.value) {
         return props.form.answers[props.question?.id]?.[item.key]?.B ?? null;
@@ -103,6 +111,7 @@ const getScoreB = (item) => {
     return props.form.answers[item.qB?.id] ?? null;
 };
 
+// Menyimpan skor Kolom B (kebutuhan saat ini) ke dalam form jawaban sesuai mode tabel.
 const setScoreB = (item, score) => {
     const val = scoreLabels[score] || score;
     if (isDualMatrixMode.value) {
@@ -118,6 +127,7 @@ const setScoreB = (item, score) => {
     }
 };
 
+// Mengonversi nilai jawaban teks atau angka menjadi bilangan skor 1 sampai 5 yang valid.
 const getRatingScore = (val) => {
     if (val === undefined || val === null || val === '') return null;
     if (typeof val === 'number') {

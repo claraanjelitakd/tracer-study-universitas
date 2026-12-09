@@ -1,7 +1,9 @@
 <script setup>
+// Pembungkus pertanyaan profil dinamis agar kompatibel dengan komponen KartuPertanyaan.
 import { computed, reactive, watch } from 'vue';
 import KartuPertanyaan from '@/Pages/Alumni/Components/Kuesioner/KartuPertanyaan.vue';
 
+// Props dari form induk berisi definisi pertanyaan dan objek penampung jawaban profil.
 const props = defineProps({
     question: {
         type: Object,
@@ -13,13 +15,16 @@ const props = defineProps({
     },
 });
 
+// Menyimpan ID pertanyaan aktif sebagai kunci unik penyimpanan jawaban.
 const qId = props.question.id;
+// Menentukan apakah tipe pertanyaan membutuhkan struktur jawaban berbentuk objek.
 const needsObject = ['radio_text', 'radio_input'].includes(props.question.tipe);
 
 // Inisialisasi nilai awal berdasarkan tipe pertanyaan.
 // radio_text/radio_input membutuhkan struktur objek { selected, input, inputs }
 // karena KartuPertanyaan akan akses .selected secara langsung di template.
 const existing = props.profileAnswers[qId];
+// Menentukan nilai awal jawaban agar sesuai dengan struktur yang diharapkan komponen anak.
 const initialValue = needsObject
     ? (existing && typeof existing === 'object'
         ? existing
@@ -67,6 +72,7 @@ const subpertanyaan = computed(() => ({
     })),
 }));
 
+// Objek form tiruan untuk menyesuaikan kontrak props :form pada komponen KartuPertanyaan.
 const fakeForm = { answers: localAnswers };
 </script>
 

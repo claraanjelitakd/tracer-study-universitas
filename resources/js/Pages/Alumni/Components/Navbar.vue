@@ -18,11 +18,14 @@ const props = defineProps({
     },
 });
 
+// Mengakses data halaman dan properti auth bersama dari Inertia.
 const page = usePage();
 
 // State buka/tutup menu dropdown profil di kanan atas
 const isDropdownOpen = ref(false);
+// Referensi elemen DOM dropdown profil untuk mendeteksi klik di luar menu.
 const dropdownRef = ref(null);
+// State penanda jika gambar foto profil gagal dimuat.
 const imageLoadError = ref(false);
 
 // Mengambil objek user aktif dari prop atau shared Inertia auth
@@ -66,12 +69,15 @@ const isDashboardActive = computed(() => {
     return page.url === '/alumni' || page.url.startsWith('/alumni/dashboard');
 });
 
+// Menandai menu Profil Alumni aktif saat URL berada di halaman profil.
 const isProfileActive = computed(() => page.url.startsWith('/alumni/profile'));
 
+// Menandai menu Kuesioner Universitas aktif saat URL berada di halaman kuesioner utama.
 const isKuesionerActive = computed(() => {
     return page.url === '/alumni/kuesioner' || (page.url.startsWith('/alumni/kuesioner') && !page.url.startsWith('/alumni/kuesioner-prodi'));
 });
 
+// Menandai menu Kuesioner Prodi aktif saat URL berada di halaman kuesioner prodi.
 const isKuesionerProdiActive = computed(() => page.url.startsWith('/alumni/kuesioner-prodi'));
 
 // Daftar menu navigasi utama alumni

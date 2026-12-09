@@ -417,6 +417,7 @@ const filteredDrillRecords = computed(() => {
 
 // Paginasi tabel drill-down inline di bawah grafik
 const drillTotalPages = computed(() => Math.max(1, Math.ceil(filteredDrillRecords.value.length / drillRowsPerPage.value)));
+// Mengambil potongan baris responden drill-down sesuai halaman aktif.
 const paginatedDrillRecords = computed(() => {
     const start = (drillCurrentPage.value - 1) * drillRowsPerPage.value;
     return filteredDrillRecords.value.slice(start, start + drillRowsPerPage.value);
@@ -517,6 +518,7 @@ const filteredRecords = computed(() => {
 
 // Membuat halaman tabel tab Data lokal tanpa mengubah jumlah data yang dihitung backend.
 const totalPages = computed(() => Math.max(1, Math.ceil(filteredRecords.value.length / rowsPerPage.value)));
+// Mengambil potongan baris data responden pada tab Data sesuai halaman aktif.
 const paginatedRecords = computed(() => {
     const start = (currentPage.value - 1) * rowsPerPage.value;
     return filteredRecords.value.slice(start, start + rowsPerPage.value);
@@ -568,12 +570,14 @@ const handleDownloadProdiChart = () => {
 
 // Menyesuaikan halaman ketika hasil pencarian menjadi lebih pendek.
 watch([tableSearch, rowsPerPage], () => { currentPage.value = 1; });
+// Menjaga halaman aktif tab Data agar tidak melebihi total halaman yang tersedia.
 watch(totalPages, () => {
     if (currentPage.value > totalPages.value) currentPage.value = totalPages.value;
 });
 
 // Menyesuaikan halaman drill-down ketika kata kunci atau ukuran baris berubah.
 watch([drillSearch, drillRowsPerPage], () => { drillCurrentPage.value = 1; });
+// Menjaga halaman aktif drill-down agar tidak melebihi total halaman yang tersedia.
 watch(drillTotalPages, () => {
     if (drillCurrentPage.value > drillTotalPages.value) drillCurrentPage.value = drillTotalPages.value;
 });

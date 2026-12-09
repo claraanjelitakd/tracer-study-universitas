@@ -1,6 +1,8 @@
 <script setup>
+// Komponen bagian panduan langkah pengisian kuesioner dan petunjuk akun pada halaman beranda.
 import { Link } from '@inertiajs/vue3';
 
+// Props untuk mengatur kelas warna latar belakang bagian dari halaman induk.
 const props = defineProps({
     // Background class yang dapat diatur dari Beranda.vue
     bgClass: {

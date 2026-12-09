@@ -33,9 +33,13 @@ const emit = defineEmits(['select', 'reset']);
 
 // Ekstraksi data seri dan catatan responden.
 const degreeSeries = computed(() => props.chart?.series || []);
+// Data seri distribusi sumber pembiayaan studi lanjut alumni.
 const fundingSeries = computed(() => props.chart?.funding_series || []);
+// Peta daftar perguruan tinggi tujuan yang dikelompokkan berdasarkan jenjang.
 const universityByDegree = computed(() => props.chart?.university_by_degree || {});
+// Daftar catatan detail responden yang melanjutkan studi.
 const records = computed(() => props.chart?.records || []);
+// Jumlah total responden valid pada indikator studi lanjut.
 const validResponses = computed(() => props.chart?.summary?.answered_count || records.value.length);
 
 // State jenjang yang aktif dipilih untuk drill-down universitas
@@ -63,6 +67,7 @@ const handleDegreeSelect = (payload) => {
 // -----------------------------------------------------------------------------
 // 1. BAR CHART: Jenjang Studi Lanjut (Hanya Menampilkan Jenjang yang Ada Data)
 // -----------------------------------------------------------------------------
+// Konfigurasi grafik batang horizontal untuk distribusi jenjang studi lanjut.
 const degreeBarOption = computed(() => {
     // Hanya tampilkan jenjang yang memiliki data (>0)
     const rows = [...degreeSeries.value].filter((item) => seriesMetric(item) > 0).map((item) => {
@@ -127,12 +132,14 @@ const currentUniversityList = computed(() => {
     return universityByDegree.value[deg] || [];
 });
 
+// Total jumlah alumni pada jenjang studi lanjut yang sedang dipilih.
 const currentDegreeCount = computed(() => {
     const deg = activeSelectedDegree.value || degreeSeries.value[0]?.label || '';
     const found = degreeSeries.value.find((s) => s.label === deg);
     return found ? found.count : currentUniversityList.value.reduce((a, b) => a + b.count, 0);
 });
 
+// Data tabel ringkasan jumlah dan persentase jenjang studi lanjut.
 const degreeTable = computed(() => ({
     columns: [
         { key: 'name', label: 'Jenjang Pendidikan Lanjut' },
@@ -157,6 +164,7 @@ const degreeTable = computed(() => ({
 // -----------------------------------------------------------------------------
 // 2. HORIZONTAL BAR CHART: Sumber Pembiayaan Studi (F12)
 // -----------------------------------------------------------------------------
+// Konfigurasi grafik batang horizontal untuk distribusi sumber pembiayaan studi.
 const fundingOption = computed(() => {
     const data = [...fundingSeries.value].map((item) => {
         const label = seriesLabel(item);
@@ -216,6 +224,7 @@ const fundingOption = computed(() => {
     };
 });
 
+// Data tabel ringkasan sumber pembiayaan studi lanjut alumni.
 const fundingTable = computed(() => ({
     columns: [
         { key: 'name', label: 'Sumber Pembiayaan Studi (F12)' },
@@ -232,6 +241,7 @@ const fundingTable = computed(() => ({
 // -----------------------------------------------------------------------------
 // 3. TABEL DETAIL LENGKAP: Daftar Responden Alumni
 // -----------------------------------------------------------------------------
+// Data tabel detail lengkap seluruh responden studi lanjut.
 const recordsTable = computed(() => ({
     columns: [
         { key: 'nim', label: 'NIM' },

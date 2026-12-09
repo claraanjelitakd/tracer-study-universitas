@@ -1606,6 +1606,12 @@ class TracerAnalyticsService
         })->all();
     }
 
+    /**
+     * Menyusun skor rata-rata (INT) dan distribusi skala Likert metode pembelajaran F21 sampai F27.
+     *
+     * @param  Collection<int, object>  $rows  Baris jawaban F21–F27 dari v_analytics_tracer_answers.
+     * @return array<string, mixed> Payload grafik metode pembelajaran beserta agregasi prodi dan record individu.
+     */
     private function learningMethodsChart(Collection $rows): array
     {
         $labels = [
@@ -3894,6 +3900,13 @@ class TracerAnalyticsService
         return $average === null ? null : (int) round($average);
     }
 
+    /**
+     * Menghitung nilai persentil dengan interpolasi linear untuk sebaran data numerik (misal P25–P75).
+     *
+     * @param  array<int, mixed>  $values  Daftar nilai mentah sebelum penyaringan numerik.
+     * @param  int  $percentile  Target persentil (0–100).
+     * @return float|null Nilai persentil yang dibulatkan 2 desimal, atau null jika data kosong.
+     */
     private function percentile(array $values, int $percentile): ?float
     {
         $values = $this->numericValues($values);

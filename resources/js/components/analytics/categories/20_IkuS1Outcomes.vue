@@ -27,7 +27,9 @@ const showWeightGuide = ref(true);
 
 // Seri kategori karier dan rincian klasifikasi individu.
 const series = computed(() => props.chart?.series || []);
+// Data baris detail klasifikasi karier dan bobot IKU setiap alumni.
 const records = computed(() => props.chart?.records || []);
+// Ringkasan total responden valid, poin bobot, dan skor akhir IKU.
 const summary = computed(() => props.chart?.summary || {});
 
 // Definisi tier bobot detail standar Kepmendikbudristek No. 210/M/2023 dengan palet konsisten Response Rate.

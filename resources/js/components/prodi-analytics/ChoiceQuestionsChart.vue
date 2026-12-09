@@ -76,10 +76,12 @@ watch(activeItem, (item) => emit('context-change', item), { immediate: true });
 // Kata kunci yang sedang dipilih dari Word Cloud
 const selectedWordCloudKeyword = ref('');
 
+// Menetapkan kata kunci yang dipilih dari Word Cloud untuk menyaring tabel respon.
 const handleWordCloudSelect = (word) => {
     selectedWordCloudKeyword.value = word;
 };
 
+// Menghapus filter kata kunci Word Cloud agar semua respon tampil kembali.
 const handleWordCloudReset = () => {
     selectedWordCloudKeyword.value = '';
 };

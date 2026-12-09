@@ -5,6 +5,7 @@
   Mendukung peran Super Admin, Fakultas, Prodi, dan Biro 3 (readonly).
 -->
 <script setup>
+// Komponen tab untuk meninjau, menyinkronkan, menyetujui, atau menolak data hasil scraping LinkedIn alumni.
 import { ref, computed, watch } from 'vue';
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import Swal from 'sweetalert2';
@@ -45,7 +46,9 @@ const props = defineProps({
     },
 });
 
+// Objek halaman Inertia untuk membaca URL aktif saat menentukan endpoint sinkronisasi.
 const page = usePage();
+// Menentukan base path URL sinkronisasi LinkedIn sesuai role admin yang sedang aktif.
 const syncBasePath = computed(() => {
     if (page.url?.startsWith('/prodi/')) {
         return '/prodi/linkedin-sync';
@@ -142,10 +145,12 @@ const initApproveForm = () => {
     }
 };
 
+// Mengisi ulang form usulan penyesuaian setiap kali hasil sinkronisasi LinkedIn berubah.
 watch(() => props.linkedinSyncResult, () => {
     initApproveForm();
 }, { immediate: true });
 
+// Menyalin posisi dan nama perusahaan dari riwayat karier LinkedIn ke form usulan penyesuaian.
 const applyCareerToForm = (exp) => {
     if (!exp) return;
     if (exp.position) approveForm.posisi_jabatan = exp.position;
@@ -161,6 +166,7 @@ const applyCareerToForm = (exp) => {
     });
 };
 
+// Menyalin payload JSON mentah hasil scraping LinkedIn ke clipboard pengguna.
 const copyRawJson = () => {
     if (!props.linkedinSyncResult?.scraped_data) return;
     navigator.clipboard.writeText(JSON.stringify(props.linkedinSyncResult.scraped_data, null, 2))
@@ -176,6 +182,7 @@ const copyRawJson = () => {
         });
 };
 
+// Fungsi pembantu untuk mengirim request POST berformat JSON dengan token CSRF dan validasi respon.
 const postJson = async (url, payload = {}) => {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const response = await fetch(url, {
@@ -196,6 +203,7 @@ const postJson = async (url, payload = {}) => {
     return data;
 };
 
+// Menjalankan proses scraping dan sinkronisasi ulang profil LinkedIn alumni secara langsung.
 const handleDirectLinkedInSync = async () => {
     if (!props.alumni?.id || isDirectSyncing.value) return;
     isDirectSyncing.value = true;
@@ -245,6 +253,7 @@ const handleDirectLinkedInSync = async () => {
     }
 };
 
+// Menerapkan ulang snapshot LinkedIn yang sudah disetujui tanpa menghapus riwayat lama.
 const handlePlotAgain = async () => {
     if (!props.linkedinSyncResult?.id || isPlottingAgain.value) return;
 
@@ -287,6 +296,7 @@ const handlePlotAgain = async () => {
     }
 };
 
+// Menyetujui hasil staging LinkedIn dan menerapkan data usulan ke profil alumni.
 const handleApproveStagingWithForm = async () => {
     if (!props.linkedinSyncResult?.id) return;
     isApprovingSync.value = true;
@@ -311,6 +321,7 @@ const handleApproveStagingWithForm = async () => {
     }
 };
 
+// Menolak data hasil scraping LinkedIn agar tidak diterapkan ke profil alumni.
 const handleRejectStaging = () => {
     if (!props.linkedinSyncResult?.id) return;
     Swal.fire({
@@ -350,6 +361,7 @@ const handleRejectStaging = () => {
     });
 };
 
+// Menyaring daftar pemetaan kolom database hasil tracing LinkedIn berdasarkan kata kunci pencarian.
 const filteredTraceMapping = computed(() => {
     if (!props.linkedinTraceMapping) return [];
     if (!searchTraceQuery.value.trim()) return props.linkedinTraceMapping;

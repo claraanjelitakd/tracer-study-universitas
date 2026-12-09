@@ -5,6 +5,7 @@
   Deskripsi: Komponen bersama audit kelengkapan profil, kuesioner universitas, kuesioner prodi, evaluasi atasan, dan sinkronisasi LinkedIn untuk seluruh peran (Super Admin, Fakultas, Prodi, Biro 3).
 -->
 <script setup>
+// Logika komponen detail alumni lintas peran untuk navigasi tab audit profil, kuesioner, evaluasi atasan, dan LinkedIn.
 import { Head, Link } from '@inertiajs/vue3';
 import { ref, computed, watch } from 'vue';
 import AdminSidebar from '@/components/AdminSidebar.vue';
@@ -17,6 +18,7 @@ import TabKuesionerProdi from '@/components/AlumniAudit/TabKuesionerProdi.vue';
 import TabEvaluasiAtasan from '@/components/AlumniAudit/TabEvaluasiAtasan.vue';
 import TabLinkedin from '@/components/AlumniAudit/TabLinkedin.vue';
 
+// Properti data alumni, hasil evaluasi, referensi wilayah, serta data LinkedIn dari server.
 const props = defineProps({
     user: {
         type: Object,
@@ -124,6 +126,7 @@ const props = defineProps({
 
 // Urutan Tab Utama: 'profil', 'kuesioner', 'kuesioner_prodi', 'evaluasi_atasan', 'linkedin'
 const initialTab = (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab')) || 'profil';
+// State untuk menyimpan nama tab audit alumni yang sedang aktif dibuka.
 const activeMainTab = ref(['profil', 'kuesioner', 'kuesioner_prodi', 'evaluasi_atasan', 'linkedin'].includes(initialTab) ? initialTab : 'profil');
 
 // Sinkronisasi query param URL saat tab berganti tanpa reload halaman
@@ -198,10 +201,12 @@ const semesterKelulusan = computed(() => {
     return props.alumni?.data_akademik?.tahun_akademik_lulus || props.alumni?.tahun_lulus || '-';
 });
 
+// Mengambil status proses yudisium alumni dari data akademik.
 const statusYudisium = computed(() => {
     return props.alumni?.data_akademik?.yudisium?.proses_yudisium || 'Lulus';
 });
 
+// Menentukan apakah halaman diakses oleh peran Super Admin.
 const isSuperAdminRole = computed(() => {
     return props.role === 'superadmin' || props.prefix === 'superadmin';
 });

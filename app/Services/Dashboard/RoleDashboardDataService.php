@@ -23,6 +23,9 @@ class RoleDashboardDataService
     /** Batas bawah warna kuning; di bawahnya status merah. */
     private const RESPONSE_RATE_YELLOW_THRESHOLD = 50.0;
 
+    /**
+     * Menginisialisasi service analitik tracer untuk membaca target response rate dinamis.
+     */
     public function __construct(private TracerAnalyticsService $tracerAnalytics) {}
 
     /**

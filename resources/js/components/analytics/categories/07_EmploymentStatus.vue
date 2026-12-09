@@ -37,7 +37,9 @@ const emit = defineEmits(['select', 'reset']);
 
 // Ekstraksi data seri dan catatan responden.
 const series = computed(() => props.chart?.series || []);
+// Daftar catatan detail alumni untuk kategori status pekerjaan.
 const records = computed(() => props.chart?.records || []);
+// Jumlah total responden valid yang menjawab instrumen status pekerjaan.
 const validResponses = computed(() => props.chart?.summary?.answered_count || records.value.length);
 
 // Palet ordinal bersama Indikator 02: status paling positif memakai hijau tua dan status paling rendah memakai merah.
@@ -49,6 +51,7 @@ const statusColorMap = {
     'Belum memungkinkan bekerja': analyticsScalePalette[0],
 };
 
+// Mengambil warna batang dan legenda sesuai label status pekerjaan.
 const getStatusColor = (label) => statusColorMap[label] || '#475569';
 
 // Urutan eksplisit menjaga posisi stack dari status paling rendah menuju paling terserap.
@@ -60,6 +63,7 @@ const statusStackOrderMap = {
     'Bekerja': 5,
 };
 
+// Mengambil urutan tumpukan kategori status untuk grafik stacked bar.
 const getStatusStackOrder = (label) => statusStackOrderMap[label] || 99;
 
 // Legenda skala vertikal menyamakan pola baca Komposisi Prodi dengan Indikator 02.
@@ -187,6 +191,7 @@ const statusMeaningMap = {
     'Belum memungkinkan bekerja': 'Persentase alumni yang untuk sementara waktu belum memungkinkan bekerja karena fokus keluarga, kesehatan, atau jeda persiapan karir.',
 };
 
+// Mengambil penjelasan makna kategori status pekerjaan untuk tooltip dan ringkasan.
 const getStatusMeaning = (label) => statusMeaningMap[label] || `Proporsi alumni dengan kategori aktivitas ${label}.`;
 
 // -----------------------------------------------------------------------------
@@ -199,6 +204,7 @@ const activeSeries = computed(() => {
         .sort((a, b) => seriesMetric(a) - seriesMetric(b)); // Urutkan naik agar kategori terbanyak berada di paling atas horizontal bar
 });
 
+// Konfigurasi grafik batang horizontal untuk proporsi status pekerjaan universitas.
 const barOption = computed(() => {
     const list = activeSeries.value;
     const data = list.map((item) => {
@@ -293,6 +299,7 @@ const barOption = computed(() => {
     };
 });
 
+// Data tabel ringkasan proporsi status pekerjaan tingkat universitas.
 const barTable = computed(() => ({
     columns: [
         { key: 'status', label: 'Status Aktivitas Alumni' },
@@ -309,9 +316,11 @@ const barTable = computed(() => ({
 // -----------------------------------------------------------------------------
 // 2. STACKED BAR: Komposisi Status per Program Studi (Dilengkapi n & %)
 // -----------------------------------------------------------------------------
+// Daftar unik nama program studi dari catatan responden.
 const prodis = computed(() => [...new Set(records.value.map((r) => r.nama_prodi || 'Tanpa prodi'))]);
 // Distribusi status per prodi sudah diagregasi backend; data ini hanya dipetakan ke format chart.
 const prodiSeries = computed(() => props.chart?.prodi_series || []);
+// Alias data agregat status pekerjaan per program studi.
 const prodiStatusSeries = prodiSeries;
 // Urutan stack dibaca dari risiko tertinggi (merah) ke serapan tertinggi (hijau).
 const statusCategories = computed(() => {
@@ -327,6 +336,7 @@ const statusCategories = computed(() => {
     return statusOrder.filter((label) => available.has(label));
 });
 
+// Konfigurasi grafik batang bertumpuk 100% untuk komposisi status per prodi.
 const stackedOption = computed(() => {
     const listProdis = prodis.value;
     const cats = statusCategories.value;
@@ -441,6 +451,7 @@ const stackedOption = computed(() => {
     };
 });
 
+// Data tabel tabulasi komposisi status pekerjaan per program studi.
 const stackedTable = computed(() => ({
     columns: [
         { key: 'prodi', label: 'Program Studi' },
@@ -494,6 +505,7 @@ const stackedTable = computed(() => ({
 // -----------------------------------------------------------------------------
 // 3. SANKEY DIAGRAM: Aliran Program Studi ke Status Pekerjaan (Rapi & Bebas Clipping)
 // -----------------------------------------------------------------------------
+// Konfigurasi diagram Sankey untuk memetakan aliran dari prodi ke status pekerjaan.
 const sankeyOption = computed(() => {
     const prodiNames = prodis.value;
     const catNames = statusCategories.value;
@@ -558,6 +570,7 @@ const sankeyOption = computed(() => {
     };
 });
 
+// Data tabel untuk tampilan Sankey yang merujuk ke tabel komposisi prodi.
 const sankeyTable = computed(() => stackedTable.value);
 
 // Kamus analisis dinamis untuk kartu ringkasan saat kursor mengarah (hover) atau segmen status dipilih
@@ -649,6 +662,7 @@ const views = computed(() => [
 // -----------------------------------------------------------------------------
 // DRILL-DOWN CERDAS KONTEKSTUAL (Ketika Pengguna Mengeklik Kategori Tertentu)
 // -----------------------------------------------------------------------------
+// Menyaring daftar responden sesuai label status pekerjaan yang sedang dipilih.
 const activeFilteredRecords = computed(() => {
     if (!props.selectedLabel) return [];
     return records.value.filter((r) => recordCategory(r) === props.selectedLabel);

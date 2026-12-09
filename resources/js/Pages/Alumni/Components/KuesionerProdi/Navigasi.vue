@@ -1,4 +1,5 @@
 <script setup>
+// Logika tombol navigasi antar bagian kuesioner program studi untuk tampilan desktop dan mobile.
 defineProps({
     activeSectionIndex: {
         type: Number,
@@ -18,6 +19,7 @@ defineProps({
     },
 });
 
+// Event untuk kembali ke bagian kuesioner sebelumnya.
 const emit = defineEmits(['prev']);
 </script>
 

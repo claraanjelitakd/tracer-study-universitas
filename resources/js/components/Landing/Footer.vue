@@ -1,14 +1,19 @@
 <script setup>
+// Komponen footer halaman landing dengan informasi kontak dan tombol kembali ke atas.
 import { ref, onMounted, onUnmounted } from 'vue';
 import { Link } from '@inertiajs/vue3';
 
+// Tahun berjalan untuk ditampilkan pada teks hak cipta footer.
 const currentYear = new Date().getFullYear();
+// State untuk menampilkan tombol kembali ke atas saat halaman digulir.
 const showScrollTop = ref(false);
 
+// Memeriksa posisi gulir jendela untuk menentukan visibilitas tombol kembali ke atas.
 const checkScroll = () => {
     showScrollTop.value = window.scrollY > 300;
 };
 
+// Menggulir halaman secara halus kembali ke posisi paling atas.
 const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 };

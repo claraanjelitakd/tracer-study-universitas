@@ -1,4 +1,5 @@
 <script setup>
+// Halaman beranda publik (tamu) Portal Tracer Study UKDW beserta animasi scroll landing page.
 import { ref, onMounted, nextTick } from 'vue';
 import { Head } from '@inertiajs/vue3';
 import gsap from 'gsap';
@@ -14,6 +15,7 @@ import StatsTransformationSection from '@/components/landing/stats-transformatio
 import BlogSection from '@/components/landing/blog-section.vue';
 import Footer from '@/components/landing/footer.vue';
 
+// Properti data statistik, alumni unggulan, dan data peta wilayah yang diterima dari server.
 const props = defineProps({
     stats: {
         type: Object,
@@ -87,8 +89,10 @@ const sectionBackgrounds = ref({
     berkas: 'bg-[#FFC700]',
 });
 
+// Referensi komponen peta alumni untuk menyinkronkan pencarian dari bagian hero.
 const mapSectionRef = ref(null);
 
+// Meneruskan kata kunci pencarian dari bagian hero ke komponen peta dan direktori alumni.
 const onHeroSearch = (query) => {
     if (mapSectionRef.value) {
         mapSectionRef.value.searchQuery = query;
@@ -97,6 +101,7 @@ const onHeroSearch = (query) => {
 
 gsap.registerPlugin(ScrollTrigger);
 
+// Menginisialisasi animasi munculnya teks hero dan setiap section saat halaman digulir.
 const initAnimations = () => {
     nextTick(() => {
         // Hero headline animation (Fade show)

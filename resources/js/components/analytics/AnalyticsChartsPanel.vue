@@ -9,24 +9,43 @@ import { computed, defineAsyncComponent, onErrorCaptured, ref, watch } from 'vue
 
 // Kategori grafik dimuat saat dipilih agar ECharts tidak membebani navigasi awal.
 const ResponseRate = defineAsyncComponent(() => import('./categories/01_ResponseRate.vue'));
+// Komponen grafik metode pembelajaran yang dimuat secara dinamis.
 const LearningMethods = defineAsyncComponent(() => import('./categories/02_LearningMethods.vue'));
+// Komponen grafik waktu mulai mencari kerja yang dimuat secara dinamis.
 const JobSearchStart = defineAsyncComponent(() => import('./categories/03_JobSearchStart.vue'));
+// Komponen grafik metode pencarian kerja yang dimuat secara dinamis.
 const JobSearchMethods = defineAsyncComponent(() => import('./categories/04_JobSearchMethods.vue'));
+// Komponen grafik masa tunggu kerja yang dimuat secara dinamis.
 const WaitTime = defineAsyncComponent(() => import('./categories/05_WaitTime.vue'));
+// Komponen grafik pipeline lamaran kerja yang dimuat secara dinamis.
 const ApplicationPipeline = defineAsyncComponent(() => import('./categories/06_ApplicationPipeline.vue'));
+// Komponen grafik status pekerjaan alumni yang dimuat secara dinamis.
 const EmploymentStatus = defineAsyncComponent(() => import('./categories/07_EmploymentStatus.vue'));
+// Komponen grafik aktivitas pencarian kerja yang dimuat secara dinamis.
 const JobSearchActivity = defineAsyncComponent(() => import('./categories/08_JobSearchActivity.vue'));
+// Komponen grafik jenis tempat kerja yang dimuat secara dinamis.
 const WorkplaceType = defineAsyncComponent(() => import('./categories/09_WorkplaceType.vue'));
+// Komponen grafik studi lanjut alumni yang dimuat secara dinamis.
 const FurtherStudy = defineAsyncComponent(() => import('./categories/10_FurtherStudy.vue'));
+// Komponen grafik perbandingan gaji terhadap UMP yang dimuat secara dinamis.
 const SalaryVsUmp = defineAsyncComponent(() => import('./categories/11_SalaryVsUmp.vue'));
+// Komponen grafik kesesuaian bidang kerja yang dimuat secara dinamis.
 const FieldAlignment = defineAsyncComponent(() => import('./categories/12_FieldAlignment.vue'));
+// Komponen grafik kesesuaian tingkat pendidikan yang dimuat secara dinamis.
 const EducationAlignment = defineAsyncComponent(() => import('./categories/13_EducationAlignment.vue'));
+// Komponen grafik alasan ketidaksesuaian pekerjaan yang dimuat secara dinamis.
 const MismatchReasons = defineAsyncComponent(() => import('./categories/15_MismatchReasons.vue'));
+// Komponen grafik kesenjangan kompetensi yang dimuat secara dinamis.
 const CompetencyGap = defineAsyncComponent(() => import('./categories/16_CompetencyGap.vue'));
+// Komponen grafik kelengkapan profil alumni yang dimuat secara dinamis.
 const ProfileCompletion = defineAsyncComponent(() => import('./categories/17_ProfileCompletion.vue'));
+// Komponen grafik sebaran lokasi kerja yang dimuat secara dinamis.
 const WorkLocation = defineAsyncComponent(() => import('./categories/18_WorkLocation.vue'));
+// Komponen grafik indikator IKU S1 kelulusan tepat waktu (AEE).
 const IkuS1Aee = defineAsyncComponent(() => import('./categories/19_IkuS1Aee.vue'));
+// Komponen grafik indikator IKU S1 capaian luaran (outcomes).
 const IkuS1Outcomes = defineAsyncComponent(() => import('./categories/20_IkuS1Outcomes.vue'));
+// Komponen grafik indikator IKU S1 bobot UMP.
 const IkuS1UmpWeighted = defineAsyncComponent(() => import('./categories/21_IkuS1UmpWeighted.vue'));
 
 // Kontrak properti data indikator aktif dari controller
@@ -46,7 +65,9 @@ const emit = defineEmits(['select-category', 'select-province', 'change-ump-year
 
 // Selection lokal untuk cross-filter, disinkronkan dengan prop selectedLabel
 const selectedLabel = ref(props.selectedLabel || '');
+// Mode tampilan heatmap analitik, yaitu jumlah responden ('count') atau persentase.
 const heatmapMode = ref('count');
+// Menyimpan pesan error apabila komponen grafik kategori gagal dimuat atau dirender.
 const componentError = ref('');
 
 // Memuat ulang halaman jika terjadi perubahan build aset pada peramban

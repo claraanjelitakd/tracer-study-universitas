@@ -65,6 +65,11 @@ class AlumniLinkedinPlot extends Model
 
     protected $guarded = [];
 
+    /**
+     * Menentukan konversi tipe data otomatis untuk kolom pada database view plotting LinkedIn.
+     *
+     * @return array<string, string> Pemetaan nama kolom ke tipe data PHP/Laravel.
+     */
     protected function casts(): array
     {
         return [
@@ -82,36 +87,71 @@ class AlumniLinkedinPlot extends Model
         ];
     }
 
+    /**
+     * Relasi ke model Biodata alumni terkait.
+     *
+     * @return BelongsTo Relasi belongsTo ke model Biodata.
+     */
     public function biodata(): BelongsTo
     {
         return $this->belongsTo(Biodata::class, 'biodata_id');
     }
 
+    /**
+     * Relasi ke akun User milik alumni.
+     *
+     * @return BelongsTo Relasi belongsTo ke model User.
+     */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    /**
+     * Relasi ke model Program Studi asal alumni.
+     *
+     * @return BelongsTo Relasi belongsTo ke model Prodi.
+     */
     public function prodi(): BelongsTo
     {
         return $this->belongsTo(Prodi::class, 'kode_prodi', 'kode_prodi');
     }
 
+    /**
+     * Relasi ke model Fakultas asal alumni.
+     *
+     * @return BelongsTo Relasi belongsTo ke model RefFakultas.
+     */
     public function fakultas(): BelongsTo
     {
         return $this->belongsTo(RefFakultas::class, 'kode_fakultas', 'kode_fakultas');
     }
 
+    /**
+     * Relasi ke model Perusahaan tempat alumni bekerja pada data biodata.
+     *
+     * @return BelongsTo Relasi belongsTo ke model Perusahaan.
+     */
     public function perusahaan(): BelongsTo
     {
         return $this->belongsTo(Perusahaan::class, 'perusahaan_id_biodata');
     }
 
+    /**
+     * Relasi ke hasil staging scraping LinkedIn terkait.
+     *
+     * @return BelongsTo Relasi belongsTo ke model LinkedinSyncResult.
+     */
     public function syncResult(): BelongsTo
     {
         return $this->belongsTo(LinkedinSyncResult::class, 'sync_result_id');
     }
 
+    /**
+     * Relasi ke akun User admin yang meninjau data hasil scraping.
+     *
+     * @return BelongsTo Relasi belongsTo ke model User (reviewer).
+     */
     public function reviewer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reviewed_by');

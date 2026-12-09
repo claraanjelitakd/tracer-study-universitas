@@ -35,6 +35,7 @@ const emit = defineEmits(['select-section']);
 
 // Referensi container dan elemen langkah untuk auto-scroll ke section aktif.
 const stepperContainerRef = ref(null);
+// Menyimpan referensi elemen DOM setiap langkah stepper berdasarkan indeks bagian.
 const stepRefs = ref({});
 
 // Mendaftarkan elemen DOM langkah berdasarkan indeks section.
@@ -53,6 +54,7 @@ const scrollActiveStepIntoView = (index) => {
     }, 50);
 };
 
+// Memantau perubahan indeks bagian aktif agar stepper otomatis bergulir ke langkah yang aktif.
 watch(() => props.activeIndex, (newIdx) => {
     scrollActiveStepIntoView(newIdx);
 });

@@ -62,10 +62,12 @@ const showOtherWordCloudTab = computed(() => activeItem.value?.has_other_option 
 // Kata kunci yang sedang dipilih dari Word Cloud
 const selectedWordCloudKeyword = ref('');
 
+// Menyimpan kata kunci yang diklik pada Word Cloud untuk memfilter tabel isian lainnya.
 const handleWordCloudSelect = (word) => {
     selectedWordCloudKeyword.value = word;
 };
 
+// Mengosongkan kata kunci filter Word Cloud agar seluruh isian lainnya ditampilkan.
 const handleWordCloudReset = () => {
     selectedWordCloudKeyword.value = '';
 };

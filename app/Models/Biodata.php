@@ -379,11 +379,17 @@ class Biodata extends Model
         return $this->perusahaan?->kode_pos;
     }
 
+    /**
+     * Akses nama kelurahan domisili saat ini dari profil aktif alumni.
+     */
     public function getKelurahanAttribute(): ?string
     {
         return $this->attributes['kelurahan'] ?? null;
     }
 
+    /**
+     * Akses nama kecamatan domisili saat ini dari profil aktif alumni.
+     */
     public function getKecamatanAttribute(): ?string
     {
         return $this->attributes['kecamatan'] ?? null;

@@ -9,11 +9,13 @@
   - Tampilan Identik dengan Pengaturan Kuesioner Induk Universitas UKDW (Bebas Emoji, Solid Green #0D542B)
 -->
 <script setup>
+// Logika manajemen bagian, pertanyaan, bank soal, dan opsi kuesioner evaluasi atasan.
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import Swal from 'sweetalert2';
 import Sidebar from '../Components/Sidebar.vue';
 
+// Mendefinisikan props data kuesioner evaluasi atasan dari controller Inertia.
 const props = defineProps({
     user: Object,
     questions: {
@@ -113,18 +115,26 @@ const canHaveOptions = (type) => ['likert_5', 'pilihan_ganda', 'radio_input', 'm
 // ========================================================
 // SECTION STATE & HANDLERS
 // ========================================================
+// Menyimpan kata kunci pencarian untuk daftar bagian (section).
 const sectionSearchQuery = ref('');
+// Mengontrol tampil atau tersembunyinya modal form bagian kuesioner.
 const isSectionModalOpen = ref(false);
+// Menandai mode edit (true) atau tambah baru (false) pada modal bagian.
 const isEditingSection = ref(false);
+// Menandai status loading saat mengirim data bagian ke server.
 const isSubmittingSection = ref(false);
+// Menyimpan ID bagian kuesioner yang sedang disunting.
 const editingSectionId = ref(null);
+// Menyimpan pesan error validasi pada form bagian kuesioner.
 const sectionFormErrors = ref({});
+// State reaktif untuk menampung input judul, deskripsi, dan urutan bagian.
 const sectionForm = ref({
     title: '',
     description: '',
     order: 1,
 });
 
+// Menyaring daftar bagian evaluasi yang dapat dikelola (selain section bawaan instansi).
 const filteredSections = computed(() => {
     // Section 'instansi' berisi field hardcoded (nama perusahaan, alamat, atasan), bukan pertanyaan DB.
     const manageable = props.sections.filter(s => s.key !== 'instansi');
@@ -136,6 +146,7 @@ const filteredSections = computed(() => {
     );
 });
 
+// Membuka modal tambah atau sunting bagian kuesioner evaluasi atasan.
 const openSectionModal = (secToEdit = null) => {
     isEditingSection.value = !!secToEdit;
     editingSectionId.value = secToEdit ? secToEdit.id : null;
@@ -157,12 +168,14 @@ const openSectionModal = (secToEdit = null) => {
     isSectionModalOpen.value = true;
 };
 
+// Menutup modal bagian kuesioner dan membersihkan pesan error validasi.
 const closeSectionModal = () => {
     isSectionModalOpen.value = false;
     isSubmittingSection.value = false;
     sectionFormErrors.value = {};
 };
 
+// Memvalidasi lalu mengirim data bagian kuesioner baru atau perubahan ke server.
 const submitSectionForm = () => {
     sectionFormErrors.value = {};
     if (!sectionForm.value.title?.trim()) {
@@ -197,6 +210,7 @@ const submitSectionForm = () => {
     }
 };
 
+// Mengirim permintaan pemindahan urutan bagian kuesioner ke atas atau ke bawah.
 const handleReorderSection = (sectionId, direction) => {
     router.post('/superadmin/evaluasi-atasan/sections/reorder', {
         id: sectionId,
@@ -206,6 +220,7 @@ const handleReorderSection = (sectionId, direction) => {
     });
 };
 
+// Menampilkan dialog konfirmasi sebelum menghapus bagian kuesioner evaluasi atasan.
 const handleDeleteSection = (sec) => {
     Swal.fire({
         title: 'Hapus Bagian Evaluasi Atasan?',
@@ -275,13 +290,20 @@ const syncPageContext = () => {
 
     window.history.replaceState({}, '', url);
 };
+// Mengontrol tampil atau tersembunyinya modal form pertanyaan evaluasi.
 const isQuestionModalOpen = ref(false);
+// Menandai mode edit (true) atau tambah baru (false) pada modal pertanyaan.
 const isEditingQuestion = ref(false);
+// Menandai status proses pengiriman form pertanyaan ke server.
 const isSubmittingQuestion = ref(false);
+// Menyimpan ID pertanyaan evaluasi yang sedang disunting.
 const editingQuestionId = ref(null);
+// Menyimpan pesan kesalahan validasi pada form pertanyaan evaluasi.
 const questionFormErrors = ref({});
+// Menyimpan teks sementara untuk opsi baru yang akan ditambahkan ke daftar.
 const newOptionInput = ref('');
 
+// State reaktif untuk menampung seluruh field form pertanyaan evaluasi.
 const questionForm = ref({
     section_id: '',
     kode: '',
@@ -297,11 +319,17 @@ const questionForm = ref({
 
 // State modal CRUD opsi jawaban agar Evaluasi Atasan memakai kontrak yang sama dengan instrumen lain.
 const isOptionModalOpen = ref(false);
+// Menandai apakah modal opsi sedang dalam mode sunting atau tambah baru.
 const isEditingOption = ref(false);
+// Menyimpan ID opsi jawaban yang sedang disunting.
 const editingOptionId = ref(null);
+// Menyimpan objek pertanyaan induk yang opsinya sedang dikelola.
 const activeQuestionForOption = ref(null);
+// Menandai status loading saat mengirim perubahan opsi jawaban ke server.
 const isSubmittingOption = ref(false);
+// Menyimpan pesan error validasi pada form opsi jawaban.
 const optionFormErrors = ref({});
+// State reaktif untuk input formulir tambah atau ubah opsi jawaban.
 const optionForm = ref({
     question_id: null,
     code: '',
@@ -321,10 +349,15 @@ const availableJumpTargets = computed(() => props.questions
 
 // Mengelola state pemilihan pertanyaan dari Bank Soal.
 const isBankModalOpen = ref(false);
+// Menyimpan kata kunci pencarian pertanyaan di dalam modal Bank Soal.
 const bankSearchQuery = ref('');
+// Menyimpan filter asal instrumen pertanyaan pada modal Bank Soal.
 const bankOriginFilter = ref('all');
+// Menyimpan ID section tujuan untuk menyematkan soal dari Bank Soal.
 const targetSectionIdForBank = ref('');
+// Menyimpan daftar ID pertanyaan Bank Soal yang dicentang.
 const selectedBankQuestionIds = ref([]);
+// Menandai status loading saat menyematkan pertanyaan Bank Soal ke server.
 const isSubmittingBank = ref(false);
 
 // Menyaring Bank Soal berdasarkan asal dan teks pertanyaan.
@@ -383,6 +416,7 @@ const attachBankQuestions = () => {
 // Mengambil opsi terstruktur; fallback menjaga kompatibilitas payload lama saat cache Inertia masih berupa label.
 const getQuestionOptions = (question) => Array.isArray(question.options) ? question.options : [];
 
+// Menyaring daftar pertanyaan evaluasi berdasarkan section, sifat wajib, dan kata kunci.
 const filteredQuestions = computed(() => {
     let result = props.questions;
 
@@ -409,6 +443,7 @@ const filteredQuestions = computed(() => {
     return result;
 });
 
+// Membuka modal tambah atau edit pertanyaan beserta kode bawaan yang belum terpakai.
 const openQuestionModal = (questionToEdit = null) => {
     isEditingQuestion.value = !!questionToEdit;
     editingQuestionId.value = questionToEdit ? questionToEdit.id : null;
@@ -473,12 +508,14 @@ const openQuestionModal = (questionToEdit = null) => {
     isQuestionModalOpen.value = true;
 };
 
+// Menutup modal form pertanyaan evaluasi dan membersihkan error validasi.
 const closeQuestionModal = () => {
     isQuestionModalOpen.value = false;
     isSubmittingQuestion.value = false;
     questionFormErrors.value = {};
 };
 
+// Menyesuaikan pilihan jawaban bawaan secara otomatis saat tipe pertanyaan diubah.
 const handleTypeChange = () => {
     if (questionForm.value.tipe === 'likert_5') {
         questionForm.value.pilihan_jawaban = ['1 - Sangat Rendah', '2 - Rendah', '3 - Cukup', '4 - Tinggi', '5 - Sangat Tinggi'];
@@ -497,6 +534,7 @@ const handleTypeChange = () => {
     }
 };
 
+// Menambahkan opsi baru dari input teks sementara ke dalam daftar pilihan jawaban.
 const addOption = () => {
     if (newOptionInput.value.trim()) {
         if (!Array.isArray(questionForm.value.pilihan_jawaban)) {
@@ -508,11 +546,13 @@ const addOption = () => {
     }
 };
 
+// Menghapus opsi jawaban beserta target percabangannya pada indeks tertentu.
 const removeOption = (index) => {
     questionForm.value.pilihan_jawaban.splice(index, 1);
     questionForm.value.option_jump_to.splice(index, 1);
 };
 
+// Memvalidasi form pertanyaan lalu menyimpan data baru atau perubahan ke server.
 const submitQuestionForm = () => {
     questionFormErrors.value = {};
     if (!questionForm.value.section_id) {
@@ -647,6 +687,7 @@ const handleDeleteOption = (option) => {
     });
 };
 
+// Mengirim permintaan perubahan urutan pertanyaan evaluasi ke atas atau ke bawah.
 const handleReorderQuestion = (questionId, direction) => {
     router.post('/superadmin/evaluasi-atasan/pertanyaan/reorder', {
         id: questionId,
@@ -656,6 +697,7 @@ const handleReorderQuestion = (questionId, direction) => {
     });
 };
 
+// Mengaktifkan atau menonaktifkan pertanyaan evaluasi langsung melalui server.
 const toggleActive = (question) => {
     router.patch(`/superadmin/evaluasi-atasan/pertanyaan/${question.id}/toggle`, {}, {
         preserveScroll: true,
@@ -665,6 +707,7 @@ const toggleActive = (question) => {
     });
 };
 
+// Memeriksa keterikatan profil perusahaan lalu mengonfirmasi penghapusan pertanyaan.
 const handleDeleteQuestion = (question) => {
     if (question.is_company_field) {
         Swal.fire('Tidak Dapat Dihapus', 'Butir ini merupakan field karakteristik perusahaan yang terikat dengan relasi profil institusi.', 'info');

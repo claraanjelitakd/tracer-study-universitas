@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Model Perusahaan
@@ -52,6 +54,11 @@ class Perusahaan extends Model
         });
     }
 
+    /**
+     * Relasi ke data provinsi lokasi perusahaan berdasarkan kode_provinsi.
+     *
+     * @return BelongsTo
+     */
     public function propinsi()
     {
         return $this->belongsTo(Propinsi::class, 'kode_provinsi', 'kode_provinsi');
@@ -65,46 +72,91 @@ class Perusahaan extends Model
         return $this->belongsTo(RefNegara::class, 'kode_negara', 'kode_negara');
     }
 
+    /**
+     * Relasi ke data kabupaten/kota lokasi perusahaan berdasarkan kode_kabupaten.
+     *
+     * @return BelongsTo
+     */
     public function kabupaten()
     {
         return $this->belongsTo(Kabupaten::class, 'kode_kabupaten', 'kode_kabupaten');
     }
 
+    /**
+     * Relasi ke daftar biodata alumni yang bekerja di perusahaan ini.
+     *
+     * @return HasMany
+     */
     public function biodata()
     {
         return $this->hasMany(Biodata::class, 'perusahaan_id');
     }
 
+    /**
+     * Relasi ke daftar data evaluasi atasan yang terhubung dengan perusahaan ini.
+     *
+     * @return HasMany
+     */
     public function evaluasiAtasan()
     {
         return $this->hasMany(EvaluasiAtasan::class, 'perusahaan_id');
     }
 
+    /**
+     * Relasi ke daftar akun/profil atasan yang terdaftar di perusahaan ini.
+     *
+     * @return HasMany
+     */
     public function atasan()
     {
         return $this->hasMany(Atasan::class, 'perusahaan_id');
     }
 
+    /**
+     * Alias dari relasi atasan() untuk kompatibilitas penamaan jamak.
+     *
+     * @return HasMany
+     */
     public function atasans()
     {
         return $this->atasan();
     }
 
+    /**
+     * Relasi ke user yang pertama kali menambahkan data perusahaan ini.
+     *
+     * @return BelongsTo
+     */
     public function creator()
     {
         return $this->belongsTo(User::class, 'created_by_user_id');
     }
 
+    /**
+     * Relasi ke Program Studi asal pembuat data perusahaan berdasarkan created_by_kode_prodi.
+     *
+     * @return BelongsTo
+     */
     public function createdProdi()
     {
         return $this->belongsTo(Prodi::class, 'created_by_kode_prodi', 'kode_prodi');
     }
 
+    /**
+     * Alias dari relasi createdProdi() untuk mengakses Program Studi pembuat data.
+     *
+     * @return BelongsTo
+     */
     public function creatorProdi()
     {
         return $this->createdProdi();
     }
 
+    /**
+     * Mengambil satu log aktivitas verifikasi terbaru untuk perusahaan ini beserta data user pelakunya.
+     *
+     * @return HasOne
+     */
     public function latestVerificationLog()
     {
         return $this->hasOne(LogActivity::class, 'model_id')

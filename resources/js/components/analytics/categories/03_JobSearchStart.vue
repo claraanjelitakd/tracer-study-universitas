@@ -30,7 +30,9 @@ const emit = defineEmits(['select', 'reset']);
 
 // Ekstraksi data seri dan catatan responden.
 const series = computed(() => props.chart?.series || []);
+// Mengambil daftar catatan responden individu dari payload grafik.
 const records = computed(() => props.chart?.records || []);
+// Menghitung jumlah total responden valid pada indikator waktu mulai mencari kerja.
 const validResponses = computed(() => props.chart?.summary?.answered_count || records.value.length);
 
 // Hitung total sebelum dan setelah kelulusan
@@ -38,6 +40,7 @@ const beforeCount = computed(() => {
     return Number(props.chart?.summary?.before_count || 0);
 });
 
+// Mengambil jumlah alumni yang mulai mencari pekerjaan setelah lulus.
 const afterCount = computed(() => {
     return Number(props.chart?.summary?.after_count || 0);
 });
@@ -49,10 +52,12 @@ const totalTimingCount = computed(() => Number(props.chart?.summary?.response_co
 const notSearchingCount = computed(() => series.value
     .length > 0 ? Number(props.chart?.summary?.not_searching_count || 0) : 0);
 
+// Mengambil persentase alumni yang mulai mencari kerja sebelum kelulusan.
 const beforePercentage = computed(() => {
     return Number(props.chart?.summary?.before_percentage || 0).toFixed(1);
 });
 
+// Mengambil persentase alumni yang mulai mencari kerja setelah kelulusan.
 const afterPercentage = computed(() => {
     return Number(props.chart?.summary?.after_percentage || 0).toFixed(1);
 });
@@ -382,6 +387,7 @@ const divergingData = computed(() => {
     });
 });
 
+// Mengatur opsi grafik batang divergen posisi waktu pencarian kerja terhadap kelulusan.
 const divergingOption = computed(() => ({
     ...baseOption(validResponses.value),
     grid: { left: 110, right: 36, top: 28, bottom: 48, containLabel: true },
@@ -421,6 +427,7 @@ const divergingOption = computed(() => ({
     }],
 }));
 
+// Menyusun data tabel ringkas untuk visualisasi grafik batang divergen.
 const divergingTable = computed(() => ({
     columns: [
         { key: 'naturalLabel', label: 'Rentang Waktu Mulai Mencari' },
@@ -465,6 +472,7 @@ const sortedCategories = computed(() => {
         .sort((a, b) => b.value - a.value);
 });
 
+// Mengatur konfigurasi grafik batang distribusi kategori waktu mulai mencari kerja.
 const distributionBarOption = computed(() => {
     const rows = [...sortedCategories.value].reverse();
     return {
@@ -502,6 +510,7 @@ const distributionBarOption = computed(() => {
     };
 });
 
+// Menyusun data tabel untuk grafik distribusi kategori waktu mulai mencari kerja.
 const distributionBarTable = computed(() => ({
     columns: [
         { key: 'naturalLabel', label: 'Kategori Waktu Mulai Mencari' },
