@@ -11,6 +11,7 @@
           - Navigasi: Kontrol navigasi desktop & mobile
 -->
 <script setup>
+// Logika utama pengisian kuesioner tracer study alumni, validasi bagian, jump logic, dan penyimpanan draf lokal.
 import { ref, computed, watch, onMounted } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import Swal from 'sweetalert2';
@@ -30,6 +31,7 @@ const props = defineProps({
     error: String,
 });
 
+// Fungsi untuk menghasilkan hash singkat guna membedakan kunci penyimpanan lokal.
 const hashStorageValue = (value) => {
     let hash = 0;
 
@@ -41,6 +43,7 @@ const hashStorageValue = (value) => {
     return Math.abs(hash).toString(36);
 };
 
+// Fungsi untuk membentuk penanda versi kuesioner dari susunan pertanyaan dan opsi.
 const getQuestionnaireVersion = () => {
     const questions = (props.questionnaire?.sections || []).flatMap((section) => section.subpertanyaans || section.questions || []);
     const signature = questions
@@ -57,9 +60,13 @@ const getQuestionnaireVersion = () => {
     return hashStorageValue(signature || 'empty-questionnaire');
 };
 
+// Prefix cakupan kunci localStorage berdasarkan akun alumni dan versi kuesioner.
 const storageScope = `${props.questionnaireStorageKey || 'alumni'}_${getQuestionnaireVersion()}`;
+// Kunci localStorage untuk menyimpan indeks bagian kuesioner terakhir yang dibuka.
 const SECTION_STORAGE_KEY = `tracerstudy_alumni_kuesioner_section_${storageScope}`;
+// Kunci localStorage untuk menyimpan draf sementara jawaban kuesioner alumni.
 const ANSWERS_STORAGE_KEY = `tracerstudy_alumni_kuesioner_answers_${storageScope}`;
+// Kunci localStorage untuk menyimpan daftar indeks bagian yang sudah selesai diisi.
 const COMPLETED_SECTIONS_STORAGE_KEY = `tracerstudy_alumni_kuesioner_completed_sections_${storageScope}`;
 
 // Helper pemeriksa nilai kosong
@@ -208,7 +215,9 @@ const getInitialSectionIndex = () => {
 
 // State Reaktif Kuesioner
 const activeSectionIndex = ref(getInitialSectionIndex());
+// State untuk menyimpan himpunan indeks bagian yang sudah lengkap terisi.
 const completedSectionIndices = ref(getInitialCompletedSections());
+// State formulir Inertia yang menampung seluruh jawaban kuesioner alumni.
 const form = useForm({ answers: getInitialAnswers() });
 
 // Mendeteksi apakah terdapat perubahan jawaban dari data awal yang tersimpan
@@ -290,11 +299,13 @@ const isF2Section = computed(() => {
     return list?.some(q => (q.kode_pertanyaan || q.code) === 'F2' || ((q.kode_pertanyaan || q.code) && (q.kode_pertanyaan || q.code).startsWith('F21'))) || false;
 });
 
+// Mengambil pertanyaan induk header F2 pada bagian yang sedang aktif.
 const f2HeaderQuestion = computed(() => {
     const list = currentSection.value?.subpertanyaans || currentSection.value?.questions;
     return list?.find(q => (q.kode_pertanyaan || q.code) === 'F2') || null;
 });
 
+// Mengambil daftar butir pertanyaan matriks F2 selain header.
 const f2QuestionsList = computed(() => {
     const list = currentSection.value?.subpertanyaans || currentSection.value?.questions;
     return list?.filter(q => (q.kode_pertanyaan || q.code) !== 'F2' && q.type !== 'header') || [];
@@ -311,6 +322,7 @@ const isF17Section = computed(() => {
     }) || false;
 });
 
+// Mengambil pertanyaan utama tipe matriks ganda pada bagian F17.
 const f17Question = computed(() => {
     const list = currentSection.value?.subpertanyaans || currentSection.value?.questions;
     return list?.find(q => (q.kode_pertanyaan || q.code) === 'F17' || q.type === 'matrix_dual') || null;
@@ -1017,6 +1029,7 @@ watch(visibleSections, (newVisibleList) => {
     }
 }, { immediate: true });
 
+// Menyimpan indeks bagian aktif ke localStorage dan menyinkronkan parameter URL.
 watch(activeSectionIndex, (newIdx) => {
     if (typeof window !== 'undefined') {
         localStorage.setItem(SECTION_STORAGE_KEY, newIdx.toString());
@@ -1027,6 +1040,7 @@ watch(activeSectionIndex, (newIdx) => {
 });
 
 let draftTimer = null;
+// Menyimpan draf jawaban secara otomatis ke localStorage dengan jeda debounce.
 watch(() => form.answers, (newAnswers) => {
     if (typeof window !== 'undefined') {
         clearTimeout(draftTimer);

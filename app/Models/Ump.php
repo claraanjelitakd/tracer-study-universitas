@@ -47,6 +47,9 @@ class Ump extends Model
         return $this->belongsTo(Propinsi::class, 'kode_provinsi', 'kode_provinsi');
     }
 
+    /**
+     * Alias dari relasi propinsi() untuk mengakses data provinsi terkait UMP ini.
+     */
     public function province(): BelongsTo
     {
         return $this->propinsi();

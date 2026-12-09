@@ -32,7 +32,9 @@ const emit = defineEmits(['select', 'reset']);
 
 // Ekstraksi data seri dan catatan responden.
 const series = computed(() => props.chart?.series || []);
+// Mengambil daftar catatan responden individu dari payload grafik.
 const records = computed(() => props.chart?.records || []);
+// Menghitung jumlah total responden valid pada indikator cara mencari pekerjaan.
 const validResponses = computed(() => props.chart?.summary?.answered_count || records.value.length);
 
 // -----------------------------------------------------------------------------
@@ -133,6 +135,7 @@ const barOption = computed(() => {
     };
 });
 
+// Menyusun data tabel ringkas distribusi saluran pencarian pekerjaan alumni.
 const barTable = computed(() => ({
     columns: [
         { key: 'name', label: 'Saluran Pencarian Pekerjaan (Instrumen F4)' },
@@ -161,6 +164,7 @@ const lainnyaRecords = computed(() => {
     });
 });
 
+// Menyusun baris dan kolom tabel khusus untuk isian teks saluran kerja lainnya.
 const lainnyaTable = computed(() => ({
     columns: [
         { key: 'nim', label: 'NIM' },

@@ -6,6 +6,7 @@
  * serta memastikan pencocokan jawaban alumni tangguh terhadap nilai angka maupun teks tersimpan.
  */
 
+// Properti blok pertanyaan matriks, form jawaban, serta fungsi pembantu pengecekan jawaban dan skala.
 const props = defineProps({
     block: {
         type: Object,

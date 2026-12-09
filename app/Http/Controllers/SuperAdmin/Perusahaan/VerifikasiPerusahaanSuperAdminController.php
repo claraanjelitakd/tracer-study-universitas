@@ -23,6 +23,11 @@ use Inertia\Response;
  */
 class VerifikasiPerusahaanSuperAdminController extends Controller
 {
+    /**
+     * Inisialisasi controller dengan menyuntikkan layanan verifikasi perusahaan.
+     *
+     * @param  PerusahaanVerificationService  $verificationService  Layanan logika verifikasi dan penggantian perusahaan.
+     */
     public function __construct(
         protected PerusahaanVerificationService $verificationService
     ) {}

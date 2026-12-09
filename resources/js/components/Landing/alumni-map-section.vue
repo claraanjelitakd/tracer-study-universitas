@@ -5,6 +5,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import Swal from 'sweetalert2';
 
+// Properti data wilayah, daftar alumni, referensi provinsi/kabupaten, dan kelas latar belakang.
 const props = defineProps({
     alumniWilayah: {
         type: Object,
@@ -44,16 +45,24 @@ const isLightBg = computed(() => {
 
 // State Filter & Pencarian
 const searchQuery = ref('');
+// State untuk menyimpan filter kategori aktivitas karier alumni.
 const selectedAktivitasFilter = ref('ALL');
+// State untuk menyimpan filter jenis lokasi kerja dalam atau luar negeri.
 const selectedLokasiFilter = ref('ALL');
+// State untuk menyimpan filter provinsi perusahaan yang dipilih.
 const selectedProvFilter = ref('ALL');
+// State untuk menyimpan filter kabupaten atau kota perusahaan yang dipilih.
 const selectedKabFilter = ref('ALL');
+// State untuk menyimpan nama provinsi yang sedang aktif dipilih pada peta.
 const selectedProvince = ref(null);
+// State untuk menandai apakah peta sedang dalam mode zoom ke wilayah tertentu.
 const isZoomedIn = ref(false);
+// State indikator proses pemuatan berkas GeoJSON peta.
 const isLoadingGeo = ref(true);
 
 // Pagination: 4 Kartu per Halaman (Layout 2x2)
 const currentPage = ref(1);
+// Jumlah maksimal kartu alumni yang ditampilkan dalam satu halaman.
 const perPage = ref(4);
 
 let map = null;
@@ -191,6 +200,7 @@ const paginatedAlumni = computed(() => {
     return filteredAlumni.value.slice(start, start + perPage.value);
 });
 
+// Menghitung total halaman pagination berdasarkan jumlah alumni hasil filter.
 const totalPages = computed(() => {
     return Math.ceil(filteredAlumni.value.length / perPage.value) || 1;
 });
@@ -249,6 +259,7 @@ const styleProvinceFeature = (feature) => {
     };
 };
 
+// Memberikan sorotan warna kuning dan ketebalan garis saat kursor diarahkan ke provinsi.
 const highlightFeature = (e) => {
     const layer = e.target;
     layer.setStyle({
@@ -262,6 +273,7 @@ const highlightFeature = (e) => {
     }
 };
 
+// Mengembalikan gaya tampilan poligon provinsi ke kondisi semula saat kursor keluar.
 const resetHighlight = (e) => {
     if (geojsonLayer) {
         geojsonLayer.resetStyle(e.target);
@@ -544,6 +556,7 @@ const initMap = async () => {
     }
 };
 
+// Merender layer poligon seluruh provinsi beserta tooltip ringkasan alumni dan event klik.
 const renderProvinsiLayer = () => {
     if (!map || !provinsiData) return;
 

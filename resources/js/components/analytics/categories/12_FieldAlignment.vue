@@ -34,7 +34,9 @@ const emit = defineEmits(['select', 'reset']);
 const series = computed(() => props.chart?.series || []);
 // Agregat per program studi sudah dihitung backend untuk konsumsi matriks dan visualisasi prodi.
 const prodiSeries = computed(() => props.chart?.prodi_series || []);
+// Daftar catatan detail responden untuk keselarasan bidang studi.
 const records = computed(() => props.chart?.records || []);
+// Jumlah total responden valid pada indikator keselarasan bidang studi.
 const validResponses = computed(() => props.chart?.summary?.answered_count || records.value.length);
 
 // -----------------------------------------------------------------------------
@@ -43,6 +45,7 @@ const validResponses = computed(() => props.chart?.summary?.answered_count || re
 // 1 = Tidak Sama Sekali (Merah), 2 = Kurang Erat (Oranye), 3 = Cukup Erat (Kuning),
 // 4 = Erat (Hijau Muda), 5 = Sangat Erat (Hijau Tua UKDW).
 // -----------------------------------------------------------------------------
+// Mengonversi teks kategori keselarasan menjadi nilai skala Likert 1 sampai 5.
 const getScaleLevel = (label) => {
     const l = String(label || '').toLowerCase().trim();
     if (l.includes('sangat erat')) return 5;
@@ -53,6 +56,7 @@ const getScaleLevel = (label) => {
     return 3;
 };
 
+// Kamus label deskripsi resmi untuk setiap tingkat skala Likert 1 sampai 5.
 const scaleDescriptions = {
     1: 'Tidak Sama Sekali',
     2: 'Kurang Erat',
@@ -61,6 +65,7 @@ const scaleDescriptions = {
     5: 'Sangat Erat',
 };
 
+// Pemetaan warna indikator untuk masing-masing tingkat skala keselarasan.
 const scaleColors = {
     1: '#B91C1C', // Merah - Tidak Sama Sekali
     2: '#EA580C', // Oranye - Kurang Erat
@@ -69,6 +74,7 @@ const scaleColors = {
     5: '#1E6B37', // Hijau Tua - Sangat Erat
 };
 
+// Mengambil warna grafik berdasarkan label kategori keselarasan bidang.
 const getAlignmentColor = (label) => {
     const lvl = getScaleLevel(label);
     return scaleColors[lvl] || '#5EBA7D';
@@ -77,13 +83,16 @@ const getAlignmentColor = (label) => {
 // -----------------------------------------------------------------------------
 // 1. STACKED BAR ANTARPRODI (Desain & Palet Warna Indikator 02 + Vertical Scale Bar)
 // -----------------------------------------------------------------------------
+// Daftar unik nama program studi dari agregat backend atau catatan responden.
 const prodis = computed(() => (
     prodiSeries.value.length > 0
         ? prodiSeries.value.map((item) => item.prodi)
         : [...new Set(records.value.map((r) => r.nama_prodi || 'Tanpa prodi'))]
 ));
+// Urutan tingkat skala keselarasan dari terendah (1) hingga tertinggi (5).
 const orderedLevels = [1, 2, 3, 4, 5];
 
+// Konfigurasi grafik batang bertumpuk 100% komposisi keselarasan bidang per prodi.
 const stackedOption = computed(() => {
     const listProdis = prodis.value;
     const prodiTotals = prodiSeries.value.length > 0
@@ -338,6 +347,7 @@ const stackedOption = computed(() => {
     };
 });
 
+// Data tabel tabulasi distribusi skala keselarasan bidang per program studi.
 const stackedTable = computed(() => ({
     columns: [
         { key: 'prodi', label: 'Program Studi' },
@@ -389,8 +399,10 @@ const stackedTable = computed(() => ({
 // -----------------------------------------------------------------------------
 // 2. MATRIKS HEATMAP: Sebaran Keselarasan Bidang per Program Studi (Mengadopsi Indikator 02)
 // -----------------------------------------------------------------------------
+// Daftar nama kategori skala Likert terurut sebagai sumbu kolom heatmap.
 const heatmapCategories = computed(() => orderedLevels.map((lvl) => scaleDescriptions[lvl]));
 
+// Pengolahan data matriks persentase dan intensitas warna heatmap per prodi.
 const heatmapData = computed(() => {
     const listProdis = prodis.value;
     const cats = heatmapCategories.value;
@@ -457,6 +469,7 @@ const heatmapData = computed(() => {
     return { values, maxPct, prodiTotals };
 });
 
+// Konfigurasi grafik heatmap sebaran keselarasan bidang studi antarprodi.
 const heatmapOption = computed(() => {
     const { values, prodiTotals } = heatmapData.value;
     const cats = heatmapCategories.value;
@@ -552,6 +565,7 @@ const heatmapOption = computed(() => {
     };
 });
 
+// Data tabel matriks sebaran keselarasan bidang per program studi.
 const heatmapTable = computed(() => {
     const cats = heatmapCategories.value;
     const { values, prodiTotals } = heatmapData.value;
@@ -587,6 +601,7 @@ const heatmapTable = computed(() => {
 // 2. GRAFIK GARIS: Horizontal Match (Persentase Selaras) per Program Studi
 // Menampilkan rumus dan rincian alumni Sangat Erat + Erat terhadap total responden
 // -----------------------------------------------------------------------------
+// Perhitungan persentase Horizontal Match (Sangat Erat + Erat) per program studi.
 const prodiMatchLineData = computed(() => {
     if (props.chart?.prodi_series) {
         return props.chart.prodi_series.map((item) => {
@@ -633,6 +648,7 @@ const prodiMatchLineData = computed(() => {
     }).sort((a, b) => b.percentage - a.percentage);
 });
 
+// Konfigurasi grafik garis tren persentase Horizontal Match per program studi.
 const lineMatchOption = computed(() => {
     const list = prodiMatchLineData.value;
     const labels = list.map((i) => `${i.prodi}\n(n=${i.total})`);
@@ -691,6 +707,7 @@ const lineMatchOption = computed(() => {
     };
 });
 
+// Data tabel rincian rumus dan persentase Horizontal Match tiap prodi.
 const lineMatchTable = computed(() => ({
     columns: [
         { key: 'prodi', label: 'Program Studi' },
@@ -715,6 +732,7 @@ const lineMatchTable = computed(() => ({
 // -----------------------------------------------------------------------------
 // 3. DONUT CHART: Distribusi Kuesioner Tingkat Universitas
 // -----------------------------------------------------------------------------
+// Konfigurasi grafik donat distribusi keselarasan bidang tingkat universitas.
 const univDonutOption = computed(() => {
     const data = series.value.map((item, index) => {
         const label = seriesLabel(item);
@@ -767,6 +785,7 @@ const univDonutOption = computed(() => {
     };
 });
 
+// Data tabel ringkasan distribusi keselarasan bidang tingkat universitas.
 const univDonutTable = computed(() => ({
     columns: [
         { key: 'category', label: 'Tingkat Keselarasan Bidang (F14)' },

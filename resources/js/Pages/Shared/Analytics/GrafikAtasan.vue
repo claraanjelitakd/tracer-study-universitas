@@ -40,6 +40,7 @@ let filterTimer = null;
 
 // Filter tahun lulusan dan program studi yang aktif.
 const selectedYear = ref(String(props.analytics?.filters?.selected_year || 'ALL'));
+// State untuk menyimpan filter program studi yang dipilih.
 const selectedProdiId = ref(String(props.analytics?.filters?.selected_kode_prodi || ''));
 
 // Kunci penyimpanan tab analitik agar pilihan Grafik/Data konsisten lintas indikator.
@@ -64,10 +65,15 @@ watch(activePanel, (panel) => {
 
 // Mengambil bagian payload yang dipakai bersama oleh kartu, grafik, dan tabel.
 const filters = computed(() => currentAnalytics.value?.filters || {});
+// Mengambil ringkasan statistik evaluasi atasan dari payload aktif.
 const summary = computed(() => currentAnalytics.value?.summary || {});
+// Mengambil daftar statistik jawaban per butir pertanyaan evaluasi.
 const questionStats = computed(() => currentAnalytics.value?.question_stats || []);
+// Mengambil data distribusi tingkat kesiapan kerja alumni.
 const readiness = computed(() => currentAnalytics.value?.readiness || {});
+// Mengambil daftar seluruh catatan responden evaluasi atasan.
 const records = computed(() => currentAnalytics.value?.records || []);
+// Menentukan apakah payload memiliki data evaluasi yang dapat ditampilkan.
 const hasData = computed(() => Boolean(currentAnalytics.value?.has_data));
 
 // Daftar butir pertanyaan berjenis Likert 5 poin yang memiliki jawaban valid.
@@ -97,6 +103,7 @@ const indicatorOptions = computed(() => [
 
 // Indikator aktif yang dipilih pengguna.
 const selectedIndicatorKey = ref('kinerja');
+// Mengambil metadata indikator evaluasi atasan yang sedang dipilih.
 const currentIndicator = computed(() => indicatorOptions.value?.find((i) => i.key === selectedIndicatorKey.value) || indicatorOptions.value?.[0] || {});
 
 // Mode visualisasi dalam indikator aktif: 'chart' (Visualisasi) atau 'table' (Data Ringkasan Tabulasi).
@@ -107,7 +114,9 @@ const selectedItem = ref(null);
 
 // State pencarian dan paginasi untuk tabel data responden.
 const tableSearch = ref('');
+// Nomor halaman aktif pada paginasi tabel data responden.
 const currentPage = ref(1);
+// Jumlah baris data yang ditampilkan per halaman pada tabel responden.
 const rowsPerPage = ref(15);
 
 // Reset seleksi elemen grafik saat indikator utama berubah.
@@ -167,6 +176,7 @@ const likertScaleLevels = [
     { level: 5, label: 'Sangat Baik', color: '#0D542B', textColor: '#FFFFFF' },
 ];
 
+// Mengonversi label teks jawaban menjadi angka tingkat skala Likert 1 sampai 5.
 const getLikertLevelFromLabel = (label) => {
     const l = String(label || '').toLowerCase().trim();
     if (!l) return 3;
@@ -391,6 +401,7 @@ const readinessColors = {
     'tidak siap': '#B91C1C',
 };
 
+// Menyusun konfigurasi grafik batang horizontal distribusi tingkat kesiapan kerja alumni.
 const readinessOption = computed(() => {
     const distribution = readiness.value?.distribution || [];
     const total = distribution.reduce((sum, item) => sum + (item.count || 0), 0);
@@ -597,6 +608,7 @@ const filteredRecords = computed(() => {
 
 // Paginasi tabel responden lokal.
 const totalPages = computed(() => Math.max(1, Math.ceil(filteredRecords.value.length / rowsPerPage.value)));
+// Mengambil potongan data responden sesuai halaman aktif dan batas baris per halaman.
 const paginatedRecords = computed(() => {
     const start = (currentPage.value - 1) * rowsPerPage.value;
     return filteredRecords.value.slice(start, start + rowsPerPage.value);
@@ -606,6 +618,7 @@ const paginatedRecords = computed(() => {
 watch([tableSearch, rowsPerPage], () => {
     currentPage.value = 1;
 });
+// Menjaga nomor halaman aktif agar tidak melebihi total halaman yang tersedia.
 watch(totalPages, () => {
     if (currentPage.value > totalPages.value) currentPage.value = totalPages.value;
 });
@@ -733,6 +746,7 @@ const printCategoryReport = () => {
 // Referensi komponen EChart untuk unduh berkas gambar PNG
 const echartRef = ref(null);
 
+// Mengunduh visualisasi grafik evaluasi atasan yang sedang aktif sebagai gambar PNG.
 const handleDownloadChart = () => {
     if (activeViewMode.value !== 'chart') activeViewMode.value = 'chart';
     setTimeout(() => {

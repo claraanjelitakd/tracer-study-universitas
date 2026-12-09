@@ -8,12 +8,14 @@
   3. Desain Bersih Enterprise tanpa highlight background aneh pada sidebar.
 -->
 <script setup>
+// Logika manajemen akun pengguna, filter peran, sinkronisasi lulusan, dan reset kata sandi.
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import Swal from 'sweetalert2';
 import Sidebar from '../Components/Sidebar.vue';
 import PaginationControls from '@/components/PaginationControls.vue';
 
+// Mendefinisikan props daftar akun pengguna, prodi, fakultas, dan kandidat sinkronisasi.
 const props = defineProps({
     user: Object,
     users: Object,
@@ -27,23 +29,33 @@ const props = defineProps({
     },
 });
 
+// State untuk menyimpan kata kunci pencarian nama, email, atau username.
 const search = ref(props.filters.search || '');
+// State untuk menyimpan tab peran pengguna yang sedang dipilih.
 const selectedRole = ref(props.filters.role || 'all');
+// State untuk menyimpan filter program studi yang dipilih.
 const selectedProdi = ref(props.filters.kode_prodi || '');
+// State untuk menyimpan filter fakultas yang dipilih.
 const selectedFakultas = ref(props.filters.kode_fakultas || '');
+// Menandai status proses sinkronisasi akun alumni ke server.
 const isSyncing = ref(false);
 
 // State Modal Sinkronisasi Akun Lulusan dengan Checklist
 const isSyncModalOpen = ref(false);
+// Menyimpan daftar NIM kandidat lulusan yang dicentang untuk disinkronkan.
 const selectedCandidateNims = ref([]);
+// State kata kunci pencarian kandidat alumni di dalam modal sinkronisasi.
 const candidateSearch = ref('');
+// State filter tahun lulus kandidat pada modal sinkronisasi.
 const candidateFilterYear = ref('all');
 
+// Mengambil daftar unik tahun lulus dari kandidat alumni yang belum tersinkron.
 const candidateYears = computed(() => {
     const years = (props.unsynced_candidates || []).map(c => c.tahun_lulus).filter(y => y && y !== '-');
     return [...new Set(years)].sort().reverse();
 });
 
+// Menyaring daftar kandidat alumni berdasarkan pencarian teks dan tahun lulus.
 const filteredCandidates = computed(() => {
     return (props.unsynced_candidates || []).filter(c => {
         const q = candidateSearch.value.trim().toLowerCase();
@@ -58,11 +70,13 @@ const filteredCandidates = computed(() => {
     });
 });
 
+// Memeriksa apakah seluruh kandidat hasil saringan sudah dicentang.
 const isAllCandidatesSelected = computed(() => {
     if (filteredCandidates.value.length === 0) return false;
     return filteredCandidates.value.every(c => selectedCandidateNims.value.includes(c.nim));
 });
 
+// Membuka modal sinkronisasi dengan seluruh kandidat lulusan terpilih secara bawaan.
 const openSyncModal = () => {
     if (!props.unsynced_candidates || props.unsynced_candidates.length === 0) {
         Swal.fire({
@@ -80,10 +94,12 @@ const openSyncModal = () => {
     isSyncModalOpen.value = true;
 };
 
+// Menutup modal checklist sinkronisasi akun alumni.
 const closeSyncModal = () => {
     isSyncModalOpen.value = false;
 };
 
+// Memilih atau membatalkan pilihan semua kandidat yang tampil pada daftar tersaring.
 const toggleSelectAllCandidates = () => {
     if (isAllCandidatesSelected.value) {
         const nimsToRemove = new Set(filteredCandidates.value.map(c => c.nim));
@@ -95,6 +111,7 @@ const toggleSelectAllCandidates = () => {
     }
 };
 
+// Menambah atau menghapus satu NIM kandidat dari daftar pilihan sinkronisasi.
 const toggleCandidate = (nim) => {
     const idx = selectedCandidateNims.value.indexOf(nim);
     if (idx > -1) {
@@ -104,6 +121,7 @@ const toggleCandidate = (nim) => {
     }
 };
 
+// Menampilkan konfirmasi lalu mengirim NIM kandidat terpilih untuk dibuatkan akun.
 const submitSyncCandidates = () => {
     if (selectedCandidateNims.value.length === 0) {
         Swal.fire({
@@ -160,6 +178,7 @@ const submitSyncCandidates = () => {
     });
 };
 
+// Menyusun daftar tab peran pengguna beserta jumlah akun masing-masing.
 const roleTabs = computed(() => [
     { role: 'all', label: 'Semua Akun', count: props.stats?.total_users || 0 },
     { role: 'alumni', label: 'Alumni', count: props.stats?.total_alumni || 0 },
@@ -169,11 +188,13 @@ const roleTabs = computed(() => [
     { role: 'superadmin', label: 'Super Admin', count: props.stats?.total_superadmin || 0 },
 ]);
 
+// Mengubah tab peran aktif lalu memuat ulang daftar akun dari server.
 const selectTab = (role) => {
     selectedRole.value = role;
     applyFilters();
 };
 
+// Mengirim seluruh parameter filter akun pengguna ke server melalui Inertia.
 const applyFilters = () => {
     router.get('/superadmin/manajemen-akun', {
         search: search.value || undefined,

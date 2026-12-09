@@ -19,6 +19,7 @@ import AdminFakultasSidebar from '../../AdminFakultas/Components/Sidebar.vue';
 import AdminProdiSidebar from '../../AdminProdi/Components/Sidebar.vue';
 import PaginationControls from '@/components/PaginationControls.vue';
 
+// Properti data perusahaan, wilayah, opsi referensi, filter aktif, dan statistik dari server.
 const props = defineProps({
     user: Object,
     role: {
@@ -85,15 +86,21 @@ const props = defineProps({
     },
 });
 
+// Mengecek apakah pengguna yang masuk memiliki peran Super Admin.
 const isSuperAdmin = computed(() => props.role === 'superadmin');
+// Mengecek apakah pengguna yang masuk memiliki peran Admin Fakultas.
 const isFaculty = computed(() => props.role === 'admin_fakultas');
+// Mengecek apakah pengguna yang masuk memiliki peran Admin Program Studi.
 const isProdi = computed(() => props.role === 'admin_prodi');
+// Menentukan apakah dropdown filter program studi perlu ditampilkan.
 const canFilterProdi = computed(() => !isProdi.value && props.prodis.length > 1);
+// Menghasilkan judul halaman dinamis sesuai peran admin yang sedang aktif.
 const pageTitle = computed(() => isFaculty.value
     ? 'Pengelolaan Master Perusahaan - Admin Fakultas'
     : isProdi.value
         ? 'Pengelolaan Master Perusahaan - Admin Program Studi'
         : 'Pengelolaan Master Perusahaan - Super Admin Tracer Study UKDW');
+// Menghasilkan deskripsi halaman dinamis sesuai peran admin yang sedang aktif.
 const pageDescription = computed(() => isFaculty.value
     ? 'Validasi data mitra institusi dan verifikasi usulan instansi kerja untuk seluruh program studi di fakultas Anda.'
     : isProdi.value
@@ -103,15 +110,25 @@ const pageDescription = computed(() => isFaculty.value
 // ========================================================
 // STATE FILTER & PENCARIAN
 // ========================================================
+// State untuk menyimpan kata kunci pencarian nama atau alamat perusahaan.
 const search = ref(props.filters.search || '');
+// State untuk menyimpan kode program studi yang dipilih pada filter.
 const selectedProdiId = ref(props.filters.kode_prodi || '');
+// State untuk menyimpan filter lingkup keterkaitan alumni dengan perusahaan.
 const scope = ref(props.filters.scope || 'all');
+// State untuk menyimpan filter status verifikasi perusahaan yang aktif.
 const statusFilter = ref(props.filters.status || 'all');
+// State untuk menyimpan kode negara yang dipilih pada filter wilayah.
 const selectedKodeNegara = ref(props.filters.kode_negara || '');
+// State untuk menyimpan kode provinsi yang dipilih pada filter wilayah.
 const selectedPropinsiId = ref(props.filters.kode_provinsi || '');
+// State untuk menyimpan kode kabupaten atau kota yang dipilih pada filter wilayah.
 const selectedKabupatenId = ref(props.filters.kode_kabupaten || '');
+// State untuk menyimpan jumlah baris data yang ditampilkan per halaman.
 const perPage = ref(props.filters.per_page || 10);
+// State untuk menyimpan daftar opsi kabupaten atau kota pada dropdown filter.
 const availableKabupatensForFilter = ref(props.kabupatens || []);
+// State penanda proses pemuatan daftar kabupaten pada filter sedang berlangsung.
 const isLoadingKabupatenFilter = ref(false);
 
 // Sinkronisasi opsi kabupaten saat menerima props dari server
@@ -133,6 +150,7 @@ watch(() => props.filters, (newFilters) => {
     perPage.value = Number(newFilters.per_page || 10);
 }, { deep: true });
 
+// Menyiapkan daftar opsi negara terformat untuk dropdown filter wilayah.
 const negaraOptions = computed(() => {
     return (props.negaras || []).map((negara) => ({
         kode_negara: negara.kode_negara,
@@ -140,6 +158,7 @@ const negaraOptions = computed(() => {
     }));
 });
 
+// Mengecek apakah terdapat minimal satu filter pencarian atau jumlah per halaman yang aktif.
 const hasActiveFilters = computed(() => {
     return !!(
         search.value ||
@@ -154,6 +173,7 @@ const hasActiveFilters = computed(() => {
 });
 
 let searchTimeout = null;
+// Menjalankan pencarian dengan jeda debounce agar permintaan ke server tidak berlebihan.
 const handleSearch = () => {
     clearTimeout(searchTimeout);
     searchTimeout = setTimeout(() => {
@@ -161,11 +181,13 @@ const handleSearch = () => {
     }, 400);
 };
 
+// Mengubah filter status verifikasi saat kartu statistik diklik lalu memuat ulang data.
 const filterByStatus = (newStatus) => {
     statusFilter.value = newStatus;
     applyFilters();
 };
 
+// Mereset pilihan provinsi dan kabupaten ketika filter negara diubah ke luar negeri.
 const handleNegaraChangeFilter = () => {
     if (selectedKodeNegara.value && selectedKodeNegara.value !== 'ID') {
         selectedPropinsiId.value = '';
@@ -175,6 +197,7 @@ const handleNegaraChangeFilter = () => {
     applyFilters();
 };
 
+// Mengosongkan pilihan kabupaten lalu memuat ulang data saat filter provinsi berubah.
 const handlePropinsiChangeFilter = () => {
     selectedKabupatenId.value = '';
     availableKabupatensForFilter.value = [];
@@ -184,6 +207,7 @@ const handlePropinsiChangeFilter = () => {
     applyFilters();
 };
 
+// Mengirim parameter filter aktif ke server melalui Inertia router.
 const applyFilters = () => {
     router.get(props.basePath, {
         search: search.value || undefined,
@@ -203,6 +227,7 @@ const applyFilters = () => {
     });
 };
 
+// Mengembalikan seluruh nilai filter ke kondisi awal dan memuat ulang daftar perusahaan.
 const resetFilters = () => {
     search.value = '';
     selectedProdiId.value = '';
@@ -219,6 +244,7 @@ const resetFilters = () => {
 // ========================================================
 // HELPER FORMAT & ALUMNI
 // ========================================================
+// Memformat string tanggal ISO menjadi tampilan tanggal dan waktu lokal Indonesia.
 const formatDate = (dateString) => {
     if (!dateString) return '-';
     const date = new Date(dateString);
@@ -232,6 +258,7 @@ const formatDate = (dateString) => {
     }).format(date);
 };
 
+// Mengubah kode peran pengguna menjadi label jabatan yang mudah dibaca.
 const getRoleLabel = (role) => {
     switch (role) {
         case 'superadmin':
@@ -249,6 +276,7 @@ const getRoleLabel = (role) => {
     }
 };
 
+// Mengambil daftar biodata alumni yang terhubung dengan perusahaan atau pengusulnya.
 const getCompanyAlumniList = (company) => {
     if (!company) return [];
     if (company.biodata && company.biodata.length > 0) {
@@ -266,30 +294,36 @@ const getCompanyAlumniCount = (company) => {
     return Math.max(company?.biodata_count ?? 0, list.length);
 };
 
+// Mengambil nama tampilan alumni dari data akademik, user, atau biodata.
 const getAlumniDisplayName = (alumni) => {
     return alumni.data_akademik?.nama || alumni.user?.name || alumni.nama || 'Nama Alumni';
 };
 
+// Mengambil nama program studi alumni atau tanda strip jika kosong.
 const getAlumniProdi = (alumni) => {
     return alumni.prodi?.nama_prodi || '-';
 };
 
+// Mencari satu alumni pertama dari program studi yang sedang difilter pada perusahaan ini.
 const getFilteredProdiAlumni = (company) => {
     if (!selectedProdiId.value || !company?.biodata) return null;
     return company.biodata.find((b) => String(b.kode_prodi) === String(selectedProdiId.value)) || null;
 };
 
+// Mengambil seluruh alumni dari program studi yang sedang difilter pada perusahaan ini.
 const getAlumniFromFilteredProdi = (company) => {
     if (!selectedProdiId.value || !company?.biodata) return [];
     return company.biodata.filter((b) => String(b.kode_prodi) === String(selectedProdiId.value));
 };
 
+// Mengambil nama program studi berdasarkan kode prodi yang sedang dipilih di filter.
 const getSelectedProdiName = () => {
     if (!selectedProdiId.value || !props.prodis) return '';
     const p = props.prodis.find((item) => String(item.id) === String(selectedProdiId.value));
     return p ? p.nama_prodi : '';
 };
 
+// Mengambil informasi tahun lulus atau angkatan masuk alumni.
 const getAlumniAngkatan = (alumni) => {
     if (alumni.data_akademik?.tahun_lulus) {
         return String(alumni.data_akademik.tahun_lulus);
@@ -303,10 +337,12 @@ const getAlumniAngkatan = (alumni) => {
     return '-';
 };
 
+// Mengambil informasi posisi atau jabatan alumni di perusahaan.
 const getAlumniJabatan = (alumni) => {
     return alumni.posisi_jabatan || 'Alumni / Pegawai Aktif';
 };
 
+// Menentukan URL halaman detail alumni sesuai peran admin yang sedang masuk.
 const alumniDetailPath = (alumniId) => {
     if (!alumniId) return null;
 
@@ -324,22 +360,28 @@ const alumniDetailPath = (alumniId) => {
 // ========================================================
 // MODAL 1: DAFTAR ALUMNI BEKERJA (MENU LIST HAMBURGER)
 // ========================================================
+// State untuk mengontrol tampil atau tertutupnya modal daftar alumni yang bekerja.
 const showAlumniModal = ref(false);
+// State untuk menyimpan data perusahaan yang daftar alumninya sedang dibuka.
 const activeCompanyForAlumni = ref(null);
+// State untuk menyimpan kata kunci pencarian alumni di dalam modal.
 const alumniSearchQuery = ref('');
 
+// Membuka modal daftar alumni untuk perusahaan tertentu dan mereset pencarian.
 const openAlumniModal = (company) => {
     activeCompanyForAlumni.value = company;
     alumniSearchQuery.value = '';
     showAlumniModal.value = true;
 };
 
+// Menutup modal daftar alumni dan membersihkan data perusahaan aktif.
 const closeAlumniModal = () => {
     showAlumniModal.value = false;
     activeCompanyForAlumni.value = null;
     alumniSearchQuery.value = '';
 };
 
+// Menyaring daftar alumni pada modal berdasarkan nama, NIM, prodi, atau jabatan.
 const filteredAlumniList = computed(() => {
     const list = getCompanyAlumniList(activeCompanyForAlumni.value);
     if (!alumniSearchQuery.value.trim()) return list;
@@ -357,7 +399,9 @@ const filteredAlumniList = computed(() => {
 // ========================================================
 // MODAL 2: PENINJAUAN LENGKAP USULAN PERUSAHAAN
 // ========================================================
+// State untuk mengontrol tampil atau tertutupnya modal peninjauan detail perusahaan.
 const showReviewModal = ref(false);
+// State untuk menyimpan objek perusahaan yang sedang ditinjau.
 const activeCompanyForReview = ref(null);
 
 // State indikator pemuatan rekomendasi kemiripan otomatis per halaman.
@@ -432,6 +476,7 @@ const canConsolidateActiveReview = computed(() => {
     return isSuperAdmin.value || activeCompanyForReview.value.status_verifikasi !== 'Terverifikasi';
 });
 
+// Membuka modal peninjauan detail perusahaan dan memuat rekomendasi kemiripan jika belum tersedia.
 const openReviewModal = async (company) => {
     activeCompanyForReview.value = company;
     showReviewModal.value = true;
@@ -446,15 +491,18 @@ const openReviewModal = async (company) => {
     }
 };
 
+// Menutup modal peninjauan dan membersihkan data perusahaan aktif.
 const closeReviewModal = () => {
     showReviewModal.value = false;
     activeCompanyForReview.value = null;
 };
 
+// Mengembalikan nilai teks atau tanda strip jika data kosong.
 const displayValue = (value) => {
     return value === null || value === undefined || value === '' ? '-' : String(value);
 };
 
+// Menyusun daftar pasangan label dan nilai rincian perusahaan untuk ditampilkan di modal.
 const getCompanyDetailFields = (company) => {
     if (!company) return [];
 
@@ -495,6 +543,7 @@ const getCompanyDetailFields = (company) => {
     ].map(([label, value]) => ({ label, value: displayValue(value) }));
 };
 
+// Mengamankan karakter HTML khusus agar teks aman dirender di dalam dialog.
 const escapeHtml = (value) => String(value ?? '-')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -528,23 +577,30 @@ const closeRecommendationModal = () => {
 // ========================================================
 // MODAL 3: KONSOLIDASI MASTER TERVERIFIKASI
 // ========================================================
+// State untuk mengontrol tampil atau tertutupnya modal konfirmasi konsolidasi master.
 const showConsolidateModal = ref(false);
+// State untuk menyimpan perusahaan usulan yang akan digabungkan ke master.
 const activePendingCompany = ref(null);
+// State untuk menyimpan perusahaan master terverifikasi yang menjadi tujuan konsolidasi.
 const activeTargetVerifiedCompany = ref(null);
+// State penanda proses pengiriman konsolidasi perusahaan sedang berlangsung.
 const isSubmittingConsolidate = ref(false);
 
+// Membuka modal konfirmasi konsolidasi antara perusahaan usulan dan master tujuan.
 const openConsolidateModal = (pendingCompany, targetVerifiedCompany) => {
     activePendingCompany.value = pendingCompany;
     activeTargetVerifiedCompany.value = targetVerifiedCompany;
     showConsolidateModal.value = true;
 };
 
+// Menutup modal konsolidasi dan mereset data perusahaan terkait.
 const closeConsolidateModal = () => {
     showConsolidateModal.value = false;
     activePendingCompany.value = null;
     activeTargetVerifiedCompany.value = null;
 };
 
+// Mengirimkan permintaan konsolidasi usulan perusahaan ke master terverifikasi ke server.
 const submitConsolidate = () => {
     if (!activePendingCompany.value || !activeTargetVerifiedCompany.value) return;
     isSubmittingConsolidate.value = true;
@@ -572,27 +628,35 @@ const submitConsolidate = () => {
 // ========================================================
 // MODAL 4: PENOLAKAN USULAN (TOMBOL X DENGAN ALASAN)
 // ========================================================
+// State untuk mengontrol tampil atau tertutupnya modal penolakan usulan perusahaan.
 const showRejectModal = ref(false);
+// State untuk menyimpan data perusahaan yang akan ditolak.
 const activeCompanyForReject = ref(null);
+// State untuk menyimpan teks alasan penolakan usulan perusahaan.
 const rejectReason = ref('');
+// State penanda proses pengiriman penolakan usulan sedang berlangsung.
 const isSubmittingReject = ref(false);
 
+// Membuka modal penolakan usulan perusahaan dan mengosongkan alasan sebelumnya.
 const openRejectModal = (company) => {
     activeCompanyForReject.value = company;
     rejectReason.value = '';
     showRejectModal.value = true;
 };
 
+// Menutup modal penolakan dan membersihkan data perusahaan serta alasan.
 const closeRejectModal = () => {
     showRejectModal.value = false;
     activeCompanyForReject.value = null;
     rejectReason.value = '';
 };
 
+// Mengisi alasan penolakan dengan salah satu template alasan cepat.
 const setQuickReason = (reason) => {
     rejectReason.value = reason;
 };
 
+// Mengirimkan keputusan penolakan usulan perusahaan beserta alasannya ke server.
 const submitReject = () => {
     if (!activeCompanyForReject.value) return;
     const rejectedCompanyName = activeCompanyForReject.value.nama_perusahaan;
@@ -679,6 +743,7 @@ const confirmDeleteCompany = (company) => {
 // ========================================================
 // PILIHAN JENIS PERUSAHAAN & SKALA (SINKRON DENGAN ALUMNI & DIKTI F11)
 // ========================================================
+// Menyiapkan daftar opsi jenis perusahaan dari referensi DIKTI F11 atau nilai bawaan.
 const jenisPerusahaanOptions = computed(() => {
     const configured = props.refOptions?.F11 || [];
     if (configured.length > 0) {
@@ -698,8 +763,10 @@ const jenisPerusahaanOptions = computed(() => {
     ];
 });
 
+// Daftar opsi jenis perusahaan yang tersedia untuk form tambah perusahaan.
 const availableJenisPerusahaanOptionsForCreate = computed(() => jenisPerusahaanOptions.value);
 
+// Daftar opsi jenis perusahaan untuk form edit dengan menjaga nilai lama tetap muncul.
 const availableJenisPerusahaanOptionsForEdit = computed(() => {
     const list = [...jenisPerusahaanOptions.value];
     if (editForm.value.jenis_perusahaan && !list.some(o => o.value === editForm.value.jenis_perusahaan)) {
@@ -727,6 +794,7 @@ const skalaOptions = computed(() => {
     ];
 });
 
+// Daftar opsi skala perusahaan untuk form edit dengan menjaga nilai lama tetap muncul.
 const availableSkalaOptionsForEdit = computed(() => {
     const list = [...skalaOptions.value];
     if (editForm.value.skala && !list.some(o => o.value === editForm.value.skala)) {
@@ -741,8 +809,11 @@ const availableSkalaOptionsForEdit = computed(() => {
 // ========================================================
 // MODAL 5: TAMBAH PERUSAHAAN BARU (IDENTIK GAMBAR 1 & 2)
 // ========================================================
+// State untuk mengontrol tampil atau tertutupnya modal tambah perusahaan baru.
 const showCreateModal = ref(false);
+// State penanda proses penyimpanan perusahaan baru sedang berlangsung.
 const isSubmittingCreate = ref(false);
+// State objek penampung nilai input pada form tambah perusahaan baru.
 const createForm = ref({
     jenis_lokasi: 'Dalam Negeri',
     nama_perusahaan: '',
@@ -761,6 +832,7 @@ const createForm = ref({
     alamat: '',
 });
 
+// Membuka modal tambah perusahaan baru dengan nilai form awal yang bersih.
 const openCreateModal = () => {
     createForm.value = {
         jenis_lokasi: 'Dalam Negeri',
@@ -783,6 +855,7 @@ const openCreateModal = () => {
     showCreateModal.value = true;
 };
 
+// Menutup modal tambah perusahaan baru.
 const closeCreateModal = () => {
     showCreateModal.value = false;
 };
@@ -792,9 +865,13 @@ const closeCreateModal = () => {
 // ========================================================
 // Cache daftar kabupaten per provinsi di memori browser agar request tidak berulang
 const kabupatensCache = ref({});
+// State daftar opsi kabupaten atau kota yang dimuat untuk form tambah perusahaan.
 const availableKabupatensForCreate = ref([]);
+// State daftar opsi kabupaten atau kota yang dimuat untuk form sunting perusahaan.
 const availableKabupatensForEdit = ref([]);
+// State penanda proses pemuatan kabupaten pada form tambah perusahaan.
 const isLoadingKabupatenCreate = ref(false);
+// State penanda proses pemuatan kabupaten pada form sunting perusahaan.
 const isLoadingKabupatenEdit = ref(false);
 
 // Mengambil daftar kabupaten dari server berdasarkan ID provinsi terpilih
@@ -824,6 +901,7 @@ const fetchKabupatensByProvinsi = async (propinsiId) => {
     return [];
 };
 
+// Memuat ulang daftar kabupaten saat provinsi pada form tambah perusahaan berubah.
 const handlePropinsiChangeCreate = async () => {
     createForm.value.kode_kabupaten = '';
     const propId = createForm.value.kode_provinsi;
@@ -836,6 +914,7 @@ const handlePropinsiChangeCreate = async () => {
     }
 };
 
+// Memuat ulang daftar kabupaten saat provinsi pada form sunting perusahaan berubah.
 const handlePropinsiChangeEdit = async () => {
     editForm.value.kode_kabupaten = '';
     const propId = editForm.value.kode_provinsi;
@@ -848,6 +927,7 @@ const handlePropinsiChangeEdit = async () => {
     }
 };
 
+// Memvalidasi input lalu mengirimkan data perusahaan baru ke server.
 const submitCreateForm = () => {
     createForm.value.bentuk_perusahaan = createForm.value.jenis_perusahaan;
 
@@ -921,11 +1001,14 @@ const submitCreateForm = () => {
 // ========================================================
 // MODAL 6: SUNTING DATA PERUSAHAAN (SESUAI FORM IDENTIK)
 // ========================================================
+// State untuk mengontrol tampil atau tertutupnya modal sunting data perusahaan.
 const showEditModal = ref(false);
 // Referensi hasil scraping LinkedIn pada perusahaan yang sedang disunting dan toggle cuplikan raw JSON.
 const activeLinkedInRef = ref(null);
 const showRawLinkedInJson = ref(false);
+// State penanda proses penyimpanan pembaruan data perusahaan sedang berlangsung.
 const isSubmittingEdit = ref(false);
+// State objek penampung nilai input pada form sunting data perusahaan.
 const editForm = ref({
     id: null,
     jenis_lokasi: 'Dalam Negeri',
@@ -945,6 +1028,7 @@ const editForm = ref({
     alamat: '',
 });
 
+// Membuka modal sunting perusahaan, mengisi data form, dan memuat daftar kabupatennya.
 const openEditModal = async (company) => {
     activeLinkedInRef.value = company.linkedin_reference || null;
     showRawLinkedInJson.value = false;
@@ -978,6 +1062,7 @@ const openEditModal = async (company) => {
     }
 };
 
+// Menutup modal sunting perusahaan dan membersihkan state sementara.
 const closeEditModal = () => {
     showEditModal.value = false;
     editForm.value.id = null;
@@ -986,6 +1071,7 @@ const closeEditModal = () => {
     availableKabupatensForEdit.value = [];
 };
 
+// Memvalidasi input lalu mengirimkan pembaruan data perusahaan ke server.
 const submitEditForm = () => {
     editForm.value.bentuk_perusahaan = editForm.value.jenis_perusahaan;
 
@@ -1029,6 +1115,7 @@ const submitEditForm = () => {
 // ========================================================
 // OPERASI AKSI CEPAT: VERIFIKASI LANGSUNG (TOMBOL V)
 // ========================================================
+// Menampilkan konfirmasi lalu memverifikasi perusahaan secara langsung sebagai master resmi.
 const handleVerifyDirect = (company) => {
     Swal.fire({
         title: 'Verifikasi sebagai Master Resmi?',

@@ -27,11 +27,17 @@ const emit = defineEmits(['select', 'reset']);
 
 // Ekstraksi data dari payload backend.
 const scatter1 = computed(() => props.chart?.scatter_applications_responses || {});
+// Mengambil data scatter perbandingan respons perusahaan dan undangan wawancara.
 const scatter2 = computed(() => props.chart?.scatter_responses_interviews || {});
+// Mengambil data rasio konversi tahapan rekrutmen dari payload grafik.
 const conversion = computed(() => props.chart?.conversion_stages || {});
+// Mengambil data seri ringkasan tahapan lamaran tingkat universitas.
 const series = computed(() => props.chart?.series || []);
+// Mengambil daftar catatan responden individu dari payload grafik.
 const records = computed(() => props.chart?.records || []);
+// Mengambil daftar lengkap data alumni beserta jumlah lamaran, respons, dan wawancara.
 const alumniList = computed(() => props.chart?.alumni_list || []);
+// Menghitung total responden valid pada indikator pipeline lamaran kerja.
 const validResponses = computed(() => props.chart?.summary?.answered_count || props.chart?.summary?.response_count || records.value.length);
 
 // Menghubungkan daftar alumni terpadu tanpa duplikasi alias kolom untuk tampilan tabel dan ekspor Excel
@@ -230,6 +236,7 @@ const pipelineStackedBarOption = computed(() => {
     };
 });
 
+// Menyusun data tabel ringkas median dan rasio pipeline lamaran per program studi.
 const pipelineLineTable = computed(() => ({
     columns: [
         { key: 'prodi', label: 'Program Studi' },
@@ -373,6 +380,7 @@ const scatter1Option = computed(() => {
     };
 });
 
+// Menyusun tabel ringkasan statistik korelasi dan regresi lamaran terhadap respons.
 const legacyScatter1Table = computed(() => {
     const s1 = scatter1.value;
     const summary = s1.summary || {};
@@ -536,6 +544,7 @@ const scatter2Option = computed(() => {
     };
 });
 
+// Menyusun tabel ringkasan statistik korelasi dan regresi respons terhadap wawancara.
 const legacyScatter2Table = computed(() => {
     const s2 = scatter2.value;
     const summary = s2.summary || {};
@@ -766,6 +775,7 @@ const conversionBarOption = computed(() => {
     };
 });
 
+// Menyusun data tabel rincian angka konversi tahapan rekrutmen universitas.
 const conversionBarTable = computed(() => {
     const stages = conversionStagesData.value;
     const st1 = stages.find((s) => s.key === 'app_to_resp') || { from_count: 0, to_count: 0, percentage: 0 };
@@ -851,6 +861,7 @@ const stagesBarOption = computed(() => {
     };
 });
 
+// Menyusun data tabel median perusahaan per tahapan lamaran tingkat universitas.
 const stagesBarTable = computed(() => ({
     columns: [
         { key: 'name', label: 'Tahapan Proses Lamaran' },

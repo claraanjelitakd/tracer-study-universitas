@@ -48,11 +48,14 @@ const emit = defineEmits(['select', 'reset', 'show-data']);
 
 // State seleksi program studi dan status pengisian.
 const selectedProdiName = ref('');
+// State untuk menyaring status pengisian alumni (semua, sudah, atau belum).
 const selectedStatus = ref('all'); // 'all', 'sudah', atau 'belum'
 
 // Kontrak grafik tunggal response rate, target, dan jumlah responden.
 const activeChartTab = ref('ranking');
+// Label jenis grafik yang ditampilkan pada header analisis.
 const activeChartType = 'Batang partisipasi alumni';
+// Penjelasan singkat alasan pemilihan visualisasi batang partisipasi.
 const activeChartReason = 'Panjang batang menunjukkan total alumni; segmen abu-abu di sisi kiri menunjukkan alumni yang belum mengisi, sedangkan segmen berwarna menunjukkan alumni yang sudah mengisi.';
 
 // Pengurutan capaian pada grafik.
@@ -64,6 +67,7 @@ const activeViewMode = ref('chart');
 // Referensi komponen EChart untuk unduh berkas gambar PNG
 const echartRef = ref(null);
 
+// Mengunduh visualisasi grafik partisipasi alumni dalam format gambar PNG.
 const handleDownloadChart = () => {
     if (activeViewMode.value !== 'chart') activeViewMode.value = 'chart';
     setTimeout(() => {
@@ -71,6 +75,7 @@ const handleDownloadChart = () => {
     }, 120);
 };
 
+// Menyusun dan mengunduh laporan analisis response rate dalam format PDF.
 const handleDownloadPdf = () => {
     const chartBase64 = echartRef.value?.getImageDataUrl ? echartRef.value.getImageDataUrl() : null;
 
@@ -111,13 +116,18 @@ const handleDownloadPdf = () => {
 
 // State kontrol tabel drill-down inline di bawah grafik.
 const searchQuery = ref('');
+// State untuk menyimpan nomor halaman aktif pada paginasi tabel.
 const currentPage = ref(1);
+// State untuk menentukan jumlah baris data per halaman tabel.
 const rowsPerPage = ref(10);
+// State untuk mengontrol keterbukaan tabel rincian responden di bawah grafik.
 const forceShowTable = ref(true);
 
 // Ekstraksi data seri program studi dan catatan alumni dari payload.
 const series = computed(() => props.chart?.series || []);
+// Mengambil daftar catatan responden alumni dari payload grafik.
 const records = computed(() => props.chart?.records || []);
+// Menentukan label tahun kelulusan aktif yang sedang dianalisis.
 const activeYear = computed(() => props.selectedYear === 'ALL'
     ? 'Semua Tahun'
     : (props.selectedYear || records.value[0]?.tahun_lulus || String(new Date().getFullYear())));
@@ -499,6 +509,7 @@ const getParticipationStatus = (rate) => {
     };
 };
 
+// Mengambil kode warna status partisipasi berdasarkan tingkat response rate.
 const participationColor = (rate) => {
     return getParticipationStatus(rate).color;
 };
@@ -700,7 +711,9 @@ const recordsInScope = computed(() => {
 
 // Hitungan statistik responden untuk segmented button status tabel inline.
 const countAllScope = computed(() => recordsInScope.value.length);
+// Menghitung jumlah alumni yang sudah mengisi kuesioner pada cakupan aktif.
 const countSudahScope = computed(() => recordsInScope.value.filter((r) => Boolean(r.answered) || r.status === 'Sudah Mengisi').length);
+// Menghitung jumlah alumni yang belum mengisi kuesioner pada cakupan aktif.
 const countBelumScope = computed(() => recordsInScope.value.filter((r) => !r.answered && r.status !== 'Sudah Mengisi').length);
 
 // Penyaringan daftar record berdasarkan status aktif dan kata kunci pencarian.

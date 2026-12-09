@@ -30,8 +30,11 @@ const emit = defineEmits(['select', 'reset']);
 
 // Ekstraksi catatan responden valid dan summary universitas.
 const records = computed(() => props.chart?.records || []);
+// Mengambil nilai median masa tunggu alumni tingkat universitas dalam bulan.
 const medianMonths = computed(() => props.chart?.summary?.median_months || 0);
+// Mengambil nilai kuartil pertama (Q1) masa tunggu alumni tingkat universitas.
 const p25Months = computed(() => props.chart?.summary?.p25_months || 0);
+// Mengambil nilai kuartil ketiga (Q3) masa tunggu alumni tingkat universitas.
 const p75Months = computed(() => props.chart?.summary?.p75_months || 0);
 
 /**
@@ -212,6 +215,7 @@ const prodiChartOption = computed(() => {
     };
 });
 
+// Menyusun data tabel sebaran kuartil waktu tunggu kerja per program studi.
 const prodiTable = computed(() => ({
     columns: [
         { key: 'prodi', label: 'Program Studi' },

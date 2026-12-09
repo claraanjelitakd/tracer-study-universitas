@@ -1,6 +1,8 @@
 <script setup>
+// Komponen dropdown pilihan yang dilengkapi fitur pencarian teks secara langsung.
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 
+// Properti input nilai terpilih, daftar opsi, placeholder, dan status wajib isi.
 const props = defineProps({
     modelValue: {
         type: String,
@@ -20,12 +22,17 @@ const props = defineProps({
     }
 });
 
+// Event emitter untuk mengirim perubahan nilai terpilih ke komponen induk.
 const emit = defineEmits(['update:modelValue']);
 
+// State untuk mengontrol status buka atau tutup menu dropdown.
 const isOpen = ref(false);
+// State untuk menyimpan kata kunci pencarian opsi di dalam dropdown.
 const searchQuery = ref('');
+// Referensi elemen DOM dropdown untuk mendeteksi klik di luar area.
 const dropdownRef = ref(null);
 
+// Daftar opsi yang telah disaring berdasarkan kata kunci pencarian.
 const filteredOptions = computed(() => {
     if (!searchQuery.value) return props.options;
     const lowerQuery = searchQuery.value.toLowerCase();
@@ -34,11 +41,13 @@ const filteredOptions = computed(() => {
     );
 });
 
+// Teks opsi yang sedang dipilih berdasarkan nilai modelValue saat ini.
 const selectedOptionText = computed(() => {
     const selected = props.options.find(opt => opt.option_text === props.modelValue);
     return selected ? selected.option_text : '';
 });
 
+// Membuka atau menutup dropdown dan mengosongkan kolom pencarian saat dibuka.
 const toggleDropdown = () => {
     isOpen.value = !isOpen.value;
     if (isOpen.value) {
@@ -46,6 +55,7 @@ const toggleDropdown = () => {
     }
 };
 
+// Memilih opsi dari daftar, mengirim nilainya ke induk, lalu menutup dropdown.
 const selectOption = (opt) => {
     emit('update:modelValue', opt.option_text);
     isOpen.value = false;

@@ -33,8 +33,11 @@ const emit = defineEmits(['select', 'reset']);
 
 // Ekstraksi data seri dan catatan responden valid.
 const series = computed(() => props.chart?.series || []);
+// Data baris detail responden untuk tabel rincian alumni.
 const records = computed(() => props.chart?.records || []);
+// Ringkasan statistik umum hasil evaluasi kompetensi.
 const summary = computed(() => props.chart?.summary || {});
+// Jumlah total responden valid pada indikator gap kompetensi.
 const validResponses = computed(() => summary.value.answered_count || records.value.length);
 
 // State aspek kompetensi yang sedang diamati satu per satu (default: aspek pertama)
@@ -501,6 +504,7 @@ const unifiedOption = computed(() => {
     };
 });
 
+// Data tabel komparasi skor saat lulus, kebutuhan kerja, dan gap untuk seluruh dimensi.
 const unifiedTable = computed(() => ({
     columns: [
         { key: 'name', label: 'Dimensi Kompetensi (7 Aspek F17)' },
@@ -521,6 +525,7 @@ const unifiedTable = computed(() => ({
     }),
 }));
 
+// Narasi analisis otomatis yang merangkum dimensi dengan gap surplus dan defisit terbesar.
 const dynamicGapAnalysis = computed(() => {
     const items = aspects.value;
     if (items.length === 0) {

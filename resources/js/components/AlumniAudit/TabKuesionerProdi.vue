@@ -5,6 +5,7 @@
   Mendukung peran Super Admin, Fakultas, Prodi, dan Biro 3.
 -->
 <script setup>
+// Komponen tab untuk menampilkan dan menyaring jawaban kuesioner program studi alumni.
 import { ref, computed } from 'vue';
 
 /**
@@ -34,6 +35,7 @@ const activeProdiSectionId = ref('all');
 /** Kueri teks pencarian butir pertanyaan / jawaban kuesioner prodi */
 const searchQueryProdi = ref('');
 
+// Menyaring seksi dan butir pertanyaan kuesioner prodi sesuai filter bagian dan kata kunci pencarian.
 const filteredProdiSections = computed(() => {
     let result = props.prodiSections || [];
 

@@ -12,6 +12,7 @@
   Mengintegrasikan 3 form profil dari @/Components/AlumniProfil/ serta tombol floating scroll cepat.
 -->
 <script setup>
+// Komponen tab utama untuk melihat dan memperbarui profil biodata, karier, serta akademik alumni.
 import { ref, computed, watch, onMounted, nextTick } from 'vue';
 import { useForm } from '@inertiajs/vue3';
 import Swal from 'sweetalert2';
@@ -119,10 +120,14 @@ const profileTabs = [
     { id: 'akademik', name: '3. Akademik', subtitle: 'Riwayat Studi & IPK' },
 ];
 
+// Menghitung indeks sub-tab profil yang sedang aktif saat ini.
 const currentTabIndex = computed(() => profileTabs.findIndex(t => t.id === activeProfileTab.value));
+// Mengambil data sub-tab sebelumnya untuk tombol navigasi mundur.
 const prevTab = computed(() => currentTabIndex.value > 0 ? profileTabs[currentTabIndex.value - 1] : null);
+// Mengambil data sub-tab berikutnya untuk tombol navigasi lanjut.
 const nextTab = computed(() => currentTabIndex.value < profileTabs.length - 1 ? profileTabs[currentTabIndex.value + 1] : null);
 
+// Berpindah ke sub-tab profil tertentu dan menggulir layar ke bagian atas formulir.
 const goToTab = (tabId) => {
     activeProfileTab.value = tabId;
     window.scrollTo({ top: 120, behavior: 'smooth' });

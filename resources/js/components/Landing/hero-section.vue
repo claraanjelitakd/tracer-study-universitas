@@ -1,7 +1,9 @@
 <script setup>
+// Komponen bagian hero beranda dengan video latar kampus, bilah pencarian, dan tiga kartu utama.
 import { ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 
+// Properti statistik ringkasan dan kelas warna latar belakang section hero.
 const props = defineProps({
     stats: {
         type: Object,
@@ -14,10 +16,13 @@ const props = defineProps({
     }
 });
 
+// State untuk menyimpan kata kunci pencarian alumni dari bilah pencarian hero.
 const searchQuery = ref('');
 
+// Event emitter untuk mengirimkan kata kunci pencarian ke komponen induk.
 const emit = defineEmits(['searchAlumni']);
 
+// Menggulir halaman ke bagian peta alumni dan memicu pencarian berdasarkan kata kunci.
 const handleSearch = () => {
     // Scroll ke bagian direktori & peta alumni dan trigger pencarian
     const targetSection = document.getElementById('peta-alumni');

@@ -1,10 +1,12 @@
 <script setup>
+// Halaman pengelolaan bagian (section) kuesioner universitas dan kuesioner induk untuk Super Admin.
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import Swal from 'sweetalert2';
 
 import Sidebar from '@/Pages/SuperAdmin/Components/Sidebar.vue';
 
+// Properti daftar bagian kuesioner dan instrumen kuesioner induk yang diterima dari server.
 const props = defineProps({
     sections: {
         type: Array,
@@ -20,17 +22,22 @@ const props = defineProps({
     },
 });
 
+// State untuk menyimpan kata kunci pencarian nama bagian kuesioner.
 const searchQuery = ref('');
+// State penanda proses pengubahan urutan bagian kuesioner sedang berlangsung.
 const isReordering = ref(false);
 
+// Mengambil daftar kuesioner induk yang tersedia dari props kuesioners atau questionnaires.
 const activeKuesioners = computed(() => {
     return (props.kuesioners && props.kuesioners.length > 0) ? props.kuesioners : props.questionnaires;
 });
 
+// Menentukan instrumen kuesioner induk yang sedang aktif atau data pertama sebagai cadangan.
 const activeKuesioner = computed(() => {
     return activeKuesioners.value.find((k) => k.is_active) || activeKuesioners.value[0];
 });
 
+// Menyaring daftar bagian kuesioner berdasarkan kata kunci pencarian judul, urutan, atau kuesioner induk.
 const filteredSections = computed(() => {
     if (!searchQuery.value.trim()) {
         return props.sections;
@@ -44,6 +51,7 @@ const filteredSections = computed(() => {
     });
 });
 
+// Menghitung total seluruh butir pertanyaan dari semua bagian kuesioner.
 const totalQuestionsCount = computed(() => {
     return props.sections.reduce((sum, sec) => sum + (sec.subpertanyaans_count ?? sec.questions_count ?? (sec.subpertanyaans?.length ?? 0)), 0);
 });

@@ -36,7 +36,9 @@ const emit = defineEmits(['select', 'reset']);
 const series = computed(() => props.chart?.series || []);
 // Agregat per program studi sudah dihitung backend dan dipakai untuk heatmap serta stacked bar.
 const prodiSeries = computed(() => props.chart?.prodi_series || []);
+// Daftar catatan detail responden untuk jenis tempat bekerja.
 const records = computed(() => props.chart?.records || []);
+// Jumlah total responden valid yang menjawab instrumen jenis tempat kerja.
 const validResponses = computed(() => props.chart?.summary?.answered_count || records.value.length);
 
 // Palet warna stabil per sektor tempat bekerja (termasuk abu-abu netral untuk 'Lainnya')
@@ -48,6 +50,7 @@ const workplaceColorMap = {
     'Instansi pemerintah': '#1E6B37', // Hijau Tua
     'Lainnya': '#94A3B8', // Slate / Abu-abu netral
 };
+// Mengambil warna kategori tempat bekerja sesuai pemetaan warna.
 const getWorkplaceColor = (cat) => workplaceColorMap[cat] || '#64748B';
 
 // Label ringkas mencegah legenda skala bertabrakan dengan area batang.
@@ -109,6 +112,7 @@ const workplaceStackLegend = (categories) => {
 // -----------------------------------------------------------------------------
 // 1. BAR CHART: Proporsi Jenis Tempat Bekerja Universitas (Horizontal Bar)
 // -----------------------------------------------------------------------------
+// Konfigurasi grafik batang horizontal untuk distribusi jenis tempat bekerja tingkat universitas.
 const barOption = computed(() => {
     // Filter hanya kategori yang memiliki respon (>0) agar tampilan bersih
     const activeSeries = [...series.value]
@@ -192,6 +196,7 @@ const barOption = computed(() => {
     };
 });
 
+// Data tabel ringkasan proporsi jenis tempat bekerja universitas.
 const barTable = computed(() => ({
     columns: [
         { key: 'name', label: 'Jenis Perusahaan / Instansi (F11)' },
@@ -218,6 +223,7 @@ const lainnyaRecords = computed(() => records.value.flatMap((record) => {
     return [{ ...record, other_detail: detail }];
 }));
 
+// Data tabel daftar alumni dengan klasifikasi tempat kerja Lainnya.
 const lainnyaTable = computed(() => ({
     columns: [
         { key: 'nim', label: 'NIM' },
@@ -244,12 +250,14 @@ const lainnyaWordCloudRecords = computed(() => lainnyaRecords.value.map((record)
 // -----------------------------------------------------------------------------
 // 2. MATRIKS HEATMAP: Sebaran Sektor per Program Studi (Mengadopsi Indikator 02)
 // -----------------------------------------------------------------------------
+// Daftar program studi yang ditampilkan pada matriks heatmap dan grafik komposisi.
 const prodis = computed(() => prodiSeries.value.length > 0
     ? prodiSeries.value.map((item) => item.prodi)
     : [...new Set(records.value.map((r) => r.nama_prodi || 'Tanpa prodi'))].sort());
 
 // Palet diskret sama dengan matriks Perbandingan Prodi Indikator 02: rendah merah, tinggi hijau tua.
 const workplaceHeatmapPalette = ['#B91C1C', '#EF4444', '#E2F3E7', '#2F7D4A', '#0D542B'];
+// Daftar kategori jenis tempat bekerja aktif yang memiliki responden.
 const categories = computed(() => {
     // Ambil seluruh kategori aktif di dataset prodi atau universitas agar komposisi genap 100%
     const fromProdi = prodiSeries.value.flatMap((p) => (p.items || []).filter((i) => i.count > 0).map((i) => i.label));
@@ -258,6 +266,7 @@ const categories = computed(() => {
     return combined.length > 0 ? combined : [...new Set(series.value.map((s) => s.label))];
 });
 
+// Pengolahan data matriks persentase dan jumlah alumni per prodi dan sektor kerja.
 const heatmapData = computed(() => {
     const listProdis = prodis.value;
     const cats = categories.value;
@@ -330,6 +339,7 @@ const heatmapData = computed(() => {
     return { values, maxPct, prodiTotals };
 });
 
+// Konfigurasi grafik heatmap sebaran jenis tempat bekerja antarprogram studi.
 const heatmapOption = computed(() => {
     const { values, prodiTotals } = heatmapData.value;
     const cats = categories.value;
@@ -425,6 +435,7 @@ const heatmapOption = computed(() => {
     };
 });
 
+// Data tabel matriks sebaran jenis tempat bekerja per program studi.
 const heatmapTable = computed(() => {
     const cats = categories.value;
     const prodiTotals = heatmapData.value.prodiTotals;
@@ -460,6 +471,7 @@ const heatmapTable = computed(() => {
 // -----------------------------------------------------------------------------
 // 3. STACKED BAR: Komposisi Sektor per Program Studi (Lengkap dengan Label %)
 // -----------------------------------------------------------------------------
+// Konfigurasi grafik batang bertumpuk 100% untuk komposisi sektor kerja per prodi.
 const stackedOption = computed(() => {
     const listProdis = prodis.value;
     const cats = categories.value;
@@ -544,6 +556,7 @@ const stackedOption = computed(() => {
     };
 });
 
+// Data tabel ringkasan komposisi sektor tempat bekerja per program studi.
 const stackedTable = computed(() => ({
     columns: [
         { key: 'prodi', label: 'Program Studi' },

@@ -1,10 +1,14 @@
 <script setup>
+// Komponen bilah navigasi utama dengan efek transparansi saat digulir dan menu responsif.
 import { Head, Link } from '@inertiajs/vue3';
 import { ref, onMounted, onUnmounted } from 'vue';
 
+// State untuk mengontrol buka atau tutup menu navigasi pada tampilan seluler.
 const isOpen = ref(false);
+// State untuk menandai apakah halaman sudah digulir melewati batas atas.
 const isScrolled = ref(false);
 
+// Memperbarui status isScrolled berdasarkan jarak gulir vertikal halaman.
 const handleScroll = () => {
     isScrolled.value = window.scrollY > 20;
 };
@@ -18,6 +22,7 @@ onUnmounted(() => {
     window.removeEventListener('scroll', handleScroll);
 });
 
+// Menentukan URL halaman dashboard sesuai peran pengguna yang sedang login.
 const getDashboardUrl = (role) => {
     switch(role) {
         case 'superadmin': return '/superadmin/dashboard';

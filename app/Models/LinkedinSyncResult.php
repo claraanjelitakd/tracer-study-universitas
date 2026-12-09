@@ -185,16 +185,25 @@ class LinkedinSyncResult extends Model
         return $this->belongsTo(User::class, 'user_id');
     }
 
+    /**
+     * Mengecek apakah hasil sinkronisasi LinkedIn masih menunggu peninjauan (status pending).
+     */
     public function isPending(): bool
     {
         return $this->status === 'pending';
     }
 
+    /**
+     * Mengecek apakah hasil sinkronisasi LinkedIn sudah disetujui oleh reviewer (status approved).
+     */
     public function isApproved(): bool
     {
         return $this->status === 'approved';
     }
 
+    /**
+     * Mengecek apakah hasil sinkronisasi LinkedIn ditolak oleh reviewer (status rejected).
+     */
     public function isRejected(): bool
     {
         return $this->status === 'rejected';

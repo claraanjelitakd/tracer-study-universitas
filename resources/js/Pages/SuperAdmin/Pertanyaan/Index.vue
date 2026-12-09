@@ -12,11 +12,13 @@
   - Bebas Emoticon / Emojis (Menggunakan SVG Icons Resmi & Bahasa Formal).
 -->
 <script setup>
+// Halaman pengaturan kuesioner universitas (bagian, pertanyaan tracer, profil alumni, dan kuesioner induk) untuk Super Admin.
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import Swal from 'sweetalert2';
 import Sidebar from '../Components/Sidebar.vue';
 
+// Properti data kuesioner, bagian, pertanyaan, bank soal, dan statistik dari server.
 const props = defineProps({
     user: Object,
     subpertanyaans: {
@@ -74,12 +76,18 @@ const props = defineProps({
 // ========================================================
 // HELPER LOKASI TAMPIL & VISIBILITAS
 // ========================================================
+// Mengecek apakah target tampilan pertanyaan hanya berada di profil alumni.
 const isProfileTarget = (target) => target === 'profil' || target === 'profile';
+// Mengecek apakah pertanyaan tampil di kuesioner tracer sekaligus profil alumni.
 const isBothTarget = (target) => target === 'both';
+// Mengecek apakah target tampilan pertanyaan berada di kuesioner tracer.
 const isTracerTarget = (target) => target === 'kuesioner' || (!target && !isProfileTarget(target));
+// Menentukan apakah butir pertanyaan ikut ditampilkan pada halaman profil alumni.
 const isShownInProfile = (q) => isProfileTarget(q?.tampil_di) || isBothTarget(q?.tampil_di);
+// Mengecek apakah kode pertanyaan termasuk field gabungan khusus yang dikelola terpadu.
 const isCompoundField = (code) => ['F510', 'F5A1', 'F5A2', 'F2F'].includes(String(code || '').toUpperCase());
 
+// Mengembalikan label dan kelas tampilan badge berdasarkan lokasi tampil pertanyaan.
 const getTargetBadge = (target) => {
     if (isProfileTarget(target)) {
         return {
@@ -102,6 +110,7 @@ const getTargetBadge = (target) => {
 // ========================================================
 // TAB AKTIF STATE ('sections', 'tracer', 'profile', 'kuesioner')
 // ========================================================
+// Menentukan tab aktif awal dari parameter query URL atau props server.
 const getInitialTab = () => {
     if (typeof window !== 'undefined') {
         const urlParams = new URLSearchParams(window.location.search);
@@ -114,6 +123,7 @@ const getInitialTab = () => {
     return props.initialTab === 'questions' ? 'tracer' : (props.initialTab || 'sections');
 };
 
+// State untuk menyimpan nama tab yang sedang aktif dibuka.
 const activeTab = ref(getInitialTab());
 
 // Menyimpan konteks tab dan filter pada URL sebelum request CRUD dikirim.
@@ -155,6 +165,7 @@ const getContextQuery = (key, fallback = '') => {
     return new URLSearchParams(window.location.search).get(key) || fallback;
 };
 
+// Berpindah ke tab pilihan dan menyinkronkan konteksnya ke URL.
 const switchTab = (tabName) => {
     activeTab.value = tabName;
     syncQuestionnaireContext();
@@ -163,7 +174,9 @@ const switchTab = (tabName) => {
 // ========================================================
 // 1. SECTION STATE & FILTERS
 // ========================================================
+// State untuk menyimpan kata kunci pencarian pada tab Daftar Bagian.
 const sectionSearchQuery = ref(getContextQuery('section_search'));
+// Menyaring daftar bagian kuesioner berdasarkan judul, deskripsi, atau nomor urut.
 const filteredSections = computed(() => {
     if (!sectionSearchQuery.value.trim()) return props.sections;
     const q = sectionSearchQuery.value.toLowerCase();
@@ -177,6 +190,7 @@ const filteredSections = computed(() => {
 // ========================================================
 // 2. QUESTION TYPES
 // ========================================================
+// Pemetaan kode tipe pertanyaan ke label bahasa Indonesia untuk tampilan tabel.
 const typeLabels = {
     radio: 'Pilihan Ganda (Radio)',
     single_choice: 'Pilihan Ganda (Radio)',
@@ -201,6 +215,7 @@ const typeLabels = {
     header: 'Header / Judul Bagian',
 };
 
+// Daftar tipe pertanyaan yang tersedia saat menambah atau menyunting pertanyaan universitas.
 const univSelectableTypes = {
     radio: 'Pilihan Ganda (Radio)',
     radio_text: 'Pilihan Ganda + Lainnya (Radio + Teks)',
@@ -220,6 +235,7 @@ const univSelectableTypes = {
     header: 'Header / Judul Bagian',
 };
 
+// Daftar petunjuk pengisian otomatis yang disesuaikan dengan masing-masing tipe pertanyaan.
 const typeInstructions = {
     radio: 'Pilih salah satu jawaban.',
     single_choice: 'Pilih salah satu jawaban.',
@@ -243,14 +259,17 @@ const typeInstructions = {
     file: 'Unggah berkas sesuai petunjuk.',
 };
 
+// Mengambil teks petunjuk pengisian bawaan berdasarkan tipe pertanyaan.
 const getTypeInstruction = (type) => typeInstructions[type] || '';
 
+// Mengecek apakah teks keterangan saat ini masih berupa petunjuk otomatis bawaan sistem.
 const isAutomaticInstruction = (value) => [
     ...Object.values(typeInstructions),
     'Pilih satu jawaban',
     'Jawaban bisa lebih dari satu',
 ].includes(value);
 
+// Daftar tipe pertanyaan yang mendukung pengelolaan opsi jawaban.
 const OPTION_SUPPORTED_TYPES = [
     'radio',
     'single_choice',
@@ -268,6 +287,7 @@ const OPTION_SUPPORTED_TYPES = [
     'multiple_textbox',
 ];
 
+// Mengecek apakah tipe pertanyaan yang dipilih dapat memiliki daftar opsi jawaban.
 const canHaveOptions = (type) => OPTION_SUPPORTED_TYPES.includes(type);
 
 // Menyediakan opsi awal untuk builder create; jump_to tetap dapat dipilih per opsi.
@@ -288,11 +308,16 @@ const getDefaultQuestionOptions = (type, code = 'Q') => {
 // ========================================================
 // 3. TAB TRACER QUESTIONS STATE & FILTERS
 // ========================================================
+// State untuk menyimpan filter bagian pada tab Pertanyaan Kuesioner.
 const selectedTracerSectionFilter = ref(getContextQuery('tracer_section', 'all'));
+// State untuk menyimpan filter status wajib isi pada tab Pertanyaan Kuesioner.
 const selectedTracerRequiredFilter = ref(getContextQuery('tracer_required', 'all'));
+// State untuk menyimpan filter lokasi tampil pada tab Pertanyaan Kuesioner.
 const selectedTracerTargetFilter = ref(getContextQuery('tracer_target', 'all'));
+// State untuk menyimpan kata kunci pencarian pada tab Pertanyaan Kuesioner.
 const tracerSearchQuery = ref(getContextQuery('tracer_search'));
 
+// Menyaring daftar pertanyaan kuesioner tracer sesuai bagian, kewajiban, target, dan pencarian.
 const filteredTracerQuestions = computed(() => {
     return props.subpertanyaans.filter((q) => {
         // Tampilkan hanya pertanyaan tracer (kuesioner atau both)
@@ -328,12 +353,18 @@ const filteredTracerQuestions = computed(() => {
 // ========================================================
 // 4. TAB PROFILE QUESTIONS STATE & FILTERS
 // ========================================================
+// State untuk menyimpan filter bagian pada tab Pertanyaan Profil Alumni.
 const selectedProfileSectionFilter = ref(getContextQuery('profile_section', 'all'));
+// State untuk menyimpan filter status wajib isi pada tab Pertanyaan Profil Alumni.
 const selectedProfileRequiredFilter = ref(getContextQuery('profile_required', 'all'));
+// State untuk menyimpan filter visibilitas tampil atau tersembunyi pada tab Profil Alumni.
 const selectedProfileVisibilityFilter = ref(getContextQuery('profile_visibility', 'all'));
+// State untuk menyimpan filter target lokasi pada tab Pertanyaan Profil Alumni.
 const selectedProfileTargetFilter = ref(getContextQuery('profile_target', 'all'));
+// State untuk menyimpan kata kunci pencarian pada tab Pertanyaan Profil Alumni.
 const profileSearchQuery = ref(getContextQuery('profile_search'));
 
+// Menyaring daftar pertanyaan profil alumni berdasarkan visibilitas, bagian, kewajiban, dan kata kunci.
 const filteredProfileQuestions = computed(() => {
     return props.subpertanyaans.filter((q) => {
         const codeUpper = String(q.kode_pertanyaan || '').toUpperCase();
@@ -381,7 +412,9 @@ const filteredProfileQuestions = computed(() => {
 // ========================================================
 // 5. KUESIONER INDUK STATE & FILTERS
 // ========================================================
+// State untuk menyimpan kata kunci pencarian pada tab Kelola Kuesioner Induk.
 const kuesionerSearchQuery = ref(getContextQuery('kuesioner_search'));
+// Menyaring daftar kuesioner induk berdasarkan judul, deskripsi, atau tahun.
 const filteredKuesioners = computed(() => {
     if (!kuesionerSearchQuery.value.trim()) return props.kuesioners;
     const q = kuesionerSearchQuery.value.toLowerCase();
@@ -403,23 +436,34 @@ const filteredKuesioners = computed(() => {
 // perubahan dan merender ulang bagian template yang bersangkutan.
 
 // 1. STATE MODAL BAGIAN (SECTION)
+// State untuk mengontrol tampil atau tertutupnya modal form bagian kuesioner.
 const isSectionModalOpen = ref(false);
+// State penanda apakah modal bagian sedang dalam mode sunting atau tambah baru.
 const isEditingSection = ref(false);
+// State untuk menyimpan ID bagian kuesioner yang sedang disunting.
 const editingSectionId = ref(null);
+// State objek penampung nilai input form bagian kuesioner.
 const sectionFormData = ref({
     kuesioner_id: '',
     title: '',
     description: '',
     order: 1,
 });
+// State untuk menyimpan pesan error validasi pada form bagian kuesioner.
 const sectionFormErrors = ref({});
+// State penanda proses penyimpanan form bagian kuesioner sedang berlangsung.
 const isSubmittingSection = ref(false);
 
 // 2. STATE MODAL BUTIR PERTANYAAN (QUESTION)
+// State untuk mengontrol tampil atau tertutupnya modal form butir pertanyaan.
 const isQuestionModalOpen = ref(false);
+// State penanda apakah modal pertanyaan sedang dalam mode sunting atau tambah baru.
 const isEditingQuestion = ref(false);
+// State untuk menyimpan ID butir pertanyaan yang sedang disunting.
 const editingQuestionId = ref(null);
+// State untuk menyimpan judul dinamis pada modal form pertanyaan.
 const questionModalTitle = ref('Tambah Pertanyaan');
+// State objek penampung nilai input form butir pertanyaan beserta opsinya.
 const questionFormData = ref({
     kode_pertanyaan: '',
     label_pertanyaan: '',
@@ -433,27 +477,40 @@ const questionFormData = ref({
     wajib: true,
     options: [],
 });
+// State untuk menyimpan pesan error validasi pada form butir pertanyaan.
 const questionFormErrors = ref({});
+// State penanda proses penyimpanan form butir pertanyaan sedang berlangsung.
 const isSubmittingQuestion = ref(false);
 
 // 3. STATE MODAL OPSI JAWABAN (OPTION)
+// State untuk mengontrol tampil atau tertutupnya modal form opsi jawaban.
 const isOptionModalOpen = ref(false);
+// State penanda apakah modal opsi jawaban sedang dalam mode sunting atau tambah baru.
 const isEditingOption = ref(false);
+// State untuk menyimpan ID opsi jawaban yang sedang disunting.
 const editingOptionId = ref(null);
+// State untuk menyimpan data pertanyaan induk dari opsi jawaban yang sedang dikelola.
 const activeQuestionForOption = ref(null);
+// State objek penampung nilai input form opsi jawaban.
 const optionFormData = ref({
     code: '',
     option_text: '',
     jump_to: '',
     order: 1,
 });
+// State untuk menyimpan pesan error validasi pada form opsi jawaban.
 const optionFormErrors = ref({});
+// State penanda proses penyimpanan opsi jawaban sedang berlangsung.
 const isSubmittingOption = ref(false);
 
 // 4. STATE MODAL KUESIONER INDUK
+// State untuk mengontrol tampil atau tertutupnya modal form kuesioner induk.
 const isKuesionerModalOpen = ref(false);
+// State penanda apakah modal kuesioner induk sedang dalam mode sunting atau tambah baru.
 const isEditingKuesioner = ref(false);
+// State untuk menyimpan ID kuesioner induk yang sedang disunting.
 const editingKuesionerId = ref(null);
+// State objek penampung nilai input form kuesioner induk.
 const kuesionerFormData = ref({
     title: '',
     year: new Date().getFullYear(),
@@ -461,19 +518,28 @@ const kuesionerFormData = ref({
     is_active: true,
     target_response_rate: 60.0,
 });
+// State untuk menyimpan pesan error validasi pada form kuesioner induk.
 const kuesionerFormErrors = ref({});
+// State penanda proses penyimpanan kuesioner induk sedang berlangsung.
 const isSubmittingKuesioner = ref(false);
 
 // ========================================================
 // 5. BANK PERTANYAAN (MODAL SELECTION & ATTACH UNIV)
 // ========================================================
+// State untuk mengontrol tampil atau tertutupnya modal pemilihan Bank Soal.
 const isBankModalOpen = ref(false);
+// State untuk menyimpan kata kunci pencarian pertanyaan di dalam Bank Soal.
 const bankSearchQuery = ref('');
+// State untuk menyimpan filter asal program studi atau fakultas di Bank Soal.
 const bankOriginFilter = ref('all');
+// State untuk menyimpan ID bagian tujuan saat menyematkan pertanyaan dari Bank Soal.
 const targetSectionIdForBank = ref(props.sections[0]?.id || '');
+// State daftar ID pertanyaan Bank Soal yang dicentang untuk disematkan.
 const selectedBankQuestionIds = ref([]);
+// State penanda proses penyematan pertanyaan dari Bank Soal sedang berlangsung.
 const isSubmittingBank = ref(false);
 
+// Mengumpulkan daftar unik asal pertanyaan yang tersedia di Bank Soal untuk opsi filter.
 const availableOrigins = computed(() => {
     const list = new Set();
     props.bankQuestions.forEach(q => {
@@ -482,6 +548,7 @@ const availableOrigins = computed(() => {
     return Array.from(list);
 });
 
+// Menyaring daftar pertanyaan Bank Soal berdasarkan asal dan kata kunci pencarian.
 const filteredBankQuestions = computed(() => {
     return props.bankQuestions.filter(q => {
         if (bankOriginFilter.value !== 'all' && q.asal !== bankOriginFilter.value) {
@@ -498,6 +565,7 @@ const filteredBankQuestions = computed(() => {
     });
 });
 
+// Membuka modal Bank Soal setelah memastikan minimal ada satu bagian kuesioner.
 const openBankModal = () => {
     if (!props.sections.length) {
         Swal.fire({
@@ -515,11 +583,13 @@ const openBankModal = () => {
     isBankModalOpen.value = true;
 };
 
+// Menutup modal Bank Soal dan mereset daftar pertanyaan yang dipilih.
 const closeBankModal = () => {
     isBankModalOpen.value = false;
     selectedBankQuestionIds.value = [];
 };
 
+// Menambah atau menghapus ID pertanyaan Bank Soal dari daftar pilihan.
 const toggleBankSelection = (id) => {
     const idx = selectedBankQuestionIds.value.indexOf(id);
     if (idx > -1) {
@@ -529,6 +599,7 @@ const toggleBankSelection = (id) => {
     }
 };
 
+// Mengirimkan pertanyaan terpilih dari Bank Soal ke bagian kuesioner tujuan.
 const submitBankSelection = () => {
     if (!selectedBankQuestionIds.value.length) {
         Swal.fire({
@@ -686,6 +757,7 @@ const submitSectionForm = () => {
     }
 };
 
+// Mengubah posisi urutan bagian kuesioner ke atas atau ke bawah.
 const handleReorderSection = (sectionId, direction) => {
     router.post('/superadmin/sections/reorder', {
         id: sectionId,
@@ -695,6 +767,7 @@ const handleReorderSection = (sectionId, direction) => {
     });
 };
 
+// Menampilkan konfirmasi lalu menghapus bagian kuesioner beserta seluruh pertanyaannya.
 const handleDeleteSection = (section) => {
     Swal.fire({
         title: 'Hapus Bagian Kuesioner?',
@@ -959,6 +1032,7 @@ const submitQuestionForm = () => {
     }
 };
 
+// Mengubah posisi urutan butir pertanyaan ke atas atau ke bawah.
 const handleReorderQuestion = (questionId, direction) => {
     router.post('/superadmin/pertanyaan/reorder', {
         id: questionId,
@@ -968,6 +1042,7 @@ const handleReorderQuestion = (questionId, direction) => {
     });
 };
 
+// Menampilkan konfirmasi lalu menghapus butir pertanyaan beserta semua opsi jawabannya.
 const handleDeleteQuestion = (question) => {
     Swal.fire({
         title: 'Hapus Pertanyaan?',
@@ -1147,6 +1222,7 @@ const submitOptionForm = () => {
     }
 };
 
+// Menampilkan konfirmasi lalu menghapus opsi jawaban yang dipilih.
 const handleDeleteOption = (opt) => {
     Swal.fire({
         title: 'Hapus Opsi Jawaban?',
@@ -1288,6 +1364,7 @@ const submitKuesionerForm = () => {
     }
 };
 
+// Meminta konfirmasi lalu mengaktifkan atau menonaktifkan status kuesioner induk.
 const handleToggleKuesionerActive = (k) => {
     const actionText = k.is_active ? 'menonaktifkan' : 'mengaktifkan';
     Swal.fire({
@@ -1309,6 +1386,7 @@ const handleToggleKuesionerActive = (k) => {
     });
 };
 
+// Menampilkan konfirmasi lalu menghapus kuesioner induk beserta seluruh seksi dan pertanyaannya.
 const handleDeleteKuesioner = (k) => {
     Swal.fire({
         title: 'Hapus Kuesioner Induk?',

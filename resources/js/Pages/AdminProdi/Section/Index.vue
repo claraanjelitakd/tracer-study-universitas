@@ -9,12 +9,14 @@
   - Modal SweetAlert2 untuk Tambah, Edit, Detail, dan Hapus
 -->
 <script setup>
+// Logika halaman pengelolaan bagian (section) kuesioner untuk Admin Program Studi.
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref, computed } from 'vue';
 import Swal from 'sweetalert2';
 
 import Sidebar from '../Components/Sidebar.vue';
 
+// Properti data pengguna, prodi, daftar bagian, dan statistik yang dikirim dari server.
 const props = defineProps({
     user: Object,
     prodi: Object,
@@ -31,9 +33,12 @@ const props = defineProps({
     },
 });
 
+// State untuk menyimpan kata kunci pencarian bagian kuesioner.
 const searchQuery = ref('');
+// State penanda proses pengubahan urutan bagian sedang berlangsung.
 const isReordering = ref(false);
 
+// Daftar bagian kuesioner yang disaring berdasarkan kata kunci pencarian.
 const filteredSections = computed(() => {
     if (!searchQuery.value.trim()) {
         return props.sections;
@@ -47,6 +52,7 @@ const filteredSections = computed(() => {
     });
 });
 
+// Menghitung total keseluruhan butir pertanyaan dari seluruh bagian kuesioner.
 const totalQuestionsCount = computed(() => {
     return props.stats?.total_questions ?? props.sections.reduce((sum, sec) => sum + (sec.questions_count ?? (sec.questions?.length ?? 0)), 0);
 });

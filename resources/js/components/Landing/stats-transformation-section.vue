@@ -1,6 +1,8 @@
 <script setup>
+// Komponen bagian statistik ringkas dan narasi transformasi kurikulum pada halaman beranda.
 import { defineProps } from 'vue';
 
+// Props berisi data angka statistik dan kelas warna latar belakang bagian.
 const props = defineProps({
     stats: {
         type: Object,

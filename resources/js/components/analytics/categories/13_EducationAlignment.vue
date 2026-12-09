@@ -34,9 +34,12 @@ const emit = defineEmits(['select', 'reset']);
 const series = computed(() => props.chart?.series || []);
 // Agregat per program studi sudah dihitung backend untuk konsumsi matriks dan visualisasi prodi.
 const prodiSeries = computed(() => props.chart?.prodi_series || []);
+// Daftar catatan detail responden untuk keselarasan tingkat pendidikan.
 const records = computed(() => props.chart?.records || []);
+// Jumlah total responden valid pada indikator keselarasan tingkat pendidikan.
 const validResponses = computed(() => props.chart?.summary?.answered_count || records.value.length);
 
+// Daftar unik nama program studi dari agregat backend atau catatan responden.
 const prodis = computed(() => (
     prodiSeries.value.length > 0
         ? prodiSeries.value.map((item) => item.prodi)
@@ -46,6 +49,7 @@ const prodis = computed(() => (
 // -----------------------------------------------------------------------------
 // 1. BAR CHART: Vertical Match per Program Studi (Gambar 4.14 Laporan Resmi)
 // -----------------------------------------------------------------------------
+// Perhitungan jumlah dan persentase alumni dengan tingkat pendidikan yang sama per prodi.
 const prodiVerticalMatchData = computed(() => {
     if (props.chart?.prodi_series) {
         return props.chart.prodi_series.map((item) => ({
@@ -75,6 +79,7 @@ const prodiVerticalMatchData = computed(() => {
     }).sort((a, b) => b.percentage - a.percentage);
 });
 
+// Konfigurasi grafik garis persentase keselarasan vertikal per program studi.
 const verticalMatchOption = computed(() => {
     const list = prodiVerticalMatchData.value;
     const labels = list.map((i) => `${i.prodi}\n(n=${i.total})`);
@@ -124,6 +129,7 @@ const verticalMatchOption = computed(() => {
     };
 });
 
+// Data tabel ringkasan persentase dan jumlah alumni keselarasan vertikal per prodi.
 const verticalMatchTable = computed(() => ({
     columns: [
         { key: 'prodi', label: 'Program Studi' },
@@ -140,11 +146,13 @@ const verticalMatchTable = computed(() => ({
 // -----------------------------------------------------------------------------
 // 2. MATRIKS HEATMAP: Sebaran Kualifikasi per Program Studi (Mengadopsi Indikator 02)
 // -----------------------------------------------------------------------------
+// Daftar kategori kualifikasi pendidikan aktif yang memiliki responden.
 const categories = computed(() => {
     const activeCats = series.value.filter((s) => seriesMetric(s) > 0).map((s) => s.label);
     return activeCats.length > 0 ? activeCats : [...new Set(series.value.map((s) => s.label))];
 });
 
+// Pengolahan data matriks persentase kualifikasi pendidikan per prodi untuk heatmap.
 const heatmapData = computed(() => {
     const listProdis = prodis.value;
     const cats = categories.value;
@@ -189,6 +197,7 @@ const heatmapData = computed(() => {
     return { values, maxPct, prodiTotals };
 });
 
+// Konfigurasi grafik heatmap sebaran kualifikasi pendidikan antarprodi.
 const heatmapOption = computed(() => {
     const { values, maxPct, prodiTotals } = heatmapData.value;
     const cats = categories.value;
@@ -282,6 +291,7 @@ const heatmapOption = computed(() => {
     };
 });
 
+// Data tabel matriks sebaran kualifikasi pendidikan per program studi.
 const heatmapTable = computed(() => {
     const cats = categories.value;
     const { values, prodiTotals } = heatmapData.value;
@@ -337,6 +347,7 @@ const getEducationAlignmentOrder = (label) => {
     return 4;
 };
 
+// Konfigurasi grafik batang bertumpuk 100% komposisi kualifikasi pendidikan per prodi.
 const stackedOption = computed(() => {
     const listProdis = prodis.value;
     const cats = categories.value;
@@ -470,6 +481,7 @@ const stackedOption = computed(() => {
     };
 });
 
+// Data tabel ringkasan sebaran kualifikasi pendidikan per program studi.
 const stackedTable = computed(() => ({
     columns: [
         { key: 'prodi', label: 'Program Studi' },

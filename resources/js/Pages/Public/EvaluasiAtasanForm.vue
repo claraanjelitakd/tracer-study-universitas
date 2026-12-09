@@ -46,8 +46,10 @@ const props = defineProps({
 
 // State dropdown profil alumni di pojok kanan header (identik dengan navbar alumni)
 const isAlumniMenuOpen = ref(false);
+// Referensi elemen DOM dropdown profil alumni untuk mendeteksi klik di luar area menu.
 const alumniMenuRef = ref(null);
 
+// Menutup dropdown profil alumni saat pengguna mengklik di luar area menu.
 const closeAlumniMenuOnClickOutside = (event) => {
     if (alumniMenuRef.value && !alumniMenuRef.value.contains(event.target)) {
         isAlumniMenuOpen.value = false;
@@ -84,6 +86,7 @@ const getInitialStep = () => {
     return 'penilaian';
 };
 
+// State untuk menyimpan kunci langkah formulir yang sedang aktif.
 const activeStep = ref(getInitialStep());
 
 // Daftar langkah publik menyembunyikan metadata master dan menomori ulang dua langkah yang benar-benar diisi atasan.
@@ -105,9 +108,13 @@ const steps = computed(() => {
 
 // Pisahkan field perusahaan dari butir penilaian agar satu tabel master dapat mengatur seluruh stepper.
 const companyQuestions = computed(() => props.pertanyaanList.filter((q) => q.is_company_field));
+// Menyaring daftar pertanyaan evaluasi kinerja dan kesiapan kerja alumni.
 const evaluationQuestions = computed(() => props.pertanyaanList.filter((q) => !q.is_company_field));
+// Mengambil daftar pertanyaan evaluasi yang termasuk dalam langkah tertentu.
 const evaluationQuestionsForStep = (stepId) => evaluationQuestions.value.filter((q) => q.langkah === stepId);
+// Mengambil daftar butir penilaian skala Likert selain pertanyaan kesiapan kerja.
 const likertPertanyaanList = computed(() => evaluationQuestionsForStep('penilaian').filter((q) => q.kode !== 'tingkat_kesiapan_kerja'));
+// Mengambil objek pertanyaan khusus untuk tingkat kesiapan kerja alumni.
 const kesiapanPertanyaan = computed(() => evaluationQuestionsForStep('penilaian').find((q) => q.kode === 'tingkat_kesiapan_kerja'));
 // Opsi kesiapan kerja ditampilkan dari tingkat terendah ke tertinggi tanpa mengubah urutan master untuk scoring.
 const kesiapanOptions = computed(() => [...(kesiapanPertanyaan.value?.pilihan_jawaban || [])].reverse());
@@ -116,6 +123,7 @@ const skalaNilaiOptions = computed(() => [...(likertPertanyaanList.value[0]?.pil
 
 // Menentukan field perusahaan yang harus dirender pada langkah yang dipilih admin.
 const evaluatorCharacteristicCodes = ['jumlah_pegawai', 'jumlah_alumni_ukdw', 'standar_gaji_pertama'];
+// Menyaring field karakteristik perusahaan yang aktif untuk langkah tertentu.
 const companyQuestionsForStep = (stepId) => companyQuestions.value.filter((q) => q.langkah === stepId && evaluatorCharacteristicCodes.includes(q.kode));
 
 // Status aktif field perusahaan mengikuti tombol Aktif/Nonaktif pada halaman kelola pertanyaan.
@@ -216,6 +224,7 @@ const careerSummary = computed(() => {
     return { primaryLine, secondaryLine };
 });
 
+// Menyusun ringkasan profil instansi dan lokasi kantor pusat tempat alumni bekerja.
 const companySummary = computed(() => {
     const info = props.alumniInfo || {};
     const nama = cleanText(form.nama_perusahaan) || cleanText(info.perusahaan);
@@ -239,6 +248,7 @@ const companySummary = computed(() => {
     };
 });
 
+// Menyusun ringkasan informasi studi lanjut alumni jika sedang menempuh pendidikan lagi.
 const studySummary = computed(() => {
     const info = props.alumniInfo || {};
     const jenjang = cleanText(info.pendidikan_tingkat);
@@ -270,10 +280,12 @@ const toggleJawaban = (kode, nilai) => {
     }
 };
 
+// Menghapus pilihan jawaban untuk kode pertanyaan evaluasi tertentu.
 const clearJawaban = (kode) => {
     form.jawaban[kode] = '';
 };
 
+// State penanda apakah formulir evaluasi sudah berhasil dikirim.
 const submitSuccess = ref(props.isSubmitted || false);
 
 // Evaluasi kelengkapan per langkah
@@ -315,6 +327,7 @@ const scrollToSummary = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
+// Memvalidasi langkah aktif sebelum berpindah ke langkah pengisian berikutnya.
 const nextStep = () => {
     if (activeStep.value === 'instansi') {
         if (!isStepCompleted('instansi')) {
@@ -341,6 +354,7 @@ const nextStep = () => {
     }
 };
 
+// Kembali ke langkah pengisian sebelumnya atau ke bagian ringkasan.
 const prevStep = () => {
     if (activeStep.value === 'penilaian') {
         goToStep('karakteristik');
@@ -349,6 +363,7 @@ const prevStep = () => {
     }
 };
 
+// Memvalidasi seluruh isian wajib lalu mengirim data evaluasi atasan ke backend.
 const submitForm = () => {
     // Pastikan langkah karakteristik telah diisi sebelum mengirim
     if (!isStepCompleted('karakteristik')) {

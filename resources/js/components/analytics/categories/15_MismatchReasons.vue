@@ -31,7 +31,9 @@ const emit = defineEmits(['select', 'reset']);
 
 // Ekstraksi data seri dan catatan responden.
 const series = computed(() => props.chart?.series || []);
+// Data baris detail responden untuk tabel dan filter lintas grafik.
 const records = computed(() => props.chart?.records || []);
+// Jumlah responden valid yang menjawab instrumen alasan ketidaksesuaian.
 const validResponses = computed(() => props.chart?.summary?.answered_count || records.value.length);
 
 // -----------------------------------------------------------------------------
@@ -106,6 +108,7 @@ const barOption = computed(() => {
     };
 });
 
+// Data tabel ringkasan distribusi alasan ketidaksesuaian (F16).
 const barTable = computed(() => ({
     columns: [
         { key: 'name', label: 'Alasan Mengambil Pekerjaan (Instrumen F16)' },
@@ -131,6 +134,7 @@ const lainnyaRecords = computed(() => {
     });
 });
 
+// Data tabel rincian alumni yang mengisi alasan tambahan pada opsi Lainnya.
 const lainnyaTable = computed(() => ({
     columns: [
         { key: 'nim', label: 'NIM' },

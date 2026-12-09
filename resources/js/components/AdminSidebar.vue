@@ -4,6 +4,7 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import Swal from 'sweetalert2';
 
+// Props yang diterima dari halaman induk untuk menentukan peran, data user, dan menu aktif.
 const props = defineProps({
     role: { type: String, default: 'superadmin' },
     user: { type: Object, default: () => ({}) },
@@ -12,9 +13,12 @@ const props = defineProps({
     activeMenu: { type: String, default: '' },
 });
 
+// Objek halaman Inertia untuk membaca URL dan data pengguna yang sedang login.
 const page = usePage();
+// State untuk mengontrol buka/tutup drawer sidebar pada layar mobile.
 const isMobileOpen = ref(false);
 
+// Konfigurasi rute dashboard, label peran, dan hak akses menu untuk tiap role admin.
 const roleDefinitions = {
     superadmin: {
         dashboard: '/superadmin/dashboard',
@@ -50,6 +54,7 @@ const roleDefinitions = {
     },
 };
 
+// Fungsi pembantu untuk membentuk struktur objek item menu sidebar.
 const createMenuItem = (key, href, label, icon, prefixes = []) => ({
     key,
     href,
@@ -58,6 +63,7 @@ const createMenuItem = (key, href, label, icon, prefixes = []) => ({
     ...(prefixes.length > 0 ? { prefixes } : {}),
 });
 
+// Fungsi untuk menyusun daftar bagian dan tautan menu sesuai hak akses role.
 const createSections = (role) => {
     const definition = roleDefinitions[role] || roleDefinitions.superadmin;
     const capabilities = definition.capabilities || {};
@@ -114,6 +120,7 @@ const createSections = (role) => {
     return sections.filter((section) => section.items.length > 0);
 };
 
+// Konfigurasi aktif sidebar beserta daftar menu yang disesuaikan dengan props.role.
 const roleConfig = computed(() => {
     const definition = roleDefinitions[props.role] || roleDefinitions.superadmin;
 
@@ -123,6 +130,7 @@ const roleConfig = computed(() => {
     };
 });
 
+// Data pengguna yang sedang login atau fallback sesuai peran jika data user kosong.
 const currentUser = computed(() => props.user?.name ? props.user : (page.props.auth?.user || {
     name: roleConfig.value.fallbackName,
     email: roleConfig.value.fallbackEmail,
@@ -142,6 +150,7 @@ const normalizePath = (path) => {
     return normalized || '/';
 };
 
+// Label unit/lingkup kerja pengguna yang ditampilkan pada kartu profil di bawah sidebar.
 const currentScope = computed(() => {
     if (props.role === 'admin_prodi') {
         return props.prodi?.nama_prodi || page.props.auth?.user?.prodi?.nama_prodi || 'Program Studi';
@@ -155,8 +164,10 @@ const currentScope = computed(() => {
     return 'Universitas';
 });
 
+// Inisial dua huruf dari nama pengguna untuk avatar sidebar dan header mobile.
 const userInitials = computed(() => (currentUser.value?.name || 'UK').split(' ').map((part) => part[0]).slice(0, 2).join('').toUpperCase());
 
+// Mengecek apakah item menu sedang aktif berdasarkan props.activeMenu atau prefix URL.
 const isActive = (item) => {
     if (props.activeMenu && props.activeMenu === item.key) {
         return true;
@@ -169,9 +180,12 @@ const isActive = (item) => {
     });
 };
 
+// Mengubah status buka/tutup menu sidebar pada tampilan mobile.
 const toggleMobileMenu = () => { isMobileOpen.value = !isMobileOpen.value; };
+// Menutup menu sidebar mobile setelah pengguna memilih menu atau menekan overlay.
 const closeMobileMenu = () => { isMobileOpen.value = false; };
 
+// Menampilkan konfirmasi keluar lalu mengirim permintaan logout ke server.
 const handleLogout = () => {
     Swal.fire({
         title: 'Konfirmasi Keluar',

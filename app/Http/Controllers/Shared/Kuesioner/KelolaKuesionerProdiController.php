@@ -114,6 +114,12 @@ class KelolaKuesionerProdiController extends Controller
         $this->ensureQuestionOwner($user, $question, $question->pemilik_kode_prodi);
     }
 
+    /**
+     * Menentukan awalan URL rute pengelolaan kuesioner prodi sesuai peran pengguna.
+     *
+     * @param  User  $user  Akun pengguna yang sedang aktif.
+     * @return string Path dasar rute pengelolaan kuesioner.
+     */
     private function basePath(User $user): string
     {
         return match ($user->role) {
@@ -123,6 +129,12 @@ class KelolaKuesionerProdiController extends Controller
         };
     }
 
+    /**
+     * Menentukan URL rute dashboard sesuai peran pengguna yang login.
+     *
+     * @param  User  $user  Akun pengguna yang sedang aktif.
+     * @return string Path rute halaman dashboard pengguna.
+     */
     private function dashboardPath(User $user): string
     {
         return match ($user->role) {

@@ -210,11 +210,22 @@ class KuesionerSyncService
         ];
     }
 
+    /**
+     * Mengonversi nilai jawaban skalar menjadi string terpotong spasi tepinya.
+     *
+     * @param  mixed  $value  Nilai jawaban mentah.
+     * @return string Teks jawaban bersih, atau string kosong jika bukan nilai skalar.
+     */
     private static function toAnswerString(mixed $value): string
     {
         return is_scalar($value) ? trim((string) $value) : '';
     }
 
+    /**
+     * Mengecek apakah label opsi merupakan pilihan isian bebas ("Lainnya", "Tuliskan", atau "...").
+     *
+     * @param  string  $value  Teks label opsi yang dipilih.
+     */
     private static function isOtherOption(string $value): bool
     {
         $normalized = mb_strtolower(trim($value));

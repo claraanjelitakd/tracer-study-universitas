@@ -33,7 +33,9 @@ const emit = defineEmits(['select', 'reset', 'select-province']);
 
 // Ekstraksi data seri dan catatan responden.
 const series = computed(() => props.chart?.series || []);
+// Data baris detail responden untuk tabel dan filter wilayah kerja.
 const records = computed(() => props.chart?.records || []);
+// Jumlah responden valid yang memiliki data wilayah kerja.
 const validResponses = computed(() => props.chart?.summary?.answered_count || props.chart?.summary?.response_count || records.value.length);
 
 // -----------------------------------------------------------------------------
@@ -47,7 +49,9 @@ const barChart = computed(() => horizontalBar(
     'Jumlah Alumni',
     '#0D542B',
 ));
+// Opsi konfigurasi grafik batang horizontal distribusi provinsi.
 const barOption = computed(() => barChart.value.option);
+// Data tabel distribusi jumlah alumni per provinsi tempat bekerja.
 const barTable = computed(() => barChart.value.tableData);
 
 // -----------------------------------------------------------------------------
@@ -58,7 +62,9 @@ const treemapChart = computed(() => treemap(
     props.selectedLabel,
     validResponses.value,
 ));
+// Opsi konfigurasi grafik treemap komposisi wilayah karier alumni.
 const treemapOption = computed(() => treemapChart.value.option);
+// Data tabel komposisi wilayah kerja dari grafik treemap.
 const treemapTable = computed(() => treemapChart.value.tableData);
 
 // -----------------------------------------------------------------------------
@@ -69,8 +75,11 @@ const heatmapChart = computed(() => heatmap(
     props.selectedLabel,
     props.heatmapMode,
 ));
+// Opsi konfigurasi grafik heatmap sebaran wilayah kerja antarprodi.
 const heatmapOption = computed(() => heatmapChart.value.option);
+// Data tabel matriks heatmap wilayah kerja per program studi.
 const heatmapTable = computed(() => heatmapChart.value.tableData);
+// Jumlah program studi unik dalam daftar responden.
 const prodisCount = computed(() => new Set(records.value.map((r) => r.nama_prodi)).size);
 
 // Konfigurasi views untuk kontainer terpadu

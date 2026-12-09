@@ -46,6 +46,11 @@ class AlumniAuditRekap extends Model
 
     protected $guarded = [];
 
+    /**
+     * Menentukan konversi tipe data otomatis untuk kolom pada database view rekap audit alumni.
+     *
+     * @return array<string, string> Pemetaan nama kolom ke tipe data PHP/Laravel.
+     */
     protected function casts(): array
     {
         return [

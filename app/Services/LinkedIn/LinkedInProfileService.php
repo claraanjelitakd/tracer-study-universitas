@@ -20,6 +20,9 @@ use Throwable;
  */
 class LinkedInProfileService
 {
+    /**
+     * Menginisialisasi dependensi provider sumber profil LinkedIn dan mapper atribut biodata.
+     */
     public function __construct(
         protected LinkedInProfileProvider $provider,
         protected LinkedInProfileMapper $mapper,

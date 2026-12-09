@@ -1,4 +1,6 @@
 <script setup>
+// Komponen stepper untuk menampilkan dan memilih tahapan pengisian profil alumni.
+// Properti dari komponen induk untuk daftar tab, tab aktif, serta cek akses dan kelengkapan tab.
 defineProps({
     tabs: {
         type: Array,
@@ -18,6 +20,7 @@ defineProps({
     },
 });
 
+// Event yang dikirim ke komponen induk saat pengguna memilih tab tahapan.
 const emit = defineEmits(['select-tab']);
 </script>
 

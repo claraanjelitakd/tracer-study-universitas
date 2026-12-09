@@ -31,7 +31,9 @@ const emit = defineEmits(['select', 'reset']);
 
 // Ekstraksi data seri dan catatan responden.
 const series = computed(() => props.chart?.series || []);
+// Data baris detail responden untuk tabel dan filter lintas grafik.
 const records = computed(() => props.chart?.records || []);
+// Jumlah responden valid pada indikator kelengkapan profil.
 const validResponses = computed(() => props.chart?.summary?.answered_count || props.chart?.summary?.response_count || records.value.length);
 
 // -----------------------------------------------------------------------------
@@ -42,7 +44,9 @@ const donutChart = computed(() => donut(
     props.selectedLabel,
     validResponses.value,
 ));
+// Opsi konfigurasi grafik donat proporsi kelengkapan profil.
 const donutOption = computed(() => donutChart.value.option);
+// Data tabel ringkasan dari grafik donat kelengkapan profil.
 const donutTable = computed(() => donutChart.value.tableData);
 
 // -----------------------------------------------------------------------------
@@ -52,8 +56,11 @@ const stackedChart = computed(() => stackedByProdi(
     records.value,
     props.selectedLabel,
 ));
+// Opsi konfigurasi grafik batang bertumpuk 100% per program studi.
 const stackedOption = computed(() => stackedChart.value.option);
+// Data tabel komposisi kelengkapan profil per program studi.
 const stackedTable = computed(() => stackedChart.value.tableData);
+// Jumlah program studi unik yang terdapat dalam data responden.
 const prodisCount = computed(() => new Set(records.value.map((r) => r.nama_prodi)).size);
 
 // -----------------------------------------------------------------------------
@@ -64,7 +71,9 @@ const heatmapChart = computed(() => heatmap(
     props.selectedLabel,
     props.heatmapMode,
 ));
+// Opsi konfigurasi grafik heatmap pola kelengkapan profil antarprodi.
 const heatmapOption = computed(() => heatmapChart.value.option);
+// Data tabel matriks heatmap kelengkapan profil per program studi.
 const heatmapTable = computed(() => heatmapChart.value.tableData);
 
 // Konfigurasi views untuk kontainer terpadu

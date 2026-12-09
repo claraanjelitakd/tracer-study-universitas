@@ -26,6 +26,11 @@ class AlumniTracerProdiStatus extends Model
 
     protected $guarded = [];
 
+    /**
+     * Menentukan konversi tipe data (casting) untuk kolom-kolom status tracer prodi.
+     *
+     * @return array<string, string>
+     */
     protected function casts(): array
     {
         return [
@@ -38,11 +43,17 @@ class AlumniTracerProdiStatus extends Model
         ];
     }
 
+    /**
+     * Relasi ke model Biodata alumni terkait.
+     */
     public function biodata(): BelongsTo
     {
         return $this->belongsTo(Biodata::class, 'biodata_id');
     }
 
+    /**
+     * Relasi ke Program Studi alumni terkait.
+     */
     public function prodi(): BelongsTo
     {
         return $this->belongsTo(Prodi::class, 'kode_prodi', 'kode_prodi');

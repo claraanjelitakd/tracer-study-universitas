@@ -22,9 +22,13 @@ const emit = defineEmits(['province-selected']);
 
 // State UI peta membedakan proses loading, error, dan visibilitas layer.
 const mapElement = ref(null);
+// State loading yang menandai peta dan data GeoJSON provinsi masih dimuat.
 const isLoading = ref(true);
+// Menyimpan pesan error apabila berkas GeoJSON atau peta gagal dimuat.
 const errorMessage = ref('');
+// Toggle untuk menampilkan atau menyembunyikan layer warna wilayah provinsi.
 const showChoropleth = ref(true);
+// Toggle untuk menampilkan atau menyembunyikan layer titik cluster lokasi kerja.
 const showClusters = ref(true);
 let map = null;
 let provinceGeoJson = null;
@@ -262,7 +266,9 @@ const syncLayerVisibility = () => {
 
 // Lifecycle memperbarui source dan membuang WebGL map saat komponen hilang.
 onMounted(initializeMap);
+// Memperbarui data sumber peta setiap kali data agregat wilayah dari props berubah.
 watch(() => props.regions, updateSources, { deep: true });
+// Menyesuaikan visibilitas layer peta ketika pengguna menekan tombol toggle layer.
 watch([showChoropleth, showClusters], syncLayerVisibility);
 onBeforeUnmount(() => {
     hoverPopup?.remove();

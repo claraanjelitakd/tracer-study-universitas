@@ -72,6 +72,11 @@ class Yudisium extends Model
         return $this->status_lulus ?? 'Belum';
     }
 
+    /**
+     * Mutator untuk atribut lama `proses_yudisium` yang menyimpannya ke kolom `status_lulus` (default 'Belum' jika null).
+     *
+     * @param  string|null  $value  Nilai status proses yudisium.
+     */
     public function setProsesYudisiumAttribute(?string $value): void
     {
         $this->attributes['status_lulus'] = $value ?? 'Belum';

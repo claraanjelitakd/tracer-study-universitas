@@ -1,6 +1,8 @@
 <script setup>
+// Komponen bagian Tentang Tracer Study dan sambutan Wakil Rektor III pada halaman beranda.
 import { computed } from 'vue';
 
+// Props untuk mengatur kelas warna latar belakang bagian dari halaman induk.
 const props = defineProps({
     // Background class yang dapat diatur dari Beranda.vue
     bgClass: {

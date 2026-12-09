@@ -33,7 +33,9 @@ const emit = defineEmits(['select', 'reset', 'change-ump-year', 'select-province
 
 // Ekstraksi catatan responden dan ringkasan
 const records = computed(() => props.chart?.records || []);
+// Ringkasan agregat capaian pendapatan dan pemenuhan ambang UMP.
 const summary = computed(() => props.chart?.summary || {});
+// Jumlah total responden valid yang memiliki data pendapatan.
 const validResponses = computed(() => records.value.length);
 
 // -----------------------------------------------------------------------------
@@ -41,6 +43,7 @@ const validResponses = computed(() => records.value.length);
 // Menggabungkan 3 Garis: Q1, Median (Q2 di-highlight), dan Q3
 // Data statistik kuartil dan rentang gaji dikalkulasi secara terpusat oleh backend.
 // -----------------------------------------------------------------------------
+// Data statistik lima angka (Min, Q1, Median, Q3, Max) pendapatan per program studi.
 const prodiSalaryStats = computed(() => {
     if (props.chart?.series && props.chart.series.length > 0) {
         return props.chart.series.map((item) => ({
@@ -57,6 +60,7 @@ const prodiSalaryStats = computed(() => {
     return [];
 });
 
+// Daftar nama program studi yang tersedia pada data statistik gaji.
 const prodisList = computed(() => {
     if (prodiSalaryStats.value.length > 0) {
         return prodiSalaryStats.value.map((i) => i.prodi);
@@ -64,6 +68,7 @@ const prodisList = computed(() => {
     return [...new Set(records.value.map((r) => r.nama_prodi || 'Tanpa prodi'))];
 });
 
+// Konfigurasi grafik garis kuartil (Q1, Median, Q3) pendapatan per program studi.
 const prodiSalaryOption = computed(() => {
     const list = prodiSalaryStats.value;
     const labels = list.map((item) => `${item.prodi}\n(n=${item.count})`);
@@ -153,6 +158,7 @@ const prodiSalaryOption = computed(() => {
     };
 });
 
+// Data tabel ringkasan statistik pendapatan (Min, Q1, Median, Q3, Max) per prodi.
 const prodiSalaryTable = computed(() => ({
     columns: [
         { key: 'prodi', label: 'Program Studi' },
@@ -178,6 +184,7 @@ const prodiSalaryTable = computed(() => ({
 // 2. GAJI VS AMBANG 1,2× UMP PER PROGRAM STUDI & RINCIAN ALUMNI
 // Data pemenuhan ambang per program studi dipasok langsung oleh backend.
 // -----------------------------------------------------------------------------
+// Data persentase pemenuhan ambang 1,2x UMP untuk masing-masing program studi.
 const prodiUmpData = computed(() => {
     if (props.chart?.ump_by_prodi && props.chart.ump_by_prodi.length > 0) {
         return props.chart.ump_by_prodi.map((item) => ({
@@ -195,6 +202,7 @@ const prodiUmpData = computed(() => {
     return [];
 });
 
+// Konfigurasi grafik batang bertumpuk pemenuhan ambang 1,2x UMP per prodi.
 const prodiUmpOption = computed(() => {
     const list = prodiUmpData.value;
     const labels = list.map((i) => `${i.prodi} (n=${i.total})`);
@@ -265,6 +273,7 @@ const prodiUmpOption = computed(() => {
     };
 });
 
+// Data tabel pemenuhan ambang 1,2x UMP per program studi.
 const prodiUmpTable = computed(() => ({
     columns: [
         { key: 'prodi', label: 'Program Studi' },
@@ -292,6 +301,7 @@ const alumniBelowUmp = computed(() => {
 // (Menggantikan peta spasial sesuai instruksi pengguna: list provinsi dan status pemenuhan)
 // Agregat provinsi dan median pendapatan dikalkulasi secara terpusat oleh backend.
 // -----------------------------------------------------------------------------
+// Data agregat status pemenuhan ambang 1,2x UMP dan median gaji per provinsi.
 const provinceStats = computed(() => {
     if (props.chart?.ump_by_province && props.chart.ump_by_province.length > 0) {
         return props.chart.ump_by_province.map((item) => ({
@@ -311,6 +321,7 @@ const provinceStats = computed(() => {
     return [];
 });
 
+// Konfigurasi grafik batang bertumpuk pemenuhan ambang 1,2x UMP per provinsi.
 const provinceOption = computed(() => {
     const list = provinceStats.value;
     const labels = list.map((i) => `${i.province} (n=${i.total})`);
@@ -381,6 +392,7 @@ const provinceOption = computed(() => {
     };
 });
 
+// Data tabel lengkap status kelayakan pendapatan per provinsi penempatan.
 const provinceStatusTable = computed(() => ({
     columns: [
         { key: 'province', label: 'Provinsi Penempatan' },
@@ -407,6 +419,7 @@ const provinceStatusTable = computed(() => ({
 // -----------------------------------------------------------------------------
 // ANALISIS DINAMIS BERDASARKAN DATA AKTUAL
 // -----------------------------------------------------------------------------
+// Narasi analisis dinamis perbandingan median pendapatan antarprogram studi.
 const dynamicSalaryAnalysis = computed(() => {
     const list = prodiSalaryStats.value;
     if (list.length === 0) {
@@ -438,6 +451,7 @@ const dynamicSalaryAnalysis = computed(() => {
     };
 });
 
+// Narasi analisis dinamis tingkat pemenuhan ambang 1,2x UMP per program studi.
 const dynamicUmpProdiAnalysis = computed(() => {
     const list = prodiUmpData.value;
     if (list.length === 0) {
@@ -473,6 +487,7 @@ const dynamicUmpProdiAnalysis = computed(() => {
     };
 });
 
+// Narasi analisis dinamis kelayakan pendapatan alumni per provinsi penempatan.
 const dynamicProvinceAnalysis = computed(() => {
     const list = provinceStats.value;
     if (list.length === 0) {
@@ -509,6 +524,7 @@ const salaryDrillDownCols = [
     { key: 'meets_ump', label: 'Status 1,2× UMP' },
 ];
 
+// Daftar tab visualisasi grafik dan tabel untuk kontainer indikator pendapatan.
 const views = computed(() => [
     {
         key: 'prodi_salary_line',

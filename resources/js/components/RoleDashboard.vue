@@ -55,11 +55,17 @@ const props = defineProps({
 
 // State tab, filter, pencarian, dan tahun yang sedang ditampilkan.
 const activeTab = ref('prodi');
+// State untuk memilih jenis metrik kelengkapan data pada panel detail.
 const activeCompletionMetric = ref('profile_and_university');
+// State untuk menyimpan filter tahun kelulusan yang dipilih.
 const selectedYear = ref(String(props.selectedYear));
+// State kata kunci pencarian pada tabel partisipasi program studi.
 const searchProdiQuery = ref('');
+// State kata kunci pencarian pada tabel alumni terbaru.
 const searchAlumniQuery = ref('');
+// State filter status pengisian atau koneksi LinkedIn pada tabel alumni.
 const filterStatus = ref('all');
+// State penentu arah pengurutan response rate prodi (tertinggi atau terendah).
 const sortByRate = ref(true);
 
 // Menjaga select tahun mengikuti respons Inertia setelah filter diterapkan.

@@ -1,10 +1,12 @@
 <script setup>
+// Logika pencarian, filter, dan pratinjau detail log audit sistem.
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ref } from 'vue';
 import Swal from 'sweetalert2';
 import Sidebar from '../Components/Sidebar.vue';
 import PaginationControls from '@/components/PaginationControls.vue';
 
+// Mendefinisikan props daftar log aktivitas, filter aktif, dan ringkasan statistik.
 const props = defineProps({
     user: Object,
     logs: Object,
@@ -22,11 +24,15 @@ const props = defineProps({
     },
 });
 
+// State untuk menyimpan kata kunci pencarian log aktivitas.
 const search = ref(props.filters.search || '');
+// State untuk menyimpan filter jenis aksi log yang dipilih.
 const selectedAction = ref(props.filters.action || '');
+// State untuk menyimpan jumlah baris log yang ditampilkan per halaman.
 const perPage = ref(props.filters.per_page || 15);
 
 let searchTimeout = null;
+// Menjalankan pencarian dengan jeda debounce agar tidak membebani server.
 const handleSearch = () => {
     clearTimeout(searchTimeout);
     searchTimeout = setTimeout(() => {
@@ -34,6 +40,7 @@ const handleSearch = () => {
     }, 400);
 };
 
+// Mengirim parameter filter aktif ke endpoint log aktivitas melalui Inertia.
 const applyFilters = () => {
     router.get('/superadmin/logs', {
         search: search.value || undefined,
@@ -45,6 +52,7 @@ const applyFilters = () => {
     });
 };
 
+// Mengembalikan seluruh filter pencarian dan paginasi ke nilai awal.
 const resetFilters = () => {
     search.value = '';
     selectedAction.value = '';
@@ -52,6 +60,7 @@ const resetFilters = () => {
     router.get('/superadmin/logs', {}, { preserveState: true });
 };
 
+// Memformat timestamp log menjadi format tanggal dan waktu Indonesia.
 const formatDate = (dateStr) => {
     if (!dateStr) return '-';
     const d = new Date(dateStr);
@@ -65,6 +74,7 @@ const formatDate = (dateStr) => {
     });
 };
 
+// Menampilkan popup detail log audit beserta perbandingan nilai lama dan baru.
 const openDetailModal = (log) => {
     const oldValJson = log.old_values ? JSON.stringify(log.old_values, null, 2) : 'Tidak ada data lama';
     const newValJson = log.new_values ? JSON.stringify(log.new_values, null, 2) : 'Tidak ada data baru';

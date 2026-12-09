@@ -48,13 +48,17 @@ const props = defineProps({
     evaluasiAtasan: Object,
 });
 
+// Mengambil objek halaman Inertia untuk mengakses data autentikasi pengguna.
 const page = usePage();
+// Mengambil data pengguna yang sedang login dari props auth Inertia.
 const user = computed(() => page.props.auth.user);
 
 // Storage key untuk mengingat tab aktif saat refresh
 const PROFILE_TAB_STORAGE_KEY = 'tracerstudy_alumni_profile_tab';
+// Daftar ID tab resmi yang tersedia pada halaman profil alumni.
 const PROFILE_TAB_IDS = ['pribadi', 'karier', 'akademik'];
 
+// Memastikan nama tab valid dan mengembalikannya ke 'pribadi' jika tidak dikenali.
 const normalizeProfileTab = (tabName) => {
     return PROFILE_TAB_IDS.includes(tabName) ? tabName : 'pribadi';
 };
@@ -100,12 +104,14 @@ const form = useForm(JSON.parse(JSON.stringify(props.formData || {}))).transform
     return dataWithoutExistingPhoto;
 });
 
+// Mengecek apakah pilihan jawaban merujuk pada opsi isian tambahan seperti 'Lainnya'.
 const isOtherProfileOption = (value) => {
     const normalized = String(value || '').trim().toLowerCase();
 
     return normalized.includes('lainnya') || normalized.includes('tuliskan') || normalized.includes('...');
 };
 
+// Mengecek apakah pertanyaan profil dinamis sudah memiliki jawaban yang valid.
 const hasDynamicProfileAnswer = (question) => {
     const selected = form.profile_answers?.[question.id];
     if (!selected || !String(selected).trim()) {
@@ -129,6 +135,7 @@ watch(() => props.formData, (newData) => {
 // State untuk tab yang sedang aktif ('pribadi', 'akademik', 'karier')
 const activeTab = ref(normalizeProfileTab(getInitialTab()));
 
+// Konfigurasi daftar tab langkah pengisian profil beserta judul dan subjudulnya.
 const tabs = [
     { id: 'pribadi', name: 'Identitas & Alamat', subtitle: 'Biodata & Kontak', step: '1' },
     { id: 'karier', name: 'Karier & Jejaring', subtitle: 'Pekerjaan & Medsos', step: '2' },
@@ -175,6 +182,7 @@ const isFieldVisible = (code) => {
     return Boolean(props.profileQuestionConfigs[code]);
 };
 
+// Mengambil label pertanyaan dari konfigurasi admin atau memakai label bawaan.
 const getFieldLabel = (code, fallback) => {
     return props.profileQuestionConfigs?.[code]?.subpertanyaan || fallback;
 };
@@ -274,6 +282,7 @@ const tabCompleteness = computed(() => {
     };
 });
 
+// Mengecek apakah seluruh isian wajib pada tab tertentu sudah lengkap.
 const isTabCompleted = (tabId) => {
     return Boolean(tabCompleteness.value[tabId]?.isComplete);
 };
@@ -304,10 +313,14 @@ const notifyIncompleteTab = (tabId) => {
     });
 };
 
+// Menghitung indeks posisi tab yang sedang aktif saat ini.
 const currentTabIndex = computed(() => tabs.findIndex(t => t.id === activeTab.value));
+// Mengambil objek tab sebelumnya untuk tombol navigasi kembali.
 const prevTab = computed(() => currentTabIndex.value > 0 ? tabs[currentTabIndex.value - 1] : null);
+// Mengambil objek tab berikutnya untuk tombol navigasi lanjut.
 const nextTab = computed(() => currentTabIndex.value < tabs.length - 1 ? tabs[currentTabIndex.value + 1] : null);
 
+// Berpindah ke tab tujuan jika tab sebelumnya sudah lengkap dan menggulir ke atas form.
 const switchTab = (tabName, shouldScroll = true) => {
     if (!PROFILE_TAB_IDS.includes(tabName)) {
         return;
@@ -351,12 +364,14 @@ watch(activeTab, (newTab) => {
     }
 });
 
+// Menggulir halaman secara halus ke bagian paling atas.
 const scrollToTop = () => {
     if (typeof window !== 'undefined') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 };
 
+// Menggulir halaman secara halus ke bagian paling bawah.
 const scrollToBottom = () => {
     if (typeof window !== 'undefined') {
         window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });

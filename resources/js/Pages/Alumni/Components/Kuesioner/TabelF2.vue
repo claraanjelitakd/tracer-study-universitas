@@ -5,8 +5,10 @@
   dengan skala 1 s/d 5 (Tidak Sama Sekali s/d Sangat Besar).
 -->
 <script setup>
+// Logika matriks penilaian penekanan metode pembelajaran F2 dengan skala 1 sampai 5.
 import { computed } from 'vue';
 
+// Properti pertanyaan header F2, daftar metode pembelajaran, dan objek form jawaban.
 const props = defineProps({
     headerQuestion: {
         type: Object,
@@ -39,6 +41,7 @@ const completedCount = computed(() => {
     }).length;
 });
 
+// Menyimpan label skala yang dipilih alumni untuk butir metode pembelajaran tertentu.
 const handleSelect = (qId, optionText) => {
     props.form.answers[qId] = optionText;
 };

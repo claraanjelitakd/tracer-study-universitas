@@ -1,7 +1,9 @@
 <script setup>
+// Halaman informasi publik saat tautan evaluasi atasan tidak valid atau evaluasi sudah dikirim.
 import { computed } from 'vue';
 import { Head } from '@inertiajs/vue3';
 
+// Props dari controller berisi pesan status, judul halaman, dan status tautan.
 const props = defineProps({
     message: String,
     title: String,
@@ -11,6 +13,7 @@ const props = defineProps({
     },
 });
 
+// Menentukan apakah halaman menampilkan konfirmasi selesai atau pesan tautan tidak ditemukan.
 const isSubmitted = computed(() => props.status === 'submitted');
 </script>
 
