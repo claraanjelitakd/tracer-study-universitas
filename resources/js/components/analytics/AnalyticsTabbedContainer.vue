@@ -877,7 +877,7 @@ const drillDownRecords = computed(() => {
 
         let prodiCandidate = '';
         let roleCandidate = '';
-        let catCandidate = cleanChartLabel(ptCat || ptData.category || '').toLowerCase();
+        let catCandidate = cleanChartLabel(ptCat || ptData.category || (target.includes('bobot') ? target : '')).toLowerCase();
 
         // Uraikan jika label terpilih berformat gabungan role dan kategori, misal "Karyawan · Di atas 1,2× UMP"
         let baseName = cleanChartLabel(ptData.name || target || '').toLowerCase();
@@ -900,7 +900,7 @@ const drillDownRecords = computed(() => {
 
         if (ptData.role) {
             roleCandidate = cleanChartLabel(ptData.role).toLowerCase();
-        } else if (!prodiCandidate && baseName && !isProdiMatch(baseName)) {
+        } else if (!prodiCandidate && baseName && !isProdiMatch(baseName) && !/^(hijau:|kuning:|merah:|abu-abu:|bobot\b)/i.test(baseName)) {
             roleCandidate = baseName;
         }
 
@@ -927,6 +927,15 @@ const drillDownRecords = computed(() => {
             if (catCandidate.includes('bobot')) {
                 if (catCandidate.includes('tidak') || catCandidate.includes('= 0') || catCandidate.includes('tanpa') || catCandidate.includes('0.0')) {
                     return Number(r.weight || 0) === 0 || r.qualifies === false;
+                }
+                if (catCandidate.includes('1.0–1.2') || catCandidate.includes('1.0-1.2')) {
+                    return Number(r.weight || 0) === 1.0 || Number(r.weight || 0) === 1.2;
+                }
+                if (catCandidate.includes('0.6–0.8') || catCandidate.includes('0.6-0.8')) {
+                    return Number(r.weight || 0) === 0.6 || Number(r.weight || 0) === 0.8;
+                }
+                if (catCandidate.includes('0.2–0.5') || catCandidate.includes('0.2-0.5') || (catCandidate.includes('0.2') && catCandidate.includes('0.5'))) {
+                    return Number(r.weight || 0) >= 0.2 && Number(r.weight || 0) <= 0.5;
                 }
                 if (catCandidate.includes('1.2')) {
                     return Number(r.weight || 0) === 1.2;
@@ -1021,7 +1030,33 @@ const drillDownRecords = computed(() => {
         });
     }
 
-    // 3. Filter khusus Masa Tunggu (Indikator 05 / 03)
+    // 3. Filter khusus Fase Pencarian Kerja (Indikator 06 / F3)
+    const hasPhaseSegmentFields = props.rows.some((r) => r.phase_key !== undefined && r.segment_key !== undefined);
+    if (hasPhaseSegmentFields && ptData.phase) {
+        const phaseTarget = cleanChartLabel(ptData.phase).toLowerCase();
+        const segKey = String(ptData.segmentKey || '');
+
+        return props.rows.filter((r) => {
+            if (cleanChartLabel(r.phase || '').toLowerCase() !== phaseTarget) {
+                return false;
+            }
+            if (segKey === 'under_6_or_before') {
+                return r.segment_key === 'before_graduation' || r.segment_key === 'after_under_6';
+            }
+            if (segKey === '6_to_12') {
+                return r.segment_key === 'after_6_to_12';
+            }
+            if (segKey === 'over_12_or_not_searching') {
+                return r.segment_key === 'after_over_12' || r.segment_key === 'not_searching';
+            }
+            if (segKey === 'unavailable') {
+                return r.segment_key === 'after_unavailable';
+            }
+            return true;
+        });
+    }
+
+    // 3b. Filter khusus Masa Tunggu (Indikator 05 / 03)
     const hasWaitTimeFields = props.rows.some((r) => r.months !== undefined && (r.nama_prodi !== undefined || r.category !== undefined));
     if (hasWaitTimeFields) {
         const prodiTarget = cleanChartLabel(ptProdi || (!ptCat ? target : '')).toLowerCase();
@@ -1173,14 +1208,17 @@ const computedAnalysis = computed(() => {
         const ptData = selectedPoint.value?.data || {};
 
         // Cari baris tabel ringkasan yang cocok dengan item yang diklik
-        const matchedRow = rows.find((r) => {
-            const vals = Object.values(r).map((v) => cleanChartLabel(v).toLowerCase());
-            if (ptProdi && ptCat && ptProdi !== ptCat) {
-                return vals.some((v) => v === ptProdi || v.includes(ptProdi))
-                    && vals.some((v) => v === ptCat || v.includes(ptCat));
-            }
-            return vals.some((v) => v === cleanSel || (v && cleanSel && (v.includes(cleanSel) || cleanSel.includes(v))));
-        });
+        const ptPhase = cleanChartLabel(ptData.phase || '').toLowerCase();
+        const matchedRow = ptPhase
+            ? null
+            : rows.find((r) => {
+                const vals = Object.values(r).map((v) => cleanChartLabel(v).toLowerCase());
+                if (ptProdi && ptCat && ptProdi !== ptCat) {
+                    return vals.some((v) => v === ptProdi || v.includes(ptProdi))
+                        && vals.some((v) => v === ptCat || v.includes(ptCat));
+                }
+                return vals.some((v) => v === cleanSel || (v && cleanSel && (v.includes(cleanSel) || cleanSel.includes(v))));
+            });
 
         // Susun metrik dari baris tabel ringkasan yang cocok
         const rowMetrics = [];
@@ -1192,6 +1230,7 @@ const computedAnalysis = computed(() => {
                 }
             });
         } else {
+            if (ptData.phase) rowMetrics.push(`Fase: ${ptData.phase}`);
             if (ptData.count !== undefined) rowMetrics.push(`Jumlah: ${formatNumber(ptData.count, 0)} alumni`);
             if (ptData.percentage !== undefined) rowMetrics.push(`Proporsi: ${formatNumber(ptData.percentage, 1)}%`);
             if (ptData.grad !== undefined && ptData.need !== undefined) {

@@ -722,6 +722,8 @@ class AlumniSimulationSeeder extends Seeder
                 'kategori_pekerjaan' => $kategoriPekerjaan,
                 'posisi_jabatan' => $posisiJabatan,
                 'posisi_wiraswasta' => $posisiWiraswasta,
+                'bidang_pekerjaan' => $perusahaanId ? $this->resolveBidangDanDivisi($prodi->kode_prodi)['bidang'] : null,
+                'divisi' => $perusahaanId ? $this->resolveBidangDanDivisi($prodi->kode_prodi)['divisi'] : null,
                 'pendidikan_tingkat' => $pendidikanTingkat,
                 'perguruan_tinggi' => $perguruanTinggi,
                 'pendidikan_prodi' => $pendidikanProdi,
@@ -1095,6 +1097,8 @@ class AlumniSimulationSeeder extends Seeder
                 'atasan_id' => null,
                 'kategori_pekerjaan' => 'Bekerja (Full Time)',
                 'posisi_jabatan' => 'Junior Associate',
+                'bidang_pekerjaan' => $this->resolveBidangDanDivisi($prodi->kode_prodi)['bidang'],
+                'divisi' => $this->resolveBidangDanDivisi($prodi->kode_prodi)['divisi'],
                 'gaji' => 6500000,
             ]
         );
@@ -1183,5 +1187,25 @@ class AlumniSimulationSeeder extends Seeder
 
         // Pastikan tidak ada jawaban kuesioner tersimpan (0% Progress)
         KuesionerJawaban::where('biodata_id', $biodata->id)->delete();
+    }
+
+    /**
+     * Memetakan bidang pekerjaan (sesuai opsi BIO_BIDANG_DIVISI frontend) dan unit/divisi berdasarkan prodi.
+     *
+     * @return array{bidang: string, divisi: string}
+     */
+    private function resolveBidangDanDivisi(string $kodeProdi): array
+    {
+        return match ($kodeProdi) {
+            '71', '72' => ['bidang' => 'Teknologi Informasi', 'divisi' => 'Product & Engineering'],
+            '11' => ['bidang' => 'Penjualan / Pengembangan Bisnis', 'divisi' => 'Business & Operations'],
+            '12' => ['bidang' => 'Keuangan / Akuntansi', 'divisi' => 'Finance & Accounting'],
+            '21', '22' => ['bidang' => 'Teknik', 'divisi' => 'Design & Architecture'],
+            '41', '42' => ['bidang' => 'Penelitian dan Pengembangan', 'divisi' => 'Research & Laboratory'],
+            '51' => ['bidang' => 'Akademik / Pendidikan', 'divisi' => 'Education & Curriculum'],
+            '61' => ['bidang' => 'Kesehatan', 'divisi' => 'Medical & Clinical Services'],
+            '31', '32' => ['bidang' => 'Pelayanan / Customer Service', 'divisi' => 'Community & Ministry'],
+            default => ['bidang' => 'Operasional', 'divisi' => 'General Operations'],
+        };
     }
 }

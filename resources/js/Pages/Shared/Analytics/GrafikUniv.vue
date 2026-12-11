@@ -193,6 +193,31 @@ const selectedRecordsBase = computed(() => {
         return result.filter((record) => Number(record.months) >= Number(selection.min)
             && Number(record.months) <= Number(selection.max ?? Number.POSITIVE_INFINITY));
     }
+    if (selection.phase && selection.segmentKey) {
+        const phaseTarget = String(selection.phase).toLowerCase();
+        const segKey = String(selection.segmentKey);
+        return result.filter((record) => {
+            if (String(record.phase || '').toLowerCase() !== phaseTarget) return false;
+            if (segKey === 'under_6_or_before') return record.segment_key === 'before_graduation' || record.segment_key === 'after_under_6';
+            if (segKey === '6_to_12') return record.segment_key === 'after_6_to_12';
+            if (segKey === 'over_12_or_not_searching') return record.segment_key === 'after_over_12' || record.segment_key === 'not_searching';
+            if (segKey === 'unavailable') return record.segment_key === 'after_unavailable';
+            return true;
+        });
+    }
+    if (selection.tierKey && selection.role) {
+        const roleTarget = String(selection.role).toLowerCase();
+        const tierKey = String(selection.tierKey);
+        return result.filter((record) => {
+            if (String(record.career_category || '').toLowerCase() !== roleTarget) return false;
+            const w = Number(record.weight || 0);
+            if (tierKey === 'tier_high') return w === 1.0 || w === 1.2;
+            if (tierKey === 'tier_mid') return w === 0.6 || w === 0.8;
+            if (tierKey === 'tier_prop') return w >= 0.2 && w <= 0.5;
+            if (tierKey === 'tier_00') return w === 0;
+            return true;
+        });
+    }
 
     const label = String(selection.label);
     const matchingCategory = result.filter((record) => recordCategory(record) === label);

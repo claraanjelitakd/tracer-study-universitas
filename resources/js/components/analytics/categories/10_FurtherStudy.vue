@@ -184,7 +184,7 @@ const fundingOption = computed(() => {
 
     return {
         ...baseOption(validResponses.value),
-        grid: { left: 180, right: 84, top: 24, bottom: 36, containLabel: true },
+        grid: { left: 24, right: 84, top: 24, bottom: 36, containLabel: true },
         xAxis: {
             type: 'value',
             name: 'Jumlah Alumni',

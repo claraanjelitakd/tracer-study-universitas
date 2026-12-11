@@ -311,6 +311,9 @@ class ExcelTracer2025Seeder extends Seeder
                         'bidang_pekerjaan' => $biodata->bidang_pekerjaan ?: $profile['bidang_pekerjaan'],
                         'divisi' => $biodata->divisi ?: $profile['divisi'],
                         'gaji' => $biodata->gaji ?: $profile['gaji'],
+                        'pendidikan_tingkat' => $biodata->pendidikan_tingkat ?: $profile['pendidikan_tingkat'],
+                        'perguruan_tinggi' => $biodata->perguruan_tinggi ?: $profile['perguruan_tinggi'],
+                        'pendidikan_prodi' => $biodata->pendidikan_prodi ?: $profile['pendidikan_prodi'],
                     ]);
                 }
 
@@ -758,7 +761,7 @@ class ExcelTracer2025Seeder extends Seeder
             'atasan_id' => $atasan->id,
             'posisi_jabatan' => $isFounder ? 'Founder' : $positions[$index % count($positions)],
             'posisi_wiraswasta' => $isFounder ? 'Founder / Co-Founder' : null,
-            'bidang_pekerjaan' => 'Teknologi Informasi & Digital',
+            'bidang_pekerjaan' => 'Teknologi Informasi',
             'divisi' => $kodeProdi === '72' ? 'Product & Business Systems' : 'Engineering & Platform',
             'gaji' => $gaji,
             'kode_provinsi_perusahaan' => $company->kode_provinsi ?: $regions['diy_prov'],

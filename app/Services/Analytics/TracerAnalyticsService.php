@@ -1017,13 +1017,34 @@ class TracerAnalyticsService
     {
         $records = $this->questionRecords($rows)
             ->map(function (array $record): array {
+                $f3Source = ($record['raw_answer'] ?? '') !== ''
+                    ? $record['raw_answer']
+                    : (($record['answer_input'] ?? '') !== ''
+                        ? $record['answer'].': '.$record['answer_input']
+                        : $record['answer']);
+                $parsed = $this->f3AnswerParser->parse($f3Source);
+
                 return [
                     ...$record,
-                    ...$this->f3AnswerParser->parse($record['answer']),
+                    ...$parsed,
+                    'answer' => $f3Source,
+                    'category' => $parsed['label'],
                 ];
             })
             ->filter(fn (array $record): bool => $record['phase_key'] !== 'unknown')
             ->values();
+
+        $companyNames = $records->isNotEmpty()
+            ? DB::table('biodata')
+                ->leftJoin('perusahaan', 'perusahaan.id', '=', 'biodata.perusahaan_id')
+                ->whereIn('biodata.id', $records->pluck('biodata_id')->unique()->all())
+                ->pluck('perusahaan.nama_perusahaan', 'biodata.id')
+            : collect();
+
+        $records = $records->map(fn (array $record): array => [
+            ...$record,
+            'nama_perusahaan' => $companyNames->get($record['biodata_id']),
+        ]);
 
         $segmentOrder = [
             'before_graduation',
@@ -1146,7 +1167,12 @@ class TracerAnalyticsService
     private function questionRecords(Collection $rows): Collection
     {
         return $rows->flatMap(function (object $row): array {
-            $values = $this->answerValues($row->answer ?? null, $this->decodeJson($row->answer_json ?? null));
+            $decodedJson = $this->decodeJson($row->answer_json ?? null);
+            $values = $this->answerValues($row->answer ?? null, $decodedJson);
+            $rawAnswer = is_scalar($row->answer ?? null) ? trim((string) $row->answer) : '';
+            $answerInput = is_array($decodedJson) && is_scalar($decodedJson['input'] ?? null)
+                ? trim((string) $decodedJson['input'])
+                : '';
 
             return array_map(fn (string $value): array => [
                 'biodata_id' => (int) $row->biodata_id,
@@ -1155,6 +1181,8 @@ class TracerAnalyticsService
                 'nama_prodi' => $row->nama_prodi ?: 'Tanpa prodi',
                 'kode_pertanyaan' => $row->kode_pertanyaan,
                 'answer' => $value,
+                'raw_answer' => $rawAnswer,
+                'answer_input' => $answerInput,
                 'ipk' => isset($row->ipk) && $row->ipk !== null ? (float) $row->ipk : null,
             ], $values);
         })->filter(fn (array $record): bool => $record['answer'] !== '')->values();
@@ -2568,7 +2596,7 @@ class TracerAnalyticsService
                     'domisili_kode_pos' => $profile?->domisili_kode_pos,
                     'bidang_pekerjaan' => $profile?->bidang_pekerjaan,
                     'divisi' => $profile?->divisi,
-                    'posisi_jabatan' => $profile?->posisi_jabatan,
+                    'posisi_jabatan' => $profile?->posisi_jabatan ?: $profile?->posisi_wiraswasta,
                     'skills' => $profile?->skills,
                     'experience' => $profile?->experience,
                     'kategori_pekerjaan' => $profile?->kategori_pekerjaan,
@@ -2619,6 +2647,7 @@ class TracerAnalyticsService
                 'biodata.bidang_pekerjaan',
                 'biodata.divisi',
                 'biodata.posisi_jabatan',
+                'biodata.posisi_wiraswasta',
                 'biodata.skills',
                 'biodata.experience',
                 'biodata.kategori_pekerjaan',
