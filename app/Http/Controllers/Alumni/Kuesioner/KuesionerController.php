@@ -32,10 +32,12 @@ class KuesionerController extends Controller
         $pengguna = Auth::user();
         $biodata = $pengguna->biodata;
 
+        // Pastikan user yang login memiliki profil biodata; jika tidak ada hentikan dengan 403.
         if (! $biodata) {
             abort(403, 'Profil Biodata tidak ditemukan.');
         }
 
+        // Muat relasi akademik, yudisium, perusahaan, atasan, dan user untuk sinkronisasi autofill.
         $biodata->load(['dataAkademik', 'yudisium', 'perusahaan.propinsi', 'perusahaan.kabupaten', 'atasan', 'user']);
 
         // 2. Sinkronisasi otomatis data profil (Identitas & Perusahaan/Atasan) ke kuesioner_jawaban
@@ -54,7 +56,7 @@ class KuesionerController extends Controller
 
         $profileCodesUpper = array_map('strtoupper', KelengkapanTracerService::PROFILE_MANAGED_CODES);
 
-        // Transformasi ke struktur yang diharapkan Frontend Kuesioner.vue
+        // Transformasi setiap section & pertanyaannya ke struktur JSON yang diharapkan Frontend Kuesioner.vue.
         $formattedSections = [];
         foreach ($sections as $sec) {
             $subpertanyaans = [];
@@ -63,13 +65,14 @@ class KuesionerController extends Controller
                 $codeUpper = strtoupper(trim((string) $pertanyaan->kode_pertanyaan));
                 $pivotTampilDi = strtolower(trim((string) ($pertanyaan->pivot->tampil_di ?? '')));
 
-                // Saring pertanyaan yang dikelola di modul profil
+                // Saring pertanyaan yang dikelola di modul profil agar tidak muncul dua kali di Kuesioner.
                 if (in_array($codeUpper, $profileCodesUpper, true) || in_array($pivotTampilDi, ['profil', 'profile'], true)) {
                     continue;
                 }
 
                 $isMandatory = (bool) ($pertanyaan->pivot->wajib ?? true);
 
+                // Format metadata pertanyaan beserta daftar opsi pilihannya (`detils`).
                 $subpertanyaans[] = [
                     'id' => $pertanyaan->id,
                     'kode_pertanyaan' => $pertanyaan->kode_pertanyaan,
@@ -91,6 +94,7 @@ class KuesionerController extends Controller
                 ];
             }
 
+            // Hanya sertakan section yang memiliki minimal 1 pertanyaan non-profil.
             if (! empty($subpertanyaans)) {
                 $formattedSections[] = [
                     'id' => $sec->id,
@@ -103,6 +107,7 @@ class KuesionerController extends Controller
             }
         }
 
+        // Jika belum ada kuesioner aktif, kirim status kosong ke halaman Vue.
         if (empty($formattedSections)) {
             return Inertia::render('Alumni/Kuesioner', [
                 'error' => 'Tidak ada kuesioner aktif saat ini.',

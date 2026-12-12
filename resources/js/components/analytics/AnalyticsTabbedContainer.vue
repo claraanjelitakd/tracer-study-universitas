@@ -158,42 +158,46 @@ const handleDownloadPdf = () => {
 };
 
 // Menghasilkan dan mengunduh berkas CSV dengan BOM UTF-8 yang langsung kompatibel dengan Microsoft Excel
+// Menghasilkan dan mengunduh berkas CSV dengan BOM UTF-8 (\uFEFF) agar kolom/karakter Indonesia terbaca rapi di Microsoft Excel.
 const exportToCsv = (columns, rows, filename) => {
-    if (!columns?.length || !rows?.length) return;
+    if (!columns?.length || !rows?.length) return; // Abaikan jika tidak ada kolom atau baris data.
+    // Susun baris header CSV (escape tanda kutip ganda `"` menjadi `""`).
     const headerRow = columns.map((col) => `"${String(col.label || col.key || '').replace(/"/g, '""')}"`).join(',');
+    // Susun setiap baris data sesuai urutan kunci kolom.
     const dataRows = rows.map((row) => {
         return columns.map((col) => {
             let val = row[col.key];
-            if (val === null || val === undefined) val = '';
-            if (typeof val === 'object') val = JSON.stringify(val);
+            if (val === null || val === undefined) val = ''; // Kosongkan jika null/undefined.
+            if (typeof val === 'object') val = JSON.stringify(val); // Serialisasi jika berbentuk objek/array.
             return `"${String(val).replace(/"/g, '""')}"`;
         }).join(',');
     });
-    const csvContent = '\uFEFF' + [headerRow, ...dataRows].join('\r\n');
+    const csvContent = '\uFEFF' + [headerRow, ...dataRows].join('\r\n'); // Tambahkan BOM UTF-8 di awal file.
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(blob); // Buat URL sementara di memori browser.
     const link = document.createElement('a');
     link.href = url;
     link.setAttribute('download', filename.endsWith('.csv') ? filename : `${filename}.csv`);
     document.body.appendChild(link);
-    link.click();
+    link.click(); // Picu unduhan file CSV secara otomatis.
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    URL.revokeObjectURL(url); // Bebaskan memori URL sementara.
 };
 
-// Mengunduh data tabel ringkasan aktif ke berkas Excel (CSV)
+// Mengunduh data tabel ringkasan aktif ke berkas Excel (CSV).
 const handleDownloadSummaryCsv = () => {
     const rawTitle = currentView.value.title || currentView.value.tabLabel || 'data-ringkasan';
     const safeTitle = String(rawTitle).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     exportToCsv(activeColumns.value, activeRows.value, `${safeTitle}-ringkasan.csv`);
 };
 
-// Mengunduh rincian data individu (mengikuti filter aktif) ke berkas Excel (CSV)
+// Mengunduh rincian data individu (mengikuti filter aktif) ke berkas Excel (CSV).
 const handleDownloadDetailCsv = () => {
     const rawTitle = currentView.value.title || currentView.value.tabLabel || 'data-analitik';
     const safeTitle = String(rawTitle).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const filterTag = activeSelectionLabel.value ? `-${activeSelectionLabel.value.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : '';
 
+    // Format nilai tiap sel rincian menggunakan formatDetailValue (misal format Rupiah untuk gaji/UMP).
     const rowsToExport = filteredDetailRows.value.map((row) => {
         const mapped = {};
         for (const col of detailColumns.value) {
@@ -205,7 +209,7 @@ const handleDownloadDetailCsv = () => {
     exportToCsv(detailColumns.value, rowsToExport, `${safeTitle}${filterTag}-rincian.csv`);
 };
 
-// Unduh Excel terpadu dari toolbar atas
+// Unduh Excel terpadu dari toolbar atas (prioritaskan rincian individu jika tersedia, selain itu tabel ringkasan).
 const handleDownloadExcel = () => {
     if (detailColumns.value.length > 0) {
         handleDownloadDetailCsv();
@@ -214,10 +218,10 @@ const handleDownloadExcel = () => {
     }
 };
 
-// State elemen grafik yang sedang diarahkan oleh kursor mouse (hover dinamis)
+// State elemen grafik yang sedang diarahkan oleh kursor mouse (hover dinamis).
 const hoveredPoint = ref(null);
 
-// Menangkap data elemen grafik saat kursor diarahkan dan meneruskannya ke event hover.
+// Menangkap data elemen grafik saat kursor diarahkan, membersihkan anotasi "(n=...)", dan meneruskannya ke event hover.
 const handleChartHover = (params) => {
     const rawData = params?.data && typeof params.data === 'object' && !Array.isArray(params.data)
         ? params.data

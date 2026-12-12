@@ -27,11 +27,13 @@ class AlumniTracerExcelExporter
      */
     public static function download(int|string|Biodata $id): StreamedResponse
     {
+        // Pastikan model Biodata ditemukan dan bersihkan karakter non-alfanumerik untuk nama file.
         $alumni = $id instanceof Biodata ? $id : Biodata::findOrFail($id);
         $nim = preg_replace('/[^a-zA-Z0-9_-]/', '_', (string) $alumni->nim);
         $nama = preg_replace('/[^a-zA-Z0-9_-]/', '_', (string) ($alumni->nama ?? 'Alumni'));
         $filename = "Tracer_Study_{$nim}_{$nama}.xls";
 
+        // Stream konten HTML-Excel (.xls) langsung ke browser dengan header anti-cache.
         return response()->streamDownload(function () use ($alumni) {
             echo self::generateExcelContent($alumni);
         }, $filename, [

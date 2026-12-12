@@ -82,17 +82,20 @@ const prodiVerticalMatchData = computed(() => {
 // Konfigurasi grafik garis persentase keselarasan vertikal per program studi.
 const verticalMatchOption = computed(() => {
     const list = prodiVerticalMatchData.value;
+    // Label sumbu X menampilkan nama prodi dan jumlah responden (n=...).
     const labels = list.map((i) => `${i.prodi}\n(n=${i.total})`);
 
     return {
         ...baseOption(validResponses.value),
         grid: { left: 24, right: 36, top: 28, bottom: 80, containLabel: true },
+        // Sumbu X: daftar nama prodi dimiringkan 30 derajat.
         xAxis: {
             type: 'category',
             data: labels,
             axisLabel: { color: '#334155', fontSize: 11, interval: 0, rotate: 30, lineHeight: 14 },
             axisLine: { lineStyle: { color: '#CBD5E1' } },
         },
+        // Sumbu Y: skala persentase keselarasan tingkat pendidikan sama (0% - 100%).
         yAxis: {
             type: 'value',
             name: 'Persentase Tingkat Pendidikan Sama (%)',
@@ -100,6 +103,7 @@ const verticalMatchOption = computed(() => {
             axisLabel: { formatter: '{value}%' },
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
+        // Tooltip HTML menampilkan persentase dan rasio alumni selaras per prodi.
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'axis',
@@ -108,12 +112,13 @@ const verticalMatchOption = computed(() => {
                 return `<strong>${escapeHtml(item.prodi)}</strong><br>Keselarasan Tingkat Sama: <strong>${item.percentage}%</strong><br>Jumlah alumni: <strong>${item.matches} dari ${item.total} responden</strong>`;
             },
         },
+        // Seri garis tunggal berwarna hijau UKDW (#0D542B) dengan label persentase di atas titik.
         series: [{
             name: 'Tingkat Pendidikan Sama',
             type: 'line',
             data: list.map((i) => i.percentage),
-            itemStyle: { color: '#0D542B' },
-            lineStyle: { width: 3, color: '#0D542B' },
+            itemStyle: { color: '#0D542B' }, // Warna titik simpul: Hijau UKDW (#0D542B).
+            lineStyle: { width: 3, color: '#0D542B' }, // Warna garis penghubung: Hijau UKDW (#0D542B).
             symbol: 'circle',
             symbolSize: 8,
             emphasis: { scale: 1.5 },

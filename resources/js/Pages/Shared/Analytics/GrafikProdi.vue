@@ -252,26 +252,27 @@ const handleProdiChange = () => {
 
 // Mengembalikan filter ke program studi aktif, bagian default, dan tahun berjalan.
 const resetFilters = () => {
+    // Jika login sebagai admin_prodi, kunci kembali ke prodi miliknya; selain itu pakai prodi default.
     selectedProdiId.value = (props.user?.role === 'admin_prodi' && props.user?.kode_prodi)
         ? String(props.user.kode_prodi)
         : defaultProdiId(currentAnalytics.value);
-    selectedSectionId.value = '';
-    selectedYear.value = defaultYear();
-    selectedItem.value = null;
-    activeQuestionContext.value = null;
-    tableSearch.value = '';
-    drillSearch.value = '';
-    scheduleLoad();
+    selectedSectionId.value = '';     // Kosongkan agar server memilih section pertama prodi.
+    selectedYear.value = defaultYear(); // Kembalikan ke tahun berjalan (atau ALL).
+    selectedItem.value = null;        // Hapus filter elemen grafik yang diklik.
+    activeQuestionContext.value = null; // Reset konteks pertanyaan aktif.
+    tableSearch.value = '';           // Kosongkan pencarian tabel Data.
+    drillSearch.value = '';           // Kosongkan pencarian tabel drill-down.
+    scheduleLoad();                   // Muat ulang data dari backend.
 };
 
-// Menangani klik grafik dan menyimpan konteks pertanyaan/kategori yang dipilih.
+// Menangani klik elemen grafik (batang/segmen Likert/choice) dan menyimpan konteksnya untuk drill-down.
 const handleChartSelect = (selection) => {
-    selectedItem.value = selection;
-    drillCurrentPage.value = 1;
-    drillSearch.value = '';
+    selectedItem.value = selection; // Simpan item/kategori yang diklik.
+    drillCurrentPage.value = 1;     // Reset paginasi drill-down ke halaman 1.
+    drillSearch.value = '';         // Bersihkan pencarian drill-down.
 };
 
-// Menangani klik filter kategori dari tabel pivot interaktif
+// Menangani klik baris kategori dari tabel Pivot interaktif, lalu otomatis pindah ke tab Grafik untuk menampilkan rinciannya.
 const handlePivotSelectCategory = (selection) => {
     selectedItem.value = {
         ...selection,
@@ -282,17 +283,18 @@ const handlePivotSelectCategory = (selection) => {
             type: selection.type,
         },
     };
-    activePanel.value = 'charts';
+    activePanel.value = 'charts'; // Arahkan user ke panel Grafik agar langsung melihat hasil filternya.
     drillCurrentPage.value = 1;
     drillSearch.value = '';
 };
 
-// Menyimpan tab pertanyaan aktif agar kartu ringkasan dan tabel responden selalu mengikuti grafik aktif.
+// Menyimpan tab pertanyaan aktif agar kartu KPI dan tabel responden selalu mengikuti pertanyaan yang sedang dibuka.
 const handleQuestionContext = (item) => {
     const previousKey = activeQuestionContext.value?.key;
     const nextKey = item?.key;
     activeQuestionContext.value = item || null;
 
+    // Jika user berpindah ke pertanyaan lain, reset filter klik sebelumnya agar tidak nyangkut.
     if (previousKey && nextKey && String(previousKey) !== String(nextKey)) {
         selectedItem.value = null;
         drillCurrentPage.value = 1;
@@ -349,25 +351,28 @@ const getAnswerBadge = (record) => {
     };
 };
 
-// Membatasi rows pada pertanyaan/kategori yang diklik pada grafik atau pivot.
+// Membatasi rows pada pertanyaan/kategori yang diklik pada grafik atau tabel pivot.
 const selectedRecords = computed(() => {
     const selection = selectedItem.value;
-    if (!selection) return records.value;
+    if (!selection) return records.value; // Jika belum ada yang diklik, tampilkan semua records.
 
     const code = selection.item?.key || selection.code;
     if (!code) return records.value;
 
+    // Saring dulu hanya record milik kode pertanyaan yang dipilih.
     let questionRecords = records.value.filter((record) => String(record.kode) === String(code));
 
-    // Jika filter spesifik dari pivot table Likert (klik baris skor 1-5):
+    // Jika filter berasal dari klik baris skor 1-5 pada Pivot Table Likert:
     if (selection.fromPivot && selection.type === 'rating_5' && selection.value !== undefined && selection.value !== null) {
         const targetScore = Number(selection.value);
         return questionRecords.filter((record) => Number(record.skor) === targetScore);
     }
 
+    // Cek apakah pertanyaan bertipe pilihan (choice/single/multiple/select).
     const isChoice = selection.item?.type === 'choice'
         || ['choice', 'single_choice', 'multiple_choice', 'select'].includes(selection.type);
 
+    // Jika pertanyaan pilihan dan ada label opsi yang diklik, cocokkan label jawabannya (mendukung multi-pilihan dipisah koma).
     if (isChoice && selection.label) {
         const targetLabel = String(selection.label).toLowerCase().trim();
         return questionRecords.filter((record) => {
@@ -379,7 +384,7 @@ const selectedRecords = computed(() => {
     return questionRecords;
 });
 
-// Responden drill-down untuk tampilan panel grafik inline; dibatasi pada grafik/pertanyaan aktif jika tersedia.
+// Responden drill-down untuk tabel di bawah grafik; memprioritaskan hasil klik grafik, lalu fallback ke pertanyaan aktif.
 const drillRecords = computed(() => {
     if (selectedItem.value) {
         return selectedRecords.value;
@@ -393,7 +398,7 @@ const drillRecords = computed(() => {
     return records.value;
 });
 
-// Menyaring data responden drill-down berdasarkan kata kunci pencarian inline
+// Menyaring data responden drill-down berdasarkan kata kunci pencarian inline (nama, NIM, pekerjaan, jawaban, dll).
 const filteredDrillRecords = computed(() => {
     const source = drillRecords.value;
     const query = drillSearch.value.trim().toLowerCase();
@@ -415,7 +420,7 @@ const filteredDrillRecords = computed(() => {
     ].some((value) => String(value || '').toLowerCase().includes(query)));
 });
 
-// Paginasi tabel drill-down inline di bawah grafik
+// Menghitung jumlah total halaman paginasi drill-down inline (minimal 1).
 const drillTotalPages = computed(() => Math.max(1, Math.ceil(filteredDrillRecords.value.length / drillRowsPerPage.value)));
 // Mengambil potongan baris responden drill-down sesuai halaman aktif.
 const paginatedDrillRecords = computed(() => {
@@ -524,13 +529,13 @@ const paginatedRecords = computed(() => {
     return filteredRecords.value.slice(start, start + rowsPerPage.value);
 });
 
-// Menghasilkan dan mengunduh berkas laporan PDF analitik program studi lengkap dengan grafik dan tabel data
+// Menghasilkan dan mengunduh berkas laporan PDF analitik program studi (gabungan gambar grafik + narasi + tabel data).
 const printProdiReport = () => {
-    const canvas = document.querySelector('main figure canvas, main canvas');
-    const chartBase64 = canvas ? canvas.toDataURL('image/png') : null;
+    const canvas = document.querySelector('main figure canvas, main canvas'); // Ambil elemen kanvas ECharts yang sedang tampil.
+    const chartBase64 = canvas ? canvas.toDataURL('image/png') : null;     // Konversi grafik ke gambar PNG base64.
 
     const cols = sectionQuestionColumns.value;
-    const headers = ['No', 'Nama Alumni', 'NIM', ...cols.map((col) => col.aspek)];
+    const headers = ['No', 'Nama Alumni', 'NIM', ...cols.map((col) => col.aspek)]; // Header tabel PDF.
     const rows = (filteredRecords.value || []).map((row, idx) => [
         idx + 1,
         row.nama || '-',
@@ -543,6 +548,7 @@ const printProdiReport = () => {
     const cohortYearText = selectedYear.value === 'ALL' ? 'Semua Angkatan' : selectedYear.value;
     const summaryNarrative = summary.value?.narrative || summary.value?.keterangan || chart.value?.insights?.headline || '';
 
+    // Panggil utility generateAnalyticsPdf untuk merakit dan mengunduh PDF.
     generateAnalyticsPdf({
         title: titleText,
         subtitle: `Hasil Analisis Kuesioner Program Studi ${prodiText}`,
@@ -556,7 +562,7 @@ const printProdiReport = () => {
     });
 };
 
-// Mengunduh canvas grafik aktif sebagai berkas gambar PNG
+// Mengunduh canvas grafik aktif sebagai berkas gambar PNG langsung dari browser.
 const handleDownloadProdiChart = () => {
     const canvas = document.querySelector('main figure canvas, main canvas');
     if (canvas) {
@@ -618,9 +624,10 @@ watch(() => props.analytics, (newAnalytics) => {
             </header>
 
             <div class="mt-5 space-y-5 px-5 pb-8 sm:px-8 w-full">
-                <!-- Filter utama mengikuti susunan dan ukuran filter Grafik Universitas. -->
+                <!-- Filter utama: Program Studi, Dimensi/Topik Pertanyaan, Tahun Lulusan, dan Reset Filter. -->
                 <section class="bg-white p-5 shadow-lg shadow-slate-900/5">
                     <div class="grid gap-4 xl:grid-cols-[minmax(18rem,2fr)_minmax(18rem,2fr)_10rem_auto] xl:items-end">
+                        <!-- Dropdown 1: Pemilih Program Studi (dikunci otomatis jika login sebagai admin_prodi) -->
                         <label class="block min-w-0 text-xs font-bold uppercase tracking-wide text-slate-500">
                             Program studi
                             <select
@@ -638,18 +645,21 @@ watch(() => props.analytics, (newAnalytics) => {
                                 </option>
                             </select>
                         </label>
+                        <!-- Dropdown 2: Pemilih Dimensi / Topik Pertanyaan Kuesioner Prodi (diambil dari filters.sections) -->
                         <label class="block min-w-0 text-xs font-bold uppercase tracking-wide text-slate-500">
                             Dimensi / topik pertanyaan
                             <select v-model="selectedSectionId" class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="scheduleLoad">
                                 <option v-for="section in filters.sections || []" :key="section.id" :value="String(section.id)">Bagian {{ section.order }} · {{ section.title }} ({{ section.question_count }} butir)</option>
                             </select>
                         </label>
+                        <!-- Dropdown 3: Filter Tahun Lulusan -->
                         <label class="block text-xs font-bold uppercase tracking-wide text-slate-500">
                             Tahun lulusan
                             <select v-model="selectedYear" class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="scheduleLoad">
                                 <option v-for="year in filters.available_years || ['ALL']" :key="year" :value="String(year)">{{ year === 'ALL' ? 'Semua Tahun' : year }}</option>
                             </select>
                         </label>
+                        <!-- Tombol Reset Filter -->
                         <button type="button" class="rounded bg-slate-100 px-4 py-3 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-200" @click="resetFilters">Reset filter</button>
                     </div>
                     <div v-if="isLoading || loadError" class="mt-4 border-t border-slate-100 pt-3 text-sm">

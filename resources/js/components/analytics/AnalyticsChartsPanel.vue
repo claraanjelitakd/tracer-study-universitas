@@ -48,19 +48,19 @@ const IkuS1Outcomes = defineAsyncComponent(() => import('./categories/20_IkuS1Ou
 // Komponen grafik indikator IKU S1 bobot UMP.
 const IkuS1UmpWeighted = defineAsyncComponent(() => import('./categories/21_IkuS1UmpWeighted.vue'));
 
-// Kontrak properti data indikator aktif dari controller
+// Kontrak properti data indikator aktif dari controller.
 const props = defineProps({
-    user: { type: Object, default: null },
-    chart: { type: Object, default: () => ({}) },
-    selectedChart: { type: String, default: 'response_rate' },
-    selectedYear: { type: String, default: '' },
-    availableUmpYears: { type: Array, default: () => [] },
-    selectedUmpYear: { type: String, default: '' },
-    selectedLabel: { type: String, default: '' },
-    loading: { type: Boolean, default: false },
+    user: { type: Object, default: null }, // Data user login (untuk cek role & cakupan).
+    chart: { type: Object, default: () => ({}) }, // Payload data grafik aktif dari backend.
+    selectedChart: { type: String, default: 'response_rate' }, // Key indikator aktif (misal 'response_rate', 'wait_time').
+    selectedYear: { type: String, default: '' }, // Filter tahun kelulusan aktif.
+    availableUmpYears: { type: Array, default: () => [] }, // Daftar tahun UMP yang tersedia untuk komparasi gaji.
+    selectedUmpYear: { type: String, default: '' }, // Tahun UMP yang sedang dipilih.
+    selectedLabel: { type: String, default: '' }, // Label kategori yang sedang diklik (cross-filter).
+    loading: { type: Boolean, default: false }, // Status loading saat mengganti filter/indikator.
 });
 
-// Event diteruskan ke halaman induk untuk koordinasi filter global
+// Event diteruskan ke halaman induk (GrafikUniv.vue) untuk koordinasi filter global & tabel data.
 const emit = defineEmits(['select-category', 'select-province', 'change-ump-year', 'show-data', 'show-methodology']);
 
 // Selection lokal untuk cross-filter, disinkronkan dengan prop selectedLabel
@@ -98,28 +98,28 @@ watch(() => props.selectedLabel, (val) => {
     selectedLabel.value = val || '';
 });
 
-// Registry pemetaan key indikator ke komponen kategori terkait
+// Registry pemetaan key indikator (GU01-GU21) ke komponen Vue kategori masing-masing.
 const categoryComponents = {
-    response_rate: ResponseRate,
-    learning_methods: LearningMethods,
-    job_search_start: JobSearchStart,
-    job_search_methods: JobSearchMethods,
-    wait_time: WaitTime,
-    application_pipeline: ApplicationPipeline,
-    employment_status: EmploymentStatus,
-    job_search_activity: JobSearchActivity,
-    workplace_type: WorkplaceType,
-    further_study: FurtherStudy,
-    salary_vs_ump: SalaryVsUmp,
-    field_alignment: FieldAlignment,
-    education_alignment: EducationAlignment,
-    mismatch_reasons: MismatchReasons,
-    competency_gap: CompetencyGap,
-    profile_completion: ProfileCompletion,
-    work_location: WorkLocation,
-    iku_s1_aee: IkuS1Aee,
-    iku_s1_outcomes: IkuS1Outcomes,
-    iku_s1_ump_weighted: IkuS1UmpWeighted,
+    response_rate: ResponseRate,               // GU01: Partisipasi per Prodi.
+    learning_methods: LearningMethods,         // GU05: Metode Pembelajaran.
+    job_search_start: JobSearchStart,          // GU06: Waktu Mulai Mencari Kerja.
+    job_search_methods: JobSearchMethods,      // GU07: Saluran Pencarian Kerja.
+    wait_time: WaitTime,                       // GU08: Masa Tunggu Kerja.
+    application_pipeline: ApplicationPipeline, // GU09: Pipeline Rekrutmen.
+    employment_status: EmploymentStatus,       // GU10: Status Pekerjaan.
+    job_search_activity: JobSearchActivity,    // GU11: Aktivitas Mencari Kerja.
+    workplace_type: WorkplaceType,             // GU12: Sektor Tempat Kerja.
+    further_study: FurtherStudy,               // GU13: Studi Lanjut.
+    salary_vs_ump: SalaryVsUmp,                // GU14: Pendapatan vs 1,2x UMP.
+    field_alignment: FieldAlignment,           // GU15: Keselarasan Horizontal.
+    education_alignment: EducationAlignment,   // GU16: Keselarasan Vertikal.
+    mismatch_reasons: MismatchReasons,         // GU17: Alasan Ketidaksesuaian.
+    competency_gap: CompetencyGap,             // GU18: Gap Kompetensi.
+    profile_completion: ProfileCompletion,     // Kelengkapan Profil.
+    work_location: WorkLocation,               // Sebaran Lokasi Kerja.
+    iku_s1_aee: IkuS1Aee,                      // GU02: AEE Kelulusan Tepat Waktu.
+    iku_s1_outcomes: IkuS1Outcomes,            // GU03: Bobot IKU S1 per Kategori.
+    iku_s1_ump_weighted: IkuS1UmpWeighted,     // GU04: Audit Pendapatan 1,2x UMP.
 };
 
 // Komponen aktif berdasarkan indikator yang dipilih di filter

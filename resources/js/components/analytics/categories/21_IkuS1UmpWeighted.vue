@@ -31,9 +31,9 @@ const summary = computed(() => props.chart?.summary || {});
 
 // Warna status konsisten dengan Response Rate: Abu-abu (kiri), Merah, Kuning, Hijau (kanan).
 const umpStatusColors = {
-    unavailable: '#CBD5E1',
-    below: '#DC2626',
-    above: '#0D542B',
+    unavailable: '#CBD5E1', // Abu-abu slate muda: gaji/UMP belum dapat dibandingkan.
+    below: '#DC2626',       // Merah: pendapatan di bawah ambang 1,2x UMP provinsi.
+    above: '#0D542B',       // Hijau UKDW: pendapatan memenuhi >= 1,2x UMP provinsi.
 };
 
 // Urutan kanonik role karier agar konsisten di semua tab dan grafik IKU.

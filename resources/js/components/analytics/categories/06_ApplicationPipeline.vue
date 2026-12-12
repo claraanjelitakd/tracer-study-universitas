@@ -128,16 +128,17 @@ const prodiPipelineData = computed(() => {
 // -----------------------------------------------------------------------------
 const pipelineStackedBarOption = computed(() => {
     const list = prodiPipelineData.value;
-    const categories = ['Mengirim Lamaran', 'Direspons', 'Diwawancara'];
-    const stageKeys = ['dilamar', 'merespon', 'wawancara'];
-    const colors = ['#B91C1C', '#EAB308', '#0D542B'];
-    const labelColors = ['#FFFFFF', '#1E293B', '#FFFFFF'];
+    const categories = ['Mengirim Lamaran', 'Direspons', 'Diwawancara']; // Urutan label 3 tahap rekrutmen.
+    const stageKeys = ['dilamar', 'merespon', 'wawancara']; // Kunci field dari payload backend.
+    const colors = ['#B91C1C', '#EAB308', '#0D542B']; // Warna batang tiap tahap: Merah, Kuning Emas, Hijau UKDW.
+    const labelColors = ['#FFFFFF', '#1E293B', '#FFFFFF']; // Warna teks persentase di dalam batang (gelap di atas kuning).
     const rows = list.map((item) => {
         const total = Number(item.dilamar || 0) + Number(item.merespon || 0) + Number(item.wawancara || 0);
 
         return { ...item, total };
     });
 
+    // Helper memformat angka desimal hanya jika bukan bilangan bulat.
     const fmtCount = (val) => {
         if (val === null || val === undefined) return '0';
         return val % 1 === 0 ? formatNumber(val, 0) : formatNumber(val, 1);
@@ -145,6 +146,7 @@ const pipelineStackedBarOption = computed(() => {
 
     return {
         ...baseOption(validResponses.value),
+        // Legenda 3 tahap rekrutmen di bagian atas grafik.
         legend: {
             data: categories,
             top: 8,
@@ -153,9 +155,10 @@ const pipelineStackedBarOption = computed(() => {
             itemWidth: 14,
             itemHeight: 12,
             itemGap: 18,
-            textStyle: { color: '#334155', fontWeight: 600, fontSize: 12 },
+            textStyle: { color: '#334155', fontWeight: 600, fontSize: 12 }, // Warna teks legenda: Slate gelap (#334155).
         },
         grid: { left: 16, right: 48, top: 48, bottom: 28, containLabel: true },
+        // Sumbu X: proporsi 0% - 100%.
         xAxis: {
             type: 'value',
             min: 0,
@@ -163,12 +166,14 @@ const pipelineStackedBarOption = computed(() => {
             axisLabel: { formatter: '{value}%', color: '#64748B' },
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
+        // Sumbu Y: nama prodi beserta jumlah sampel responden (n=...).
         yAxis: {
             type: 'category',
             inverse: true,
             data: rows.map((item) => `${item.prodi} (n=${item.count})`),
             axisLabel: { color: '#334155', width: 190, overflow: 'truncate', fontWeight: 500 },
         },
+        // Tooltip HTML menampilkan jumlah perusahaan dan persentase tiap tahap saat batang disentuh.
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'axis',
@@ -191,6 +196,7 @@ const pipelineStackedBarOption = computed(() => {
                 `;
             },
         },
+        // Susun 3 seri batang bertumpuk (stack: 'pipeline') untuk masing-masing tahap seleksi.
         series: categories.map((category, index) => {
             const key = stageKeys[index];
 
@@ -210,7 +216,7 @@ const pipelineStackedBarOption = computed(() => {
                     formatter: ({ data }) => {
                         const pct = data?.percentage;
                         const count = data?.count;
-                        if (!pct || pct < 8) return '';
+                        if (!pct || pct < 8) return ''; // Sembunyikan label jika lebar segmen < 8%.
                         return `${Math.round(pct)}% (${fmtCount(count)})`;
                     },
                     color: labelColors[index],

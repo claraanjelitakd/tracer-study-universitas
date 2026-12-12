@@ -180,19 +180,24 @@ const recordCategory = (record) => record.answer || record.status || record.comp
 
 // Menyaring records responden alumni berdasarkan interaksi klik pada grafik sebelum filter status tab diterapkan.
 const selectedRecordsBase = computed(() => {
-    let result = records.value;
-    const selection = selectedItem.value;
+    let result = records.value; // Mulai dari seluruh data responden indikator aktif.
+    const selection = selectedItem.value; // Ambil objek elemen grafik yang diklik user (jika ada).
 
+    // Jika ada provinsi yang diklik pada peta MapLibre, saring hanya alumni di provinsi tersebut.
     if (selectedProvince.value) {
         result = result.filter((record) => String(record.province_code || '') === String(selectedProvince.value.province_code || ''));
     }
 
+    // Jika tidak ada kategori/elemen grafik yang dipilih, kembalikan seluruh data (atau hasil filter provinsi).
     if (!selection?.label) return result;
+    // Filter khusus indikator Gaji vs 1,2x UMP (memenuhi / belum memenuhi ambang).
     if (selection.meets !== undefined) return result.filter((record) => Boolean(record.meets_ump) === Boolean(selection.meets));
+    // Filter khusus indikator Waktu Tunggu berdasarkan rentang bulan min-max.
     if (selection.min !== undefined) {
         return result.filter((record) => Number(record.months) >= Number(selection.min)
             && Number(record.months) <= Number(selection.max ?? Number.POSITIVE_INFINITY));
     }
+    // Filter khusus indikator Waktu Mulai Mencari Kerja (berdasarkan fase & segmen masa tunggu).
     if (selection.phase && selection.segmentKey) {
         const phaseTarget = String(selection.phase).toLowerCase();
         const segKey = String(selection.segmentKey);
@@ -205,6 +210,7 @@ const selectedRecordsBase = computed(() => {
             return true;
         });
     }
+    // Filter khusus indikator IKU S1 Outcomes berdasarkan role karier & tier bobot (1.0-1.2, 0.6-0.8, 0.2-0.5, 0.0).
     if (selection.tierKey && selection.role) {
         const roleTarget = String(selection.role).toLowerCase();
         const tierKey = String(selection.tierKey);
@@ -219,6 +225,7 @@ const selectedRecordsBase = computed(() => {
         });
     }
 
+    // Filter generik: cocokkan label klik dengan kategori jawaban, lalu nama/ID alumni, lalu nama prodi.
     const label = String(selection.label);
     const matchingCategory = result.filter((record) => recordCategory(record) === label);
     if (matchingCategory.length) return matchingCategory;
@@ -230,17 +237,18 @@ const selectedRecordsBase = computed(() => {
     return matchingProdi.length ? matchingProdi : result;
 });
 
-// Menghitung jumlah per status kuesioner dari data yang tersaring
+// Menghitung jumlah total alumni pada cakupan filter aktif.
 const countSemua = computed(() => selectedRecordsBase.value.length);
 // Menghitung jumlah alumni yang sudah mengisi kuesioner dari data tersaring.
 const countSudah = computed(() => selectedRecordsBase.value.filter((record) => record.answered || record.status === 'Sudah Mengisi').length);
 // Menghitung jumlah alumni yang belum mengisi kuesioner dari data tersaring.
 const countBelum = computed(() => selectedRecordsBase.value.filter((record) => !record.answered && record.status !== 'Sudah Mengisi').length);
 
-// Menyaring daftar records responden alumni berdasarkan interaksi klik pada grafik dan tab filter status.
+// Menyaring daftar records responden alumni berdasarkan interaksi klik pada grafik dan tab filter status ('all'/'sudah'/'belum').
 const selectedRecords = computed(() => {
     let result = selectedRecordsBase.value;
 
+    // Filter status Sudah/Belum Mengisi hanya berlaku pada indikator response_rate.
     if (chart.value.type === 'response_rate' && statusFilter.value !== 'all') {
         if (statusFilter.value === 'sudah') {
             result = result.filter((record) => record.answered || record.status === 'Sudah Mengisi');
@@ -252,12 +260,13 @@ const selectedRecords = computed(() => {
     return result;
 });
 
-// KPI ringkas menyesuaikan statistik aktual indikator aktif dengan aksi interaktif penuh.
+// KPI ringkas menyesuaikan statistik aktual indikator aktif (4 kartu di atas grafik).
 const kpiCards = computed(() => {
-    const summary = chart.value.summary || {};
+    const summary = chart.value.summary || {}; // Ambil objek summary statistik dari payload backend.
 
+    // Kasus 1: Indikator Gaji vs 1,2x UMP -> tampilkan Median gaji, % Memenuhi, Jumlah di bawah, dan Belum dapat dibandingkan.
     if (chart.value.type === 'salary') {
-        const meetsPct = summary.meeting_percentage;
+        const meetsPct = summary.meeting_percentage; // Persentase alumni yang gajinya >= 1,2x UMP.
         return [
             {
                 key: 'salary_median',
@@ -296,6 +305,7 @@ const kpiCards = computed(() => {
         ];
     }
 
+    // Kasus 2: Indikator Waktu Tunggu -> tampilkan Median, Kuartil Bawah (Q1), Kuartil Atas (Q3), dan Rentang Antarkuartil (IQR).
     if (chart.value.type === 'wait_time') {
         return [
             {
@@ -326,17 +336,18 @@ const kpiCards = computed(() => {
                 key: 'wait_iqr',
                 action: 'chart',
                 label: 'Rentang antarkuartil',
-                value: `${formatNumber(Number(summary.p75_months || 0) - Number(summary.p25_months || 0))} bulan`,
+                value: `${formatNumber(Number(summary.p75_months || 0) - Number(summary.p25_months || 0))} bulan`, // IQR = Q3 - Q1.
                 note: 'Sebaran 50% data tengah',
                 hint: 'Klik untuk fokus ke grafik sebaran',
             },
         ];
     }
 
+    // Kasus 3: Indikator Response Rate -> tampilkan Populasi kohort, Sudah mengisi, Belum mengisi, dan Response rate (%).
     if (chart.value.type === 'response_rate') {
-        const targetVal = Number(summary.target ?? 60.0);
-        const gapVal = Number(summary.target_gap ?? 0);
-        const gapSign = gapVal >= 0 ? '+' : '';
+        const targetVal = Number(summary.target ?? 60.0); // Target standar partisipasi (default 60%).
+        const gapVal = Number(summary.target_gap ?? 0);   // Selisih capaian terhadap target.
+        const gapSign = gapVal >= 0 ? '+' : '';           // Tanda '+' jika melampaui target.
         return [
             {
                 key: 'all',
@@ -373,6 +384,7 @@ const kpiCards = computed(() => {
         ];
     }
 
+    // Kasus 4: Indikator IKU S1 AEE (Kelulusan Tepat Waktu <= 4 Tahun).
     if (chart.value.type === 'iku_s1_aee') {
         return [
             {
@@ -414,6 +426,7 @@ const kpiCards = computed(() => {
         ];
     }
 
+    // Kasus 5: Indikator IKU S1 Bobot UMP.
     if (chart.value.type === 'iku_s1_ump_weighted') {
         const totalEvaluated = summary.population ?? records.value.length;
         return [
@@ -452,10 +465,11 @@ const kpiCards = computed(() => {
         ];
     }
 
+    // Kasus 6: Indikator Gap Kompetensi (F17) -> hitung gap terbesar & gap terkecil.
     if (chart.value.type === 'competency') {
         const gapLabel = summary.largest_gap_label || summary.leading_category || '';
         const seriesList = chart.value.series || [];
-        const sortedGaps = [...seriesList].sort((a, b) => Number(a.gap || 0) - Number(b.gap || 0));
+        const sortedGaps = [...seriesList].sort((a, b) => Number(a.gap || 0) - Number(b.gap || 0)); // Urutkan dari selisih paling negatif/kecil.
         const minGapItem = sortedGaps[0];
         const minGapLabel = minGapItem?.label || minGapItem?.name || '';
 
@@ -497,6 +511,7 @@ const kpiCards = computed(() => {
         ];
     }
 
+    // Kasus 7: Indikator Pipeline Lamaran (F6, F7, F7A) -> tampilkan median lamaran, respons, dan wawancara.
     if (chart.value.type === 'application_pipeline') {
         return [
             {
@@ -534,6 +549,7 @@ const kpiCards = computed(() => {
         ];
     }
 
+    // Kasus 8: Indikator Metode Pembelajaran (F21-F27) -> tampilkan metode tertinggi, terendah, dan rerata skor.
     if (chart.value.type === 'learning_methods') {
         const topMethod = summary.leading_category || seriesList[0]?.label || '';
         const topScore = summary.leading_score !== undefined && summary.leading_score !== null ? summary.leading_score : (seriesList[0]?.score ?? 2);
@@ -580,10 +596,11 @@ const kpiCards = computed(() => {
         ];
     }
 
+    // Fallback Generik untuk indikator kategori lainnya (F3, F4, F8, F10, F11, F12, F14, F15, F16, dll).
     const seriesList = chart.value.series || [];
-    const dominantCategory = summary.leading_category || seriesList[0]?.label || '';
+    const dominantCategory = summary.leading_category || seriesList[0]?.label || ''; // Kategori dengan nilai/frekuensi tertinggi.
 
-    // Temukan kategori terendah untuk metrik pembanding
+    // Urutkan seri dari nilai terendah ke tertinggi untuk mendapatkan kategori pembanding terendah.
     const sortedSeries = [...seriesList]
         .filter((s) => (s.label || s.name))
         .sort((a, b) => {
@@ -591,7 +608,7 @@ const kpiCards = computed(() => {
             const valB = Number(b.score ?? b.average ?? b.value ?? b.count ?? 0);
             return valA - valB;
         });
-    const lowestItem = sortedSeries[0];
+    const lowestItem = sortedSeries[0]; // Item paling rendah nilainya.
     const lowestCategory = lowestItem && (lowestItem.label || lowestItem.name) !== dominantCategory
         ? (lowestItem.label || lowestItem.name)
         : '';
@@ -636,29 +653,30 @@ const kpiCards = computed(() => {
     ];
 });
 
-// Mengecek apakah suatu kartu KPI sedang aktif/terpilih
+// Mengecek apakah suatu kartu KPI sedang aktif/terpilih agar border-nya diberi sorotan hijau (#0D542B).
 const isKpiCardActive = (card) => {
     if (!card) return false;
     if (card.action === 'status_filter') {
-        return statusFilter.value === card.key && card.key !== 'rate';
+        return statusFilter.value === card.key && card.key !== 'rate'; // Aktif jika status filter cocok ('all'/'sudah'/'belum').
     }
     if (card.action === 'filter_meets') {
-        return selectedItem.value?.meets === card.meets;
+        return selectedItem.value?.meets === card.meets; // Aktif jika filter UMP cocok.
     }
     if (card.action === 'highlight') {
-        return selectedItem.value?.label === card.target;
+        return selectedItem.value?.label === card.target; // Aktif jika kategori yang disorot cocok.
     }
     if (card.action === 'data') {
-        return activePanel.value === 'data';
+        return activePanel.value === 'data'; // Aktif jika sedang membuka tab Data Alumni.
     }
     return false;
 };
 
-// Insight otomatis disusun dari hasil perhitungan aktual, bukan teks statis umum.
+// Insight otomatis: menyusun kalimat ringkasan temuan utama dari angka hasil perhitungan backend.
 const automaticInsights = computed(() => {
     const summary = chart.value.summary || {};
     const insights = [];
 
+    // Insight khusus indikator Gaji vs 1,2x UMP.
     if (chart.value.type === 'salary') {
         insights.push(`${formatPercentage(summary.meeting_percentage)} dari alumni yang dapat dibandingkan telah mencapai ambang 1,2 kali UMP.`);
         insights.push(`${formatNumber(summary.below_count, 0)} alumni masih berada di bawah ambang dan perlu ditelusuri berdasarkan prodi, perusahaan, serta wilayah kerja.`);
@@ -666,18 +684,21 @@ const automaticInsights = computed(() => {
         return insights;
     }
 
+    // Insight khusus indikator IKU S1 AEE.
     if (chart.value.type === 'iku_s1_aee') {
         insights.push(`AEE realisasi S1 tercatat ${formatPercentage(summary.aee_realization)} atau ${formatNumber(summary.on_time_count, 0)} dari ${formatNumber(summary.eligible_count, 0)} mahasiswa yang dihitung.`);
         insights.push(`Capaian normalisasi AEE PT adalah ${formatPercentage(summary.aee_pt)} dari ideal S1 ${formatPercentage(summary.aee_ideal)}.`);
         return insights;
     }
 
+    // Insight khusus indikator IKU S1 Outcomes.
     if (chart.value.type === 'iku_s1_outcomes') {
         insights.push(`Capaian berbobot lulusan S1 adalah ${formatPercentage(summary.percentage)} dari ${formatNumber(summary.valid_respondents, 0)} responden valid.`);
         insights.push('Bobot dihitung dari masa tunggu, 1,2× UMP, posisi founder/freelancer, dan studi lanjut kurang dari satu tahun.');
         return insights;
     }
 
+    // Insight khusus indikator Waktu Tunggu.
     if (chart.value.type === 'wait_time') {
         const faster = records.value.filter((record) => record.comparison === 'Lebih cepat').length;
         const slower = records.value.filter((record) => record.comparison === 'Lebih lama').length;
@@ -686,6 +707,7 @@ const automaticInsights = computed(() => {
         return insights;
     }
 
+    // Insight khusus indikator Response Rate.
     if (chart.value.type === 'response_rate') {
         insights.push(`Response rate universitas pada filter aktif adalah ${formatPercentage(summary.response_rate)} dari ${formatNumber(summary.population, 0)} alumni dalam kohort.`);
         const lowest = [...(chart.value.series || [])].sort((left, right) => Number(left.response_rate || 0) - Number(right.response_rate || 0))[0];
@@ -693,27 +715,30 @@ const automaticInsights = computed(() => {
         return insights;
     }
 
+    // Insight khusus indikator IKU S1 UMP Berbobot.
     if (chart.value.type === 'iku_s1_ump_weighted') {
         insights.push(`${formatNumber(summary.above_threshold_count, 0)} dari ${formatNumber(summary.comparable_count, 0)} responden berada di atas ambang 1,2 kali UMP.`);
         insights.push(`Total skor bobot ${formatNumber(summary.weighted_score, 2)} dari ${formatNumber(summary.valid_respondents, 0)} responden valid; status aturan: ${summary.weight_confirmation_status || 'belum ditetapkan'}.`);
         return insights;
     }
 
+    // Insight generik untuk indikator lainnya.
     if (summary.leading_category) insights.push(`${summary.leading_category} menjadi kategori terbesar dengan proporsi ${formatPercentage(summary.leading_percentage)}.`);
     insights.push(`${formatNumber(summary.answered_count ?? summary.response_count ?? records.value.length, 0)} responden valid menjadi dasar perhitungan indikator ini.`);
     insights.push('Perbandingan antarprogram studi dapat diperiksa pada grafik komposisi dan heatmap yang telah dinormalisasi.');
     return insights;
 });
 
-// Daftar kolom metode pembelajaran untuk tabel pivot indikator 02 (Metode Pembelajaran)
+// Mengambil daftar kolom metode pembelajaran (F21-F27) untuk menyusun tabel pivot 1 baris per alumni.
 const learningMethodColumns = computed(() => {
-    if (chart.value.type !== 'learning_methods') return [];
+    if (chart.value.type !== 'learning_methods') return []; // Kosongkan jika indikator bukan learning_methods.
     if (Array.isArray(chart.value.series) && chart.value.series.length) {
         return chart.value.series.map((s) => ({
             key: s.key,
             label: s.label || s.key,
         }));
     }
+    // Fallback daftar 7 metode standar jika series belum tersedia.
     return [
         { key: 'F21', label: 'Perkuliahan' },
         { key: 'F22', label: 'Demonstrasi' },
@@ -740,16 +765,16 @@ const tableColumns = computed(() => {
             'Nama',
             'NIM',
             'Program studi',
-            ...learningMethodColumns.value.map((m) => m.label),
+            ...learningMethodColumns.value.map((m) => m.label), // Kolom dinamis 7 metode pembelajaran.
             'Rata-rata Akhir',
         ];
     }
     if (chart.value.type === 'competency') return ['Nama', 'NIM', 'Program studi', 'Kompetensi', 'Saat lulus', 'Dibutuhkan', 'Gap'];
     if (selectedChart.value === 'workplace_type') return ['Nama', 'NIM', 'Program studi', 'Instansi', 'Nama Perusahaan', 'Jenis Instansi Lainnya'];
-    return ['Nama', 'NIM', 'Program studi', 'Jawaban'];
+    return ['Nama', 'NIM', 'Program studi', 'Jawaban']; // Header default untuk indikator pilihan tunggal/ganda.
 });
 
-// Mengubah satu objek record responden menjadi array nilai sel yang sejajar dengan urutan header tabel.
+// Mengubah satu objek record responden menjadi array nilai sel yang sejajar dengan urutan header tabelColumns.
 const tableCells = (record) => {
     if (chart.value.type === 'salary') return [record.nama, record.nim, record.nama_prodi, record.nama_perusahaan, record.province_name, formatCurrency(record.salary), formatCurrency(record.threshold), record.meets_ump ? 'Memenuhi' : 'Belum memenuhi'];
     if (chart.value.type === 'wait_time') return [record.nama, record.nim, record.nama_prodi, record.nama_perusahaan, `${formatNumber(record.months)} bulan`, record.comparison];
@@ -806,16 +831,17 @@ const tableCells = (record) => {
     return [record.nama, record.nim, record.nama_prodi, record.answer || record.status];
 };
 
-// Menghasilkan daftar seluruh baris tabel responden setelah melalui pencarian kata kunci dan pengurutan (sorting).
+// Menghasilkan daftar seluruh baris tabel responden setelah melalui pivot (jika metode belajar), pencarian kata kunci, dan sorting.
 const tableRows = computed(() => {
-    const query = tableSearch.value.trim().toLowerCase();
+    const query = tableSearch.value.trim().toLowerCase(); // Kata kunci pencarian huruf kecil.
     let rows;
 
+    // Khusus learning_methods: gabungkan 7 baris metode milik 1 alumni menjadi 1 baris mendatar.
     if (chart.value.type === 'learning_methods') {
         const methods = learningMethodColumns.value;
-        const alumniMap = new Map();
+        const alumniMap = new Map(); // Peta pengelompokan berdasarkan ID/NIM alumni.
 
-        // Mengelompokkan per individu alumni: setiap alumni 1 baris, metode sebagai kolom
+        // Iterasi setiap record untuk mengisi skor masing-masing metode per alumni.
         selectedRecords.value.forEach((record) => {
             const id = record.biodata_id || record.nim || record.nama;
             if (!alumniMap.has(id)) {
@@ -837,6 +863,7 @@ const tableRows = computed(() => {
             }
         });
 
+        // Ubah hasil pengelompokan Map menjadi array baris tabel lengkap dengan rata-rata akhir.
         rows = Array.from(alumniMap.values()).map(({ record, scores, total, count }) => {
             const avg = count > 0 ? (total / count).toFixed(2) : '-';
             const methodScores = methods.map((m) => {
@@ -853,9 +880,11 @@ const tableRows = computed(() => {
             return { record, cells };
         });
     } else {
+        // Indikator selain learning_methods: 1 record = 1 baris tabel.
         rows = selectedRecords.value.map((record) => ({ record, cells: tableCells(record) }));
     }
 
+    // Saring baris berdasarkan kecocokan kata kunci di kolom tabel maupun kontak (email/telepon).
     const filtered = rows.filter((row) => {
         if (!query) return true;
         const inCells = row.cells.some((cell) => String(cell ?? '').toLowerCase().includes(query));
@@ -864,6 +893,7 @@ const tableRows = computed(() => {
         return inCells || inContact;
     });
 
+    // Urutkan baris berdasarkan kolom sortColumn dan arah sortDirection (mendukung angka via numeric: true).
     return filtered.sort((left, right) => {
         const leftValue = left.cells[sortColumn.value] ?? '';
         const rightValue = right.cells[sortColumn.value] ?? '';
@@ -872,20 +902,20 @@ const tableRows = computed(() => {
     });
 });
 
-// Menghitung jumlah total halaman tabel berdasarkan total baris dan batas data per halaman.
+// Menghitung jumlah total halaman tabel berdasarkan total baris dan batas data per halaman (minimal 1).
 const pageCount = computed(() => Math.max(Math.ceil(tableRows.value.length / Number(rowsPerPage.value)), 1));
 
 // Mengambil potongan baris data khusus untuk nomor halaman yang sedang aktif saat ini (paginasi).
 const paginatedRows = computed(() => tableRows.value.slice((currentPage.value - 1) * Number(rowsPerPage.value), currentPage.value * Number(rowsPerPage.value)));
 
-// Menghitung rincian sebaran responden per prodi dari data yang tersaring, ditampilkan pada panel samping Drawer.
+// Menghitung rincian jumlah responden per prodi dari data yang tersaring (untuk panel samping Drawer).
 const selectionBreakdown = computed(() => Object.entries(selectedRecords.value.reduce((groups, record) => {
     const key = record.nama_prodi || 'Tanpa prodi';
     groups[key] = (groups[key] || 0) + 1;
     return groups;
 }, {})).map(([label, count]) => ({ label, count })).sort((left, right) => right.count - left.count));
 
-// Prefix dasar rute analitik yang menyesuaikan role pengguna aktif
+// Menentukan prefix URL rute analitik (/prodi, /fakultas, /biro3, atau /superadmin) dari URL browser aktif.
 const analyticsBaseUrl = computed(() => {
     if (typeof window !== 'undefined') {
         const path = window.location.pathname;
@@ -896,7 +926,7 @@ const analyticsBaseUrl = computed(() => {
     return '/superadmin';
 });
 
-// Membangun URL endpoint JSON dengan parameter filter aktif untuk pengambilan data indikator secara asinkron.
+// Membangun URL endpoint JSON dengan parameter query string (grafik, tahun, tahun_ump, kode_prodi, angkatan).
 const analyticsDataUrl = (chartKey = selectedChartKey.value) => {
     const query = new URLSearchParams({ grafik: chartKey, tahun: selectedYear.value });
     if (selectedUmpYear.value) query.set('tahun_ump', selectedUmpYear.value);
@@ -905,7 +935,7 @@ const analyticsDataUrl = (chartKey = selectedChartKey.value) => {
     return `${analyticsBaseUrl.value}/analitik/data?${query.toString()}`;
 };
 
-// Memperbarui URL di address bar browser tanpa reload agar kondisi filter dapat disalin atau dibagikan.
+// Memperbarui URL di address bar browser tanpa reload halaman agar kondisi filter bisa disalin/dibagikan.
 const syncBrowserUrl = (chartKey) => {
     const url = analyticsDataUrl(chartKey).replace('/analitik/data', '/analitik');
     window.history.replaceState(window.history.state, '', url);
@@ -913,25 +943,26 @@ const syncBrowserUrl = (chartKey) => {
 
 // Mengambil data indikator baru secara asinkron dari backend dan memperbarui state halaman tanpa reload.
 const loadAnalytics = async (chartKey = selectedChartKey.value) => {
-    analyticsRequest.cancel();
-    loadError.value = '';
+    analyticsRequest.cancel(); // Batalkan request HTTP sebelumnya jika user cepat mengganti filter.
+    loadError.value = '';      // Bersihkan pesan error sebelumnya.
 
+    // Kirim GET JSON ke endpoint `/analitik/data?...` menggunakan Inertia useHttp.
     await analyticsRequest.get(analyticsDataUrl(chartKey), {
         onSuccess: (data) => {
-            currentAnalytics.value = data;
-            selectedChartKey.value = data.selected_chart;
+            currentAnalytics.value = data; // Simpan payload baru ke memori Vue.
+            selectedChartKey.value = data.selected_chart; // Sinkronkan key indikator aktif dari server.
             selectedYear.value = String(data.filters?.selected_year || selectedYear.value);
             selectedUmpYear.value = String(data.filters?.selected_ump_year || selectedUmpYear.value);
             selectedAngkatan.value = String(data.filters?.selected_angkatan || 'ALL');
-            selectedItem.value = null;
-            selectedProvince.value = null;
-            statusFilter.value = 'all';
-            drawerOpen.value = false;
-            currentPage.value = 1;
-            syncBrowserUrl(data.selected_chart);
+            selectedItem.value = null;     // Reset seleksi elemen grafik sebelumnya.
+            selectedProvince.value = null; // Reset filter provinsi peta.
+            statusFilter.value = 'all';    // Kembalikan filter status ke 'Semua'.
+            drawerOpen.value = false;      // Tutup panel samping jika terbuka.
+            currentPage.value = 1;         // Kembalikan paginasi tabel ke halaman 1.
+            syncBrowserUrl(data.selected_chart); // Perbarui URL browser tanpa reload.
         },
         onHttpException: (response) => {
-            selectedChartKey.value = selectedChart.value;
+            selectedChartKey.value = selectedChart.value; // Kembalikan dropdown ke indikator sebelumnya jika gagal.
             loadError.value = `Data analitik gagal dimuat (HTTP ${response.status}).`;
         },
         onNetworkError: () => {
@@ -941,52 +972,52 @@ const loadAnalytics = async (chartKey = selectedChartKey.value) => {
     });
 };
 
-// Menjadwalkan pengambilan data dengan jeda waktu singkat (debounce) agar tidak mengirim request berlebihan.
+// Menjadwalkan pengambilan data dengan jeda singkat (40ms debounce) agar tidak mengirim request bertubi-tubi.
 const scheduleLoad = (chartKey = selectedChartKey.value, immediate = false) => {
-    window.clearTimeout(filterTimer);
+    window.clearTimeout(filterTimer); // Hapus timer sebelumnya jika masih menunggu.
     if (immediate) {
-        loadAnalytics(chartKey);
+        loadAnalytics(chartKey); // Langsung muat tanpa menunggu debounce (dipakai saat ganti indikator).
     } else {
-        filterTimer = window.setTimeout(() => loadAnalytics(chartKey), 40);
+        filterTimer = window.setTimeout(() => loadAnalytics(chartKey), 40); // Tunggu 40ms sebelum request.
     }
 };
 
-// Menangani pergantian indikator dari dropdown pilihan grafik dan memicu pengambilan data baru secara langsung.
+// Menangani pergantian indikator dari dropdown "Indikator analisis" di bar filter dan langsung memuat datanya.
 const changeChart = (event) => {
-    selectedChartKey.value = event.target.value;
-    scheduleLoad(selectedChartKey.value, true);
+    selectedChartKey.value = event.target.value; // Ambil value key indikator yang dipilih user.
+    scheduleLoad(selectedChartKey.value, true);  // Muat data indikator baru secara langsung.
 };
 
 // Menangani aksi klik pada elemen data grafik untuk menyaring data responden dan memperbarui analisis inline.
 const selectSeriesItem = (item) => {
     if (!item?.label || item?.label === 'Tanpa kategori') {
-        selectedItem.value = null;
+        selectedItem.value = null; // Reset jika klik tidak valid atau kategori kosong.
         drawerOpen.value = false;
         return;
     }
-    selectedItem.value = item;
+    selectedItem.value = item; // Simpan elemen grafik yang diklik untuk memfilter tabel.
 
     // Analisis dan rincian data drill-down sudah tampil secara inline tepat di bawah grafik tanpa perlu drawer samping.
     drawerOpen.value = false;
 };
 
-// Menangani aksi klik pada wilayah provinsi di peta interaktif MapLibre untuk menerapkan filter geografis.
+// Menangani aksi klik wilayah provinsi di peta MapLibre (klik ulang membatalkan filter provinsi).
 const selectProvince = (province) => {
     selectedProvince.value = selectedProvince.value?.province_code === province.province_code ? null : province;
     selectedItem.value = selectedProvince.value ? { label: province.province_name } : null;
     drawerOpen.value = false;
 };
 
-// Memformat nomor telepon alumni untuk tautan WhatsApp resmi tanpa karakter non-angka
+// Memformat nomor telepon alumni menjadi link WhatsApp resmi (mengubah awalan '0' menjadi '62').
 const formatWhatsAppUrl = (record) => {
-    const raw = String(record.nomor_telepon || '').replace(/\D/g, '');
+    const raw = String(record.nomor_telepon || '').replace(/\D/g, ''); // Hapus semua karakter selain angka.
     if (!raw) return '';
     const formatted = raw.startsWith('0') ? '62' + raw.slice(1) : (raw.startsWith('62') ? raw : '62' + raw);
     const text = encodeURIComponent(`Halo ${record.nama || 'Alumni'}, kami dari Biro Alumni Tracer Study UKDW mengingatkan untuk mengisi kuesioner tracer study. Mohon kesediaannya untuk berpartisipasi. Terima kasih.`);
     return `https://wa.me/${formatted}?text=${text}`;
 };
 
-// Memformat tautan email pengingat alumni
+// Memformat alamat email alumni menjadi tautan `mailto:` dengan subjek & isi pengingat standar.
 const formatEmailUrl = (record) => {
     if (!record.email) return '';
     const subject = encodeURIComponent('Tracer Study UKDW');
@@ -994,7 +1025,7 @@ const formatEmailUrl = (record) => {
     return `mailto:${record.email}?subject=${subject}&body=${body}`;
 };
 
-// Menampilkan tautan profil LinkedIn hanya untuk URL profil yang valid.
+// Memvalidasi URL LinkedIn agar hanya tautan HTTP/HTTPS ke domain `linkedin.com` yang boleh diklik.
 const isValidLinkedInProfileUrl = (value) => {
     if (!value) return false;
 
@@ -1006,7 +1037,7 @@ const isValidLinkedInProfileUrl = (value) => {
     }
 };
 
-// Mendapatkan URL detail alumni dan kuesioner
+// Membentuk URL halaman detail profil & jawaban kuesioner alumni sesuai peran admin yang sedang login.
 const detailUrl = (record) => {
     const detailBaseUrl = analyticsBaseUrl.value === '/fakultas'
         ? '/fakultas/analitik'
@@ -1017,7 +1048,7 @@ const detailUrl = (record) => {
     return `${detailBaseUrl}/alumni/${record.biodata_id || record.user_id}`;
 };
 
-// Mengunduh file Excel dengan status dan program studi tersaring
+// Mengunduh file Excel response rate sesuai status ('all'/'sudah'/'belum') dan prodi yang sedang difilter.
 const downloadFilteredExcel = () => {
     const params = new URLSearchParams({
         tahun: selectedYear.value,
@@ -1027,7 +1058,7 @@ const downloadFilteredExcel = () => {
     window.location.href = `${analyticsBaseUrl.value}/analitik/export-response-rate?${params.toString()}`;
 };
 
-// Mengunduh file Excel lengkap 3-sheet (Ringkasan, Sudah Mengisi, Belum Mengisi)
+// Mengunduh file Excel lengkap seluruh status (Ringkasan, Sudah Mengisi, Belum Mengisi).
 const downloadFullWorkbook = () => {
     const params = new URLSearchParams({
         tahun: selectedYear.value,
@@ -1037,7 +1068,7 @@ const downloadFullWorkbook = () => {
     window.location.href = `${analyticsBaseUrl.value}/analitik/export-response-rate?${params.toString()}`;
 };
 
-// Mengalihkan tampilan ke tab Data Responden dengan tetap mempertahankan filter yang sedang aktif.
+// Mengalihkan tampilan ke tab 'Data Alumni' dan otomatis mengisi kotak pencarian jika ada label filter.
 const showDataPanel = (filterInfo = null) => {
     activePanel.value = 'data';
     drawerOpen.value = false;
@@ -1050,24 +1081,24 @@ const showDataPanel = (filterInfo = null) => {
     }
 };
 
-// Membuka bagian metodologi perhitungan indikator dan melakukan scroll halus ke elemen tersebut.
+// Membuka akordeon metodologi perhitungan di bawah halaman lalu menggulir layar ke sana dengan halus.
 const showMethodology = async () => {
     methodologyOpen.value = true;
     await nextTick();
     document.getElementById('analytics-methodology')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 };
 
-// Sorting kolom membalik arah jika header yang sama dipilih lagi.
+// Mengurutkan kolom tabel data responden (klik ulang kolom yang sama membalik arah asc <-> desc).
 const sortTable = (columnIndex) => {
     if (sortColumn.value === columnIndex) sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc';
     else {
         sortColumn.value = columnIndex;
         sortDirection.value = 'asc';
     }
-    currentPage.value = 1;
+    currentPage.value = 1; // Kembalikan ke halaman 1 setelah urutan berubah.
 };
 
-// Reset filter mengembalikan prodi dan angkatan ke seluruh universitas tanpa mengubah indikator.
+// Mereset filter prodi, angkatan, dan tahun UMP ke nilai awal tanpa mengganti indikator yang sedang dibuka.
 const resetGlobalFilters = () => {
     selectedProdiId.value = '';
     selectedAngkatan.value = 'ALL';
@@ -1075,9 +1106,9 @@ const resetGlobalFilters = () => {
     scheduleLoad();
 };
 
-// Mengembalikan paginasi ke halaman pertama saat kata kunci, ukuran halaman, atau filter status berubah.
+// Kembalikan tabel ke halaman 1 setiap kali kata kunci pencarian, jumlah baris per halaman, atau filter status berubah.
 watch([tableSearch, rowsPerPage, statusFilter], () => { currentPage.value = 1; });
-// Menjaga halaman aktif agar tidak melebihi jumlah halaman yang tersedia.
+// Jaga agar nomor halaman aktif tidak pernah melebihi jumlah total halaman setelah data tersaring.
 watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.value = pageCount.value; });
 </script>
 
@@ -1107,29 +1138,34 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
             </header>
 
             <div class="mt-5 space-y-5 px-5 pb-8 sm:px-8 w-full">
-                <!-- Global filter bar memperbarui data tanpa reload halaman penuh. -->
+                <!-- Global filter bar: memilih indikator dan menyaring data secara asinkron tanpa reload halaman penuh. -->
                 <section class="bg-white p-5 shadow-lg shadow-slate-900/5">
                     <div class="grid gap-4 xl:grid-cols-[minmax(18rem,2fr)_10rem_11rem_minmax(13rem,1fr)_auto] xl:items-end">
+                        <!-- Dropdown 1: Pemilih Indikator Analisis Utama (memicu changeChart -> loadAnalytics) -->
                         <label class="block min-w-0 text-xs font-bold uppercase tracking-wide text-slate-500">
                             Indikator analisis
+                            <!-- Mengubah indikator aktif; daftar diambil dari mandatoryOptions (key dari TracerAnalyticsService::UNIVERSITY_CHARTS) -->
                             <select id="select-chart-key" name="chart_key" :value="selectedChartKey" class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="changeChart">
                                 <optgroup label="16 indikator evaluasi wajib">
                                     <option v-for="option in mandatoryOptions" :key="option.key" :value="option.key">{{ String(option.number).padStart(2, '0') }} · {{ option.label }}</option>
                                 </optgroup>
                             </select>
                         </label>
+                        <!-- Dropdown 2: Filter Tahun Lulusan (memicu scheduleLoad) -->
                         <label class="block text-xs font-bold uppercase tracking-wide text-slate-500">
                             Tahun lulusan
                             <select id="select-year" name="year" v-model="selectedYear" class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="scheduleLoad()">
                                 <option v-for="year in currentAnalytics.filters?.available_years || []" :key="year" :value="String(year)">{{ year === 'ALL' ? 'Semua Tahun' : year }}</option>
                             </select>
                         </label>
+                        <!-- Dropdown 3: Filter Angkatan Masuk (memicu scheduleLoad) -->
                         <label class="block text-xs font-bold uppercase tracking-wide text-slate-500">
                             Angkatan masuk
                             <select id="select-angkatan" name="angkatan" v-model="selectedAngkatan" class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="scheduleLoad()">
                                 <option v-for="angkatan in currentAnalytics.filters?.available_angkatan || ['ALL']" :key="angkatan" :value="String(angkatan)">{{ angkatan === 'ALL' ? 'Semua Angkatan' : `Angkatan ${angkatan}` }}</option>
                             </select>
                         </label>
+                        <!-- Dropdown 4: Filter Program Studi (kosong = seluruh universitas) -->
                         <label class="block min-w-0 text-xs font-bold uppercase tracking-wide text-slate-500">
                             Program studi
                             <select id="select-prodi" name="kode_prodi" v-model="selectedProdiId" class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="scheduleLoad()">
@@ -1137,8 +1173,10 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                 <option v-for="prodi in currentAnalytics.filters?.prodis || []" :key="prodi.id" :value="String(prodi.id)">{{ prodi.nama }}</option>
                             </select>
                         </label>
+                        <!-- Tombol Reset Filter: mengembalikan prodi dan angkatan ke seluruh universitas -->
                         <button type="button" class="rounded bg-slate-100 px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors" @click="resetGlobalFilters">Reset filter</button>
                     </div>
+                    <!-- Indikator status loading request JSON atau pesan error jaringan -->
                     <div v-if="analyticsRequest.processing || loadError" class="mt-4 border-t border-slate-100 pt-3 text-sm">
                         <p v-if="analyticsRequest.processing" class="font-semibold text-[#0D542B]">Memperbarui indikator tanpa memuat ulang halaman.</p>
                         <p v-if="loadError" class="font-semibold text-[#B42318]">{{ loadError }}</p>
@@ -1154,10 +1192,12 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                         </div>
                     </div>
 
+                    <!-- Grid 4 Kartu KPI Ringkas (nilai utama, warna teks hijau #0D542B untuk 'sudah', dan keterangan) -->
                     <div
                         v-if="hasChartData"
                         class="mt-5 grid gap-3.5 w-full grid-cols-2 lg:grid-cols-4"
                     >
+                        <!-- Render setiap kartu KPI dari computed kpiCards -->
                         <div
                             v-for="card in kpiCards"
                             :key="card.label"
@@ -1167,11 +1207,13 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                 : 'border-slate-200'"
                         >
                             <div>
+                                <!-- Judul kecil KPI di atas angka -->
                                 <div class="flex items-center justify-between gap-1.5">
                                     <dt class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                                         {{ card.label }}
                                     </dt>
                                 </div>
+                                <!-- Angka/nilai utama KPI (ukuran font mengecil otomatis jika teks panjang) -->
                                 <dd
                                     class="mt-1.5 font-extrabold tracking-tight"
                                     :class="[
@@ -1183,6 +1225,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                     {{ card.value }}
                                 </dd>
                             </div>
+                            <!-- Catatan kecil di bagian bawah kartu KPI -->
                             <div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
                                 <p class="text-slate-500 leading-relaxed line-clamp-2" :title="card.note">{{ card.note }}</p>
                             </div>
@@ -1190,27 +1233,29 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                     </div>
                 </section>
 
-                <!-- Empty state membedakan penyebab kosong dan mempertahankan kontrol filter. -->
+                <!-- Empty state: tampil jika data belum tersedia atau semua filter menghasilkan 0 respon valid -->
                 <section v-if="!hasChartData" class="bg-white p-8 text-center rounded-xl border border-slate-200">
                     <p class="text-xs font-bold uppercase tracking-wide text-[#0D542B]">Status data indikator</p>
                     <h2 class="mt-2 text-xl font-extrabold">Data belum dapat divisualisasikan</h2>
                     <p class="mx-auto mt-2 max-w-2xl text-sm leading-6 text-slate-600">{{ dataAvailability.message }}</p>
+                    <!-- Ringkasan jumlah populasi vs jawaban valid saat kosong -->
                     <div class="mx-auto mt-5 grid max-w-lg grid-cols-2 gap-3">
                         <div class="bg-slate-50 p-4 rounded-lg border border-slate-200"><p class="text-xs font-bold text-slate-500">Populasi terpilih</p><p class="mt-1 text-2xl font-extrabold text-[#0D542B]">{{ formatNumber(dataAvailability.population_count, 0) }}</p></div>
                         <div class="bg-slate-50 p-4 rounded-lg border border-slate-200"><p class="text-xs font-bold text-slate-500">Jawaban valid</p><p class="mt-1 text-2xl font-extrabold text-[#0D542B]">{{ formatNumber(dataAvailability.record_count, 0) }}</p></div>
                     </div>
+                    <!-- Tombol reset filter saat data kosong -->
                     <button type="button" class="mt-5 rounded bg-slate-100 px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-200 cursor-pointer transition-colors" @click="resetGlobalFilters">Reset filter</button>
                 </section>
 
                 <template v-else>
-                    <!-- Navigasi dua fungsi utama: Grafik Analitik dan Data Alumni (Analisis terintegrasi langsung pada grafik) -->
+                    <!-- Navigasi 2 Tab Utama Halaman: 'Grafik Analitik' (activePanel='charts') dan 'Data Alumni' (activePanel='data') -->
                     <nav class="flex gap-1 bg-white p-1.5 rounded-xl border border-slate-200" role="tablist" aria-label="Tampilan analitik">
                         <button v-for="panel in [{ key: 'charts', label: 'Grafik Analitik' }, { key: 'data', label: 'Data Alumni' }]" :key="panel.key" type="button" role="tab" :aria-selected="activePanel === panel.key" class="flex-1 rounded-lg px-4 py-2.5 text-sm font-bold transition-all cursor-pointer" :class="activePanel === panel.key ? 'bg-[#0D542B] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'" @click="activePanel = panel.key">{{ panel.label }}</button>
                     </nav>
 
-                    <!-- Panel Grafik ECharts Utama Tanpa Suspense -->
+                    <!-- Panel 1: Tampilan Grafik ECharts Utama (diarahkan melalui AnalyticsChartsPanel) -->
                     <section v-if="activePanel === 'charts'">
-                        <!-- Skeleton menggantikan grafik lama selama payload indikator baru diambil. -->
+                        <!-- Skeleton loading animasi pulse selama request JSON ke backend berlangsung -->
                         <div
                             v-if="analyticsRequest.processing"
                             class="rounded-xl border border-slate-200 bg-white p-6"
@@ -1229,7 +1274,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                             </div>
                         </div>
 
-                        <!-- Grafik aktif hanya dirender setelah payload baru selesai diterima. -->
+                        <!-- Komponen Hub Grafik: merender file kategori 01..21 sesuai prop :selected-chart -->
                         <AnalyticsChartsPanel
                             v-else
                             :chart="chart"
@@ -1248,8 +1293,9 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                         />
                     </section>
 
-                    <!-- Data table lapisan detail dengan format formal laporan, flat, bersih, tanpa shadow berlebih -->
+                    <!-- Panel 2: Tampilan Data Alumni (tabel detail responden + pencarian + sorting + paginasi + ekspor Excel) -->
                     <section v-else class="bg-white p-5 sm:p-6 rounded-xl border border-slate-200">
+                        <!-- Header bagian tabel data & tombol Download Excel -->
                         <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
                             <div>
                                 <p class="text-xs font-bold uppercase tracking-wider text-[#0D542B]">Detail Data Responden</p>
@@ -1257,7 +1303,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                 <p class="mt-1 text-xs text-slate-500">Data kuesioner individual terhubung langsung dengan profil master alumni.</p>
                             </div>
                             <div class="flex items-center gap-2">
-                                <!-- Satu tombol Download Excel tunggal yang bersih dan informatif -->
+                                <!-- Tombol Download Excel khusus saat indikator response_rate aktif -->
                                 <button
                                     v-if="chart.type === 'response_rate'"
                                     type="button"
@@ -1561,8 +1607,9 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                     </section>
                 </template>
 
-                <!-- Sumber dan Metodologi Perhitungan Lengkap per Indikator dan per Grafik Visualisasi -->
+                <!-- Akordeon Sumber dan Metodologi Perhitungan Lengkap (rumus matematika, view SQL, dan tabel database) -->
                 <details id="analytics-methodology" :open="methodologyOpen" class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs" @toggle="methodologyOpen = $event.target.open">
+                    <!-- Kepala akordeon yang bisa diklik untuk buka/tutup rincian rumus -->
                     <summary class="cursor-pointer select-none flex items-center justify-between gap-3">
                         <div>
                             <span class="text-xs font-extrabold uppercase tracking-wider text-[#0D542B]">Sumber dan metodologi perhitungan</span>
@@ -1688,9 +1735,10 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
             </div>
         </main>
 
-        <!-- Drawer drill-down mempertahankan grafik di belakang dan memberi breadcrumb selection. -->
+        <!-- Drawer samping drill-down (opsional): tampil di sisi kanan saat drawerOpen=true tanpa menutup grafik di belakang -->
         <div v-if="drawerOpen" class="fixed inset-0 z-50 flex justify-end bg-slate-950/30" @click.self="drawerOpen = false">
             <aside class="h-full w-full max-w-xl overflow-y-auto bg-white p-5 shadow-2xl sm:p-7" aria-label="Detail selection grafik">
+                <!-- Header drawer: menampilkan breadcrumb pilihan & tombol Tutup -->
                 <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-5">
                     <div>
                         <p class="text-xs font-bold text-slate-500">Semua data / {{ selectedProvince?.province_name || selectedItem?.label }}</p>
@@ -1699,12 +1747,14 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                     </div>
                     <button type="button" class="rounded bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700" @click="drawerOpen = false">Tutup</button>
                 </div>
+                <!-- Daftar 8 program studi terbanyak pada selection aktif -->
                 <section class="mt-6">
                     <h3 class="text-sm font-extrabold uppercase tracking-wide text-[#0D542B]">Sebaran program studi</h3>
                     <div class="mt-3 space-y-2">
                         <div v-for="item in selectionBreakdown.slice(0, 8)" :key="item.label" class="flex items-center justify-between gap-3 bg-slate-50 px-3 py-2.5 text-sm"><span class="font-semibold text-slate-700">{{ item.label }}</span><span class="font-extrabold text-[#0D542B]">{{ formatNumber(item.count, 0) }}</span></div>
                     </div>
                 </section>
+                <!-- Cuplikan 8 contoh alumni pembentuk selection aktif -->
                 <section class="mt-7">
                     <h3 class="text-sm font-extrabold uppercase tracking-wide text-[#0D542B]">Contoh data pembentuk</h3>
                     <div class="mt-3 divide-y divide-slate-100">
@@ -1715,6 +1765,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                         <p v-if="!selectedRecords.length" class="py-8 text-center text-sm text-slate-500">Tidak ada detail individu pada selection ini.</p>
                     </div>
                 </section>
+                <!-- Tombol pindah ke tab Data Alumni untuk melihat seluruh baris yang sudah tersaring -->
                 <button type="button" class="mt-7 w-full rounded bg-[#0D542B] px-4 py-3 text-sm font-bold text-white" @click="showDataPanel">Buka seluruh data terfilter</button>
             </aside>
         </div>

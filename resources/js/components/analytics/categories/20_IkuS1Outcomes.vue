@@ -90,8 +90,8 @@ const CHART_COLOR_TIERS = [
         key: 'tier_00',
         label: 'Abu-abu: Bobot 0.0 (Tidak Berbobot)',
         shortLabel: 'Bobot 0.0',
-        color: '#CBD5E1',
-        textColor: '#0F172A',
+        color: '#CBD5E1',       // Warna segmen 0 (kiri): Abu-abu slate muda (bobot 0.0).
+        textColor: '#0F172A',   // Warna teks di dalam batang abu-abu: Slate gelap.
         stackOrder: 0,
         match: (w) => Number(w) === 0,
     },
@@ -99,8 +99,8 @@ const CHART_COLOR_TIERS = [
         key: 'tier_prop',
         label: 'Merah: Bobot 0.2–0.5 (Proporsional)',
         shortLabel: 'Bobot 0.2–0.5',
-        color: '#DC2626',
-        textColor: '#FFFFFF',
+        color: '#DC2626',       // Warna segmen 1: Merah (freelancer / bobot proporsional 0.2-0.5).
+        textColor: '#FFFFFF',   // Warna teks di dalam batang merah: Putih.
         stackOrder: 1,
         match: (w) => Number(w) >= 0.2 && Number(w) <= 0.5,
     },
@@ -108,8 +108,8 @@ const CHART_COLOR_TIERS = [
         key: 'tier_mid',
         label: 'Kuning: Bobot 0.6–0.8 (Menengah / Studi Lanjut)',
         shortLabel: 'Bobot 0.6–0.8',
-        color: '#D97706',
-        textColor: '#FFFFFF',
+        color: '#D97706',       // Warna segmen 2: Kuning/Amber (bobot menengah 0.6 - 0.8).
+        textColor: '#FFFFFF',   // Warna teks di dalam batang amber: Putih.
         stackOrder: 2,
         match: (w) => Number(w) === 0.6 || Number(w) === 0.8,
     },
@@ -117,8 +117,8 @@ const CHART_COLOR_TIERS = [
         key: 'tier_high',
         label: 'Hijau: Bobot 1.0–1.2 (Penuh / Utama)',
         shortLabel: 'Bobot 1.0–1.2',
-        color: '#0D542B',
-        textColor: '#FFFFFF',
+        color: '#0D542B',       // Warna segmen 3 (kanan): Hijau UKDW (bobot penuh 1.0 - 1.2).
+        textColor: '#FFFFFF',   // Warna teks di dalam batang hijau: Putih.
         stackOrder: 3,
         match: (w) => Number(w) === 1.0 || Number(w) === 1.2,
     },

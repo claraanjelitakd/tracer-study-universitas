@@ -95,10 +95,12 @@ const orderedLevels = [1, 2, 3, 4, 5];
 // Konfigurasi grafik batang bertumpuk 100% komposisi keselarasan bidang per prodi.
 const stackedOption = computed(() => {
     const listProdis = prodis.value;
+    // Hitung total responden per prodi sebagai pembagi persentase.
     const prodiTotals = prodiSeries.value.length > 0
         ? Object.fromEntries(prodiSeries.value.map((p) => [p.prodi, p.total]))
         : Object.fromEntries(listProdis.map((p) => [p, records.value.filter((r) => (r.nama_prodi || 'Tanpa prodi') === p).length]));
 
+    // Susun 5 seri batang bertumpuk untuk setiap level skala Likert (1 s.d. 5).
     const seriesList = orderedLevels.map((lvl) => {
         const catName = scaleDescriptions[lvl];
         const catData = listProdis.map((prodi) => {
@@ -143,17 +145,17 @@ const stackedOption = computed(() => {
                 position: 'inside',
                 formatter: (param) => {
                     const val = Number(param.value ?? 0);
-                    if (val < 10) return '';
+                    if (val < 10) return ''; // Sembunyikan label jika persentase < 10% agar tidak bertumpuk.
                     return `${Math.round(val)}%`;
                 },
-                color: lvl === 3 ? '#1E293B' : '#FFFFFF',
+                color: lvl === 3 ? '#1E293B' : '#FFFFFF', // Teks gelap di atas kuning (skala 3), putih di atas warna lainnya.
                 fontSize: 11,
                 fontWeight: 700,
             },
             itemStyle: {
-                color: scaleColors[lvl],
+                color: scaleColors[lvl], // Warna segmen mengikuti kamus scaleColors (Merah s.d. Hijau Tua).
                 opacity: selected ? 1 : 0.22,
-                borderColor: '#FFFFFF',
+                borderColor: '#FFFFFF', // Garis pemisah tipis putih antar segmen.
                 borderWidth: 1.5,
             },
             data: catData,
@@ -165,9 +167,9 @@ const stackedOption = computed(() => {
     return {
         ...baseOption(records.value.length),
         legend: {
-            show: false, // Digantikan oleh vertical scale bar di sisi kanan
+            show: false, // Digantikan oleh vertical scale bar di sisi kanan.
         },
-        grid: { left: 24, right: 210, top: 40, bottom: 48, containLabel: true },
+        grid: { left: 24, right: 210, top: 40, bottom: 48, containLabel: true }, // right: 210 memberi ruang legenda skala vertikal.
         xAxis: {
             type: 'value',
             min: 0,

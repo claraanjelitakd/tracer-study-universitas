@@ -35,6 +35,7 @@ class RoleDashboardDataService
      */
     public function build(string $scope, ?int $scopeId = null, ?string $requestedYear = null): array
     {
+        // Muat daftar tahun lulus tersedia, tentukan tahun aktif, target response rate, dan data audit sesuai scope role.
         $availableYears = $this->availableYears();
         $selectedYear = $this->resolveYear($requestedYear, $availableYears);
         $targetResponseRate = $this->tracerAnalytics->resolveTargetResponseRate($selectedYear);
@@ -42,6 +43,7 @@ class RoleDashboardDataService
         $prodis = $this->scopedProdis($scope, $scopeId);
         $prodiIds = $prodis->pluck('kode_prodi')->all();
 
+        // Hitung statistik populasi, responden selesai kuesioner univ, response rate, serta kelengkapan profil.
         $totalAlumni = $auditRows->count();
         $totalRespondents = $auditRows->where('is_complete_univ', 1)->count();
         $responseRate = $this->percentage($totalRespondents, $totalAlumni);
@@ -52,6 +54,7 @@ class RoleDashboardDataService
             ->where('is_complete_univ', 1)
             ->count();
 
+        // Hitung jumlah pertanyaan & section sesuai scope ('prodi' vs 'univ').
         $totalQuestions = $scope === 'prodi'
             ? KuesionerSectionPertanyaan::whereHas('section', fn ($q) => $q->where('target', 'prodi')->where('kode_prodi', $scopeId))->distinct('pertanyaan_id')->count('pertanyaan_id')
             : KuesionerSectionPertanyaan::whereHas('section', fn ($q) => $q->where('target', 'univ'))->distinct('pertanyaan_id')->count('pertanyaan_id');
@@ -59,6 +62,7 @@ class RoleDashboardDataService
             ? KuesionerSection::where('target', 'prodi')->where('kode_prodi', $scopeId)->count()
             : KuesionerSection::where('target', 'univ')->count();
 
+        // Hitung perusahaan yang masih berstatus 'Menunggu Verifikasi' dalam wewenang role aktif.
         $pendingCompaniesQuery = Perusahaan::where('status_verifikasi', 'Menunggu Verifikasi');
         if ($scope === 'prodi') {
             $pendingCompaniesQuery->where('created_by_kode_prodi', $scopeId);
@@ -66,6 +70,7 @@ class RoleDashboardDataService
             $pendingCompaniesQuery->whereIn('created_by_kode_prodi', $prodiIds);
         }
 
+        // Hitung jumlah alumni yang sudah memiliki URL atau username LinkedIn.
         $totalLinkedIn = $auditRows->filter(function (object $row): bool {
             return ! empty($row->linkedin_url) || ! empty($row->linkedin_username);
         })->count();

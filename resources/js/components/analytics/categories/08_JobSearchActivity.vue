@@ -43,7 +43,7 @@ const filledSeries = computed(() => series.value.filter((item) => seriesMetric(i
 // -----------------------------------------------------------------------------
 // HORIZONTAL BAR: Distribusi Keaktifan Mencari Kerja (F10)
 // -----------------------------------------------------------------------------
-// Konfigurasi grafik batang horizontal untuk distribusi jawaban keaktifan mencari kerja.
+// Konfigurasi grafik batang horizontal untuk distribusi jawaban keaktifan mencari kerja (F10).
 const barOption = computed(() => {
     // Susun opsi F10 yang benar-benar terisi sesuai urutan resmi kuesioner Dikti.
     const rows = filledSeries.value.map((item, idx) => {
@@ -57,17 +57,19 @@ const barOption = computed(() => {
             value: count,
             percentage: item.percentage || 0,
             itemStyle: {
-                color: '#0D542B',
-                opacity: selected ? 1 : 0.22,
-                borderRadius: [0, 4, 4, 0],
+                color: '#0D542B', // Warna batang: Hijau institusi UKDW (#0D542B).
+                opacity: selected ? 1 : 0.22, // Redupkan opsi lain saat ada satu opsi yang dipilih.
+                borderRadius: [0, 4, 4, 0], // Sudut kanan batang dibulatkan 4px.
             },
         };
     });
 
+    // Tinggi kanvas menyesuaikan jumlah opsi terisi agar label tidak berdesakan.
     const chartHeight = Math.max(380, rows.length * 56 + 80);
 
     return {
-        ...baseOption(validResponses.value),
+        ...baseOption(validResponses.value), // Mewarisi konfigurasi dasar grafik dari analyticsChartOptions.js.
+        // Margin area plot grafik.
         grid: {
             left: 20,
             right: 90,
@@ -75,24 +77,27 @@ const barOption = computed(() => {
             bottom: 30,
             containLabel: true,
         },
+        // Sumbu X: jumlah alumni (skala horizontal).
         xAxis: {
             type: 'value',
             name: 'Jumlah Alumni',
-            splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
+            splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } }, // Garis bantu vertikal putus-putus (#E2E8F0).
         },
+        // Sumbu Y: daftar teks opsi jawaban F10 (inverse: true agar urutan nomor 1 tampil paling atas).
         yAxis: {
             type: 'category',
             inverse: true,
             data: rows.map((r) => r.name),
             axisLabel: {
                 width: 360,
-                overflow: 'break',
+                overflow: 'break', // Bungkus teks opsi ke baris baru jika panjang.
                 fontSize: 11,
                 lineHeight: 15,
-                color: '#1E293B',
+                color: '#1E293B', // Warna label opsi: Slate gelap (#1E293B).
                 fontWeight: 600,
             },
         },
+        // Tooltip HTML ringkas saat kursor menyentuh batang.
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'axis',
@@ -103,6 +108,7 @@ const barOption = computed(() => {
                 return `<strong>${escapeHtml(item.name)}</strong><br>Jumlah: <strong>${formatNumber(item.value, 0)} alumni</strong><br>Proporsi: <strong>${formatPercentage(item.percentage)}</strong>`;
             },
         },
+        // Seri batang horizontal tunggal dengan label jumlah + persentase di ujung kanan.
         series: [{
             name: 'Jumlah Alumni',
             type: 'bar',
@@ -114,7 +120,7 @@ const barOption = computed(() => {
                 formatter: ({ data }) => `${formatNumber(data.value, 0)} (${formatPercentage(data.percentage)})`,
                 fontSize: 11,
                 fontWeight: 600,
-                color: '#334155',
+                color: '#334155', // Warna teks label angka kanan: Slate (#334155).
             },
         }],
         _dynamicHeight: chartHeight,

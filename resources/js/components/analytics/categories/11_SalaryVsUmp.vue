@@ -71,10 +71,12 @@ const prodisList = computed(() => {
 // Konfigurasi grafik garis kuartil (Q1, Median, Q3) pendapatan per program studi.
 const prodiSalaryOption = computed(() => {
     const list = prodiSalaryStats.value;
+    // Label sumbu X: nama prodi dan jumlah sampel responden (n=...).
     const labels = list.map((item) => `${item.prodi}\n(n=${item.count})`);
 
     return {
         ...baseOption(validResponses.value),
+        // Legenda tiga garis kuartil pendapatan di bagian bawah grafik.
         legend: {
             data: ['Kuartil 1 (Q1)', 'Median Pendapatan (Q2)', 'Kuartil 3 (Q3)'],
             bottom: 0,
@@ -82,6 +84,7 @@ const prodiSalaryOption = computed(() => {
             textStyle: { color: '#334155', fontWeight: 600, fontSize: 11 },
         },
         grid: { left: 36, right: 36, top: 32, bottom: 96, containLabel: true },
+        // Sumbu X: nama prodi dimiringkan 30 derajat agar tidak bertabrakan.
         xAxis: {
             type: 'category',
             data: labels,
@@ -94,6 +97,7 @@ const prodiSalaryOption = computed(() => {
             },
             axisLine: { lineStyle: { color: '#CBD5E1' } },
         },
+        // Sumbu Y: nominal gaji dalam Rupiah (diformat ringkas misal Rp 5 jt).
         yAxis: {
             type: 'value',
             name: 'Pendapatan (Rupiah)',
@@ -102,6 +106,7 @@ const prodiSalaryOption = computed(() => {
             axisLabel: { color: '#64748B', formatter: formatCompactCurrency },
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
+        // Tooltip HTML menampilkan 5 angka statistik gaji (Max, Q3, Median, Q1, Min).
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'axis',
@@ -119,9 +124,10 @@ const prodiSalaryOption = computed(() => {
                 `;
             },
         },
+        // Tiga seri garis kuartil gaji: Q1 (abu-abu putus-putus), Median Q2 (hijau UKDW tebal), Q3 (slate gelap putus-putus).
         series: [
             {
-                name: 'Kuartil 1 (Q1)',
+                name: 'Kuartil 1 (Q1)', // Garis batas 25% terbawah: Slate (#64748B) putus-putus.
                 type: 'line',
                 data: list.map((i) => ({ value: i.q1, name: i.prodi, prodi: i.prodi, category: 'Kuartil 1' })),
                 itemStyle: { color: '#64748B' },
@@ -130,7 +136,7 @@ const prodiSalaryOption = computed(() => {
                 symbolSize: 6,
             },
             {
-                name: 'Median Pendapatan (Q2)',
+                name: 'Median Pendapatan (Q2)', // Garis utama titik tengah gaji: Hijau UKDW (#0D542B) tebal 3.5px.
                 type: 'line',
                 data: list.map((i) => ({ value: i.median, name: i.prodi, prodi: i.prodi, category: 'Median' })),
                 itemStyle: { color: '#0D542B' },
@@ -145,14 +151,14 @@ const prodiSalaryOption = computed(() => {
                     color: '#0D542B',
                     fontWeight: 'bold',
                     fontSize: 10,
-                    backgroundColor: '#FFFFFF',
+                    backgroundColor: '#FFFFFF', // Latar label putih agar angka tidak tertabrak garis.
                     borderRadius: 4,
                     padding: [2, 4],
                     formatter: ({ value }) => formatCompactCurrency(value),
                 },
             },
             {
-                name: 'Kuartil 3 (Q3)',
+                name: 'Kuartil 3 (Q3)', // Garis batas 75% teratas: Slate gelap (#334155) putus-putus.
                 type: 'line',
                 data: list.map((i) => ({ value: i.q3, name: i.prodi, prodi: i.prodi, category: 'Kuartil 3' })),
                 itemStyle: { color: '#334155' },

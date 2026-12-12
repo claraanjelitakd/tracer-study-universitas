@@ -102,13 +102,14 @@ const gapDiagramOption = computed(() => {
     // Baseline di titik awal (Skala Likert minimal 1.0)
     const baselineY = 1.0;
 
-    // Warna arsiran area segitiga THE GAP
+    // Warna arsiran area segitiga THE GAP: Oranye lembut saat defisit (bekal < tuntutan), Hijau lembut saat surplus.
     const gapAreaColor = isDeficit ? 'rgba(234, 88, 12, 0.14)' : 'rgba(13, 84, 43, 0.14)';
     const gapBorderColor = isDeficit ? 'rgba(234, 88, 12, 0.55)' : 'rgba(13, 84, 43, 0.55)';
     const gapTextColor = isDeficit ? '#9A3412' : '#0D542B';
 
     return {
         ...baseOption(validResponses.value),
+        // Judul & subjudul di kiri atas kanvas grafik Gap Analysis.
         title: {
             text: `Gap Analysis Diagram: ${item.label}`,
             subtext: `Evaluasi selisih bekal lulusan (Performance) vs tuntutan dunia kerja (Potential) • N valid: ${formatNumber(validResponses.value, 0)}`,
@@ -124,6 +125,7 @@ const gapDiagramOption = computed(() => {
                 color: '#64748B',
             },
         },
+        // Legenda garis Potential vs Performance di bagian bawah grafik.
         legend: {
             show: true,
             bottom: 10,
@@ -135,6 +137,7 @@ const gapDiagramOption = computed(() => {
                 'Performance (Where We Are) - Bekal Saat Lulus',
             ],
         },
+        // right: 250 memberi ruang agar label keterangan titik di sisi kanan tidak terpotong.
         grid: {
             left: 48,
             right: 250,
@@ -142,6 +145,7 @@ const gapDiagramOption = computed(() => {
             bottom: 64,
             containLabel: true,
         },
+        // Sumbu X: 2 titik waktu (Titik Masuk Kuliah -> Evaluasi di Dunia Kerja).
         xAxis: {
             type: 'category',
             boundaryGap: false,
@@ -156,6 +160,7 @@ const gapDiagramOption = computed(() => {
             },
             splitLine: { show: false },
         },
+        // Sumbu Y: skala Likert 1 sampai 5.
         yAxis: {
             type: 'value',
             min: 1,

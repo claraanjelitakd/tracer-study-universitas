@@ -1694,20 +1694,20 @@ const formatTanggal = (dateStr) => {
                                         </div>
                                     </td>
 
-                                    <!-- Bidang, unit, dan posisi jabatan diringkas dalam satu konteks visual. -->
+                                    <!-- Bidang, unit, dan posisi jabatan diringkas dalam satu konteks visual tanpa terpotong. -->
                                     <td class="py-3.5 px-4">
                                         <div class="space-y-1 text-xs">
-                                            <div class="truncate max-w-[220px]" :title="item.bidang_pekerjaan || ''">
-                                                <span class="font-semibold text-slate-500">Bidang:</span>
-                                                <span class="text-slate-700"> {{ item.bidang_pekerjaan || '-' }}</span>
+                                            <div class="max-w-[260px] whitespace-normal break-words" :title="item.bidang_pekerjaan || ''">
+                                                <span class="mr-1 font-semibold text-slate-500">Bidang:</span>
+                                                <span class="text-slate-700">{{ item.bidang_pekerjaan || '-' }}</span>
                                             </div>
-                                            <div class="truncate max-w-[220px]" :title="item.divisi || ''">
-                                                <span class="font-semibold text-slate-500">Unit:</span>
-                                                <span class="text-slate-700"> {{ item.divisi || '-' }}</span>
+                                            <div class="max-w-[260px] whitespace-normal break-words" :title="item.divisi || ''">
+                                                <span class="mr-1 font-semibold text-slate-500">Unit:</span>
+                                                <span class="text-slate-700">{{ item.divisi || '-' }}</span>
                                             </div>
-                                            <div class="truncate max-w-[220px]" :title="item.posisi_jabatan || item.posisi_wiraswasta || ''">
-                                                <span class="font-semibold text-slate-500">Posisi:</span>
-                                                <span class="text-slate-700"> {{ item.posisi_jabatan || item.posisi_wiraswasta || '-' }}</span>
+                                            <div class="max-w-[260px] whitespace-normal break-words" :title="item.posisi_jabatan || item.posisi_wiraswasta || ''">
+                                                <span class="mr-1 font-semibold text-slate-500">Posisi:</span>
+                                                <span class="text-slate-700">{{ item.posisi_jabatan || item.posisi_wiraswasta || '-' }}</span>
                                             </div>
                                         </div>
                                     </td>

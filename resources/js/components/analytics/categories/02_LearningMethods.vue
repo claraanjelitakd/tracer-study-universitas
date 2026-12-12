@@ -398,6 +398,7 @@ const drilldownAnalysis = computed(() => {
 // -----------------------------------------------------------------------------
 const methodsRadarOption = computed(() => {
     const list = series.value;
+    // Definisikan 7 sumbu sudut poligon radar (skala 0 s.d. 5) untuk setiap metode belajar.
     const indicators = list.map((item, index) => ({
         name: seriesLabel(item),
         max: 5,
@@ -406,7 +407,7 @@ const methodsRadarOption = computed(() => {
         ...(index === 0 ? {
             axisLabel: {
                 show: true,
-                color: '#64748B',
+                color: '#64748B', // Warna angka skala 1-5: Slate (#64748B).
                 fontSize: 10,
                 fontWeight: 600,
                 formatter: (val) => val === 0 ? '' : String(val),
@@ -425,6 +426,7 @@ const methodsRadarOption = computed(() => {
 
     return {
         ...baseOption(validResponses.value),
+        // Konfigurasi jaring radar poligon 5 cincin.
         radar: {
             shape: 'polygon',
             indicator: indicators,
@@ -433,20 +435,21 @@ const methodsRadarOption = computed(() => {
             radius: '78%',
             center: ['50%', '50%'],
             axisName: {
-                color: '#1E293B',
+                color: '#1E293B', // Warna label nama metode di ujung luar radar: Slate tua (#1E293B).
                 fontWeight: 600,
                 fontSize: 12,
                 nameGap: 14,
                 formatter: (name) => name,
             },
             splitLine: {
-                lineStyle: { color: '#B9D8C3', width: 1 },
+                lineStyle: { color: '#B9D8C3', width: 1 }, // Warna garis cincin jaring laba-laba: Hijau sage lembut (#B9D8C3).
             },
-            splitArea: { show: false },
+            splitArea: { show: false }, // Tanpa warna selang-seling area agar tampilan tetap bersih.
             axisLine: {
-                lineStyle: { color: '#B9D8C3' },
+                lineStyle: { color: '#B9D8C3' }, // Warna garis jari-jari dari pusat ke luar (#B9D8C3).
             },
         },
+        // Tooltip HTML menampilkan ringkasan skor rata-rata dan skor INT untuk semua 7 metode sekaligus.
         tooltip: {
             ...lightTooltipConfig,
             formatter: () => {
@@ -480,6 +483,7 @@ const methodsRadarOption = computed(() => {
                 return html;
             },
         },
+        // Seri poligon radar dengan garis, titik simpul, dan arsiran transparan hijau UKDW (#0D542B).
         series: [{
             name: 'Profil Penekanan Pembelajaran',
             type: 'radar',
@@ -489,17 +493,17 @@ const methodsRadarOption = computed(() => {
                 symbol: 'circle',
                 symbolSize: 8,
                 itemStyle: {
-                    color: '#0D542B',
-                    borderColor: '#FFFFFF',
+                    color: '#0D542B',       // Warna titik simpul: Hijau UKDW (#0D542B).
+                    borderColor: '#FFFFFF', // Pinggiran titik putih agar kontras.
                     borderWidth: 2,
                 },
-                lineStyle: { width: 2.5, color: '#0D542B' },
+                lineStyle: { width: 2.5, color: '#0D542B' }, // Warna garis tepi poligon: Hijau UKDW (#0D542B).
                 areaStyle: {
-                    color: 'rgba(13, 84, 43, 0.16)',
+                    color: 'rgba(13, 84, 43, 0.16)', // Warna isi area poligon: Hijau UKDW transparan 16%.
                 },
                 label: {
                     show: true,
-                    color: '#0D542B',
+                    color: '#0D542B', // Angka skor bulat di tiap titik simpul: Hijau UKDW.
                     fontWeight: 700,
                     fontSize: 12,
                     position: 'top',

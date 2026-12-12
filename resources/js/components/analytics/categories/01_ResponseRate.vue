@@ -22,23 +22,30 @@ import {
 } from '../analyticsChartOptions';
 import { generateAnalyticsPdf } from '@/utils/analyticsPdfExporter';
 
-// Kontrak properti data indikator, filter aktif, dan status pemuatan data.
+// Kontrak properti data indikator, filter aktif, dan status pemuatan data dari AnalyticsChartsPanel.
 const props = defineProps({
+    // Data pengguna yang sedang login (untuk mengecek hak akses tombol hubungi WA/Email).
     user: { type: Object, default: null },
+    // Payload data grafik Response Rate (berisi summary, series per prodi, dan records alumni).
     chart: { type: Object, default: () => ({}) },
+    // Tahun kelulusan yang sedang dipilih pada filter atas halaman.
     selectedYear: { type: String, default: '' },
+    // Label prodi yang sedang dipilih dari luar komponen (cross-filter).
     selectedLabel: { type: String, default: '' },
+    // Penanda status loading saat data sedang diambil ulang.
     loading: { type: Boolean, default: false },
 });
 
-// Menentukan apakah aksi kontak tersedia untuk alumni pada lingkup admin aktif.
+// Menentukan apakah aksi kontak (WhatsApp/Email) boleh muncul untuk alumni ini berdasarkan role admin yang login.
 const canContactRecord = (record) => {
-    const role = props.user?.role;
+    const role = props.user?.role; // Ambil role user aktif ('superadmin', 'admin_fakultas', 'admin_prodi', dll).
 
+    // Superadmin dan Admin Fakultas boleh menghubungi alumni dari prodi mana saja.
     if (role === 'superadmin' || role === 'admin_fakultas') {
         return true;
     }
 
+    // Admin Prodi hanya boleh menghubungi alumni yang berasal dari program studinya sendiri.
     return role === 'admin_prodi'
         && String(props.user?.kode_prodi || '') === String(record?.kode_prodi || '');
 };
@@ -69,20 +76,25 @@ const echartRef = ref(null);
 
 // Mengunduh visualisasi grafik partisipasi alumni dalam format gambar PNG.
 const handleDownloadChart = () => {
-    if (activeViewMode.value !== 'chart') activeViewMode.value = 'chart';
+    if (activeViewMode.value !== 'chart') activeViewMode.value = 'chart'; // Pindah ke mode grafik dulu jika sedang di mode tabel.
+    // Tunggu 120ms agar kanvas ECharts selesai dirender sebelum diekspor ke PNG.
     setTimeout(() => {
         echartRef.value?.downloadPng('grafik-tingkat-partisipasi-alumni');
     }, 120);
 };
 
-// Menyusun dan mengunduh laporan analisis response rate dalam format PDF.
+// Menyusun dan mengunduh laporan analisis response rate lengkap (gambar grafik + narasi + tabel) dalam format PDF.
 const handleDownloadPdf = () => {
+    // Ambil gambar PNG base64 dari komponen AnalyticsEChart lewat ref.
     const chartBase64 = echartRef.value?.getImageDataUrl ? echartRef.value.getImageDataUrl() : null;
 
+    // Header kolom tabel ringkasan prodi di dalam PDF.
     const headers = ['No', 'Program Studi', 'Populasi (N)', 'Sudah Mengisi', 'Belum Mengisi', 'Response Rate', 'Target', 'Gap Target', 'Status Capaian'];
 
+    // Urutkan baris prodi mengikuti arah sorting grafik yang sedang aktif.
     const sortedList = [...displaySeries.value].sort((a, b) => sortAsc.value ? a.response_rate - b.response_rate : b.response_rate - a.response_rate);
 
+    // Format setiap baris data prodi menjadi array string untuk dicetak ke tabel PDF.
     const rows = sortedList.map((item, idx) => [
         idx + 1,
         item.nama_prodi || '-',
@@ -95,12 +107,14 @@ const handleDownloadPdf = () => {
         getParticipationStatus(item).label || '-',
     ]);
 
+    // Gabungkan judul, kalimat utama, dan detail narasi Kilas Indikator menjadi paragraf ringkasan PDF.
     const summaryNarrative = [
         naturalSummary.value?.title ? `${naturalSummary.value.title}:` : '',
         naturalSummary.value?.lead || '',
         naturalSummary.value?.detail || '',
     ].filter(Boolean).join(' ');
 
+    // Panggil generator PDF resmi aplikasi.
     generateAnalyticsPdf({
         title: '01. Response Rate Universitas',
         subtitle: 'Tingkat Partisipasi Pengisian Tracer Study Alumni Antar Program Studi',
@@ -146,21 +160,21 @@ const selectedProdiItem = computed(() => {
     return displaySeries.value.find((item) => item.nama_prodi === selectedProdiName.value) || null;
 });
 
-// Reset halaman paginasi tabel inline ketika prodi, status, atau pencarian berubah.
+// Reset halaman paginasi tabel inline ke halaman 1 setiap kali prodi, status, atau kata kunci pencarian berubah.
 watch([selectedProdiName, selectedStatus, searchQuery], () => {
     currentPage.value = 1;
 });
 
-// Sinkronisasi apabila selectedLabel direset dari komponen induk.
+// Sinkronisasi apabila props.selectedLabel diubah atau direset dari komponen induk (GrafikUniv).
 watch(() => props.selectedLabel, (newVal) => {
     if (!newVal && selectedProdiName.value) {
-        selectedProdiName.value = '';
-        selectedStatus.value = 'all';
+        selectedProdiName.value = ''; // Kosongkan prodi terpilih.
+        selectedStatus.value = 'all'; // Kembalikan status ke 'Semua'.
         forceShowTable.value = false;
     } else if (newVal && newVal !== selectedProdiName.value) {
         const matched = displaySeries.value.find((item) => item.nama_prodi === newVal);
         if (matched) {
-            selectedProdiName.value = matched.nama_prodi;
+            selectedProdiName.value = matched.nama_prodi; // Fokuskan ke prodi yang cocok.
             forceShowTable.value = true;
         }
     }
@@ -238,79 +252,92 @@ const naturalSummary = computed(() => {
 // 1. GRAFIK 100% STACKED HORIZONTAL BAR (Sudah vs Belum per Program Studi)
 // Palet warna harmonis: Hijau Institusi UKDW (#0D542B) & Neutral Soft Slate (#94A3B8)
 // -----------------------------------------------------------------------------
+// Konfigurasi ECharts untuk grafik Stacked Bar (persentase Belum Mengisi vs Sudah Mengisi per prodi).
 const stackedBarOption = computed(() => {
+    // Urutkan daftar prodi berdasarkan response_rate (naik atau turun sesuai tombol sortAsc).
     const list = [...displaySeries.value].sort((a, b) => {
         return sortAsc.value ? a.response_rate - b.response_rate : b.response_rate - a.response_rate;
     });
+    // Ambil daftar nama prodi sebagai label sumbu Y.
     const prodiNames = list.map((item) => item.nama_prodi);
 
     return {
-        ...baseOption(),
-        themePalette: responseRatePalette,
+        ...baseOption(), // Mewarisi konfigurasi dasar grafik (font, animasi, tooltip dasar) dari analyticsChartOptions.js.
+        themePalette: responseRatePalette, // Palet warna khusus response rate (Hijau UKDW & Abu-abu Slate).
+        // Pengaturan legenda di bagian atas grafik.
         legend: {
-            data: ['Belum Mengisi', 'Sudah Mengisi'],
-            top: 6,
-            textStyle: { color: '#334155', fontWeight: 600, fontSize: 12 },
+            data: ['Belum Mengisi', 'Sudah Mengisi'], // Harus sama persis dengan properti `name` pada masing-masing series.
+            top: 6, // Jarak legenda dari tepi atas kanvas grafik (dalam pixel).
+            textStyle: { color: '#334155', fontWeight: 600, fontSize: 12 }, // Warna teks legenda: Slate gelap (#334155).
         },
+        // Margin area plot grafik; containLabel: true agar label nama prodi yang panjang tidak terpotong.
         grid: { left: 16, right: 36, top: 44, bottom: 20, containLabel: true },
+        // Pengaturan sumbu X (horizontal) berupa nilai persentase 0% sampai 100%.
         xAxis: {
             type: 'value',
             min: 0,
             max: 100,
-            axisLabel: { formatter: '{value}%', color: '#64748B', fontSize: 11 },
-            splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
+            axisLabel: { formatter: '{value}%', color: '#64748B', fontSize: 11 }, // Label angka %: Abu-abu slate (#64748B).
+            splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } }, // Garis bantu vertikal putus-putus: Abu-abu sangat muda (#E2E8F0).
         },
+        // Pengaturan sumbu Y (vertikal) berupa daftar nama program studi.
         yAxis: {
             type: 'category',
             data: prodiNames,
-            inverse: true,
-            axisLabel: { color: '#1E293B', fontWeight: 500, width: 170, overflow: 'truncate', fontSize: 12 },
-            axisTick: { show: false },
-            axisLine: { lineStyle: { color: '#CBD5E1' } },
+            inverse: true, // Membalik urutan agar prodi peringkat pertama tampil paling atas.
+            axisLabel: { color: '#1E293B', fontWeight: 500, width: 170, overflow: 'truncate', fontSize: 12 }, // Label nama prodi: Slate tua (#1E293B), dipotong titik-titik jika melebihi 170px.
+            axisTick: { show: false }, // Sembunyikan garis strip kecil pada sumbu Y.
+            axisLine: { lineStyle: { color: '#CBD5E1' } }, // Warna garis vertikal utama sumbu Y (#CBD5E1).
         },
+        // Pengaturan tooltip HTML kustom saat kursor diarahkan ke batang prodi.
         tooltip: {
-            trigger: 'axis',
-            axisPointer: { type: 'shadow' },
+            trigger: 'axis', // Memicu tooltip untuk seluruh sumbu (menampilkan kedua status sekaligus).
+            axisPointer: { type: 'shadow' }, // Efek sorotan bayangan di belakang baris prodi yang disentuh.
             formatter: (params) => {
                 const prodi = params[0]?.name;
                 const item = list.find((s) => s.nama_prodi === prodi);
                 if (!item) return '';
                 return `
                     <div style="font-family: inherit; font-size: 12px; line-height: 1.5;">
+                        <!-- Judul tooltip nama prodi (#0F172A) dengan garis pemisah (#E2E8F0) -->
                         <div style="font-weight: 700; border-bottom: 1px solid #E2E8F0; padding-bottom: 4px; margin-bottom: 6px; color: #0F172A;">${escapeHtml(prodi)}</div>
+                        <!-- Baris total populasi kohort alumni (#475569) -->
                         <div style="display: flex; justify-content: space-between; gap: 16px; color: #475569;"><span>Populasi Kohort:</span><strong>${formatNumber(item.population, 0)} alumni</strong></div>
+                        <!-- Baris jumlah & persentase alumni Belum Mengisi (#64748B) -->
                         <div style="display: flex; justify-content: space-between; gap: 16px; color: #64748B; margin-top: 2px;"><span>Belum Mengisi:</span><strong>${formatNumber(item.unanswered, 0)} alumni (${formatNumber(item.unanswered_rate, 1)}%)</strong></div>
+                        <!-- Baris jumlah & persentase alumni Sudah Mengisi (Hijau UKDW #0D542B) -->
                         <div style="display: flex; justify-content: space-between; gap: 16px; color: #0D542B; margin-top: 2px;"><span>Sudah Mengisi:</span><strong>${formatNumber(item.respondents, 0)} alumni (${formatNumber(item.response_rate, 1)}%)</strong></div>
                     </div>
                 `;
             },
         },
+        // Pengaturan dua seri batang bertumpuk (Belum Mengisi di kiri, Sudah Mengisi di kanan).
         series: [
             {
-                name: 'Belum Mengisi',
+                name: 'Belum Mengisi', // Label seri kiri pada legenda & tooltip.
                 type: 'bar',
-                stack: 'total',
-                stackOrder: 0,
+                stack: 'total',        // Menggabungkan dua seri dalam satu batang penuh 100%.
+                stackOrder: 0,         // Urutan 0 = diletakkan di sisi paling kiri batang.
                 barMaxWidth: 26,
                 itemStyle: {
-                    color: responseRatePalette[1],
+                    color: responseRatePalette[1], // Warna segmen Belum Mengisi: Abu-abu slate lembut (#94A3B8).
                     borderRadius: (params) => {
                         const row = list[params.dataIndex];
                         return (row?.response_rate === 0) ? [3, 3, 3, 3] : [3, 0, 0, 3];
                     },
                     opacity: (params) => {
-                        if (!selectedProdiName.value) return 1;
+                        if (!selectedProdiName.value) return 1; // Normal 100% jika tidak ada prodi yang dipilih.
                         if (params.name === selectedProdiName.value) {
-                            return selectedStatus.value === 'sudah' ? 0.35 : 1;
+                            return selectedStatus.value === 'sudah' ? 0.35 : 1; // Redupkan jika user klik segmen 'sudah'.
                         }
-                        return 0.22;
+                        return 0.22; // Redupkan prodi lain yang tidak diklik.
                     },
                 },
                 label: {
                     show: true,
-                    position: 'inside',
-                    formatter: ({ value }) => (value >= 10 ? `${formatNumber(value, 1)}%` : ''),
-                    color: '#0F172A',
+                    position: 'inside', // Persentase tampil di dalam segmen batang.
+                    formatter: ({ value }) => (value >= 10 ? `${formatNumber(value, 1)}%` : ''), // Tampilkan jika >= 10% agar muat.
+                    color: '#0F172A',   // Warna teks angka persentase di segmen abu-abu: Slate sangat gelap.
                     fontWeight: 600,
                     fontSize: 10,
                 },
@@ -322,13 +349,13 @@ const stackedBarOption = computed(() => {
                 })),
             },
             {
-                name: 'Sudah Mengisi',
+                name: 'Sudah Mengisi', // Label seri kanan pada legenda & tooltip.
                 type: 'bar',
                 stack: 'total',
-                stackOrder: 1,
+                stackOrder: 1,         // Urutan 1 = diletakkan di sisi kanan segmen Belum Mengisi.
                 barMaxWidth: 26,
                 itemStyle: {
-                    color: '#0D542B',
+                    color: '#0D542B',  // Warna segmen Sudah Mengisi: Hijau institusi UKDW (#0D542B).
                     borderRadius: (params) => {
                         const row = list[params.dataIndex];
                         return (row?.unanswered_rate === 0) ? [3, 3, 3, 3] : [0, 3, 3, 0];
@@ -336,7 +363,7 @@ const stackedBarOption = computed(() => {
                     opacity: (params) => {
                         if (!selectedProdiName.value) return 1;
                         if (params.name === selectedProdiName.value) {
-                            return selectedStatus.value === 'belum' ? 0.35 : 1;
+                            return selectedStatus.value === 'belum' ? 0.35 : 1; // Redupkan jika user klik segmen 'belum'.
                         }
                         return 0.22;
                     },
@@ -345,7 +372,7 @@ const stackedBarOption = computed(() => {
                     show: true,
                     position: 'inside',
                     formatter: ({ value }) => (value >= 10 ? `${formatNumber(value, 1)}%` : ''),
-                    color: '#FFFFFF',
+                    color: '#FFFFFF',  // Warna teks angka persentase di segmen hijau: Putih agar kontras.
                     fontWeight: 600,
                     fontSize: 10,
                 },
@@ -365,30 +392,36 @@ const stackedBarOption = computed(() => {
 // Garis target menggunakan slate tegas (#334155), batang di bawah target slate (#64748B)
 // -----------------------------------------------------------------------------
 const rankingChartOption = computed(() => {
+    // Urutkan daftar prodi berdasarkan response_rate sesuai toggle sortAsc.
     const list = [...displaySeries.value].sort((a, b) => {
         return sortAsc.value ? a.response_rate - b.response_rate : b.response_rate - a.response_rate;
     });
+    // Ambil daftar nama prodi sebagai label sumbu Y.
     const prodiNames = list.map((item) => item.nama_prodi);
 
     return {
-        ...baseOption(),
+        ...baseOption(), // Mewarisi konfigurasi dasar grafik dari analyticsChartOptions.js.
         themePalette: responseRatePalette,
+        // Margin area plot; right: 48 memberi ruang agar label persentase di ujung kanan batang tidak terpotong.
         grid: { left: 16, right: 48, top: 24, bottom: 20, containLabel: true },
+        // Sumbu X: skala persentase 0% - 100%.
         xAxis: {
             type: 'value',
             min: 0,
             max: 100,
-            axisLabel: { formatter: '{value}%', color: '#64748B', fontSize: 11 },
-            splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
+            axisLabel: { formatter: '{value}%', color: '#64748B', fontSize: 11 }, // Label angka %: Slate (#64748B).
+            splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } }, // Garis bantu vertikal putus-putus (#E2E8F0).
         },
+        // Sumbu Y: daftar nama prodi (terurut dari atas ke bawah).
         yAxis: {
             type: 'category',
             data: prodiNames,
             inverse: true,
-            axisLabel: { color: '#1E293B', fontWeight: 500, width: 170, overflow: 'truncate', fontSize: 12 },
+            axisLabel: { color: '#1E293B', fontWeight: 500, width: 170, overflow: 'truncate', fontSize: 12 }, // Label nama prodi: Slate tua (#1E293B).
             axisTick: { show: false },
-            axisLine: { lineStyle: { color: '#CBD5E1' } },
+            axisLine: { lineStyle: { color: '#CBD5E1' } }, // Garis sumbu Y (#CBD5E1).
         },
+        // Tooltip HTML saat kursor diarahkan ke batang prodi.
         tooltip: {
             trigger: 'axis',
             axisPointer: { type: 'shadow' },
@@ -396,7 +429,7 @@ const rankingChartOption = computed(() => {
                 const prodi = params[0]?.name;
                 const item = list.find((s) => s.nama_prodi === prodi);
                 if (!item) return '';
-                const gapSign = item.target_gap >= 0 ? '+' : '';
+                const gapSign = item.target_gap >= 0 ? '+' : ''; // Tambahkan tanda '+' jika melampaui target.
                 return `
                     <div style="font-family: inherit; font-size: 12px; line-height: 1.5;">
                         <div style="font-weight: 700; border-bottom: 1px solid #E2E8F0; padding-bottom: 4px; margin-bottom: 6px; color: #0F172A;">${escapeHtml(prodi)}</div>
@@ -410,33 +443,35 @@ const rankingChartOption = computed(() => {
                 `;
             },
         },
+        // Seri batang horizontal tunggal dengan warna dinamis sesuai capaian target.
         series: [
             {
                 name: 'Response Rate (%)',
                 type: 'bar',
                 barMaxWidth: 26,
                 itemStyle: {
-                    borderRadius: [0, 4, 4, 0],
+                    borderRadius: [0, 4, 4, 0], // Sudut kanan batang dibulatkan 4px.
                     color: (params) => {
                         const row = list[params.dataIndex];
-                        return participationColor(row);
+                        return participationColor(row); // Hijau (#0D542B), Kuning (#D97706), atau Merah (#DC2626).
                     },
                     opacity: (params) => {
                         if (!selectedProdiName.value) return 1;
-                        return params.name === selectedProdiName.value ? 1 : 0.28;
+                        return params.name === selectedProdiName.value ? 1 : 0.28; // Redupkan prodi lain jika ada prodi terpilih.
                     },
                 },
                 label: {
                     show: true,
-                    position: 'right',
+                    position: 'right', // Label angka & rasio N tampil di kanan ujung batang.
                     color: '#1E293B',
                     fontWeight: 600,
                     fontSize: 11,
                     formatter: ({ value, data }) => `${formatNumber(value, 1)}% · N ${formatNumber(data?.respondents, 0)}/${formatNumber(data?.population, 0)}`,
                 },
+                // Garis vertikal batas target standar universitas (putus-putus Slate #334155).
                 markLine: {
                     symbol: 'none',
-                    lineStyle: { color: '#334155', type: 'dashed', width: 1.5 }, // Slate berwibawa menggantikan merah bentrok
+                    lineStyle: { color: '#334155', type: 'dashed', width: 1.5 },
                     label: {
                         formatter: `Target ${formatNumber(currentTarget.value, 1)}%`,
                         position: 'insideEndTop',
@@ -514,16 +549,19 @@ const participationColor = (rate) => {
     return getParticipationStatus(rate).color;
 };
 
-// Grafik tunggal: panjang batang adalah total alumni, warna menunjukkan status pengisian.
+// Grafik utama mode default: panjang batang adalah total alumni (orang), warna segmen kanan menunjukkan status capaian target.
 const participationBarOption = computed(() => {
+    // Urutkan daftar prodi sesuai toggle sortAsc.
     const list = [...displaySeries.value].sort((a, b) => {
         return sortAsc.value ? a.response_rate - b.response_rate : b.response_rate - a.response_rate;
     });
+    // Cari populasi maksimum untuk menentukan batas atas sumbu X (diberi ruang 5%).
     const maxPopulation = Math.max(...list.map((item) => Number(item.population) || 0), 10);
 
     return {
         ...baseOption(),
-        grid: { left: 18, right: 36, top: 20, bottom: 48, containLabel: true },
+        grid: { left: 18, right: 36, top: 20, bottom: 48, containLabel: true }, // bottom: 48 memberi ruang untuk judul sumbu X.
+        // Sumbu X: jumlah alumni (dalam satuan orang).
         xAxis: {
             type: 'value',
             min: 0,
@@ -531,9 +569,10 @@ const participationBarOption = computed(() => {
             name: 'Jumlah alumni (orang)',
             nameLocation: 'middle',
             nameGap: 30,
-            axisLabel: { color: '#64748B', fontSize: 11 },
-            splitLine: { lineStyle: { color: '#E2E8F0' } },
+            axisLabel: { color: '#64748B', fontSize: 11 }, // Angka jumlah orang: Slate (#64748B).
+            splitLine: { lineStyle: { color: '#E2E8F0' } }, // Garis bantu vertikal (#E2E8F0).
         },
+        // Sumbu Y: daftar nama prodi; prodi yang sedang dipilih disorot dengan warna hijau UKDW (#0D542B) dan cetak tebal.
         yAxis: {
             type: 'category',
             data: list.map((item) => item.nama_prodi),
@@ -548,6 +587,7 @@ const participationBarOption = computed(() => {
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#CBD5E1' } },
         },
+        // Tooltip HTML lengkap dengan status capaian target, belum mengisi, sudah mengisi, dan rasio N.
         tooltip: {
             trigger: 'axis',
             axisPointer: { type: 'shadow' },
@@ -572,15 +612,16 @@ const participationBarOption = computed(() => {
                 `;
             },
         },
+        // Dua seri batang bertumpuk (stack: 'population'): Belum Mengisi (kiri, abu-abu) + Sudah Mengisi (kanan, berwarna sesuai status).
         series: [
             {
-                name: 'Belum Mengisi',
+                name: 'Belum Mengisi', // Segmen kiri: jumlah alumni yang belum mengisi kuesioner.
                 type: 'bar',
                 stack: 'population',
                 stackOrder: 0,
                 barMaxWidth: 28,
                 itemStyle: {
-                    color: '#CBD5E1',
+                    color: '#CBD5E1', // Warna batang Belum Mengisi: Abu-abu slate muda (#CBD5E1).
                     borderRadius: (params) => {
                         const row = list[params.dataIndex];
                         return (row?.respondents === 0) ? [3, 3, 3, 3] : [3, 0, 0, 3];
@@ -590,7 +631,7 @@ const participationBarOption = computed(() => {
                 label: {
                     show: true,
                     position: 'inside',
-                    color: '#0F172A',
+                    color: '#0F172A', // Warna teks angka di dalam segmen abu-abu: Slate gelap.
                     fontWeight: 700,
                     fontSize: 10,
                     formatter: ({ data }) => {
@@ -615,13 +656,13 @@ const participationBarOption = computed(() => {
                         color: '#CBD5E1',
                         borderRadius: (item.respondents === 0) ? [3, 3, 3, 3] : [3, 0, 0, 3],
                         opacity: !selectedProdiName.value || item.nama_prodi === selectedProdiName.value ? 1 : 0.22,
-                        borderWidth: selectedProdiName.value === item.nama_prodi ? 2 : 0,
+                        borderWidth: selectedProdiName.value === item.nama_prodi ? 2 : 0, // Garis tepi 2px saat prodi sedang aktif dipilih.
                         borderColor: '#475569',
                     },
                 })),
             },
             {
-                name: 'Sudah Mengisi',
+                name: 'Sudah Mengisi', // Segmen kanan: jumlah alumni yang sudah mengisi kuesioner.
                 type: 'bar',
                 stack: 'population',
                 stackOrder: 1,
@@ -633,14 +674,14 @@ const participationBarOption = computed(() => {
                     },
                     color: (params) => {
                         const row = list[params.dataIndex];
-                        return participationColor(row);
+                        return participationColor(row); // Hijau (#0D542B) jika >= target, Kuning (#D97706) jika 30-59%, Merah (#DC2626) jika <30%.
                     },
                     opacity: (params) => !selectedProdiName.value || params.name === selectedProdiName.value ? 1 : 0.28,
                 },
                 label: {
                     show: true,
                     position: 'inside',
-                    color: '#FFFFFF',
+                    color: '#FFFFFF', // Warna teks angka di dalam segmen berwarna: Putih.
                     fontWeight: 700,
                     fontSize: 11,
                     formatter: ({ data }) => {
@@ -664,7 +705,7 @@ const participationBarOption = computed(() => {
                         color: participationColor(item),
                         borderRadius: (item.unanswered === 0) ? [3, 3, 3, 3] : [0, 3, 3, 0],
                         opacity: !selectedProdiName.value || item.nama_prodi === selectedProdiName.value ? 1 : 0.22,
-                        borderWidth: selectedProdiName.value === item.nama_prodi ? 2 : 0,
+                        borderWidth: selectedProdiName.value === item.nama_prodi ? 2 : 0, // Garis tepi hijau saat prodi aktif dipilih.
                         borderColor: '#0D542B',
                     },
                 })),

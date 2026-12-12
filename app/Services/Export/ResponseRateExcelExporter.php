@@ -25,11 +25,13 @@ class ResponseRateExcelExporter
      */
     public static function download(string $year, ?string $prodiId = null, string $status = 'all'): StreamedResponse
     {
+        // Normalisasi status filter ('all', 'sudah', atau 'belum').
         $statusKey = strtolower(trim($status));
         if (! in_array($statusKey, ['all', 'sudah', 'belum'], true)) {
             $statusKey = 'all';
         }
 
+        // Ambil daftar alumni dari view response rate sesuai filter tahun, prodi, dan status pengisian.
         $query = DB::table('v_analytics_response_rate')
             ->when($year !== 'ALL', fn ($q) => $q->where('tahun_lulus', $year))
             ->when($prodiId, fn ($q) => $q->where('kode_prodi', $prodiId));
@@ -42,6 +44,7 @@ class ResponseRateExcelExporter
 
         $records = $query->orderBy('nama_prodi')->orderBy('nama')->get();
 
+        // Bentuk nama file Excel dinamis dengan tahun, nama prodi, status, dan timestamp.
         $prodiName = 'Seluruh_Prodi';
         if ($prodiId) {
             $prodi = DB::table('ref_prodi')->where('kode_prodi', $prodiId)->first(['nama_prodi']);
@@ -53,6 +56,7 @@ class ResponseRateExcelExporter
         $timestamp = now()->format('Ymd_His');
         $filename = "Tracer_ResponseRate_{$year}_{$prodiName}_{$statusKey}_{$timestamp}.xls";
 
+        // Kirim file XML Spreadsheet 2003 (.xls) sebagai stream download tanpa menyimpan file sementara di server.
         return response()->streamDownload(function () use ($year, $prodiId, $statusKey, $records) {
             echo self::generateSpreadsheetXml($year, $prodiId, $statusKey, $records);
         }, $filename, [

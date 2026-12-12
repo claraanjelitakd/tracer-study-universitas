@@ -127,6 +127,7 @@ class LoginController extends Controller
      */
     public static function arahkanBerdasarkanPeran($peran)
     {
+        // Arahkan user ke halaman dashboard masing-masing sesuai role akun.
         switch ($peran) {
             case 'superadmin':
                 return redirect('/superadmin/dashboard');

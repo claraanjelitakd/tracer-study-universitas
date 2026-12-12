@@ -50,18 +50,21 @@ use App\Models\LinkedinSyncResult;
 use App\Models\Perusahaan;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash; // Facade Hash untuk mengenkripsi password fixture pengujian lokal.
 use Illuminate\Support\Facades\Route;
 
 // =========================================================================
 // Rute Tamu & Akses Publik (Guest / Public Token)
 // =========================================================================
+// Rute halaman beranda publik (dapat diakses tanpa login).
 Route::get('/', [BerandaController::class, 'tampilkanBeranda']);
 
-// Public Route: Kuesioner Evaluasi Pengguna Lulusan / Atasan UKDW (Tanpa Login)
+// Public Route: Kuesioner Evaluasi Pengguna Lulusan / Atasan UKDW (Tanpa Login, dilindungi rate-limit throttle).
 Route::get('/evaluasi-atasan', [EvaluasiAtasanController::class, 'index'])->name('evaluasi-atasan.index');
-Route::get('/evaluasi-atasan/{token}', [EvaluasiAtasanController::class, 'show'])->middleware('throttle:30,1')->name('evaluasi-atasan.show');
-Route::post('/evaluasi-atasan/{token}', [EvaluasiAtasanController::class, 'store'])->middleware('throttle:10,1')->name('evaluasi-atasan.store');
+Route::get('/evaluasi-atasan/{token}', [EvaluasiAtasanController::class, 'show'])->middleware('throttle:30,1')->name('evaluasi-atasan.show'); // Maks 30 req/menit untuk buka form via token unik.
+Route::post('/evaluasi-atasan/{token}', [EvaluasiAtasanController::class, 'store'])->middleware('throttle:10,1')->name('evaluasi-atasan.store'); // Maks 10 req/menit untuk submit jawaban atasan.
 
+// Rute bantu khusus environment 'local' (untuk login cepat & reset fixture pengujian otomatis).
 if (app()->environment('local')) {
     Route::get('/dev-login-admin', function () {
         $user = User::where('role', 'superadmin')->orWhere('username', 'superadmin')->first();
@@ -299,12 +302,13 @@ if (app()->environment('local')) {
     });
 }
 
+// Grup rute untuk pengguna yang BELUM login (guest): Login, Lupa Password, Reset Password.
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'tampilkanHalamanLogin'])->name('login');
-    // Throttle dilonggarkan menjadi 120 per menit untuk mendukung kelancaran pengujian automasi Black-Box (Katalon)
+    // Throttle dilonggarkan menjadi 120 per menit untuk mendukung kelancaran pengujian automasi Black-Box (Katalon).
     Route::post('/login', [LoginController::class, 'prosesLogin'])->middleware('throttle:120,1');
 
-    // Lupa & Reset Kata Sandi via Email
+    // Lupa & Reset Kata Sandi via Email (dengan pembatasan percobaan / throttle).
     Route::get('/forgot-password', [LupaKataSandiController::class, 'tampilkanHalamanLupaKataSandi'])->name('password.request');
     Route::post('/forgot-password', [LupaKataSandiController::class, 'prosesKirimLinkReset'])->middleware('throttle:10,1')->name('password.email');
     Route::get('/reset-password/{token}', [LupaKataSandiController::class, 'tampilkanHalamanResetKataSandi'])->name('password.reset');
@@ -314,7 +318,7 @@ Route::middleware('guest')->group(function () {
 // =========================================================================
 // Rute Otentikasi Sesi (Logout)
 // =========================================================================
-// Rute logout mendukung method POST & GET agar selalu berhasil mengarahkan pengguna kembali ke Beranda (Home)
+// Rute logout hanya untuk user yang sedang login (auth) via POST untuk menghapus sesi & regenerasi CSRF token.
 Route::post('/logout', [LoginController::class, 'prosesLogout'])->middleware('auth')->name('logout');
 
 // =========================================================================
@@ -322,15 +326,15 @@ Route::post('/logout', [LoginController::class, 'prosesLogout'])->middleware('au
 // =========================================================================
 Route::middleware('auth')->group(function () {
 
-    // Ganti kata sandi wajib
+    // Halaman ganti kata sandi wajib (diakses sebelum middleware must_change_password).
     Route::get('/change-password', [UbahKataSandiController::class, 'tampilkanUbahKataSandi'])->name('change-password');
     Route::redirect('/ubah-kata-sandi', '/change-password');
     Route::post('/change-password', [UbahKataSandiController::class, 'prosesUbahKataSandi']);
 
-    // API endpoint helper wilayah untuk cascading dropdown asinkron (Kabupaten berdasarkan Provinsi)
+    // API endpoint helper wilayah untuk cascading dropdown asinkron (Kabupaten berdasarkan Provinsi).
     Route::get('/api/wilayah/kabupaten/{kodeProvinsi}', [MasterWilayahController::class, 'getKabupatenByProvinsi'])->name('api.wilayah.kabupaten');
 
-    // Rute yang mengharuskan password bawaan sudah diganti
+    // Rute yang mengharuskan password bawaan (tanggal lahir) sudah diganti terlebih dahulu.
     Route::middleware('must_change_password')->group(function () {
 
         // Rute Tambah & Usul Perusahaan via Modal (Dapat diakses oleh Alumni & seluruh Admin pengelola)

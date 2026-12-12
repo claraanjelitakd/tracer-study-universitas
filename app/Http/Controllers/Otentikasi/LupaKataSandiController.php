@@ -52,6 +52,7 @@ class LupaKataSandiController extends Controller
 
         $input = trim($request->input('username_atau_email'));
 
+        // Batasi percobaan pengiriman link reset maksimal 3 kali per menit per kombinasi input + IP.
         $throttleKey = 'forgot-password|'.Str::lower($input).'|'.$request->ip();
 
         if (RateLimiter::tooManyAttempts($throttleKey, 3)) {
@@ -80,11 +81,13 @@ class LupaKataSandiController extends Controller
             ])->with('error', "Akun dengan identitas '{$input}' tidak ditemukan di sistem Tracer Study.");
         }
 
+        // Prioritaskan email pada tabel users; jika kosong/tidak valid, fallback ke email_pribadi di biodata.
         $email = $user->email;
         if (! $email || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $email = $user->biodata?->email_pribadi;
         }
 
+        // Tolak permintaan jika akun sama sekali tidak memiliki email valid.
         if (! $email || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             Log::warning("Permintaan reset kata sandi diabaikan: pengguna {$user->username} tidak memiliki email valid.");
 
@@ -93,6 +96,7 @@ class LupaKataSandiController extends Controller
             ])->with('error', 'Akun Anda belum memiliki alamat email aktif yang terdaftar.');
         }
 
+        // Kirim tautan reset password via PasswordResetNotificationService dan samarkan email pada pesan sukses.
         try {
             $this->passwordResetNotificationService->send($user);
             $maskedEmail = $this->maskEmail($email);

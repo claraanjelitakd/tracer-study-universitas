@@ -44,6 +44,7 @@ class LinkedInProfileMapper
      */
     public function determineCurrentPosition(LinkedInProfile $profile): ?LinkedInPosition
     {
+        // Ambil semua riwayat posisi kerja; kembalikan null jika profil tidak memiliki pengalaman kerja.
         $positions = $profile->positions;
 
         if (empty($positions)) {
@@ -54,7 +55,7 @@ class LinkedInProfileMapper
         $activePositions = array_filter($positions, fn (LinkedInPosition $p) => $p->isCurrent());
 
         if (! empty($activePositions)) {
-            // Urutkan berdasarkan waktu mulai (startMonthYear) paling baru
+            // Urutkan berdasarkan waktu mulai (startMonthYear) paling baru (tahun lalu bulan menurun).
             usort($activePositions, function (LinkedInPosition $a, LinkedInPosition $b) {
                 if ($a->getStartYear() !== $b->getStartYear()) {
                     return $b->getStartYear() <=> $a->getStartYear();
@@ -109,6 +110,7 @@ class LinkedInProfileMapper
     {
         $cleanName = trim($companyName);
 
+        // 1. Cek kecocokan nama persis (case-insensitive) dengan data master perusahaan yang sudah ada.
         $existing = Perusahaan::query()
             ->whereRaw('LOWER(TRIM(nama_perusahaan)) = ?', [strtolower($cleanName)])
             ->first();
@@ -126,10 +128,11 @@ class LinkedInProfileMapper
             ];
         }
 
+        // 2. Jika belum ada kecocokan persis, buat kandidat baru sementara lalu cek kemiripan nama (similarity).
         $candidate = $this->createPendingCompany($cleanName, $locationName, $biodata, $sektor);
         $recommendation = $this->verificationService()->getSimilarRecommendations($candidate, 1)[0] ?? null;
 
-        // Skor 90 mengakomodasi variasi kecil dari provider seperti suffix "Official".
+        // Skor >= 90 mengakomodasi variasi kecil dari provider seperti suffix "Official" -> otomatis gabung ke master.
         // Skor yang lebih rendah tetap membutuhkan keputusan admin karena bisa merupakan anak usaha.
         if ($recommendation && (int) $recommendation['similarity_score'] >= 90) {
             $candidate->delete();
@@ -144,6 +147,7 @@ class LinkedInProfileMapper
             ];
         }
 
+        // 3. Jika belum cukup mirip, pertahankan sebagai kandidat 'Menunggu Verifikasi' beserta rekomendasi terdekatnya.
         return [
             'company' => $candidate,
             'status' => 'pending_verification',

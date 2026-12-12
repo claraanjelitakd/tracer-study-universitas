@@ -15,12 +15,14 @@ class QuestionDefaultOptionsService
      */
     public static function getDefaultInstruction(string $type): ?string
     {
+        // Seragamkan alias tipe lama ('radio' / 'checkbox') ke tipe kanonik terbaru.
         $normalizedType = match ($type) {
             'radio' => 'single_choice',
             'checkbox' => 'multiple_choice',
             default => $type,
         };
 
+        // Kembalikan teks petunjuk pengisian bawaan untuk tiap tipe input pertanyaan.
         return match ($normalizedType) {
             'single_choice' => 'Pilih salah satu jawaban.',
             'radio_text' => 'Pilih salah satu jawaban. Jika memilih lainnya, tuliskan jawaban.',
@@ -51,12 +53,14 @@ class QuestionDefaultOptionsService
      */
     public static function getDefaultOptionTexts(string $type): array
     {
+        // Seragamkan alias tipe lama ke tipe kanonik.
         $normalizedType = match ($type) {
             'radio' => 'single_choice',
             'checkbox' => 'multiple_choice',
             default => $type,
         };
 
+        // Sediakan opsi awal (template) untuk tipe pertanyaan yang membutuhkan daftar pilihan.
         return match ($normalizedType) {
             'single_choice' => [
                 'Pilihan 1',
@@ -107,15 +111,18 @@ class QuestionDefaultOptionsService
      */
     public static function generateForUnifiedQuestion(KuesionerPertanyaan $question): void
     {
+        // Jangan timpa jika pertanyaan sudah memiliki opsi di database.
         if ($question->opsi()->exists()) {
             return;
         }
 
+        // Ambil daftar opsi default berdasarkan tipe pertanyaan; keluar jika tipe non-opsi (misal text/number).
         $defaultTexts = self::getDefaultOptionTexts($question->tipe);
         if (empty($defaultTexts)) {
             return;
         }
 
+        // Buat baris opsi satu per satu dengan kode urut (misal Q1-01, Q1-02) dan nilai_skor 1..5 untuk rating_5.
         $order = 1;
         foreach ($defaultTexts as $idx => $text) {
             $ratingScore = null;

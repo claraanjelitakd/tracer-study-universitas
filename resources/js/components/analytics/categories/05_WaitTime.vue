@@ -108,24 +108,30 @@ const prodiStats = computed(() => {
 // -----------------------------------------------------------------------------
 // LINE & RANGE CHART: Waktu Tunggu per Prodi dengan Kuartil Q1, Q2 (Median), dan Q3
 // -----------------------------------------------------------------------------
+// Konfigurasi ECharts Multi-Line Chart: menampilkan garis Q1 (tercepat), Median Q2, dan Q3 (terlama) per prodi.
 const prodiChartOption = computed(() => {
     const data = prodiStats.value;
+    // Label sumbu X menampilkan nama prodi dan jumlah sampel (n=...) dalam dua baris.
     const labels = data.map((item) => `${item.prodi}\n(n=${item.count})`);
 
+    // Siapkan array titik data untuk masing-masing garis kuartil.
     const q1Values = data.map((item) => ({ value: item.q1, name: item.prodi, prodi: item.prodi, category: 'Q1' }));
     const medianValues = data.map((item) => ({ value: item.median, name: item.prodi, prodi: item.prodi, category: 'Median' }));
     const q3Values = data.map((item) => ({ value: item.q3, name: item.prodi, prodi: item.prodi, category: 'Q3' }));
 
     return {
-        ...baseOption(records.value.length),
+        ...baseOption(records.value.length), // Mewarisi konfigurasi dasar grafik dari analyticsChartOptions.js.
+        // Legenda tiga garis kuartil di bagian atas grafik.
         legend: {
             data: ['Kuartil 1 (Q1: 25% Tercepat)', 'Median (Q2: Titik Tengah)', 'Kuartil 3 (Q3: 75% Ambang Atas)'],
             top: 0,
             left: 'center',
             icon: 'circle',
-            textStyle: { color: '#334155', fontSize: 11, fontWeight: 600 },
+            textStyle: { color: '#334155', fontSize: 11, fontWeight: 600 }, // Warna teks legenda: Slate gelap (#334155).
         },
+        // bottom: 95 memberi ruang bagi label nama prodi yang dimiringkan 30 derajat.
         grid: { left: 16, right: 32, top: 40, bottom: 95, containLabel: true },
+        // Sumbu X: nama prodi dimiringkan 30 derajat agar tidak bertabrakan.
         xAxis: {
             type: 'category',
             data: labels,
@@ -139,13 +145,15 @@ const prodiChartOption = computed(() => {
             },
             axisLine: { lineStyle: { color: '#CBD5E1' } },
         },
+        // Sumbu Y: skala waktu tunggu dalam satuan bulan.
         yAxis: {
             type: 'value',
             min: 0,
             name: 'Waktu Tunggu (Bulan)',
-            axisLabel: { color: '#64748B' },
-            splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
+            axisLabel: { color: '#64748B' }, // Warna angka bulan: Slate (#64748B).
+            splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } }, // Garis bantu horizontal putus-putus (#E2E8F0).
         },
+        // Tooltip HTML menampilkan Median, Q1, Q3, jarak ke median, dan IQR saat titik prodi disentuh.
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'axis',
@@ -160,12 +168,13 @@ const prodiChartOption = computed(() => {
                     `Rentang Interkuartil (IQR): <strong>${formatNumber(item.iqr, 1)} bulan</strong>`;
             },
         },
+        // Tiga seri garis kuartil dengan gaya garis dan warna pembeda.
         series: [
             {
-                name: 'Kuartil 1 (Q1: 25% Tercepat)',
+                name: 'Kuartil 1 (Q1: 25% Tercepat)', // Garis bawah (putus-putus abu-abu slate muda).
                 type: 'line',
                 data: q1Values,
-                itemStyle: { color: '#94A3B8' },
+                itemStyle: { color: '#94A3B8' }, // Warna titik Q1: Slate muda (#94A3B8).
                 lineStyle: { width: 2, type: 'dashed', color: '#94A3B8' },
                 symbol: 'circle',
                 symbolSize: 6,
@@ -179,10 +188,10 @@ const prodiChartOption = computed(() => {
                 },
             },
             {
-                name: 'Median (Q2: Titik Tengah)',
+                name: 'Median (Q2: Titik Tengah)', // Garis utama paling tebal (solid hijau UKDW).
                 type: 'line',
                 data: medianValues,
-                itemStyle: { color: '#0D542B' },
+                itemStyle: { color: '#0D542B' }, // Warna titik & garis Median: Hijau institusi UKDW (#0D542B).
                 lineStyle: { width: 3.5, color: '#0D542B' },
                 symbol: 'circle',
                 symbolSize: 9,
@@ -196,10 +205,10 @@ const prodiChartOption = computed(() => {
                 },
             },
             {
-                name: 'Kuartil 3 (Q3: 75% Ambang Atas)',
+                name: 'Kuartil 3 (Q3: 75% Ambang Atas)', // Garis atas (titik-titik abu-abu slate gelap).
                 type: 'line',
                 data: q3Values,
-                itemStyle: { color: '#475569' },
+                itemStyle: { color: '#475569' }, // Warna titik & garis Q3: Slate sedang (#475569).
                 lineStyle: { width: 2, type: 'dotted', color: '#475569' },
                 symbol: 'circle',
                 symbolSize: 6,

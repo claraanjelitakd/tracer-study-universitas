@@ -7,44 +7,44 @@
  * (Grafik | Data) untuk setiap visualisasi.
  */
 
-// Palet bersama seluruh grafik: satu tone hijau UKDW dengan putih sebagai ruang visual.
+// Palet warna utama seluruh grafik Universitas: berakar pada hijau institusi UKDW (#0D542B) dan skala Likert 1-5.
 export const analyticsColors = {
-    green: '#0D542B',
-    greenMid: '#2F7D4A',
-    greenSoft: '#78B18B',
-    greenPale: '#B7D7C0',
-    greenMist: '#DCEBE0',
-    white: '#FFFFFF',
-    scaleOne: '#B91C1C',   // Merah (1: Tidak Sama Sekali / Sangat Rendah)
-    scaleTwo: '#EA580C',   // Oranye (2: Kurang)
-    scaleThree: '#FACC15', // Kuning Emas (3: Cukup Besar / Sedang)
-    scaleFour: '#5EBA7D',  // Hijau Muda (4: Besar / Baik)
-    scaleFive: '#1E6B37',  // Hijau Tua (5: Sangat Besar / Sangat Baik)
-    text: '#334155',
-    textStrong: '#0F172A',
-    grid: 'rgba(13, 84, 43, 0.14)',
-    axis: 'rgba(13, 84, 43, 0.36)',
+    green: '#0D542B',      // Hijau primer UKDW (digunakan untuk batang utama & capaian terpenuhi).
+    greenMid: '#2F7D4A',   // Hijau sedang (seri pembanding ke-2).
+    greenSoft: '#78B18B',  // Hijau lembut (seri pembanding ke-3).
+    greenPale: '#B7D7C0',  // Hijau pucat (seri pembanding ke-4).
+    greenMist: '#DCEBE0',  // Hijau kabut sangat muda (seri ke-5 / latar ringan).
+    white: '#FFFFFF',      // Putih bersih (latar kanvas grafik & tooltip).
+    scaleOne: '#B91C1C',   // Merah tegas (Skala 1: Tidak Sama Sekali / Sangat Kurang / Di bawah target).
+    scaleTwo: '#EA580C',   // Oranye (Skala 2: Kurang).
+    scaleThree: '#FACC15', // Kuning emas (Skala 3: Cukup / Menengah).
+    scaleFour: '#5EBA7D',  // Hijau muda (Skala 4: Baik / Besar).
+    scaleFive: '#1E6B37',  // Hijau tua (Skala 5: Sangat Baik / Sangat Besar).
+    text: '#334155',       // Slate gelap (warna teks label sumbu & legenda).
+    textStrong: '#0F172A', // Slate sangat gelap (warna judul & teks utama tooltip).
+    grid: 'rgba(13, 84, 43, 0.14)', // Garis bantu grid hijau transparan 14%.
+    axis: 'rgba(13, 84, 43, 0.36)', // Garis sumbu utama hijau transparan 36%.
 };
 
-// Palet khusus komposisi biner: hijau untuk terpenuhi dan slate untuk sisa/belum.
+// Palet khusus komposisi biner (2 kategori): hijau UKDW untuk terpenuhi dan abu-abu slate untuk sisa/belum.
 export const responseRatePalette = ['#0D542B', '#94A3B8'];
 
-// Urutan warna seri konsisten untuk grafik dengan dua atau lebih seri.
+// Urutan warna seri konsisten untuk grafik dengan dua atau lebih seri kategori.
 export const analyticsPalette = [
-    analyticsColors.green,
-    analyticsColors.greenMid,
-    analyticsColors.greenSoft,
-    analyticsColors.greenPale,
-    analyticsColors.greenMist,
+    analyticsColors.green,     // Seri 1: Hijau primer UKDW.
+    analyticsColors.greenMid,  // Seri 2: Hijau sedang.
+    analyticsColors.greenSoft, // Seri 3: Hijau lembut.
+    analyticsColors.greenPale, // Seri 4: Hijau pucat.
+    analyticsColors.greenMist, // Seri 5: Hijau kabut.
 ];
 
-// Urutan warna ordinal skala 1-5 sesuai standar distribusi penilaian alumni.
+// Urutan warna ordinal skala 1-5 sesuai standar distribusi penilaian alumni & atasan.
 export const analyticsScalePalette = [
-    '#B91C1C', // 1: Tidak Sama Sekali (Merah)
-    '#EA580C', // 2: Kurang (Oranye)
-    '#FACC15', // 3: Cukup Besar (Kuning)
-    '#5EBA7D', // 4: Besar (Hijau Muda)
-    '#1E6B37', // 5: Sangat Besar (Hijau Tua)
+    '#B91C1C', // Skala 1: Tidak Sama Sekali / Sangat Kurang (Merah).
+    '#EA580C', // Skala 2: Kurang (Oranye).
+    '#FACC15', // Skala 3: Cukup Besar / Cukup (Kuning).
+    '#5EBA7D', // Skala 4: Besar / Baik (Hijau Muda).
+    '#1E6B37', // Skala 5: Sangat Besar / Sangat Baik (Hijau Tua).
 ];
 
 // Kamus pusat nama tipe grafik agar label tampilan tidak bergantung pada nama key view.
@@ -211,27 +211,29 @@ export const getProdiMedians = (records, valueKey) => {
         .sort((left, right) => right.median - left.median || right.count - left.count);
 };
 
-// Opsi dasar ECharts dengan decal dinonaktifkan dan animasi halus agar tidak kaku.
+// Opsi dasar ECharts dengan decal dinonaktifkan dan animasi halus agar tampilan seragam di semua grafik.
 export const baseOption = (validResponses = 0) => ({
-    color: analyticsPalette,
-    aria: { enabled: true, decal: { show: false } },
-    backgroundColor: analyticsColors.white,
+    color: analyticsPalette, // Palet warna bawaan jika seri tidak mendefinisikan warna sendiri.
+    aria: { enabled: true, decal: { show: false } }, // Aksesibilitas aktif, pola garis/decal dimatikan agar flat.
+    backgroundColor: analyticsColors.white, // Latar kanvas putih bersih (#FFFFFF).
     textStyle: { fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif', color: analyticsColors.textStrong },
     animation: true,
     animationDuration: 700,
     animationEasing: 'cubicOut',
     animationDurationUpdate: 450,
     animationEasingUpdate: 'cubicOut',
+    // Pengaturan standar kotak tooltip saat kursor diarahkan ke elemen grafik.
     tooltip: {
         trigger: 'item',
         confine: true,
         appendToBody: false,
-        backgroundColor: analyticsColors.white,
+        backgroundColor: analyticsColors.white, // Latar tooltip putih.
         borderColor: 'transparent',
         borderWidth: 0,
-        textStyle: { color: analyticsColors.textStrong, fontSize: 12 },
+        textStyle: { color: analyticsColors.textStrong, fontSize: 12 }, // Teks tooltip slate sangat gelap.
         extraCssText: 'max-width:320px;white-space:normal;border:0;box-shadow:none;border-radius:6px;padding:10px 14px;',
     },
+    // Teks pojok kanan bawah yang menampilkan jumlah sampel valid (N valid: ...).
     graphic: validResponses > 0 ? [{
         type: 'text',
         right: 8,

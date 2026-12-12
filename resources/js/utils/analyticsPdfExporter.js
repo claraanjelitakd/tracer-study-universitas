@@ -35,28 +35,30 @@ export function generateAnalyticsPdf({
         format: 'a4',
     });
 
+    // Dimensi halaman A4 landscape dalam satuan milimeter beserta margin kiri/kanan 14mm.
     const pageWidth = doc.internal.pageSize.getWidth();
     const pageHeight = doc.internal.pageSize.getHeight();
     const margin = 14;
     const contentWidth = pageWidth - (margin * 2);
 
+    // Posisi vertikal kursor tulis (Y) dimulai dari batas margin atas.
     let currentY = margin;
 
     // 1. Header Laporan Formal & Ringkas
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);
-    doc.setTextColor(13, 84, 43); // Hijau UKDW #0D542B
+    doc.setTextColor(13, 84, 43); // Warna judul utama: Hijau institusi UKDW #0D542B.
     doc.text('LAPORAN ANALISIS TRACER STUDY', margin, currentY);
 
     currentY += 6;
     doc.setFontSize(11);
-    doc.setTextColor(30, 41, 59); // Slate gelap #1E293B
+    doc.setTextColor(30, 41, 59); // Warna subjudul indikator: Slate gelap #1E293B.
     doc.text(title, margin, currentY);
 
     currentY += 5;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.5);
-    doc.setTextColor(100, 116, 139); // Slate netral #64748B
+    doc.setTextColor(100, 116, 139); // Warna metadata filter & waktu: Slate netral #64748B.
 
     const now = new Date();
     const formattedDate = `${now.getDate().toString().padStart(2, '0')}/${(now.getMonth() + 1).toString().padStart(2, '0')}/${now.getFullYear()} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')} WIB`;
@@ -132,14 +134,15 @@ export function generateAnalyticsPdf({
             currentY = margin;
         }
 
+        // Pengaturan gaya tabel PDF (header hijau UKDW, baris selang-seling abu-abu muda).
         autoTable(doc, {
             startY: currentY,
             head: [tableHeaders],
             body: tableRows,
             theme: 'grid',
             headStyles: {
-                fillColor: [13, 84, 43], // Hijau UKDW #0D542B
-                textColor: [255, 255, 255],
+                fillColor: [13, 84, 43],   // Warna latar header tabel: Hijau UKDW #0D542B.
+                textColor: [255, 255, 255], // Warna teks header tabel: Putih.
                 fontStyle: 'bold',
                 fontSize: 8,
                 halign: 'center',
@@ -147,13 +150,13 @@ export function generateAnalyticsPdf({
             },
             bodyStyles: {
                 fontSize: 8,
-                textColor: [30, 41, 59],
+                textColor: [30, 41, 59],   // Warna teks isi tabel: Slate gelap #1E293B.
                 valign: 'middle',
             },
             alternateRowStyles: {
-                fillColor: [248, 250, 252],
+                fillColor: [248, 250, 252], // Warna baris genap (zebra striping): Abu-abu sangat muda #F8FAFC.
             },
-            tableLineColor: [226, 232, 240],
+            tableLineColor: [226, 232, 240], // Warna garis batas sel tabel: #E2E8F0.
             tableLineWidth: 0.2,
             margin: { left: margin, right: margin, bottom: 16 },
             didDrawPage: (data) => {

@@ -27,11 +27,13 @@ class AtasanDirectoryQueryService
      */
     public function getDirectoryData(Request $request, User $user): array
     {
+        // Ekstrak kata kunci pencarian, nama perusahaan, filter provinsi/luar negeri, dan filter prodi.
         $search = trim((string) $request->input('search', ''));
         $companySearch = trim((string) $request->input('company', ''));
         $provinsiDomisili = trim((string) $request->input('provinsi', ''));
         $selectedProdiId = $request->input('kode_prodi');
 
+        // Bangun query direktori dengan pembatasan scope role (Prodi/Fakultas/SuperAdmin).
         $query = $this->buildQuery($user, $search, $selectedProdiId, $companySearch, $provinsiDomisili);
         $matchedRecords = (clone $query)
             ->with([
@@ -42,6 +44,7 @@ class AtasanDirectoryQueryService
             ])
             ->get(['id', 'atasan_id', 'perusahaan_id', 'kode_provinsi', 'kode_kabupaten']);
 
+        // Paginasi hasil (10-50 baris per halaman) lalu format tiap baris menjadi struktur tabel UI.
         $perPage = min(max((int) $request->input('per_page', 10), 10), 50);
         $paginator = $query
             ->with($this->directoryRelations())

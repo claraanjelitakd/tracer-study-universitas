@@ -22,12 +22,12 @@ class AtasanAnalyticsService
      */
     public function build(?string $requestedYear = null, ?string $prodiId = null): array
     {
-        $availableYears = $this->availableYears();
-        $selectedYear = $this->resolveYear($requestedYear, $availableYears);
-        $evaluations = $this->evaluations($selectedYear, $prodiId);
-        $submitted = $evaluations->where('is_submitted', true)->values();
+        $availableYears = $this->availableYears(); // Ambil daftar tahun lulusan yang punya data evaluasi atasan.
+        $selectedYear = $this->resolveYear($requestedYear, $availableYears); // Validasi tahun terpilih (fallback ke 'ALL').
+        $evaluations = $this->evaluations($selectedYear, $prodiId); // Ambil seluruh record evaluasi sesuai filter tahun & prodi.
+        $submitted = $evaluations->where('is_submitted', true)->values(); // Saring hanya evaluasi yang sudah benar-benar dikirim atasan.
 
-        // Ambil master pertanyaan evaluasi atasan dari bank soal terpadu
+        // Ambil master pertanyaan evaluasi atasan dari bank soal terpadu (`kuesioner_section.target = 'atasan'`).
         $questions = KuesionerPertanyaan::query()
             ->join('kuesioner_section_pertanyaan as sp', 'sp.pertanyaan_id', '=', 'kuesioner_pertanyaan.id')
             ->join('kuesioner_section as s', 's.id', '=', 'sp.section_id')
@@ -39,11 +39,12 @@ class AtasanAnalyticsService
             ->orderBy('sp.order')
             ->get()
             ->map(function ($q) {
-                $q->kode = $q->kode_pertanyaan;
-                $q->label_ringkas = $q->label_pertanyaan ?: Str::limit($q->teks_pertanyaan, 72);
-                $q->aspek = $q->teks_pertanyaan;
+                $q->kode = $q->kode_pertanyaan; // Alias kode pertanyaan untuk konsumsi frontend.
+                $q->label_ringkas = $q->label_pertanyaan ?: Str::limit($q->teks_pertanyaan, 72); // Label pendek maks 72 karakter untuk sumbu Y grafik.
+                $q->aspek = $q->teks_pertanyaan; // Teks lengkap aspek kompetensi.
                 $q->deskripsi = $q->keterangan ?? '';
-                $q->pilihan_jawaban = $q->opsi->pluck('label')->all();
+                $q->pilihan_jawaban = $q->opsi->pluck('label')->all(); // Daftar opsi jawaban berurutan dari master.
+                // Tandai field profil perusahaan (bukan aspek kompetensi/kesiapan alumni) agar tidak ikut dihitung sebagai grafik Likert.
                 $q->is_company_field = in_array($q->kode_pertanyaan, [
                     'EVA_bentuk_perusahaan',
                     'EVA_skala_perusahaan',
@@ -59,19 +60,25 @@ class AtasanAnalyticsService
 
                 return $q;
             })
-            ->unique('id')
+            ->unique('id') // Pastikan tidak ada pertanyaan ganda jika terhubung ke lebih dari satu pivot.
             ->values();
 
+        // Hitung distribusi jawaban dan skor rata-rata tiap butir pertanyaan (mengabaikan field profil perusahaan).
         $questionStats = $this->questionStats($questions, $submitted);
+        // Ambil statistik khusus pertanyaan tingkat kesiapan kerja (Indikator 02 di GrafikAtasan).
         $readiness = $questionStats->firstWhere('kode', 'tingkat_kesiapan_kerja')
             ?? $questionStats->firstWhere('kode', 'EVA_tingkat_kesiapan_kerja');
+        // Kumpulkan hanya pertanyaan bertipe skala Likert 1-5 (Indikator 01).
         $likertStats = $questionStats->filter(static fn (array $stat): bool => $stat['type'] === 'likert_5');
+        // Gabungkan seluruh nilai skor Likert menjadi satu array datar untuk menghitung rata-rata keseluruhan.
         $allScores = $likertStats->flatMap(static fn (array $stat): array => $stat['scores'])->values()->all();
+        // Hitung metrik agregat per program studi (dipakai untuk heatmap/ringkasan prodi).
         $prodiMetrics = $this->prodiMetrics($submitted, $questions);
-        $population = $evaluations->count();
-        $submittedCount = $submitted->count();
+        $population = $evaluations->count(); // Total undangan/evaluasi atasan pada filter aktif.
+        $submittedCount = $submitted->count(); // Total evaluasi yang sudah diisi oleh atasan.
 
         return [
+            // Data dropdown filter untuk halaman GrafikAtasan.vue.
             'filters' => [
                 'selected_year' => $selectedYear,
                 'selected_kode_prodi' => $prodiId ?? '',
@@ -82,13 +89,14 @@ class AtasanAnalyticsService
                     'nama_prodi' => $prodi->nama_prodi,
                 ])->values()->all(),
             ],
+            // Angka ringkasan KPI (populasi, terkirim, pending, response rate %, jawaban valid, rata-rata skor).
             'summary' => [
                 'population' => $population,
                 'submitted' => $submittedCount,
                 'pending' => max(0, $population - $submittedCount),
-                'response_rate' => $population > 0 ? round(($submittedCount / $population) * 100, 1) : 0,
+                'response_rate' => $population > 0 ? round(($submittedCount / $population) * 100, 1) : 0, // Rumus response rate atasan.
                 'valid_answers' => $likertStats->sum('valid_count'),
-                'average_score' => $allScores !== [] ? (int) round(collect($allScores)->avg()) : null,
+                'average_score' => $allScores !== [] ? (int) round(collect($allScores)->avg()) : null, // Pembulatan skor rata-rata keseluruhan (1-5).
                 'question_count' => $questions->reject->is_company_field->count(),
             ],
             'question_stats' => $questionStats->values()->all(),
@@ -100,7 +108,7 @@ class AtasanAnalyticsService
             ],
             'prodi_summary' => $prodiMetrics['summary'],
             'prodi_series' => $prodiMetrics['prodi_series'],
-            'records' => $this->records($submitted, $questions),
+            'records' => $this->records($submitted, $questions), // Daftar baris responden untuk tabel drill-down.
             'methodology' => [
                 'formula' => 'Rata-rata skor aspek = ROUND(Σ skor jawaban / n jawaban valid). Peringkat pilihan memakai frekuensi jawaban pada pertanyaan aktif.',
                 'scale' => 'Nilai pilihan dibaca dari urutan opsi master pertanyaan; opsi pertama bernilai paling tinggi dan opsi terakhir paling rendah.',
@@ -119,15 +127,15 @@ class AtasanAnalyticsService
     private function availableYears(): array
     {
         return DB::table('evaluasi_atasan')
-            ->join('biodata', 'evaluasi_atasan.biodata_id', '=', 'biodata.id')
-            ->join('data_akademik', 'biodata.nim', '=', 'data_akademik.nim')
-            ->whereNotNull('data_akademik.tahun_lulus')
-            ->distinct()
-            ->orderByDesc('data_akademik.tahun_lulus')
+            ->join('biodata', 'evaluasi_atasan.biodata_id', '=', 'biodata.id') // Hubungkan evaluasi dengan biodata alumni.
+            ->join('data_akademik', 'biodata.nim', '=', 'data_akademik.nim')    // Hubungkan ke data akademik untuk ambil tahun_lulus.
+            ->whereNotNull('data_akademik.tahun_lulus')                         // Abaikan alumni yang tahun lulusnya kosong.
+            ->distinct()                                                        // Ambil nilai tahun yang unik saja.
+            ->orderByDesc('data_akademik.tahun_lulus')                          // Urutkan dari tahun lulus terbaru ke terlama.
             ->pluck('data_akademik.tahun_lulus')
-            ->map(static fn (mixed $year): string => (string) $year)
+            ->map(static fn (mixed $year): string => (string) $year)            // Ubah ke string agar seragam dengan opsi 'ALL'.
             ->values()
-            ->prepend('ALL')
+            ->prepend('ALL')                                                    // Tambahkan opsi 'ALL' (Semua Tahun) di urutan paling atas.
             ->unique()
             ->values()
             ->all();
@@ -140,10 +148,12 @@ class AtasanAnalyticsService
      */
     private function resolveYear(?string $requestedYear, array $availableYears): string
     {
+        // Jika parameter tahun kosong atau 'ALL', tampilkan semua tahun.
         if ($requestedYear === 'ALL' || $requestedYear === null || $requestedYear === '') {
             return 'ALL';
         }
 
+        // Jika tahun yang diminta valid ada di daftar $availableYears, pakai tahun tersebut; jika tidak, fallback ke 'ALL'.
         return in_array($requestedYear, $availableYears, true) ? $requestedYear : 'ALL';
     }
 
@@ -156,15 +166,17 @@ class AtasanAnalyticsService
     {
         return EvaluasiAtasan::query()
             ->with([
-                'biodata.dataAkademik',
-                'biodata.prodi',
-                'perusahaan',
-                'atasan',
-                'respons.pertanyaan',
+                'biodata.dataAkademik', // Eager load biodata & tahun lulus alumni.
+                'biodata.prodi',        // Eager load nama program studi alumni.
+                'perusahaan',           // Eager load nama perusahaan tempat alumni bekerja.
+                'atasan',               // Eager load nama atasan langsung yang mengisi evaluasi.
+                'respons.pertanyaan',   // Eager load seluruh jawaban atasan & master pertanyaannya.
             ])
+            // Saring tahun lulus hanya jika filter bukan 'ALL'.
             ->when($year !== 'ALL', static fn ($query) => $query->whereHas('biodata.dataAkademik', static fn ($academic) => $academic->where('tahun_lulus', (int) $year)))
+            // Saring program studi jika filter $prodiId diisi.
             ->when($prodiId, static fn ($query) => $query->whereHas('biodata', static fn ($biodata) => $biodata->where('kode_prodi', $prodiId)))
-            ->latest('updated_at')
+            ->latest('updated_at') // Urutkan dari evaluasi yang paling baru diperbarui.
             ->get();
     }
 
@@ -178,22 +190,27 @@ class AtasanAnalyticsService
     private function questionStats(Collection $questions, Collection $submitted): Collection
     {
         return $questions
-            ->reject->is_company_field
+            ->reject->is_company_field // Buang pertanyaan profil perusahaan; hanya hitung aspek kinerja & kesiapan kerja.
             ->map(function ($question) use ($submitted): array {
+                // Kumpulkan semua jawaban teks/nilai yang diisi atasan untuk pertanyaan $question->id ini.
                 $answers = $submitted
                     ->flatMap(fn (EvaluasiAtasan $evaluation): Collection => $evaluation->respons
                         ->filter(fn ($response): bool => $response->pertanyaan_id === $question->id)
                         ->map(static fn ($response): string => trim((string) ($response->jawaban_teks ?? ($response->nilai ?? '')))))
-                    ->filter()
+                    ->filter() // Buang jawaban yang kosong.
                     ->values();
+                // Ambil daftar label opsi baku dari master pertanyaan.
                 $options = collect($question->pilihan_jawaban ?? [])->map(static fn (mixed $option): string => trim((string) $option))->filter()->values();
+                // Gabungkan opsi baku + jawaban aktual agar jawaban lama/kustom tetap ikut terhitung.
                 $labels = $options->concat($answers)->filter()->unique()->values();
+                // Hitung frekuensi (jumlah atasan yang memilih) untuk setiap label jawaban.
                 $distribution = $labels->map(function (string $label) use ($answers): array {
                     return [
                         'label' => $label,
                         'count' => $answers->filter(static fn (string $answer): bool => $answer === $label)->count(),
                     ];
                 })->values()->all();
+                // Konversi setiap jawaban teks menjadi skor angka 1-5 memakai scoreFor().
                 $scores = $answers
                     ->map(fn (string $answer): ?int => $this->scoreFor($answer, $options->all()))
                     ->filter(static fn (?int $score): bool => $score !== null)
@@ -212,8 +229,8 @@ class AtasanAnalyticsService
                     'distribution' => $distribution,
                     'valid_count' => $answers->count(),
                     'scores' => $scores,
-                    'average' => $scores !== [] ? (int) round(collect($scores)->avg()) : null,
-                    'top_choice' => $this->topChoice($distribution),
+                    'average' => $scores !== [] ? (int) round(collect($scores)->avg()) : null, // Rata-rata skor bulat (INT) 1-5.
+                    'top_choice' => $this->topChoice($distribution), // Pilihan jawaban yang paling banyak dipilih atasan.
                 ];
             });
     }
@@ -225,6 +242,7 @@ class AtasanAnalyticsService
      */
     private function topChoice(array $distribution): ?string
     {
+        // Urutkan distribusi menurun berdasarkan count lalu ambil yang pertama jika count > 0.
         $top = collect($distribution)->sortByDesc('count')->firstWhere('count', '>', 0);
 
         return is_array($top) ? ($top['label'] ?? null) : null;
@@ -237,15 +255,18 @@ class AtasanAnalyticsService
      */
     private function scoreFor(string $answer, array $options): ?int
     {
+        // Jika jawaban sudah berupa angka skala 1-5, langsung konversi ke integer.
         if (is_numeric($answer) && (int) $answer >= 1 && (int) $answer <= 5) {
             return (int) $answer;
         }
 
+        // Cari posisi jawaban teks pada daftar opsi master (opsi indeks 0 = skor tertinggi, misal 5).
         $index = array_search($answer, $options, true);
         if ($index === false || $options === []) {
             return null;
         }
 
+        // Hitung skor terbalik dari panjang opsi (contoh: 5 opsi -> indeks 0 bernilai 5, indeks 4 bernilai 1).
         return max(1, count($options) - $index);
     }
 
@@ -258,9 +279,12 @@ class AtasanAnalyticsService
      */
     private function prodiMetrics(Collection $submitted, Collection $questions): array
     {
+        // Petakan daftar opsi per ID pertanyaan agar lookup skor cepat.
         $optionsByQuestion = $questions->keyBy('id')->mapWithKeys(static fn ($question): array => [$question->id => $question->pilihan_jawaban ?? []]);
+        // Ambil hanya pertanyaan bertipe likert_5 (13 butir aspek kompetensi).
         $likertQuestions = $questions->filter(static fn ($q): bool => ($q->tipe ?? '') === 'likert_5')->values();
 
+        // Kamus predikat skala Likert 1-5 untuk label hasil pembulatan skor.
         $scaleDescriptions = [
             1 => 'Sangat Kurang',
             2 => 'Kurang',
@@ -269,12 +293,15 @@ class AtasanAnalyticsService
             5 => 'Sangat Baik',
         ];
 
+        // Kelompokkan seluruh evaluasi yang masuk berdasarkan nama program studi alumni.
         $prodiGroups = $submitted
             ->groupBy(static fn (EvaluasiAtasan $evaluation): string => $evaluation->biodata?->prodi?->nama_prodi ?: 'Tanpa prodi');
 
         $summary = [];
 
+        // Hitung skor rata-rata keseluruhan dan skor per aspek untuk tiap program studi.
         foreach ($prodiGroups as $prodi => $evaluations) {
+            // Kumpulkan seluruh nilai skor Likert di prodi ini.
             $allProdiScores = $evaluations->flatMap(function (EvaluasiAtasan $evaluation) use ($optionsByQuestion): Collection {
                 return $evaluation->respons
                     ->filter(static fn ($response): bool => ($response->pertanyaan?->tipe ?? '') === 'likert_5')
@@ -283,6 +310,7 @@ class AtasanAnalyticsService
                     ->values();
             })->values();
 
+            // Hitung rata-rata desimal, skor bulat (INT), dan label predikat untuk tiap aspek kompetensi di prodi ini.
             $aspects = $likertQuestions->map(function ($q) use ($evaluations, $optionsByQuestion, $scaleDescriptions, $prodi): array {
                 $scores = $evaluations->flatMap(function (EvaluasiAtasan $evaluation) use ($q, $optionsByQuestion): Collection {
                     return $evaluation->respons
@@ -292,8 +320,8 @@ class AtasanAnalyticsService
                         ->values();
                 })->values();
 
-                $rawAvg = $scores->isNotEmpty() ? round($scores->avg(), 2) : 0.0;
-                $scoreInt = $scores->isNotEmpty() ? (int) round($rawAvg) : 0;
+                $rawAvg = $scores->isNotEmpty() ? round($scores->avg(), 2) : 0.0; // Rata-rata desimal 2 angka di belakang koma.
+                $scoreInt = $scores->isNotEmpty() ? (int) round($rawAvg) : 0;      // Pembulatan ke bilangan bulat terdekat (1-5).
 
                 return [
                     'prodi' => $prodi,
@@ -319,7 +347,7 @@ class AtasanAnalyticsService
             ];
         }
 
-        // Urutkan summary berdasarkan skor rata-rata tertinggi
+        // Urutkan summary berdasarkan skor rata-rata tertinggi.
         usort($summary, static fn (array $a, array $b): int => ($b['average'] ?? 0) <=> ($a['average'] ?? 0));
 
         return [
@@ -339,13 +367,16 @@ class AtasanAnalyticsService
     {
         $optionsByQuestion = $questions->keyBy('id')->mapWithKeys(static fn ($question): array => [$question->id => $question->pilihan_jawaban ?? []]);
 
+        // Ubah tiap record EvaluasiAtasan menjadi baris data siap pakai untuk tabel drill-down Vue.
         return $submitted->map(function (EvaluasiAtasan $evaluation) use ($optionsByQuestion): array {
+            // Hitung skor rata-rata Likert untuk satu alumni yang dinilai atasan ini.
             $scores = $evaluation->respons
                 ->filter(fn ($response): bool => ($response->pertanyaan?->tipe ?? '') === 'likert_5')
                 ->map(fn ($response): ?int => $this->scoreFor((string) ($response->jawaban_teks ?? ($response->nilai ?? '')), $optionsByQuestion->get($response->pertanyaan_id, [])))
                 ->filter()
                 ->values();
 
+            // Simpan semua jawaban atasan dalam peta key-value (baik dengan prefix `EVA_` maupun tanpa prefix).
             $answers = $evaluation->respons->mapWithKeys(static function ($response): array {
                 $rawKode = $response->pertanyaan?->kode_pertanyaan;
                 $cleanKode = $response->pertanyaan?->kode;

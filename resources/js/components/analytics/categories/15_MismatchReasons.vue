@@ -39,8 +39,9 @@ const validResponses = computed(() => props.chart?.summary?.answered_count || re
 // -----------------------------------------------------------------------------
 // 1. HORIZONTAL BAR: Opsi F16 yang memiliki respons (Gambar 4.16 PDF Laporan Resmi)
 // -----------------------------------------------------------------------------
+// Konfigurasi grafik batang horizontal distribusi alasan mengambil pekerjaan tidak sesuai pendidikan (F16).
 const barOption = computed(() => {
-    // Balik urutan agar opsi dengan frekuensi terbesar berada di paling atas sumbu Y
+    // Balik urutan agar opsi dengan frekuensi terbesar berada di paling atas sumbu Y.
     const rows = [...series.value].map((item) => {
         const label = seriesLabel(item);
         const count = seriesMetric(item);
@@ -50,8 +51,8 @@ const barOption = computed(() => {
             value: count,
             percentage: item.percentage || 0,
             itemStyle: {
-                color: '#0D542B',
-                opacity: selected ? 1 : 0.22,
+                color: '#0D542B', // Warna batang alasan: Hijau institusi UKDW (#0D542B).
+                opacity: selected ? 1 : 0.22, // Redupkan alasan lain jika ada satu alasan yang dipilih.
                 borderRadius: [0, 4, 4, 0],
             },
         };
@@ -66,22 +67,25 @@ const barOption = computed(() => {
             bottom: 30,
             containLabel: true,
         },
+        // Sumbu X: jumlah alumni (skala horizontal).
         xAxis: {
             type: 'value',
             name: 'Jumlah Alumni',
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
+        // Sumbu Y: daftar teks alasan dari kuesioner F16.
         yAxis: {
             type: 'category',
             data: rows.map((r) => r.name),
             axisLabel: {
-                width: 340, // Ruang lebar agar kalimat panjang opsi tidak terpotong
+                width: 340, // Ruang lebar agar kalimat panjang opsi tidak terpotong.
                 overflow: 'break',
                 fontSize: 11,
                 lineHeight: 14,
-                color: '#334155',
+                color: '#334155', // Warna teks alasan: Slate gelap (#334155).
             },
         },
+        // Tooltip HTML menampilkan jumlah pilihan dan proporsi saat batang disentuh.
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'axis',
@@ -92,6 +96,7 @@ const barOption = computed(() => {
                 return `<strong>${escapeHtml(item.name)}</strong><br>Jumlah: <strong>${formatNumber(item.value, 0)} alumni</strong><br>Proporsi: <strong>${formatPercentage(item.percentage)}</strong>`;
             },
         },
+        // Seri batang horizontal tunggal dengan label angka di ujung kanan batang.
         series: [{
             name: 'Jumlah Alumni',
             type: 'bar',

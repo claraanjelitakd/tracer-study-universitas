@@ -40,8 +40,9 @@ const validResponses = computed(() => props.chart?.summary?.answered_count || re
 // -----------------------------------------------------------------------------
 // 1. HORIZONTAL BAR: Distribusi Seluruh Saluran (Opsi Terisi)
 // -----------------------------------------------------------------------------
+// Pengaturan ECharts Horizontal Bar untuk distribusi saluran pencarian kerja (F4).
 const barOption = computed(() => {
-    // Urutkan dari frekuensi terendah ke tertinggi agar di horizontal bar tampak tertinggi di atas
+    // Filter hanya opsi yang terisi (> 0), lalu balik urutannya agar frekuensi tertinggi muncul di atas.
     const rows = [...series.value].filter((item) => seriesMetric(item) > 0).map((item) => {
         const label = item.short_label || seriesLabel(item);
         const fullLabel = item.full_label || label;
@@ -53,17 +54,19 @@ const barOption = computed(() => {
             value: count,
             percentage: item.percentage || 0,
             itemStyle: {
-                color: '#0D542B',
-                opacity: selected ? 1 : 0.22,
-                borderRadius: [0, 4, 4, 0],
+                color: '#0D542B', // Warna batang saluran: Hijau institusi UKDW (#0D542B).
+                opacity: selected ? 1 : 0.22, // Redupkan batang lain jika ada saluran yang sedang dipilih.
+                borderRadius: [0, 4, 4, 0], // Sudut kanan batang dibulatkan 4px.
             },
         };
     }).reverse();
 
+    // Hitung tinggi kanvas dinamis agar setiap baris label tidak berhimpitan.
     const chartHeight = Math.max(380, rows.length * 48 + 80);
 
     return {
-        ...baseOption(validResponses.value),
+        ...baseOption(validResponses.value), // Mewarisi konfigurasi dasar grafik dari analyticsChartOptions.js.
+        // Margin area plot; right: 130 memberi ruang bagi label jumlah alumni di ujung kanan batang.
         grid: {
             left: 20,
             right: 130,
@@ -71,24 +74,27 @@ const barOption = computed(() => {
             bottom: 44,
             containLabel: true,
         },
+        // Sumbu X: jumlah alumni (skala numerik horizontal).
         xAxis: {
             type: 'value',
             name: 'Jumlah Alumni',
             nameLocation: 'middle',
             nameGap: 28,
-            splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
+            splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } }, // Garis bantu vertikal putus-putus (#E2E8F0).
         },
+        // Sumbu Y: daftar nama saluran pencarian kerja.
         yAxis: {
             type: 'category',
             data: rows.map((r) => r.name),
             axisLabel: {
                 width: 200,
-                overflow: 'break',
+                overflow: 'break', // Bungkus teks ke baris baru jika label saluran panjang.
                 fontSize: 11,
                 lineHeight: 14,
-                color: '#334155',
+                color: '#334155', // Warna teks nama saluran: Slate gelap (#334155).
             },
         },
+        // Tooltip HTML saat kursor diarahkan ke batang saluran.
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'axis',
@@ -113,6 +119,7 @@ const barOption = computed(() => {
                 `;
             },
         },
+        // Seri batang horizontal tunggal.
         series: [{
             name: 'Jumlah Alumni',
             type: 'bar',
@@ -120,12 +127,12 @@ const barOption = computed(() => {
             data: rows,
             label: {
                 show: true,
-                position: 'right',
+                position: 'right', // Label jumlah alumni tampil di sebelah kanan batang.
                 distance: 8,
                 formatter: ({ data }) => data.value > 0 ? `${formatNumber(data.value, 0)} alumni` : '0',
                 fontSize: 11,
                 fontWeight: 700,
-                color: '#0F172A',
+                color: '#0F172A', // Warna teks label kanan: Slate sangat gelap (#0F172A).
             },
             labelLayout: {
                 hideOverlap: false,

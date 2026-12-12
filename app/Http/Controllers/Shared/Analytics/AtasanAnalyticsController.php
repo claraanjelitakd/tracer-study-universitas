@@ -19,16 +19,18 @@ class AtasanAnalyticsController extends Controller
      */
     public function index(Request $request, AtasanAnalyticsService $analyticsService): Response
     {
-        $user = $request->user();
-        $prodiId = $request->string('kode_prodi')->toString() ?: null;
+        $user = $request->user(); // Ambil data pengguna yang sedang login dari request.
+        $prodiId = $request->string('kode_prodi')->toString() ?: null; // Ambil filter kode_prodi dari query string (null jika kosong).
+        // Jika login sebagai admin_prodi, paksa filter hanya menampilkan data prodi miliknya sendiri.
         if ($user && $user->role === 'admin_prodi' && $user->kode_prodi) {
             $prodiId = $user->kode_prodi;
         }
 
+        // Render halaman Inertia `Shared/Analytics/GrafikAtasan.vue` dengan props `user` dan `analytics`.
         return Inertia::render('Shared/Analytics/GrafikAtasan', [
             'user' => $user,
             'analytics' => $analyticsService->build(
-                $request->string('tahun')->toString() ?: null,
+                $request->string('tahun')->toString() ?: null, // Ambil filter tahun lulusan (null = default backend).
                 $prodiId,
             ),
         ]);
@@ -39,12 +41,14 @@ class AtasanAnalyticsController extends Controller
      */
     public function data(Request $request, AtasanAnalyticsService $analyticsService): JsonResponse
     {
-        $user = $request->user();
-        $prodiId = $request->string('kode_prodi')->toString() ?: null;
+        $user = $request->user(); // Ambil user aktif untuk cek pembatasan scope prodi.
+        $prodiId = $request->string('kode_prodi')->toString() ?: null; // Ambil filter kode_prodi dari query string.
+        // Paksa scope prodi jika user adalah admin_prodi.
         if ($user && $user->role === 'admin_prodi' && $user->kode_prodi) {
             $prodiId = $user->kode_prodi;
         }
 
+        // Kembalikan hasil perhitungan service sebagai JSON agar Vue tidak perlu reload halaman penuh.
         return response()->json($analyticsService->build(
             $request->string('tahun')->toString() ?: null,
             $prodiId,

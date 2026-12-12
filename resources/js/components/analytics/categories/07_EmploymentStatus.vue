@@ -44,11 +44,11 @@ const validResponses = computed(() => props.chart?.summary?.answered_count || re
 
 // Palet ordinal bersama Indikator 02: status paling positif memakai hijau tua dan status paling rendah memakai merah.
 const statusColorMap = {
-    'Bekerja': analyticsScalePalette[4],
-    'Wiraswasta': analyticsScalePalette[3],
-    'Melanjutkan pendidikan': analyticsScalePalette[2],
-    'Sedang mencari kerja': analyticsScalePalette[1],
-    'Belum memungkinkan bekerja': analyticsScalePalette[0],
+    'Bekerja': analyticsScalePalette[4],                    // Hijau Tua (#1E6B37).
+    'Wiraswasta': analyticsScalePalette[3],                 // Hijau Muda (#5EBA7D).
+    'Melanjutkan pendidikan': analyticsScalePalette[2],     // Kuning Emas (#FACC15).
+    'Sedang mencari kerja': analyticsScalePalette[1],       // Oranye (#EA580C).
+    'Belum memungkinkan bekerja': analyticsScalePalette[0], // Merah (#B91C1C).
 };
 
 // Mengambil warna batang dan legenda sesuai label status pekerjaan.
@@ -207,6 +207,7 @@ const activeSeries = computed(() => {
 // Konfigurasi grafik batang horizontal untuk proporsi status pekerjaan universitas.
 const barOption = computed(() => {
     const list = activeSeries.value;
+    // Susun data batang per status lengkap dengan warna semantik dan status seleksi.
     const data = list.map((item) => {
         const label = seriesLabel(item);
         const count = seriesMetric(item);
@@ -216,8 +217,8 @@ const barOption = computed(() => {
             value: count,
             percentage: item.percentage || 0,
             itemStyle: {
-                color: getStatusColor(label),
-                opacity: selected ? 1 : 0.22,
+                color: getStatusColor(label), // Warna mengikuti statusColorMap.
+                opacity: selected ? 1 : 0.22, // Redupkan batang lain jika ada status terpilih.
                 borderRadius: [0, 4, 4, 0],
             },
         };
@@ -234,6 +235,7 @@ const barOption = computed(() => {
             bottom: 36,
             containLabel: true,
         },
+        // Sumbu X: jumlah alumni (skala horizontal).
         xAxis: {
             type: 'value',
             name: 'Jumlah Alumni',
@@ -242,6 +244,7 @@ const barOption = computed(() => {
             axisLabel: { color: '#64748B', fontSize: 11 },
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
+        // Sumbu Y: nama kategori status pekerjaan alumni.
         yAxis: {
             type: 'category',
             data: data.map((d) => d.name),
@@ -256,6 +259,7 @@ const barOption = computed(() => {
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#CBD5E1' } },
         },
+        // Tooltip HTML menampilkan persentase, jumlah alumni, dan keterangan makna status IKU 1.
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'axis',
@@ -280,6 +284,7 @@ const barOption = computed(() => {
                 `;
             },
         },
+        // Seri batang horizontal tunggal dengan label jumlah + persentase di kanan.
         series: [{
             name: 'Jumlah Alumni',
             type: 'bar',

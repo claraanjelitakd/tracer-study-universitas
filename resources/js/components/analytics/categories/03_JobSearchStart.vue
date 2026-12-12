@@ -104,15 +104,17 @@ const timingRangeRows = computed(() => {
         }));
 });
 
-// Diagram batang vertikal hijau menampilkan distribusi rentang waktu secara langsung.
+// Diagram batang vertikal hijau menampilkan distribusi rentang waktu mulai mencari kerja secara langsung.
 const timingRangeOption = computed(() => ({
-    ...baseOption(validResponses.value),
-    grid: { left: 64, right: 36, top: 28, bottom: 92, containLabel: true },
+    ...baseOption(validResponses.value), // Mewarisi konfigurasi dasar grafik dari analyticsChartOptions.js.
+    grid: { left: 64, right: 36, top: 28, bottom: 92, containLabel: true }, // Margin area plot; bottom: 92 untuk label 2 baris.
+    // Sumbu X: daftar kategori fase dan rentang waktu.
     xAxis: {
         type: 'category',
         data: timingRangeRows.value.map((item) => item.label),
-        axisLabel: { color: '#334155', fontWeight: '600', interval: 0, lineHeight: 16 },
+        axisLabel: { color: '#334155', fontWeight: '600', interval: 0, lineHeight: 16 }, // Warna label kategori: Slate gelap (#334155).
     },
+    // Sumbu Y: persentase alumni 0% - 100%.
     yAxis: {
         type: 'value',
         max: 100,
@@ -120,8 +122,9 @@ const timingRangeOption = computed(() => ({
         nameLocation: 'middle',
         nameGap: 46,
         axisLabel: { formatter: '{value}%' },
-        splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
+        splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } }, // Garis bantu horizontal putus-putus (#E2E8F0).
     },
+    // Tooltip HTML saat kursor menyentuh batang rentang waktu.
     tooltip: {
         ...baseOption().tooltip,
         trigger: 'axis',
@@ -131,17 +134,18 @@ const timingRangeOption = computed(() => ({
             return item ? `<strong>${escapeHtml(item.phase)}${item.range ? ` · ${escapeHtml(item.range)}` : ''}</strong><br>Jumlah: <strong>${formatNumber(item.count, 0)} alumni</strong><br>Proporsi: <strong>${formatNumber(item.percentage, 1)}%</strong>` : '';
         },
     },
+    // Seri batang vertikal tunggal berwarna hijau UKDW (#0D542B).
     series: [{
         name: 'Alumni',
         type: 'bar',
         barMaxWidth: 52,
-        itemStyle: { color: '#0D542B', borderRadius: [5, 5, 0, 0] },
+        itemStyle: { color: '#0D542B', borderRadius: [5, 5, 0, 0] }, // Sudut atas batang dibulatkan 5px.
         data: timingRangeRows.value.map((item) => ({ value: item.percentage, count: item.count, phase: item.phase, range: item.range })),
         label: {
             show: true,
-            position: 'top',
+            position: 'top', // Persentase tampil tepat di atas ujung batang.
             formatter: ({ data }) => `${formatNumber(data.value, 1)}%`,
-            color: '#0D542B',
+            color: '#0D542B', // Warna teks persentase: Hijau UKDW (#0D542B).
             fontWeight: 'bold',
         },
     }],
@@ -167,8 +171,8 @@ const timingStackSegments = [
         key: 'unavailable',
         label: 'Masa tunggu tidak tersedia',
         shortLabel: 'Belum Tersedia',
-        color: '#CBD5E1',
-        labelColor: '#0F172A',
+        color: '#CBD5E1',       // Warna segmen 0 (paling kiri): Abu-abu slate muda.
+        labelColor: '#0F172A',  // Warna teks angka di atas abu-abu: Slate gelap.
         stackOrder: 0,
         getCount: (group) => Number(group.counts?.['after_unavailable'] || 0),
     },
@@ -176,8 +180,8 @@ const timingStackSegments = [
         key: 'over_12_or_not_searching',
         label: '≥12 bulan / Tidak mencari kerja',
         shortLabel: '≥12 bulan',
-        color: '#DC2626',
-        labelColor: '#FFFFFF',
+        color: '#DC2626',       // Warna segmen 1: Merah (masa tunggu lama >= 12 bulan / tidak mencari).
+        labelColor: '#FFFFFF',  // Warna teks angka di atas merah: Putih.
         stackOrder: 1,
         getCount: (group) => Number(group.counts?.['after_over_12'] || 0) + Number(group.counts?.['not_searching'] || 0),
     },
@@ -185,8 +189,8 @@ const timingStackSegments = [
         key: '6_to_12',
         label: '6–12 bulan',
         shortLabel: '6–<12 bulan (Menengah)',
-        color: '#D97706',
-        labelColor: '#FFFFFF',
+        color: '#D97706',       // Warna segmen 2: Kuning/Amber (masa tunggu menengah 6-12 bulan).
+        labelColor: '#FFFFFF',  // Warna teks angka di atas amber: Putih.
         stackOrder: 2,
         getCount: (group) => Number(group.counts?.['after_6_to_12'] || 0),
     },
@@ -194,8 +198,8 @@ const timingStackSegments = [
         key: 'under_6_or_before',
         label: '<6 bulan / Sebelum Lulus',
         shortLabel: '<6 bulan / Sebelum Lulus (Utama)',
-        color: '#0D542B',
-        labelColor: '#FFFFFF',
+        color: '#0D542B',       // Warna segmen 3 (paling kanan): Hijau UKDW (cepat < 6 bulan / sebelum lulus).
+        labelColor: '#FFFFFF',  // Warna teks angka di atas hijau: Putih.
         stackOrder: 3,
         getCount: (group) => Number(group.counts?.['after_under_6'] || 0) + Number(group.counts?.['before_graduation'] || 0),
     },
@@ -246,9 +250,10 @@ const timingStackGroups = computed(() => {
     return groups;
 });
 
-// Diagram batang horizontal berbasis jumlah alumni selaras dengan Masa Tunggu IKU S1.
+// Diagram batang horizontal bertumpuk berbasis jumlah alumni selaras dengan Masa Tunggu IKU S1.
 const timingStackedOption = computed(() => {
     const rows = timingStackGroups.value;
+    // Hitung batas maksimum sumbu X dibulatkan ke kelipatan 10 terdekat.
     const maxVal = Math.max(1, ...rows.map((group) => Object.values(group.counts).reduce((total, count) => total + count, 0)));
     const axisMax = Math.max(10, Math.ceil(maxVal / 10) * 10);
 
@@ -256,6 +261,7 @@ const timingStackedOption = computed(() => {
         ...baseOption(validResponses.value),
         themePalette: timingStackSegments.map((segment) => segment.color),
         grid: { left: 24, right: 60, top: 20, bottom: 44, containLabel: true },
+        // Sumbu X: jumlah alumni (dalam satuan orang).
         xAxis: {
             type: 'value',
             min: 0,
@@ -264,18 +270,20 @@ const timingStackedOption = computed(() => {
             nameLocation: 'middle',
             nameGap: 30,
             nameTextStyle: { color: '#64748B' },
-            axisLabel: { formatter: (value) => formatNumber(value, 0), color: '#64748B' },
+            axisLabel: { formatter: (value) => formatNumber(value, 0), color: '#64748B' }, // Warna angka sumbu X: Slate (#64748B).
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
+        // Sumbu Y: 3 kelompok fase (Sebelum lulus, Setelah lulus, Tidak mencari kerja).
         yAxis: {
             type: 'category',
             inverse: true,
             data: rows.map((group) => group.phase),
-            axisLabel: { color: '#334155', fontWeight: 600, fontSize: 12 },
+            axisLabel: { color: '#334155', fontWeight: 600, fontSize: 12 }, // Warna label fase: Slate gelap (#334155).
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#CBD5E1' } },
         },
-        legend: { show: false },
+        legend: { show: false }, // Legenda bawaan ECharts disembunyikan karena sudah digantikan bar legenda HTML di slot #before-chart.
+        // Tooltip HTML menampilkan rincian persentase & jumlah alumni per kategori masa tunggu.
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'axis',
@@ -296,13 +304,14 @@ const timingStackedOption = computed(() => {
                 return `<strong>${escapeHtml(group.phase)}</strong> (Total: ${formatNumber(total, 0)} alumni)<br>${lines.join('<br>')}`;
             },
         },
+        // Buat 4 seri batang bertumpuk dari array timingStackSegments.
         series: timingStackSegments.map((segment) => ({
             name: segment.label,
             type: 'bar',
             stack: 'total',
             stackOrder: segment.stackOrder,
             barMaxWidth: 30,
-            itemStyle: { color: segment.color },
+            itemStyle: { color: segment.color }, // Warna segmen mengikuti definisi di timingStackSegments.
             data: rows.map((group) => {
                 const count = segment.getCount(group);
                 const total = Object.values(group.counts).reduce((sum, value) => sum + value, 0);
@@ -323,7 +332,7 @@ const timingStackedOption = computed(() => {
             label: {
                 show: true,
                 position: 'inside',
-                formatter: formatStackPercentageLabel,
+                formatter: formatStackPercentageLabel, // Format persentase & rasio agar tidak bertabrakan pada segmen sempit.
                 color: segment.labelColor,
                 fontWeight: 700,
                 fontSize: 10,

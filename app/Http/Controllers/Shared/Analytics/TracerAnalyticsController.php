@@ -23,13 +23,14 @@ class TracerAnalyticsController extends Controller
      */
     public function index(Request $request, TracerAnalyticsService $analyticsService): Response
     {
-        $user = $request->user();
-        $chart = $request->string('grafik')->toString() ?: null;
-        $year = $request->string('tahun')->toString() ?: null;
-        $umpYear = $request->integer('tahun_ump') ?: null;
-        $prodiId = $request->string('kode_prodi')->toString() ?: null;
-        $angkatan = $request->string('angkatan')->toString() ?: null;
+        $user = $request->user(); // Ambil user yang sedang login.
+        $chart = $request->string('grafik')->toString() ?: null; // Key indikator grafik (misal 'response_rate', 'wait_time').
+        $year = $request->string('tahun')->toString() ?: null; // Filter tahun lulusan ('ALL' atau angka tahun).
+        $umpYear = $request->integer('tahun_ump') ?: null; // Filter tahun acuan UMP provinsi.
+        $prodiId = $request->string('kode_prodi')->toString() ?: null; // Filter kode program studi (null = semua prodi).
+        $angkatan = $request->string('angkatan')->toString() ?: null; // Filter angkatan masuk mahasiswa.
 
+        // Render halaman `GrafikUniv.vue` dengan payload indikator pertama dari TracerAnalyticsService.
         return Inertia::render('Shared/Analytics/GrafikUniv', [
             'user' => $user,
             'analytics' => $analyticsService->buildUniversityChart($chart, $year, $umpYear, $prodiId, $angkatan),
@@ -42,13 +43,14 @@ class TracerAnalyticsController extends Controller
      */
     public function data(Request $request, TracerAnalyticsService $analyticsService): JsonResponse
     {
-        $user = $request->user();
-        $chart = $request->string('grafik')->toString() ?: null;
-        $year = $request->string('tahun')->toString() ?: null;
-        $umpYear = $request->integer('tahun_ump') ?: null;
-        $prodiId = $request->string('kode_prodi')->toString() ?: null;
-        $angkatan = $request->string('angkatan')->toString() ?: null;
+        $user = $request->user(); // Ambil user aktif.
+        $chart = $request->string('grafik')->toString() ?: null; // Key indikator grafik yang diminta.
+        $year = $request->string('tahun')->toString() ?: null; // Filter tahun lulusan.
+        $umpYear = $request->integer('tahun_ump') ?: null; // Filter tahun UMP.
+        $prodiId = $request->string('kode_prodi')->toString() ?: null; // Filter program studi.
+        $angkatan = $request->string('angkatan')->toString() ?: null; // Filter angkatan masuk.
 
+        // Kembalikan payload indikator sebagai JSON untuk request fetch/useHttp di GrafikUniv.vue.
         return response()->json(
             $analyticsService->buildUniversityChart($chart, $year, $umpYear, $prodiId, $angkatan)
         );
@@ -59,11 +61,12 @@ class TracerAnalyticsController extends Controller
      */
     public function exportResponseRate(Request $request): StreamedResponse
     {
-        $user = $request->user();
-        $year = $request->string('tahun')->toString() ?: (string) now()->year;
-        $prodiId = $request->string('kode_prodi')->toString() ?: null;
-        $status = $request->string('status')->toString() ?: 'all';
+        $user = $request->user(); // User pengunduh laporan.
+        $year = $request->string('tahun')->toString() ?: (string) now()->year; // Default tahun berjalan jika kosong.
+        $prodiId = $request->string('kode_prodi')->toString() ?: null; // Filter prodi opsional.
+        $status = $request->string('status')->toString() ?: 'all'; // Filter status: 'all', 'sudah', atau 'belum'.
 
+        // Unduh file Excel response rate lewat ResponseRateExcelExporter.
         return ResponseRateExcelExporter::download($year, $prodiId, $status);
     }
 
@@ -73,9 +76,10 @@ class TracerAnalyticsController extends Controller
      */
     public function exportAllData(Request $request): StreamedResponse
     {
-        $year = $request->string('tahun')->toString() ?: null;
-        $semester = $request->string('semester')->toString() ?: null;
+        $year = $request->string('tahun')->toString() ?: null; // Filter tahun lulusan.
+        $semester = $request->string('semester')->toString() ?: null; // Filter semester opsional.
 
+        // Unduh workbook multi-sheet lengkap lewat AlumniProdiMultiSheetExcelExporter.
         return AlumniProdiMultiSheetExcelExporter::downloadAll($year, $semester);
     }
 }

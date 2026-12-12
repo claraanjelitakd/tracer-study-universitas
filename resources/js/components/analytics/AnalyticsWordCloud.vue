@@ -16,19 +16,23 @@ import { computed, ref, watch } from 'vue';
 
 // Properti masukan dari komponen induk untuk sumber data dan tampilan word cloud.
 const props = defineProps({
-    // Sumber data: bisa berupa array string teks, array objek record, atau array kata terformat
+    // Array string teks mentah yang akan diekstrak menjadi kata-kata.
     texts: { type: Array, default: () => [] },
+    // Array objek record responden (mengambil field jawaban_lainnya/jawaban_teks/catatan).
     records: { type: Array, default: () => [] },
+    // Array kata yang sudah terformat ({ text, count, value }) jika tidak mengekstrak dari teks.
     words: { type: Array, default: () => [] },
-    // Dimensi kontainer visualisasi
+    // Tinggi minimum kontainer visualisasi dalam piksel (dipakai saat empty state).
     height: { type: Number, default: 380 },
-    // Kata yang sedang terpilih untuk cross-filtering
+    // Kata yang sedang aktif terpilih untuk cross-filtering tabel rincian di bawah grafik.
     selectedWord: { type: String, default: '' },
-    // Judul & deskripsi visualisasi
+    // Judul utama di pojok kiri atas kartu word cloud.
     title: { type: String, default: '' },
+    // Subjudul/deskripsi singkat di bawah judul (opsional).
     subtitle: { type: String, default: '' },
+    // Teks pesan yang tampil saat belum ada data kata untuk ditampilkan.
     emptyText: { type: String, default: 'Belum ada data teks untuk ditampilkan dalam word cloud.' },
-    // Batas maksimal kata unik yang ditampilkan
+    // Batas maksimal kata unik yang dirender di kanvas SVG agar tidak terlalu padat.
     maxWords: { type: Number, default: 150 },
 });
 
@@ -90,37 +94,45 @@ const palette = [
     '#475569', // Slate Netral
 ];
 
-// Helper ekstraksi kata dari teks
+// Helper ekstraksi kata dari array teks bebas menjadi daftar { text, count, value } terurut.
 const extractWordsFromTexts = (textList) => {
+    // Peta frekuensi: key = kata (lowercase), value = jumlah kemunculan.
     const frequencyMap = new Map();
 
+    // Telusuri setiap teks jawaban responden.
     textList.forEach((raw) => {
+        // Lewati jika nilai kosong atau bukan string.
         if (!raw || typeof raw !== 'string') return;
 
-        // Bersihkan prefix opsi jika ada (misal "Lainnya: ")
+        // Bersihkan prefix opsi jika ada (misal "Lainnya: " atau "Other: ").
         let clean = raw.replace(/^(?:lainnya|other)\s*:\s*/i, ' ');
-        // Ganti tanda baca dengan spasi
+        // Ganti seluruh tanda baca/simbol selain huruf, angka, spasi, dan strip menjadi spasi, lalu kecilkan huruf.
         clean = clean.replace(/[^a-zA-Z0-9\s-]/g, ' ').toLowerCase();
 
+        // Pecah teks per spasi menjadi token kata; ambil hanya kata >= 3 huruf dan bukan angka murni.
         const tokens = clean.split(/\s+/).filter((t) => t.length >= 3 && !/^\d+$/.test(t));
 
+        // Hitung frekuensi setiap token yang bukan merupakan stop word.
         tokens.forEach((token) => {
-            if (stopWords.has(token)) return;
+            if (stopWords.has(token)) return; // Abaikan kata sambung/umum.
             const count = frequencyMap.get(token) || 0;
             frequencyMap.set(token, count + 1);
         });
     });
 
+    // Ubah Map menjadi array objek agar mudah diurutkan.
     const list = [];
     frequencyMap.forEach((count, text) => {
         list.push({ text, count, value: count });
     });
 
+    // Urutkan dari frekuensi kemunculan tertinggi ke terendah.
     return list.sort((a, b) => b.count - a.count);
 };
 
-// Hitung daftar kata beserta frekuensinya
+// Hitung daftar kata beserta frekuensinya dari salah satu sumber: props.words, props.texts, atau props.records.
 const processedWords = computed(() => {
+    // Prioritas 1: Jika komponen induk sudah mengirim array kata terformat (props.words).
     if (props.words && props.words.length > 0) {
         return [...props.words].map((w) => ({
             text: w.text || w.label || w.name,
@@ -129,11 +141,13 @@ const processedWords = computed(() => {
         })).sort((a, b) => b.count - a.count);
     }
 
+    // Prioritas 2 & 3: Kumpulkan teks mentah dari props.texts atau ekstrak dari props.records.
     const allTexts = [];
     if (props.texts && props.texts.length > 0) {
         allTexts.push(...props.texts);
     } else if (props.records && props.records.length > 0) {
         props.records.forEach((r) => {
+            // Ambil kolom teks yang tersedia pada record responden.
             const val = r.jawaban_lainnya || r.jawaban_teks || r.answer || r.text || r.catatan || r.jawaban_label;
             if (typeof val === 'string' && val.trim() !== '') {
                 allTexts.push(val);
@@ -141,35 +155,40 @@ const processedWords = computed(() => {
         });
     }
 
+    // Ekstrak dan hitung frekuensi kata dari seluruh teks terkumpul.
     return extractWordsFromTexts(allTexts);
 });
 
-// Filter kata berdasarkan pencarian pengguna (cari ke seluruh repositori kata sebelum dibatasi maxWords)
+// Filter kata berdasarkan kata kunci pencarian pengguna (dicari ke seluruh kata sebelum dipotong maxWords).
 const filteredWords = computed(() => {
     const q = searchQuery.value.trim().toLowerCase();
+    // Jika kolom pencarian kosong, tampilkan kata teratas hingga batas maxWords.
     if (!q) {
         return processedWords.value.slice(0, props.maxWords);
     }
+    // Jika ada kata kunci pencarian, saring kata yang mengandung substring pencarian.
     return processedWords.value.filter((w) => w.text.toLowerCase().includes(q)).slice(0, props.maxWords);
 });
 
-// Hitung tata letak visual Word Cloud (koordinat X, Y, rotasi, ukuran font)
+// Hitung tata letak visual Word Cloud (koordinat X, Y, rotasi, ukuran font, dan warna tiap kata).
 const layoutWords = computed(() => {
     const list = filteredWords.value;
     if (list.length === 0) return [];
 
+    // Dimensi virtual kanvas SVG (viewBox 800x400) beserta titik tengahnya.
     const width = 800;
     const height = 400;
     const centerX = width / 2;
     const centerY = height / 2;
 
+    // Frekuensi tertinggi dan terendah untuk normalisasi rasio ukuran font (0 s.d. 1).
     const maxCount = Math.max(...list.map((w) => w.count), 1);
     const minCount = Math.min(...list.map((w) => w.count), 1);
 
-    // Bounding boxes dari kata-kata yang sudah ditempatkan
+    // Menyimpan kotak pembatas (bounding box) kata-kata yang sudah ditempatkan agar tidak bertabrakan.
     const placedBoxes = [];
 
-    // Helper uji tabrakan dua kotak
+    // Helper uji tabrakan (intersection) antara dua kotak pembatas b1 dan b2.
     const intersects = (b1, b2) => {
         return !(
             b1.x + b1.w < b2.x ||
@@ -191,35 +210,35 @@ const layoutWords = computed(() => {
         let tierLabel;
 
         if (index === 0) {
-            // Peringkat 1 (paling dominan): tampil paling besar di tengah
-            fontSize = Math.min(62, Math.max(48, Math.round(48 + ratio * 14)));
+            // Peringkat 1 (paling dominan): tampil paling besar di tengah kanvas.
+            fontSize = Math.min(62, Math.max(48, Math.round(48 + ratio * 14))); // Ukuran 48px-62px.
             fontWeight = '900';
-            color = '#0D542B'; // Hijau UKDW Primer Sangat Tegas
-            tierLabel = 'Topik Paling Dominan';
+            color = '#0D542B'; // Warna teks: Hijau UKDW Primer Sangat Tegas.
+            tierLabel = 'Topik Paling Dominan'; // Label tier pada tooltip.
         } else if (index < 3) {
-            // Peringkat 2 - 3: sangat besar & kontras
-            fontSize = Math.min(46, Math.max(34, Math.round(34 + ratio * 12)));
+            // Peringkat 2 - 3: topik utama dengan ukuran besar & warna kontras.
+            fontSize = Math.min(46, Math.max(34, Math.round(34 + ratio * 12))); // Ukuran 34px-46px.
             fontWeight = '900';
-            color = index === 1 ? '#C2410C' : '#15803D'; // Terracotta Hangat / Hijau Daun
-            tierLabel = 'Topik Utama';
+            color = index === 1 ? '#C2410C' : '#15803D'; // Peringkat 2 Terracotta (#C2410C), peringkat 3 Hijau Daun (#15803D).
+            tierLabel = 'Topik Utama'; // Label tier pada tooltip.
         } else if (index < 8) {
-            // Peringkat 4 - 7: frekuensi tinggi
-            fontSize = Math.round(24 + Math.pow(ratio, 1.1) * 10); // 24px - 34px
+            // Peringkat 4 - 7: frekuensi tinggi dengan variasi warna aksen hangat & sejuk.
+            fontSize = Math.round(24 + Math.pow(ratio, 1.1) * 10); // Ukuran 24px - 34px.
             fontWeight = '800';
-            color = ['#D97706', '#0E7490', '#0D542B', '#B45309', '#059669'][index % 5];
-            tierLabel = 'Frekuensi Tinggi';
+            color = ['#D97706', '#0E7490', '#0D542B', '#B45309', '#059669'][index % 5]; // Amber, Teal, Hijau UKDW, Amber Tua, Emerald.
+            tierLabel = 'Frekuensi Tinggi'; // Label tier pada tooltip.
         } else if (index < 20) {
-            // Peringkat 8 - 19: frekuensi sedang
-            fontSize = Math.round(15 + Math.pow(ratio, 1.4) * 7); // 15px - 21px
+            // Peringkat 8 - 19: frekuensi sedang dengan warna slate & hijau gelap.
+            fontSize = Math.round(15 + Math.pow(ratio, 1.4) * 7); // Ukuran 15px - 21px.
             fontWeight = '700';
-            color = ['#334155', '#475569', '#166534', '#9A3412', '#0F766E'][index % 5];
-            tierLabel = 'Frekuensi Sedang';
+            color = ['#334155', '#475569', '#166534', '#9A3412', '#0F766E'][index % 5]; // Slate gelap, Slate netral, Hijau tua, Cokelat tua, Teal.
+            tierLabel = 'Frekuensi Sedang'; // Label tier pada tooltip.
         } else {
-            // Peringkat 20 ke atas (frekuensi sedikit: 1 - 2 responden): ukuran kecil & warna netral lembut
-            fontSize = Math.round(11 + Math.pow(ratio, 1.8) * 3); // 11px - 13px
+            // Peringkat 20 ke atas (frekuensi sedikit: 1 - 2 responden): ukuran kecil & warna netral lembut.
+            fontSize = Math.round(11 + Math.pow(ratio, 1.8) * 3); // Ukuran 11px - 13px.
             fontWeight = '500';
-            color = ['#64748B', '#94A3B8', '#78716C', '#6B7280'][index % 4];
-            tierLabel = 'Frekuensi Rendah';
+            color = ['#64748B', '#94A3B8', '#78716C', '#6B7280'][index % 4]; // Variasi abu-abu slate netral.
+            tierLabel = 'Frekuensi Rendah'; // Label tier pada tooltip.
         }
 
         // Rotasi: 80% horizontal (0°), 20% vertikal (-90° atau 90°)
@@ -376,19 +395,25 @@ const resetWordFilter = () => {
     <div ref="containerRef" class="relative flex flex-col rounded-xl border border-slate-200 bg-white p-4 transition-all">
         <!-- Header Word Cloud & Toolbar -->
         <div class="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-3">
+            <!-- Bagian kiri header: judul dan ringkasan jumlah kata yang tampil -->
             <div>
+                <!-- Judul kartu jika prop title diberikan -->
                 <h4 v-if="title" class="text-sm font-bold text-slate-900">{{ title }}</h4>
+                <!-- Subjudul khusus jika prop subtitle diberikan -->
                 <p v-if="subtitle" class="text-xs text-slate-500">{{ subtitle }}</p>
+                <!-- Keterangan default jumlah kata kunci yang ditampilkan -->
                 <p v-else class="text-xs text-slate-500">
                     Menampilkan <strong class="text-slate-800">{{ layoutWords.length }}</strong> kata kunci paling sering muncul (ukuran proporsional frekuensi).
                 </p>
             </div>
 
-            <!-- Toolbar Pencarian Kata & Indikator Kata Aktif -->
+            <!-- Toolbar Pencarian Kata & Indikator Kata Aktif di pojok kanan header -->
             <div class="flex flex-wrap items-center gap-2">
+                <!-- Pill indikator kata yang sedang diklik (latar hijau muda emerald-50, teks hijau UKDW #0D542B) -->
                 <div v-if="activeWord" class="flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs">
                     <span class="text-slate-600">Kata terpilih:</span>
                     <strong class="text-[#0D542B] font-bold">{{ activeWord }}</strong>
+                    <!-- Tombol silang (x) untuk menghapus filter kata aktif -->
                     <button
                         type="button"
                         class="ml-1 text-slate-400 hover:text-slate-700 font-bold cursor-pointer"
@@ -399,13 +424,16 @@ const resetWordFilter = () => {
                     </button>
                 </div>
 
+                <!-- Kotak input pencarian kata kunci di dalam Word Cloud -->
                 <div class="relative">
+                    <!-- Input teks dengan border fokus hijau UKDW (#0D542B) -->
                     <input
                         v-model="searchQuery"
                         type="text"
                         placeholder="Cari kata kunci..."
                         class="w-36 sm:w-44 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-[#0D542B] focus:bg-white focus:ring-1 focus:ring-[#0D542B]"
                     />
+                    <!-- Tombol hapus isi pencarian saat searchQuery tidak kosong -->
                     <button
                         v-if="searchQuery"
                         type="button"
@@ -490,41 +518,50 @@ const resetWordFilter = () => {
             <p class="mt-1 text-xs text-slate-500">Kata kunci akan otomatis terbentang ketika responden mengisi opsi ini.</p>
         </div>
 
-        <!-- Tooltip Interaktif Hover di Level Kartu (Bebas Potongan dan Mendukung Auto-Flip Atas/Bawah) -->
+        <!-- Tooltip Interaktif Hover di Level Kartu (latar gelap slate-900, teks putih, mendukung auto-flip atas/bawah) -->
         <div
             v-if="hoveredWord"
             class="pointer-events-none absolute z-50 -translate-x-1/2 rounded-md border border-slate-700 bg-slate-900/95 px-2.5 py-1.5 text-xs text-white shadow-xl backdrop-blur-xs transition-opacity duration-150"
             :class="tooltipPos.placement === 'top' ? '-translate-y-full' : ''"
             :style="{ left: `${tooltipPos.x}px`, top: `${tooltipPos.y}px` }"
         >
+            <!-- Baris pertama tooltip: nama kata, badge jumlah kemunculan, dan label tier -->
             <div class="font-bold flex items-center gap-1.5">
                 <span>{{ hoveredWord.text }}</span>
+                <!-- Badge frekuensi kemunculan kata berwarna emerald -->
                 <span class="rounded bg-emerald-500/30 px-1.5 py-0.5 text-[10px] text-emerald-300 font-extrabold">
                     {{ hoveredWord.count }} kali
                 </span>
+                <!-- Label tingkatan frekuensi (Dominan / Utama / Tinggi / Sedang / Rendah) -->
                 <span class="text-[10px] text-slate-300 font-normal">({{ hoveredWord.tierLabel }})</span>
             </div>
+            <!-- Baris kedua tooltip: petunjuk interaksi klik -->
             <div class="text-[10px] text-slate-400 mt-0.5">Klik kata untuk memfilter rincian responden</div>
         </div>
 
         <!-- Legenda Pembeda Skala Frekuensi & Keterangan Interaksi -->
         <div class="mt-3 flex flex-col gap-2 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <!-- Legenda Skala Ukuran & Warna -->
+                <!-- Legenda Skala Ukuran & Warna pada bagian bawah kartu Word Cloud -->
                 <div class="flex flex-wrap items-center gap-3">
+                    <!-- Label judul legenda pembeda ukuran -->
                     <span class="font-medium text-slate-600">Pembeda Ukuran:</span>
+                    <!-- Kotak indikator warna hijau UKDW (#0D542B) untuk kata paling dominan -->
                     <div class="flex items-center gap-1">
                         <span class="inline-block h-3 w-3 rounded-xs bg-[#0D542B]"></span>
                         <span class="text-[10px] font-bold text-slate-700">Dominan (Paling Besar)</span>
                     </div>
+                    <!-- Kotak indikator warna terracotta (#C2410C) untuk topik utama -->
                     <div class="flex items-center gap-1">
                         <span class="inline-block h-2.5 w-2.5 rounded-xs bg-[#C2410C]"></span>
                         <span class="text-[10px] font-semibold text-slate-700">Topik Utama</span>
                     </div>
+                    <!-- Kotak indikator warna teal (#0E7490) untuk frekuensi sedang -->
                     <div class="flex items-center gap-1">
                         <span class="inline-block h-2 w-2 rounded-xs bg-[#0E7490]"></span>
                         <span class="text-[10px] text-slate-600">Sedang</span>
                     </div>
+                    <!-- Kotak indikator warna slate (#94A3B8) untuk frekuensi rendah -->
                     <div class="flex items-center gap-1">
                         <span class="inline-block h-1.5 w-1.5 rounded-xs bg-[#94A3B8]"></span>
                         <span class="text-[10px] text-slate-500">Rendah (Paling Kecil)</span>
@@ -543,9 +580,11 @@ const resetWordFilter = () => {
 </template>
 
 <style scoped>
+/* Mencegah teks kata di dalam SVG ikut terblok/terseleksi saat user mengklik cepat */
 .word-cloud-group {
     user-select: none;
 }
+/* Memastikan kata yang disorot kursor tampil dengan opasitas penuh 100% */
 .word-cloud-group:hover text {
     opacity: 1;
 }

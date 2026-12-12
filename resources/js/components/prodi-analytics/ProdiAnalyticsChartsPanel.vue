@@ -7,8 +7,11 @@
  * Opsi ECharts yang berulang berada di `prodiChartOptions.js`, sedangkan
  * aturan tab dan tampilan tiap bagian tetap terlihat langsung di kategorinya.
  */
+// Mengimpor helper computed dan defineAsyncComponent (lazy loading komponen) dari Vue 3.
 import { computed, defineAsyncComponent } from 'vue';
+// Mengimpor komponen bagian 01 secara langsung (sering menjadi halaman pembuka default).
 import InterestAndContribution from './categories/01_InterestAndContribution.vue';
+// Mengimpor renderer generik untuk pertanyaan pilihan ganda/tunggal.
 import ChoiceQuestionsChart from './ChoiceQuestionsChart.vue';
 
 // Komponen bagian 02 dimuat saat dipilih agar bundle awal tetap kecil.
@@ -30,40 +33,43 @@ const HopesAndFeedback = defineAsyncComponent(() => import('./categories/09_Hope
 
 // Kontrak payload grafik aktif dan daftar visualisasi yang telah dihitung backend.
 const props = defineProps({
+    // Daftar butir grafik/pertanyaan dari section prodi yang sedang dipilih.
     items: { type: Array, default: () => [] },
+    // Nomor urut section kuesioner prodi (1 s.d. 9) untuk memilih komponen kategori.
     sectionOrder: { type: Number, default: 0 },
+    // Tipe grafik khusus dari backend ('text' untuk Word Cloud, 'choice' untuk pilihan ganda).
     chartType: { type: String, default: '' },
 });
 
 // Event pemilihan elemen grafik diteruskan ke halaman untuk drill-down responsden.
 const emit = defineEmits(['select', 'context-change']);
 
-// ALUR 5: `sectionOrder` berasal dari filters.sections[].order. Angka itu
-// memilih file kategori, misalnya order 1 memilih 01_InterestAndContribution.
+// Peta urutan section (1-9) ke komponen visualisasi kategori GP01-GP09.
 const categoryComponents = {
-    1: InterestAndContribution,
-    2: LearningExperience,
-    3: StudyProgramValues,
-    4: AvailableFacilities,
-    5: LecturersAndStaff,
-    6: CoursesOffered,
-    7: OverallSatisfaction,
-    8: StudyProgramRecommendation,
-    9: HopesAndFeedback,
+    1: InterestAndContribution,      // GP01: Minat & Kontribusi Alumni.
+    2: LearningExperience,           // GP02: Pengalaman Belajar.
+    3: StudyProgramValues,           // GP03: Internalisasi Nilai Program Studi.
+    4: AvailableFacilities,          // GP04: Fasilitas Pembelajaran.
+    5: LecturersAndStaff,            // GP05: Dosen & Tenaga Kependidikan.
+    6: CoursesOffered,               // GP06: Kurikulum & Mata Kuliah.
+    7: OverallSatisfaction,          // GP07: Kepuasan terhadap Program Studi.
+    8: StudyProgramRecommendation,   // GP08: Rekomendasi Program Studi.
+    9: HopesAndFeedback,             // GP09: Harapan & Masukan (Word Cloud).
 };
 
-// Grafik tidak memilih file dari nama grafik. File kategori dipilih dari tipe
-// pertanyaan backend (text -> Word Cloud, choice -> ChoiceQuestionsChart), dan urutan
-// bagian kuesioner dengan fallback universal ke StudyProgramValues untuk Likert.
+// Menentukan komponen Vue mana yang akan dirender berdasarkan tipe grafik atau nomor urut section.
 const activeComponent = computed(() => {
+    // Jika tipe pertanyaan adalah teks bebas ('text'), langsung gunakan komponen Word Cloud (HopesAndFeedback).
     if (props.chartType === 'text') {
         return HopesAndFeedback;
     }
 
+    // Jika tipe pertanyaan adalah pilihan ('choice'), gunakan komponen grafik batang pilihan (ChoiceQuestionsChart).
     if (props.chartType === 'choice') {
         return ChoiceQuestionsChart;
     }
 
+    // Selain itu, cari berdasarkan nomor urut section (1-9); jika tidak ketemu pakai fallback StudyProgramValues (Likert).
     return categoryComponents[props.sectionOrder] || StudyProgramValues;
 });
 
