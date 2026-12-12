@@ -88,23 +88,41 @@ class KelengkapanTracerService
     }
 
     /**
-     * Evaluasi kelengkapan profil biodata alumni.
+     * Evaluasi kelengkapan profil biodata alumni (menghasilkan persentase `Detail Profil` di UI).
      *
-     * @return array Shape: ['is_complete' => bool, 'percentage' => int, 'filled_count' => int, 'total_fields' => int, 'missing_fields' => array]
+     * Dipanggil oleh:
+     * - `UnifiedDetailAlumniService` / controller detail alumni (`DetailAlumniSuperAdminController`, dll.)
+     * - `ProfilController` (halaman self-service alumni `/alumni/profile`)
+     *
+     * Sumber data:
+     * - Database View `v_alumni_profile_summary` (`AlumniProfileSummary`), dengan fallback ke tabel `biodata`,
+     *   `data_akademik`, `perusahaan`, `atasan`, dan `ref_prodi`.
+     * - Konfigurasi status wajib/opsional (`wajib = 1/0`) dari `AdminAlumniProfileService::getProfileQuestionConfigs()`
+     *   yang bersumber dari tabel `kuesioner_pertanyaan` + `kuesioner_section_pertanyaan`.
+     * - Pertanyaan profil dinamis dari `KuesionerSyncService::getDynamicProfileQuestions()` dan jawaban di `kuesioner_jawaban`.
+     *
+     * @param  Biodata  $biodata  Model biodata alumni yang akan diaudit.
+     * @return array{is_complete: bool, percentage: int, filled_count: int, total_fields: int, missing_fields: array<int, string>}
      */
     public static function evaluasiProfil(Biodata $biodata): array
     {
+        // Segarkan model dan muat relasi akademik, perusahaan, atasan, user, dan prodi untuk fallback.
         $biodata->refresh();
         $biodata->load(['dataAkademik', 'perusahaan.propinsi', 'perusahaan.kabupaten', 'atasan', 'user', 'prodi']);
 
-        // Utamakan pembacaan dari Database View `v_alumni_profile_summary`
+        // Utamakan pembacaan dari Database View `v_alumni_profile_summary` agar konsisten dengan direktori.
         $summary = $biodata->profileSummary ?? AlumniProfileSummary::where('biodata_id', $biodata->id)->first();
+        // Relasi ke tabel `data_akademik` (induk akademik terkunci).
         $dataAkademik = $biodata->dataAkademik;
+        // Relasi ke tabel `perusahaan` (master perusahaan tempat bekerja).
         $perusahaan = $biodata->perusahaan;
+        // Relasi ke tabel `atasan` (kontak atasan / pengguna lulusan).
         $atasan = $biodata->atasan;
-        // Ambil daftar field profil yang dikonfigurasi wajib/opsional dari tabel kuesioner_pertanyaan.
+        // Ambil konfigurasi wajib/opsional tiap field profil dari tabel `kuesioner_pertanyaan` & `kuesioner_section_pertanyaan`.
         $profileQuestionConfigs = AdminAlumniProfileService::getProfileQuestionConfigs();
+        // Penanda apakah konfigurasi database tersedia (bila kosong, gunakan nilai fallback default).
         $hasProfileQuestionConfigs = $profileQuestionConfigs !== [];
+        // Closure pengecek apakah suatu kode pertanyaan profil (`F2B`, `F2F`, dll.) berstatus wajib di DB.
         $isProfileFieldRequired = static function (string $code, bool $fallback = true) use ($profileQuestionConfigs, $hasProfileQuestionConfigs): bool {
             if (! $hasProfileQuestionConfigs) {
                 return $fallback;
@@ -199,6 +217,18 @@ class KelengkapanTracerService
                 $fields['Posisi Jabatan'],
                 $fields['Kode Pos Perusahaan (Zipcode)']
             );
+        } else {
+            // Jika alumni sudah memilih perusahaan dari master (`perusahaan_id` terisi),
+            // detail master yang terkunci (read-only) di form tidak boleh menurunkan skor profil
+            // hanya karena data master di tabel `perusahaan` belum diisi lengkap oleh admin.
+            $hasMasterCompany = $perusahaan !== null && trim((string) ($perusahaan->nama_perusahaan ?? '')) !== '';
+            if ($hasMasterCompany) {
+                foreach (['Alamat Perusahaan', 'Skala Perusahaan', 'Provinsi Perusahaan', 'Kabupaten Perusahaan', 'Kode Pos Perusahaan (Zipcode)'] as $masterCompanyField) {
+                    if (array_key_exists($masterCompanyField, $fields) && ($fields[$masterCompanyField] === null || trim((string) $fields[$masterCompanyField]) === '')) {
+                        unset($fields[$masterCompanyField]);
+                    }
+                }
+            }
         }
 
         // Tambahkan pertanyaan dinamis yang ditempatkan di modul Profil dan berstatus wajib.

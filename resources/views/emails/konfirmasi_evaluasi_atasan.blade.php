@@ -1,3 +1,8 @@
+{{--
+  Template Email Konfirmasi Respon Evaluasi Atasan Berhasil Diterima.
+  Dikirim oleh: Mailable `KonfirmasiEvaluasiAtasanTerkirimMail` setelah atasan mengirim formulir evaluasi.
+  Variabel yang diterima: `$evaluasi` (model `EvaluasiAtasan` + `atasan` + `perusahaan` + `submitted_at`) dan `$biodata`.
+--}}
 @extends('emails.layout')
 
 @section('title', 'Respon Evaluasi Lulusan UKDW Berhasil Diterima')

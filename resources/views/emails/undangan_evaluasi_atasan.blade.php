@@ -1,3 +1,8 @@
+{{--
+  Template Email Undangan Evaluasi Pengguna Lulusan (Atasan Langsung).
+  Dikirim oleh: Mailable `UndanganEvaluasiAtasanMail` (berisi tautan token unik tanpa login `$evaluasiUrl`).
+  Variabel yang diterima: `$biodata` (relasi `dataAkademik`, `prodi`, `perusahaan`) dan `$evaluasiUrl` (`/evaluasi-atasan/{token}`).
+--}}
 @extends('emails.layout')
 
 @section('title', 'Undangan Evaluasi Lulusan UKDW')

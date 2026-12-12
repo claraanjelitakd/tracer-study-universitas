@@ -1,4 +1,5 @@
 <!-- (belum digunakan) -->
+<!-- Komponen Indikator 17: Kelengkapan Profil Alumni. -->
 <script setup>
 /**
  * Komponen Indikator 17: Kelengkapan Profil Alumni.
@@ -8,8 +9,11 @@
  * 2. Stacked Bar: Komposisi per Program Studi (100%)
  * 3. Heatmap: Pola Antarprogram Studi
  */
+// Mengimpor computed dari Vue untuk membuat properti reaktif yang otomatis menghitung ulang saat props berubah.
 import { computed } from 'vue';
+// Mengimpor kontainer tab terpadu yang merender grafik ECharts, tabel data, ringkasan, dan event klik.
 import AnalyticsTabbedContainer from '../AnalyticsTabbedContainer.vue';
+// Mengimpor fungsi pembentuk opsi grafik ECharts (donut, stackedByProdi, heatmap) dan formatter angka dari file pusat.
 import {
     donut,
     formatNumber,
@@ -18,75 +22,91 @@ import {
     stackedByProdi,
 } from '../analyticsChartOptions';
 
-// Kontrak properti data indikator, filter aktif, dan status pemuatan data.
+// Mendefinisikan props yang dikirim oleh komponen induk (halaman analitik utama).
 const props = defineProps({
+    // Objek data indikator dari API backend berisi series, records, dan summary.
     chart: { type: Object, default: () => ({}) },
+    // Label kategori yang sedang dipilih user untuk efek sorot/cross-filter antar grafik dan tabel.
     selectedLabel: { type: String, default: '' },
+    // Mode tampilan angka pada heatmap: 'count' (jumlah orang) atau 'percentage' (persen per prodi).
     heatmapMode: { type: String, default: 'count' },
+    // Status loading untuk menampilkan animasi kerangka (skeleton) saat data masih dimuat dari server.
     loading: { type: Boolean, default: false },
 });
 
-// Event seleksi data diteruskan ke panel induk untuk cross-filtering.
+// Mendefinisikan event klik yang dikirim ke komponen induk: 'select' saat elemen grafik diklik, 'reset' saat filter dihapus.
 const emit = defineEmits(['select', 'reset']);
 
-// Ekstraksi data seri dan catatan responden.
+// Mengambil array series ringkasan kategori dari props.chart; sumber datanya agregasi backend per status kelengkapan.
 const series = computed(() => props.chart?.series || []);
-// Data baris detail responden untuk tabel dan filter lintas grafik.
+// Mengambil array records berisi baris data individu alumni untuk diolah menjadi stacked bar, heatmap, dan tabel drill-down.
 const records = computed(() => props.chart?.records || []);
-// Jumlah responden valid pada indikator kelengkapan profil.
+// Mengambil jumlah responden valid dari summary backend, atau fallback ke jumlah records jika summary kosong.
 const validResponses = computed(() => props.chart?.summary?.answered_count || props.chart?.summary?.response_count || records.value.length);
 
 // -----------------------------------------------------------------------------
 // 1. DONUT CHART: Proporsi Kelengkapan Profil Universitas
 // -----------------------------------------------------------------------------
+// Memanggil factory donut() di analyticsChartOptions.js; kalau mau ubah warna/radius/label donat, edit di fungsi donut().
 const donutChart = computed(() => donut(
-    series.value,
-    props.selectedLabel,
-    validResponses.value,
+    series.value, // Data kategori kelengkapan profil dari backend.
+    props.selectedLabel, // Label terpilih agar irisan lain diredupkan (opacity 0.22).
+    validResponses.value, // Angka total responden valid yang ditampilkan di tengah lubang donat.
 ));
-// Opsi konfigurasi grafik donat proporsi kelengkapan profil.
+// Mengambil objek opsi ECharts hasil factory donut() untuk diteruskan ke komponen grafik.
 const donutOption = computed(() => donutChart.value.option);
-// Data tabel ringkasan dari grafik donat kelengkapan profil.
+// Mengambil struktur kolom dan baris tabel ringkasan dari factory donut().
 const donutTable = computed(() => donutChart.value.tableData);
 
 // -----------------------------------------------------------------------------
 // 2. STACKED BAR: Komposisi per Program Studi (100%)
 // -----------------------------------------------------------------------------
+// Memanggil factory stackedByProdi() di analyticsChartOptions.js; warna hijau/abu-abu & label persen diatur di sana.
 const stackedChart = computed(() => stackedByProdi(
-    records.value,
-    props.selectedLabel,
+    records.value, // Data individu alumni yang dikelompokkan per nama_prodi.
+    props.selectedLabel, // Kategori aktif untuk menyorot segmen batang tertentu.
 ));
-// Opsi konfigurasi grafik batang bertumpuk 100% per program studi.
+// Mengambil objek opsi ECharts grafik batang bertumpuk 100% per program studi.
 const stackedOption = computed(() => stackedChart.value.option);
-// Data tabel komposisi kelengkapan profil per program studi.
+// Mengambil data tabel ringkasan komposisi per program studi.
 const stackedTable = computed(() => stackedChart.value.tableData);
-// Jumlah program studi unik yang terdapat dalam data responden.
+// Menghitung jumlah program studi unik dari records untuk menentukan tinggi grafik agar batang tidak berdempetan.
 const prodisCount = computed(() => new Set(records.value.map((r) => r.nama_prodi)).size);
 
 // -----------------------------------------------------------------------------
 // 3. HEATMAP: Pola Antarprogram Studi
 // -----------------------------------------------------------------------------
+// Memanggil factory heatmap() di analyticsChartOptions.js; skala warna sel dan sumbu diatur di fungsi heatmap().
 const heatmapChart = computed(() => heatmap(
-    records.value,
-    props.selectedLabel,
-    props.heatmapMode,
+    records.value, // Data individu alumni untuk matriks prodi x kategori kelengkapan.
+    props.selectedLabel, // Kategori aktif untuk meredupkan kolom sel yang tidak dipilih.
+    props.heatmapMode, // Menentukan isi sel berupa jumlah ('count') atau persentase ('percentage').
 ));
-// Opsi konfigurasi grafik heatmap pola kelengkapan profil antarprodi.
+// Mengambil objek opsi ECharts grafik heatmap.
 const heatmapOption = computed(() => heatmapChart.value.option);
-// Data tabel matriks heatmap kelengkapan profil per program studi.
+// Mengambil data tabel ringkasan matriks heatmap.
 const heatmapTable = computed(() => heatmapChart.value.tableData);
 
-// Konfigurasi views untuk kontainer terpadu
+// Menyusun daftar tab visualisasi untuk AnalyticsTabbedContainer; setiap objek mewakili satu tab grafik + tabel.
 const views = computed(() => [
     {
+        // Kunci unik tab donat.
         key: 'donut',
+        // Penanda tipe grafik untuk ikon/label tipe di kontainer.
         chartType: 'donut',
+        // Teks tombol tab di bagian atas kontainer.
         tabLabel: 'Proporsi Donut',
+        // Judul utama kartu grafik.
         title: 'Proporsi kelengkapan profil alumni',
+        // Subjudul penjelas grafik di bawah judul.
         description: 'Persentase alumni dengan profil lengkap, belum lengkap, atau belum diverifikasi.',
+        // Opsi ECharts yang akan dirender oleh kanvas grafik.
         option: donutOption.value,
+        // Data tabel yang muncul di mode tampilan Tabel atau di samping grafik.
         tableData: donutTable.value,
+        // Tinggi kanvas grafik donat dalam piksel; ganti angka 380 di sini jika ingin memperbesar/memperkecil tinggi donat.
         height: 380,
+        // Kartu narasi ringkas (Kilas Indikator) yang merangkum status mayoritas dari series[0].
         analysis: {
             title: 'Kilas Kelengkapan Data Alumni',
             statusBadge: 'Status Terkini',
@@ -96,14 +116,23 @@ const views = computed(() => [
         },
     },
     {
+        // Kunci unik tab batang bertumpuk per prodi.
         key: 'stacked',
+        // Penanda tipe grafik batang bertumpuk 100% horizontal.
         chartType: 'stacked_horizontal_100',
+        // Teks tombol tab.
         tabLabel: 'Komposisi Prodi',
+        // Judul tab komposisi prodi.
         title: 'Komposisi kelengkapan profil per program studi',
+        // Deskripsi singkat grafik.
         description: 'Tingkat partisipasi pembaruan data profil lulusan pada masing-masing jurusan.',
+        // Opsi ECharts dari stackedOption.
         option: stackedOption.value,
+        // Data tabel dari stackedTable.
         tableData: stackedTable.value,
+        // Tinggi grafik dinamis: minimal 340px, maksimal 560px, bertambah 34px per prodi; ubah angka di sini untuk atur tinggi.
         height: Math.max(340, Math.min(prodisCount.value * 34 + 110, 560)),
+        // Kartu narasi ringkas untuk tab komposisi prodi.
         analysis: {
             title: 'Kilas Partisipasi Antarjurusan',
             statusBadge: 'Perbandingan 100%',
@@ -113,16 +142,25 @@ const views = computed(() => [
         },
     },
     {
+        // Kunci unik tab heatmap antarprodi.
         key: 'heatmap',
+        // Penanda tipe grafik heatmap.
         chartType: 'heatmap',
+        // Teks tombol tab.
         tabLabel: 'Antar Prodi',
+        // Judul tab heatmap.
         title: 'Pola kelengkapan data antarprogram studi',
+        // Deskripsi dinamis menyesuaikan apakah heatmap sedang menampilkan persentase atau jumlah record.
         description: props.heatmapMode === 'percentage'
             ? 'Intensitas dan angka sel menunjukkan persentase kategori dalam setiap program studi.'
             : 'Intensitas dan angka sel menunjukkan jumlah record pada setiap kategori dan program studi.',
+        // Opsi ECharts dari heatmapOption.
         option: heatmapOption.value,
+        // Data tabel dari heatmapTable.
         tableData: heatmapTable.value,
+        // Tinggi grafik dinamis: minimal 360px, maksimal 580px, bertambah 34px per prodi; ubah angka di sini untuk atur tinggi.
         height: Math.max(360, Math.min(prodisCount.value * 34 + 140, 580)),
+        // Kartu narasi ringkas untuk tab heatmap.
         analysis: {
             title: 'Kilas Matriks Partisipasi',
             statusBadge: 'Matriks Data',
@@ -135,6 +173,7 @@ const views = computed(() => [
 </script>
 
 <template>
+    <!-- Kontainer terpadu yang merender tab grafik, tabel, dan meneruskan event klik segmen/sel ke parent. -->
     <AnalyticsTabbedContainer
         :views="views"
         :rows="records"

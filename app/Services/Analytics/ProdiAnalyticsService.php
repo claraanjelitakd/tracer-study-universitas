@@ -14,6 +14,20 @@ use Illuminate\Support\Facades\DB;
  * Service ini membaca metadata pertanyaan dan pilihan langsung dari tabel
  * instrumen. Penambahan pertanyaan baru otomatis tersedia pada grafik yang
  * sesuai, pivot table, dan tab data responden tanpa daftar kode tambahan.
+ *
+ * Pemanggil utama:
+ * - `ProdiAnalyticsController::index()` (rute `/prodi/analitik-prodi`, `/fakultas/analitik-prodi`, `/superadmin/analitik-prodi`)
+ * - `ProdiAnalyticsController::data()` (rute `/prodi/analitik-prodi/data`, `/fakultas/analitik-prodi/data`, `/superadmin/analitik-prodi/data`)
+ *
+ * Sumber tabel database (tanpa view database):
+ * - `prodi`, `kuesioner_section`, `kuesioner_section_pertanyaan`, `kuesioner_pertanyaan`,
+ *   `kuesioner_opsi`, `kuesioner_jawaban`, `biodata`, `data_akademik`, `users`, `perusahaan`.
+ *
+ * Bentuk payload utama yang dikembalikan ke `GrafikProdi.vue`:
+ * - `has_data` (bool), `prodi` ({kode_prodi, nama_prodi}), `filters` (available_prodis,
+ *   selected_kode_prodi, available_years, selected_year, sections, selected_section_id),
+ *   dan `chart` (type, title, subtitle, caption, section_id, methodology, metadata,
+ *   summary, insights, series, visualizations, pivot, questions, records).
  */
 class ProdiAnalyticsService
 {
@@ -27,31 +41,47 @@ class ProdiAnalyticsService
      */
     public function getAvailableProdis(?User $user = null): Collection
     {
+        // Sumber tabel: `kuesioner_section`.
         // Cari kode prodi mana saja yang memiliki section kuesioner khusus prodi (`target = 'prodi'`).
         $prodisWithQuestions = KuesionerSection::query()
+            // Saring hanya section milik level program studi (bukan universitas/atasan).
             ->where('target', 'prodi')
+            // Pastikan kolom kode_prodi tidak kosong/null.
             ->whereNotNull('kode_prodi')
+            // Ambil nilai kode_prodi yang unik saja.
             ->distinct()
+            // Ambil hanya kolom `kode_prodi` dalam bentuk Collection.
             ->pluck('kode_prodi')
+            // Konversi Collection menjadi array PHP biasa.
             ->all();
 
+        // Sumber tabel: `prodi`.
+        // Siapkan query daftar program studi berurutan berdasarkan nama prodi.
         $query = Prodi::query()
+            // Ambil hanya kolom kode_prodi dan nama_prodi agar query ringan.
             ->select('kode_prodi', 'nama_prodi')
+            // Urutkan alfabetis A-Z berdasarkan nama program studi.
             ->orderBy('nama_prodi');
 
         // Batasi daftar prodi sesuai role akun yang sedang login (admin_prodi 1 prodi, admin_fakultas 1 fakultas).
         if ($user && $user->role === 'admin_prodi' && $user->kode_prodi) {
+            // Admin prodi hanya boleh melihat prodinya sendiri.
             $query->where('kode_prodi', $user->kode_prodi);
         } elseif ($user && $user->role === 'admin_fakultas' && $user->kode_fakultas) {
+            // Admin fakultas hanya boleh melihat prodi-prodi di bawah fakultasnya.
             $query->where('kode_fakultas', $user->kode_fakultas);
         }
 
-        // Petakan hasil prodi beserta penanda `has_questions` untuk prioritas pilihan default di UI.
+        // Eksekusi query dan petakan hasil prodi beserta penanda `has_questions` untuk prioritas pilihan default di UI.
         return $query->get()
             ->map(static function (Prodi $prodi) use ($prodisWithQuestions): array {
+                // Bentuk struktur item prodi untuk dropdown filter di GrafikProdi.vue.
                 return [
+                    // Kode unik program studi (misal '72' untuk Sistem Informasi).
                     'kode_prodi' => $prodi->kode_prodi,
+                    // Nama lengkap program studi.
                     'nama_prodi' => $prodi->nama_prodi,
+                    // Penanda apakah prodi ini sudah memiliki section kuesioner aktif.
                     'has_questions' => in_array($prodi->kode_prodi, $prodisWithQuestions, true),
                 ];
             });
@@ -64,21 +94,33 @@ class ProdiAnalyticsService
      */
     public function getAvailableYears(string $prodiId): array
     {
-        // Ambil daftar tahun lulus unik dari tabel `biodata` + `data_akademik` untuk prodi terpilih.
+        // Sumber tabel: `biodata` LEFT JOIN `data_akademik` (via `nim`).
+        // Ambil daftar tahun lulus unik dari populasi alumni prodi terpilih (bukan hanya yang sudah mengisi kuesioner).
         $years = DB::table('biodata')
+            // Gabungkan dengan tabel data_akademik berdasarkan NIM untuk mendapatkan tahun_lulus resmi.
             ->leftJoin('data_akademik', 'data_akademik.nim', '=', 'biodata.nim')
+            // Saring hanya alumni yang terdaftar pada kode_prodi terpilih.
             ->where('biodata.kode_prodi', $prodiId)
+            // Abaikan baris yang kolom tahun_lulus-nya bernilai NULL.
             ->whereNotNull('data_akademik.tahun_lulus')
+            // Abaikan baris yang kolom tahun_lulus-nya berupa string kosong.
             ->where('data_akademik.tahun_lulus', '!=', '')
+            // Ambil tahun lulus yang unik agar tidak terjadi duplikasi di dropdown.
             ->distinct()
+            // Urutkan dari tahun lulus terbaru ke terlama.
             ->orderByDesc('data_akademik.tahun_lulus')
+            // Ambil hanya kolom tahun_lulus.
             ->pluck('data_akademik.tahun_lulus')
+            // Pastikan setiap nilai tahun dikonversi menjadi string agar konsisten dengan konstanta ALL_YEARS.
             ->map(static fn ($year): string => (string) $year)
+            // Hapus nilai kosong jika masih tersisa.
             ->filter()
+            // Reset indeks array agar berurutan mulai dari 0.
             ->values()
+            // Konversi Collection menjadi array PHP biasa.
             ->all();
 
-        // Sisipkan opsi 'ALL' (Semua Tahun) di urutan paling atas.
+        // Sisipkan opsi 'ALL' (Semua Tahun) di urutan paling atas dan pastikan tidak ada nilai ganda.
         return array_values(array_unique(array_merge([self::ALL_YEARS], $years)));
     }
 
@@ -93,7 +135,9 @@ class ProdiAnalyticsService
      */
     public function buildProdiChart(?string $prodiId = null, $sectionKey = null, ?string $year = null, ?User $user = null): array
     {
+        // Kunci kode_prodi ke prodi milik user jika akun yang login adalah `admin_prodi`.
         if ($user && $user->role === 'admin_prodi' && $user->kode_prodi) {
+            // Timpa parameter $prodiId agar selalu memakai kode_prodi milik akun tersebut.
             $prodiId = $user->kode_prodi;
         }
 
@@ -102,22 +146,24 @@ class ProdiAnalyticsService
         // Menentukan prodi yang dipilih dari filter atau fallback ke prodi default (kode '72' atau yang punya pertanyaan).
         $selectedProdi = $this->resolveProdi($prodiId, $availableProdis);
 
-        // Jika tidak ada prodi yang valid/tersedia, langsung kembalikan payload kosong.
+        // Jika tidak ada prodi yang valid/tersedia, langsung kembalikan payload kosong agar UI tidak error.
         if (! $selectedProdi) {
             return $this->emptyPayload($availableProdis);
         }
 
         // Mengambil daftar tahun kelulusan yang tersedia pada prodi terpilih.
         $availableYears = $this->getAvailableYears($selectedProdi->kode_prodi);
-        // Gunakan tahun dari filter jika valid; jika tidak, pakai tahun berjalan atau ALL.
+        // Gunakan tahun dari filter jika valid ada di $availableYears; jika tidak, pakai tahun berjalan atau 'ALL'.
         $selectedYear = $year && in_array($year, $availableYears, true)
             ? $year
             : $this->defaultYear($availableYears);
+        // Sumber tabel: `kuesioner_section` dengan hitung relasi `kuesioner_section_pertanyaan` + `kuesioner_pertanyaan`.
         // Mengambil semua section kuesioner aktif milik prodi ini beserta jumlah pertanyaan aktif di dalamnya.
         $sections = KuesionerSection::query()
             ->where('target', 'prodi') // Hanya section khusus prodi (bukan universitas/atasan).
             ->where('kode_prodi', $selectedProdi->kode_prodi) // Cocokkan dengan kode prodi aktif.
             ->where('is_active', true) // Hanya section yang sedang aktif.
+            // Hitung jumlah butir pertanyaan aktif pada tiap section sebagai `questions_count`.
             ->withCount(['pertanyaan as questions_count' => function ($q) {
                 $q->where('kuesioner_pertanyaan.is_active', true) // Pertanyaan aktif di master.
                     ->where('kuesioner_section_pertanyaan.is_active', true); // Pertanyaan aktif di pivot section.
@@ -127,8 +173,10 @@ class ProdiAnalyticsService
             ->map(function ($sec) {
                 // Memetakan nama kolom Indonesia (judul/deskripsi) ke properti standar Inggris untuk payload frontend.
                 $sec->title = $sec->judul;
+                // Salin deskripsi section ke properti `description`.
                 $sec->description = $sec->deskripsi;
 
+                // Kembalikan model section yang sudah dilengkapi properti standar.
                 return $sec;
             });
 
@@ -143,7 +191,8 @@ class ProdiAnalyticsService
         $selectedSection = $this->resolveSection($sections, $sectionKey);
 
         // ALUR 2: pertanyaan dan opsi pada section aktif diambil dari metadata
-        // database, dengan menyaring hanya pertanyaan yang aktif (baik di master maupun pivot section).
+        // database (`kuesioner_pertanyaan`, `kuesioner_section_pertanyaan`, `kuesioner_opsi`),
+        // dengan menyaring hanya pertanyaan yang aktif (baik di master maupun pivot section).
         $questions = $selectedSection->pertanyaan()
             ->where('kuesioner_pertanyaan.is_active', true) // Pertanyaan harus aktif di master.
             ->wherePivot('is_active', true) // Relasi section-pertanyaan harus aktif.
@@ -159,17 +208,22 @@ class ProdiAnalyticsService
                 $q->is_required = (bool) ($q->pivot->wajib ?? true); // Status wajib isi dari tabel pivot.
                 // Memetakan setiap opsi pilihan ke format standar (`option_text` & `code`).
                 $q->options = $q->opsi->map(function ($o) {
+                    // Salin label opsi ke `option_text`.
                     $o->option_text = $o->label;
+                    // Salin kode opsi ke `code`.
                     $o->code = $o->kode_opsi;
 
+                    // Kembalikan objek opsi yang sudah distandarkan.
                     return $o;
                 });
 
+                // Kembalikan objek pertanyaan yang sudah distandarkan.
                 return $q;
             });
 
-        // Pertanyaan Teologi (PFK) hanya diperuntukkan bagi Program Studi Filsafat Keilahian (kode prodi 31).
+        // Pertanyaan Teologi (kode berawalan PFK-) hanya diperuntukkan bagi Program Studi Filsafat Keilahian (kode prodi 31).
         if ($selectedProdi->kode_prodi !== '31') {
+            // Saring keluar pertanyaan dengan kode PFK- jika prodi aktif bukan kode '31'.
             $questions = $questions->filter(fn ($q) => ! str_starts_with((string) ($q->code ?? ''), 'PFK-'))->values();
         }
 
@@ -177,10 +231,10 @@ class ProdiAnalyticsService
         $responses = $this->getResponses($selectedProdi->kode_prodi, $questions, $selectedYear);
         // Menghitung jumlah responden unik (berdasarkan biodata_id) yang menjawab section ini.
         $totalRespondents = $responses->pluck('biodata_id')->unique()->count();
-        // Menghitung total populasi alumni prodi pada tahun filter aktif (untuk response rate).
+        // Menghitung total populasi alumni prodi pada tahun filter aktif (untuk menghitung response rate).
         $totalPopulation = $this->getPopulationCount($selectedProdi->kode_prodi, $selectedYear);
 
-        // Mengembalikan payload lengkap analitik prodi ke Inertia/API.
+        // Mengembalikan payload lengkap analitik prodi ke Inertia/API untuk dirender di `GrafikProdi.vue`.
         return [
             'has_data' => true, // Penanda data tersedia untuk dirender grafik.
             'prodi' => $this->prodiPayload($selectedProdi), // Info kode & nama prodi aktif.
@@ -190,11 +244,11 @@ class ProdiAnalyticsService
                 'available_years' => $availableYears, // Opsi dropdown tahun lulus.
                 'selected_year' => $selectedYear, // Tahun lulus yang sedang aktif.
                 'sections' => $sections->map(static fn ($section): array => [ // Daftar tab/dropdown section kuesioner.
-                    'id' => (int) $section->id,
-                    'title' => $section->title,
-                    'description' => $section->description,
-                    'order' => (int) $section->order,
-                    'question_count' => (int) $section->questions_count,
+                    'id' => (int) $section->id, // ID unik section.
+                    'title' => $section->title, // Judul section untuk label tab.
+                    'description' => $section->description, // Deskripsi singkat section.
+                    'order' => (int) $section->order, // Nomor urut section.
+                    'question_count' => (int) $section->questions_count, // Jumlah butir pertanyaan aktif di section.
                 ])->values(),
                 'selected_section_id' => (int) $selectedSection->id, // ID section yang sedang aktif ditampilkan.
             ],
@@ -301,17 +355,21 @@ class ProdiAnalyticsService
      */
     private function getPopulationCount(string $prodiId, string $year): int
     {
-        // Hitung seluruh baris biodata yang terdaftar pada prodi terpilih.
+        // Sumber tabel: `biodata` LEFT JOIN `data_akademik` (via `nim`).
+        // Hitung seluruh baris biodata yang terdaftar pada prodi terpilih sebagai penyebut response rate.
         $query = DB::table('biodata')
+            // Gabungkan ke data_akademik untuk menyaring tahun kelulusan jika filter tahun aktif.
             ->leftJoin('data_akademik', 'data_akademik.nim', '=', 'biodata.nim')
+            // Saring hanya mahasiswa/alumni pada prodi terpilih.
             ->where('biodata.kode_prodi', $prodiId);
 
         // Jika filter tahun spesifik dipilih, batasi populasi hanya pada tahun lulus tersebut.
         if ($year !== self::ALL_YEARS) {
+            // Cocokkan tahun lulus di tabel data_akademik.
             $query->where('data_akademik.tahun_lulus', $year);
         }
 
-        // Kembalikan jumlah populasi dalam bentuk integer.
+        // Eksekusi agregasi COUNT dan kembalikan jumlah populasi dalam bentuk integer.
         return (int) $query->count();
     }
 
@@ -548,21 +606,21 @@ class ProdiAnalyticsService
         // Hitung tingkat kepuasan: persentase skor 4 (Setuju) + skor 5 (Sangat Setuju).
         $stat['satisfaction_rate'] = $validCount > 0 ? round((($distribution[4] + $distribution[5]) / $validCount) * 100, 1) : 0;
 
-        // Kembalikan payload visualisasi pertanyaan Likert.
+        // Kembalikan payload visualisasi pertanyaan Likert ke `formatSectionChart()`.
         return [
-            'key' => $question->code ?: 'question-'.$question->id,
-            'question_id' => (int) $question->id,
-            'type' => 'likert',
-            'title' => $question->question_label,
-            'question_text' => $question->question_text,
-            'question_label' => $question->question_label,
-            'subtitle' => 'Rata-rata (mean) skor bulat dari jawaban valid pada skala 1 sampai 5.',
-            'caption' => 'Diagram stacked bar horizontal memperlihatkan distribusi jawaban alumni pada skala 1-5.',
-            'categories' => [$question->question_label],
-            'values' => [$average],
-            'scores' => $scores,
-            'stat' => $stat,
-            'records' => $records,
+            'key' => $question->code ?: 'question-'.$question->id, // Kunci unik pertanyaan untuk tab/grafik.
+            'question_id' => (int) $question->id, // ID numerik pertanyaan dari `kuesioner_pertanyaan`.
+            'type' => 'likert', // Penanda tipe visualisasi Likert di frontend.
+            'title' => $question->question_label, // Label singkat pertanyaan untuk sumbu grafik.
+            'question_text' => $question->question_text, // Teks lengkap pertanyaan.
+            'question_label' => $question->question_label, // Label singkat pertanyaan.
+            'subtitle' => 'Rata-rata (mean) skor bulat dari jawaban valid pada skala 1 sampai 5.', // Subjudul grafik butir.
+            'caption' => 'Diagram stacked bar horizontal memperlihatkan distribusi jawaban alumni pada skala 1-5.', // Keterangan baca grafik.
+            'categories' => [$question->question_label], // Kategori sumbu grafik.
+            'values' => [$average], // Nilai rata-rata bulat untuk seri batang.
+            'scores' => $scores, // Kumpulan seluruh skor valid (1-5) untuk agregasi tingkat section.
+            'stat' => $stat, // Statistik lengkap butir untuk tabel pivot.
+            'records' => $records, // Rincian baris responden untuk tabel drill-down.
         ];
     }
 
@@ -654,24 +712,24 @@ class ProdiAnalyticsService
 
         // Mengembalikan payload visualisasi pilihan beserta data Word Cloud untuk opsi 'Lainnya'.
         return [
-            'key' => $question->code ?: 'question-'.$question->id,
-            'question_id' => (int) $question->id,
-            'type' => 'choice',
-            'title' => $question->question_label,
-            'question_text' => $question->question_text,
-            'question_label' => $question->question_label,
-            'subtitle' => $question->type === 'multiple_choice' ? 'Satu alumni dapat tercatat pada lebih dari satu pilihan.' : 'Distribusi pilihan alumni yang mengisi pertanyaan ini.',
-            'caption' => 'Diagram batang horizontal dipakai untuk membandingkan jumlah jawaban tanpa memotong label pilihan.',
-            'categories' => array_column($categories, 'label'),
-            'values' => array_column($categories, 'count'),
-            'scores' => [],
-            'stat' => $stat,
-            'records' => $records,
-            'has_other_option' => $hasOtherOption,
+            'key' => $question->code ?: 'question-'.$question->id, // Kunci unik pertanyaan.
+            'question_id' => (int) $question->id, // ID numerik pertanyaan.
+            'type' => 'choice', // Penanda tipe visualisasi pilihan di frontend.
+            'title' => $question->question_label, // Label singkat pertanyaan.
+            'question_text' => $question->question_text, // Teks lengkap pertanyaan.
+            'question_label' => $question->question_label, // Label singkat pertanyaan.
+            'subtitle' => $question->type === 'multiple_choice' ? 'Satu alumni dapat tercatat pada lebih dari satu pilihan.' : 'Distribusi pilihan alumni yang mengisi pertanyaan ini.', // Keterangan tunggal/ganda.
+            'caption' => 'Diagram batang horizontal dipakai untuk membandingkan jumlah jawaban tanpa memotong label pilihan.', // Keterangan cara baca grafik.
+            'categories' => array_column($categories, 'label'), // Daftar label pilihan yang memiliki > 0 pemilih.
+            'values' => array_column($categories, 'count'), // Daftar frekuensi jumlah pemilih tiap label.
+            'scores' => [], // Kosong karena bukan pertanyaan skala numerik.
+            'stat' => $stat, // Statistik pertanyaan untuk tabel pivot.
+            'records' => $records, // Rincian baris responden untuk drill-down.
+            'has_other_option' => $hasOtherOption, // Penanda apakah instrumen punya opsi 'Lainnya'.
             'other_word_cloud' => [
-                'count' => $otherCount,
-                'texts' => array_values($otherTexts),
-                'records' => array_values($otherRecords),
+                'count' => $otherCount, // Total responden yang memilih 'Lainnya'.
+                'texts' => array_values($otherTexts), // Daftar teks isian bebas 'Lainnya' untuk Word Cloud.
+                'records' => array_values($otherRecords), // Daftar responden yang memilih 'Lainnya'.
             ],
         ];
     }
@@ -686,29 +744,32 @@ class ProdiAnalyticsService
     {
         // Menampung daftar jawaban terbuka yang tidak kosong.
         $records = [];
+        // Iterasi setiap baris jawaban pada pertanyaan teks terbuka ini.
         foreach ($responses as $response) {
             // Ambil teks jawaban dan rapikan spasi di awal/akhir.
             $raw = trim($this->rawAnswer($response));
+            // Abaikan jawaban kosong; hanya simpan jika ada isi teksnya.
             if ($raw !== '') {
+                // Bentuk payload record responden untuk ditampilkan di tab Data.
                 $records[] = $this->recordPayload($response, $question, $raw);
             }
         }
 
         // Mengembalikan payload tipe 'text' (ditampilkan sebagai daftar & word cloud, bukan angka).
         return [
-            'key' => $question->code ?: 'question-'.$question->id,
-            'question_id' => (int) $question->id,
-            'type' => 'text',
-            'title' => $question->question_label,
-            'question_text' => $question->question_text,
-            'question_label' => $question->question_label,
-            'subtitle' => 'Jawaban terbuka ditampilkan di tab Data agar konteks masukan alumni tetap utuh.',
-            'caption' => 'Jawaban terbuka tidak dipaksakan menjadi angka; daftar respons menjadi bentuk visualisasi yang paling tepat.',
-            'categories' => [],
-            'values' => [],
-            'scores' => [],
-            'stat' => $this->questionStat($question, count($records), null, []),
-            'records' => $records,
+            'key' => $question->code ?: 'question-'.$question->id, // Kunci unik pertanyaan.
+            'question_id' => (int) $question->id, // ID pertanyaan.
+            'type' => 'text', // Penanda tipe pertanyaan terbuka.
+            'title' => $question->question_label, // Label singkat pertanyaan.
+            'question_text' => $question->question_text, // Teks lengkap pertanyaan.
+            'question_label' => $question->question_label, // Label singkat pertanyaan.
+            'subtitle' => 'Jawaban terbuka ditampilkan di tab Data agar konteks masukan alumni tetap utuh.', // Subjudul.
+            'caption' => 'Jawaban terbuka tidak dipaksakan menjadi angka; daftar respons menjadi bentuk visualisasi yang paling tepat.', // Keterangan.
+            'categories' => [], // Tidak ada kategori grafik batang.
+            'values' => [], // Tidak ada nilai numerik grafik batang.
+            'scores' => [], // Tidak ada skor Likert.
+            'stat' => $this->questionStat($question, count($records), null, []), // Statistik jumlah respons terisi.
+            'records' => $records, // Daftar jawaban terbuka lengkap dengan identitas alumni.
         ];
     }
 
@@ -722,15 +783,15 @@ class ProdiAnalyticsService
     {
         // Struktur standar satu baris statistik pertanyaan untuk tabel pivot & ringkasan.
         return [
-            'question_id' => (int) $question->id,
-            'code' => $question->code ?: 'Q'.$question->id,
-            'question_text' => $question->question_text,
-            'question_label' => $question->question_label,
-            'type' => $question->type,
-            'valid_count' => $validCount,
-            'average' => $average,
-            'median' => null,
-            'categories' => $categories,
+            'question_id' => (int) $question->id, // ID pertanyaan.
+            'code' => $question->code ?: 'Q'.$question->id, // Kode pertanyaan atau fallback 'Q{id}'.
+            'question_text' => $question->question_text, // Teks lengkap pertanyaan.
+            'question_label' => $question->question_label, // Label singkat pertanyaan.
+            'type' => $question->type, // Tipe pertanyaan dari master (`rating_5`, `single_choice`, dll).
+            'valid_count' => $validCount, // Jumlah responden yang memberi jawaban valid.
+            'average' => $average, // Nilai rata-rata (khusus Likert; null untuk pilihan/teks).
+            'median' => null, // Disiapkan sebagai null pada ringkasan pivot tingkat butir.
+            'categories' => $categories, // Rincian distribusi kategori/skala beserta count & percentage.
         ];
     }
 
@@ -826,27 +887,27 @@ class ProdiAnalyticsService
      */
     private function recordPayload(object $response, object $question, string $answer, ?int $score = null): array
     {
-        // Menyusun objek profil & jawaban satu responden untuk tabel drill-down di frontend.
+        // Menyusun objek profil & jawaban satu responden untuk tabel drill-down di `GrafikProdi.vue`.
         return [
-            'response_id' => (int) $response->response_id,
-            'biodata_id' => (int) $response->biodata_id,
-            'nim' => $response->nim ?: '-',
+            'response_id' => (int) $response->response_id, // ID unik baris di `kuesioner_jawaban`.
+            'biodata_id' => (int) $response->biodata_id, // ID profil di `biodata`.
+            'nim' => $response->nim ?: '-', // Nomor Induk Mahasiswa alumni.
             'nama' => $response->nama_akademik ?: ($response->nama_user ?: 'Alumni'), // Prioritaskan nama akademik resmi.
-            'tahun_lulus' => $response->tahun_lulus ?: '-',
-            'nomor_telepon' => $response->nomor_telepon ?: null,
-            'linkedin_url' => $response->linkedin_url ?: null,
+            'tahun_lulus' => $response->tahun_lulus ?: '-', // Tahun kelulusan dari `data_akademik`.
+            'nomor_telepon' => $response->nomor_telepon ?: null, // Nomor kontak alumni.
+            'linkedin_url' => $response->linkedin_url ?: null, // URL profil LinkedIn alumni.
             'email' => $response->email_pribadi ?: ($response->email_user ?: null), // Prioritaskan email pribadi alumni.
-            'nama_perusahaan' => $response->nama_perusahaan ?: '-',
-            'posisi_jabatan' => $response->posisi_jabatan ?: '-',
-            'divisi' => $response->divisi ?: '-',
-            'bidang_pekerjaan' => $response->bidang_pekerjaan ?: '-',
-            'kategori_pekerjaan' => $response->kategori_pekerjaan ?: '-',
-            'skills' => $response->skills ?: '-',
-            'aspek' => $question->question_text,
-            'kode' => $question->code ?: 'Q'.$question->id,
-            'type' => $question->type,
-            'skor' => $score,
-            'jawaban_label' => $answer,
+            'nama_perusahaan' => $response->nama_perusahaan ?: '-', // Nama tempat kerja dari tabel `perusahaan`.
+            'posisi_jabatan' => $response->posisi_jabatan ?: '-', // Jabatan pekerjaan alumni.
+            'divisi' => $response->divisi ?: '-', // Divisi kerja alumni.
+            'bidang_pekerjaan' => $response->bidang_pekerjaan ?: '-', // Bidang pekerjaan alumni.
+            'kategori_pekerjaan' => $response->kategori_pekerjaan ?: '-', // Kategori pekerjaan alumni.
+            'skills' => $response->skills ?: '-', // Daftar keahlian alumni.
+            'aspek' => $question->question_text, // Teks pertanyaan yang dijawab.
+            'kode' => $question->code ?: 'Q'.$question->id, // Kode pertanyaan.
+            'type' => $question->type, // Tipe pertanyaan.
+            'skor' => $score, // Skor numerik 1-5 jika pertanyaan Likert (null jika bukan Likert).
+            'jawaban_label' => $answer, // Label jawaban yang sudah diformat rapi untuk tampilan tabel.
             'tanggal_isi' => $response->answered_at ? substr((string) $response->answered_at, 0, 10) : '-', // Ambil bagian YYYY-MM-DD saja.
         ];
     }
@@ -1099,30 +1160,30 @@ class ProdiAnalyticsService
         string $selectedYear = self::ALL_YEARS,
         array $availableYears = [self::ALL_YEARS],
     ): array {
-        // Payload aman saat prodi belum memiliki instrumen aktif agar frontend tidak error.
+        // Payload aman saat prodi belum memiliki instrumen aktif agar frontend (`GrafikProdi.vue`) tidak error.
         return [
-            'has_data' => false,
-            'message' => 'Instrumen pertanyaan program studi belum tersedia.',
-            'prodi' => $prodi ? $this->prodiPayload($prodi) : [],
+            'has_data' => false, // Penanda bahwa belum ada data grafik untuk ditampilkan.
+            'message' => 'Instrumen pertanyaan program studi belum tersedia.', // Pesan status kosong untuk UI.
+            'prodi' => $prodi ? $this->prodiPayload($prodi) : [], // Info prodi aktif jika ada.
             'filters' => [
-                'available_prodis' => $availableProdis->values(),
-                'selected_kode_prodi' => $prodi?->kode_prodi,
-                'available_years' => $availableYears,
-                'selected_year' => $selectedYear,
-                'sections' => [],
-                'selected_section_id' => null,
+                'available_prodis' => $availableProdis->values(), // Opsi dropdown prodi yang tetap bisa dipilih user.
+                'selected_kode_prodi' => $prodi?->kode_prodi, // Kode prodi terpilih saat ini.
+                'available_years' => $availableYears, // Opsi dropdown tahun lulus.
+                'selected_year' => $selectedYear, // Tahun lulus terpilih saat ini.
+                'sections' => [], // Daftar section kosong.
+                'selected_section_id' => null, // Tidak ada section yang aktif.
             ],
             'chart' => [
-                'type' => 'empty',
-                'title' => 'Analitik Program Studi',
-                'subtitle' => 'Belum ada instrumen yang dapat divisualisasikan.',
-                'summary' => [],
-                'insights' => ['headline' => '', 'points' => []],
-                'series' => [],
-                'visualizations' => [],
-                'pivot' => [],
-                'questions' => [],
-                'records' => [],
+                'type' => 'empty', // Tipe grafik kosong untuk memicu empty state di UI.
+                'title' => 'Analitik Program Studi', // Judul fallback.
+                'subtitle' => 'Belum ada instrumen yang dapat divisualisasikan.', // Subjudul fallback.
+                'summary' => [], // Ringkasan KPI kosong.
+                'insights' => ['headline' => '', 'points' => []], // Insight kosong.
+                'series' => [], // Seri grafik kosong.
+                'visualizations' => [], // Daftar visualisasi per pertanyaan kosong.
+                'pivot' => [], // Tabel pivot kosong.
+                'questions' => [], // Daftar metadata pertanyaan kosong.
+                'records' => [], // Daftar record responden kosong.
             ],
         ];
     }

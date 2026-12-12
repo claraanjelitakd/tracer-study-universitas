@@ -3,13 +3,14 @@
 namespace App\Http\Controllers\SuperAdmin\Perusahaan;
 
 use App\Http\Controllers\Controller;
-use App\Models\Kabupaten;
 use App\Models\LogActivity;
 use App\Models\Perusahaan;
 use App\Models\Prodi;
 use App\Models\Propinsi;
 use App\Models\RefNegara;
+use App\Models\User;
 use App\Services\Alumni\AdminAlumniProfileService;
+use App\Services\Perusahaan\PerusahaanDirectoryQueryService;
 use App\Services\Perusahaan\PerusahaanVerificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -35,134 +36,18 @@ class VerifikasiPerusahaanSuperAdminController extends Controller
     /**
      * Menampilkan daftar pengajuan perusahaan alumni untuk disetujui/diverifikasi oleh Superadmin.
      */
-    public function index(Request $request): Response
+    public function index(Request $request, PerusahaanDirectoryQueryService $directoryService): Response
     {
+        /** @var User $user */
         $user = Auth::user();
-
-        $filters = [
-            'search' => $request->query('search', ''),
-            'scope' => $request->query('scope', 'all'), // 'all' atau 'prodi'
-            'kode_prodi' => $request->query('kode_prodi', ''),
-            'status' => $request->query('status', 'all'),
-            'kode_negara' => $request->query('kode_negara', ''),
-            'kode_provinsi' => $request->query('kode_provinsi', ''),
-            'kode_kabupaten' => $request->query('kode_kabupaten', ''),
-            'per_page' => (int) $request->query('per_page', 10),
-        ];
+        $directoryData = $directoryService->getDirectoryData($request, $user);
 
         $prodis = Prodi::select('kode_prodi', 'nama_prodi')
             ->orderBy('nama_prodi')
             ->get();
 
-        $query = Perusahaan::query()
-            ->with([
-                'propinsi',
-                'kabupaten',
-                'creator:id,name,role,username',
-                'creator.biodata.prodi:kode_prodi,nama_prodi',
-                'creator.biodata.dataAkademik:nim,nama,tahun_lulus,angkatan_masuk',
-                'createdProdi:kode_prodi,nama_prodi',
-                'latestVerificationLog.user:id,name,role,username',
-                'biodata' => function ($q) {
-                    $q->select('id', 'user_id', 'nim', 'kode_prodi', 'posisi_jabatan', 'kategori_pekerjaan', 'perusahaan_id')
-                        ->with(['dataAkademik:nim,nama,tahun_lulus,angkatan_masuk', 'prodi:kode_prodi,nama_prodi']);
-                },
-            ])
-            ->withCount('biodata');
-
-        if (! empty($filters['kode_prodi'])) {
-            $prodiId = $filters['kode_prodi'];
-            $scope = $filters['scope'] ?? 'all';
-
-            if ($scope === 'pengusul') {
-                $query->where(function ($q) use ($prodiId) {
-                    $q->where('created_by_kode_prodi', $prodiId)
-                        ->orWhereHas('creator', fn ($u) => $u->where('kode_prodi', $prodiId));
-                });
-            } elseif ($scope === 'pekerja') {
-                $query->whereHas('biodata', fn ($b) => $b->where('kode_prodi', $prodiId));
-            } else {
-                // 'all' atau 'prodi': cocok jika menjadi pengusul atau ada alumni yang bekerja di sini
-                $query->where(function ($q) use ($prodiId) {
-                    $q->where('created_by_kode_prodi', $prodiId)
-                        ->orWhereHas('biodata', fn ($b) => $b->where('kode_prodi', $prodiId))
-                        ->orWhereHas('creator', fn ($u) => $u->where('kode_prodi', $prodiId));
-                });
-            }
-        }
-
-        if ($filters['status'] !== 'all') {
-            $query->where('status_verifikasi', $filters['status']);
-        }
-
-        if (! empty($filters['kode_negara']) && $filters['kode_negara'] !== 'all') {
-            if ($filters['kode_negara'] === 'Luar Negeri') {
-                $query->where(function ($nq) {
-                    $nq->where('jenis_lokasi', 'Luar Negeri')
-                        ->orWhere(function ($sub) {
-                            $sub->whereNotNull('kode_negara')
-                                ->where('kode_negara', '!=', 'ID');
-                        });
-                });
-            } elseif ($filters['kode_negara'] === 'ID') {
-                $query->where(function ($nq) {
-                    $nq->where('jenis_lokasi', 'Dalam Negeri')
-                        ->orWhere('kode_negara', 'ID')
-                        ->orWhereNull('kode_negara');
-                });
-            } else {
-                $query->where('kode_negara', $filters['kode_negara']);
-            }
-        }
-
-        if (! empty($filters['kode_provinsi'])) {
-            $query->where('kode_provinsi', $filters['kode_provinsi']);
-        }
-
-        if (! empty($filters['kode_kabupaten'])) {
-            $query->where('kode_kabupaten', $filters['kode_kabupaten']);
-        }
-
-        if (! empty($filters['search'])) {
-            $search = trim($filters['search']);
-            $query->where(function ($q) use ($search) {
-                $q->where('nama_perusahaan', 'like', "%{$search}%")
-                    ->orWhere('alamat', 'like', "%{$search}%")
-                    ->orWhereHas('propinsi', fn ($p) => $p->where('nama_provinsi', 'like', "%{$search}%"))
-                    ->orWhereHas('kabupaten', fn ($k) => $k->where('nama_kabupaten', 'like', "%{$search}%"))
-                    ->orWhereHas('biodata', fn ($b) => $b->where('nim', 'like', "%{$search}%")->orWhereHas('dataAkademik', fn ($da) => $da->where('nama', 'like', "%{$search}%")))
-                    ->orWhereHas('creator', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('username', 'like', "%{$search}%"));
-            });
-        }
-
-        $companies = $query->latest('updated_at')->paginate($filters['per_page'])->withQueryString();
-
-        // Normalisasi data relasi pengusul biodata tanpa kalkulasi kemiripan berat di setiap muat halaman (AJAX on-demand).
-        $companies->getCollection()->transform(function ($company) {
-            if ($company->biodata->isEmpty() && $company->creator && $company->creator->biodata) {
-                $company->setRelation('biodata', collect([$company->creator->biodata]));
-                if (($company->biodata_count ?? 0) === 0) {
-                    $company->biodata_count = 1;
-                }
-            }
-
-            return $company;
-        });
-
-        $this->verificationService->attachLinkedInReference($companies->getCollection());
-
         $propinsis = Propinsi::select('kode_provinsi', 'nama_provinsi')->orderBy('nama_provinsi')->get();
-        $kabupatens = ! empty($filters['kode_provinsi'])
-            ? Kabupaten::where('kode_provinsi', $filters['kode_provinsi'])->select('kode_kabupaten', 'kode_provinsi', 'nama_kabupaten')->orderBy('nama_kabupaten')->get()
-            : [];
         $negaras = RefNegara::select('kode_negara', 'nama_negara')->orderBy('nama_negara')->get();
-        $distinctNegaras = Perusahaan::whereNotNull('kode_negara')
-            ->where('kode_negara', '!=', '')
-            ->distinct()
-            ->pluck('kode_negara')
-            ->filter()
-            ->sort()
-            ->values();
 
         return Inertia::render('SuperAdmin/Perusahaan/Index', [
             'user' => $user,
@@ -171,14 +56,12 @@ class VerifikasiPerusahaanSuperAdminController extends Controller
             'dashboardPath' => '/superadmin/dashboard',
             'canCreate' => true,
             'prodis' => $prodis,
-            'companies' => $companies,
             'propinsis' => $propinsis,
-            'kabupatens' => $kabupatens,
+            'kabupatens' => $directoryData['filterOptions']['kabupaten'] ?? [],
             'negaras' => $negaras,
-            'filterNegaras' => $distinctNegaras,
-            'filters' => $filters,
-            'stats' => $this->buildStats(),
+            'filterNegaras' => collect($directoryData['filterOptions']['negara'] ?? [])->pluck('kode_negara')->values(),
             'refOptions' => AdminAlumniProfileService::getRefOptions(),
+            ...$directoryData,
         ]);
     }
 

@@ -7,8 +7,11 @@
  * 2. Line Chart: Tren Persentase Horizontal Match (Sangat Erat + Erat) per Program Studi
  * 3. Donut Chart: Distribusi Jawaban Kuesioner Universitas
  */
+// Mengimpor helper computed dari Vue untuk menghitung nilai turunan secara reaktif saat props berubah.
 import { computed } from 'vue';
+// Mengimpor komponen kontainer tab yang membungkus grafik, tabel, dan kartu analisis.
 import AnalyticsTabbedContainer from '../AnalyticsTabbedContainer.vue';
+// Mengimpor opsi dasar ECharts dan fungsi helper pemformatan angka/teks dari analyticsChartOptions.
 import {
     baseOption,
     escapeHtml,
@@ -19,24 +22,28 @@ import {
     seriesMetric,
 } from '../analyticsChartOptions';
 
-// Kontrak properti data indikator, filter aktif, dan status pemuatan data.
+// Mendefinisikan props (input data dari komponen induk) untuk indikator keselarasan bidang studi (F14).
 const props = defineProps({
+    // Objek utama data grafik dari backend (berisi series, prodi_series, records, dan summary).
     chart: { type: Object, default: () => ({}) },
+    // Label kategori keselarasan yang sedang dipilih user untuk cross-filtering (menyorot 1 segmen dan meredupkan yang lain).
     selectedLabel: { type: String, default: '' },
+    // Mode tampilan heatmap (disiapkan untuk konsistensi kontrak antar-komponen kategori).
     heatmapMode: { type: String, default: 'count' },
+    // Status loading boolean; jika true maka kontainer menampilkan animasi memuat data.
     loading: { type: Boolean, default: false },
 });
 
-// Event seleksi data diteruskan ke panel induk untuk cross-filtering.
+// Mendefinisikan event emit ('select' saat segmen/titik grafik diklik, 'reset' saat filter dikosongkan) ke induk.
 const emit = defineEmits(['select', 'reset']);
 
-// Ekstraksi data seri dan catatan responden.
+// Mengambil array ringkasan kategori keselarasan tingkat universitas dari props.chart.series.
 const series = computed(() => props.chart?.series || []);
-// Agregat per program studi sudah dihitung backend untuk konsumsi matriks dan visualisasi prodi.
+// Mengambil array agregat per program studi yang sudah dihitung backend pada props.chart.prodi_series.
 const prodiSeries = computed(() => props.chart?.prodi_series || []);
-// Daftar catatan detail responden untuk keselarasan bidang studi.
+// Mengambil array daftar catatan detail responden dari props.chart.records untuk tabel atau fallback hitungan.
 const records = computed(() => props.chart?.records || []);
-// Jumlah total responden valid pada indikator keselarasan bidang studi.
+// Mengambil jumlah total responden valid dari summary.answered_count atau panjang records.
 const validResponses = computed(() => props.chart?.summary?.answered_count || records.value.length);
 
 // -----------------------------------------------------------------------------
@@ -45,14 +52,16 @@ const validResponses = computed(() => props.chart?.summary?.answered_count || re
 // 1 = Tidak Sama Sekali (Merah), 2 = Kurang Erat (Oranye), 3 = Cukup Erat (Kuning),
 // 4 = Erat (Hijau Muda), 5 = Sangat Erat (Hijau Tua UKDW).
 // -----------------------------------------------------------------------------
-// Mengonversi teks kategori keselarasan menjadi nilai skala Likert 1 sampai 5.
+// Fungsi konversi teks jawaban kategori keselarasan menjadi angka skala Likert 1 sampai 5.
 const getScaleLevel = (label) => {
+    // Normalisasi teks ke huruf kecil dan hapus spasi berlebih agar pencocokan kata konsisten.
     const l = String(label || '').toLowerCase().trim();
     if (l.includes('sangat erat')) return 5;
     if (l === 'erat' || (l.includes('erat') && !l.includes('kurang') && !l.includes('cukup') && !l.includes('tidak'))) return 4;
     if (l.includes('cukup')) return 3;
     if (l.includes('kurang')) return 2;
     if (l.includes('tidak')) return 1;
+    // Default skala 3 (Cukup Erat) jika teks tidak cocok dengan pola di atas.
     return 3;
 };
 
@@ -65,7 +74,7 @@ const scaleDescriptions = {
     5: 'Sangat Erat',
 };
 
-// Pemetaan warna indikator untuk masing-masing tingkat skala keselarasan.
+// Kamus pemetaan warna segmen untuk masing-masing tingkat skala keselarasan; ganti kode hex di sini untuk mengubah palet warna grafik.
 const scaleColors = {
     1: '#B91C1C', // Merah - Tidak Sama Sekali
     2: '#EA580C', // Oranye - Kurang Erat
@@ -74,7 +83,7 @@ const scaleColors = {
     5: '#1E6B37', // Hijau Tua - Sangat Erat
 };
 
-// Mengambil warna grafik berdasarkan label kategori keselarasan bidang.
+// Fungsi helper untuk mengambil kode warna hex berdasarkan teks label kategori keselarasan.
 const getAlignmentColor = (label) => {
     const lvl = getScaleLevel(label);
     return scaleColors[lvl] || '#5EBA7D';
@@ -83,26 +92,29 @@ const getAlignmentColor = (label) => {
 // -----------------------------------------------------------------------------
 // 1. STACKED BAR ANTARPRODI (Desain & Palet Warna Indikator 02 + Vertical Scale Bar)
 // -----------------------------------------------------------------------------
-// Daftar unik nama program studi dari agregat backend atau catatan responden.
+// Mengambil daftar unik nama program studi dari prodiSeries backend atau fallback dari records.
 const prodis = computed(() => (
     prodiSeries.value.length > 0
         ? prodiSeries.value.map((item) => item.prodi)
         : [...new Set(records.value.map((r) => r.nama_prodi || 'Tanpa prodi'))]
 ));
-// Urutan tingkat skala keselarasan dari terendah (1) hingga tertinggi (5).
+// Urutan tetap tingkat skala Likert dari 1 (kiri) hingga 5 (kanan) pada batang bertumpuk.
 const orderedLevels = [1, 2, 3, 4, 5];
 
-// Konfigurasi grafik batang bertumpuk 100% komposisi keselarasan bidang per prodi.
+// Konfigurasi ECharts untuk grafik batang bertumpuk 100% komposisi keselarasan bidang per program studi.
 const stackedOption = computed(() => {
+    // Daftar program studi untuk sumbu Y.
     const listProdis = prodis.value;
-    // Hitung total responden per prodi sebagai pembagi persentase.
+    // Peta total responden per prodi sebagai pembagi persentase (dari backend atau hitung manual dari records).
     const prodiTotals = prodiSeries.value.length > 0
         ? Object.fromEntries(prodiSeries.value.map((p) => [p.prodi, p.total]))
         : Object.fromEntries(listProdis.map((p) => [p, records.value.filter((r) => (r.nama_prodi || 'Tanpa prodi') === p).length]));
 
-    // Susun 5 seri batang bertumpuk untuk setiap level skala Likert (1 s.d. 5).
+    // Menyusun 5 seri batang bertumpuk untuk setiap level skala Likert (1 sampai 5).
     const seriesList = orderedLevels.map((lvl) => {
+        // Nama kategori sesuai kamus scaleDescriptions.
         const catName = scaleDescriptions[lvl];
+        // Menyusun data persentase dan jumlah responden untuk level skala ini di setiap prodi.
         const catData = listProdis.map((prodi) => {
             if (prodiSeries.value.length > 0) {
                 const backendProdi = prodiSeries.value.find((item) => item.prodi === prodi);
@@ -133,43 +145,62 @@ const stackedOption = computed(() => {
             };
         });
 
+        // Mengecek apakah segmen level ini sedang dipilih user (cross-filtering).
         const selected = !props.selectedLabel || props.selectedLabel === catName || getScaleLevel(props.selectedLabel) === lvl;
 
+        // Mengembalikan objek seri batang bertumpuk ECharts untuk level skala ini.
         return {
+            // Nama seri (misal "5 = Sangat Erat").
             name: `${lvl} = ${catName}`,
+            // Tipe grafik batang ('bar').
             type: 'bar',
+            // Menggabungkan ke tumpukan 'total' hingga 100%.
             stack: 'total',
+            // Ketebalan maksimal batang horizontal (26px); ubah angka ini jika ingin batang lebih tebal/tipis.
             barMaxWidth: 26,
+            // Pengaturan label persentase di dalam segmen batang.
             label: {
                 show: true,
                 position: 'inside',
                 formatter: (param) => {
                     const val = Number(param.value ?? 0);
-                    if (val < 10) return ''; // Sembunyikan label jika persentase < 10% agar tidak bertumpuk.
+                    // Sembunyikan label jika persentase < 10% agar angka tidak bertumpuk di segmen sempit.
+                    if (val < 10) return '';
                     return `${Math.round(val)}%`;
                 },
-                color: lvl === 3 ? '#1E293B' : '#FFFFFF', // Teks gelap di atas kuning (skala 3), putih di atas warna lainnya.
+                // Gunakan teks gelap (#1E293B) di atas segmen kuning (skala 3) dan putih (#FFFFFF) di warna lainnya.
+                color: lvl === 3 ? '#1E293B' : '#FFFFFF',
                 fontSize: 11,
                 fontWeight: 700,
             },
+            // Gaya visual segmen batang.
             itemStyle: {
-                color: scaleColors[lvl], // Warna segmen mengikuti kamus scaleColors (Merah s.d. Hijau Tua).
+                // Warna segmen diambil dari kamus scaleColors sesuai level skala (1..5).
+                color: scaleColors[lvl],
+                // Transparansi: 1 jika dipilih/netral, 0.22 (redup) jika skala lain sedang dipilih.
                 opacity: selected ? 1 : 0.22,
-                borderColor: '#FFFFFF', // Garis pemisah tipis putih antar segmen.
+                // Garis pemisah putih 1.5px antar segmen batang.
+                borderColor: '#FFFFFF',
                 borderWidth: 1.5,
             },
             data: catData,
         };
     });
 
+    // Label sumbu Y menampilkan nama program studi dan jumlah sampel (n=...).
     const labels = listProdis.map((p) => `${p} (n=${prodiTotals[p]})`);
 
+    // Mengembalikan objek konfigurasi lengkap grafik batang bertumpuk ECharts.
     return {
+        // Mewarisi konfigurasi dasar ECharts.
         ...baseOption(records.value.length),
+        // Menonaktifkan legenda bawaan karena digantikan oleh Vertical Scale Bar di sisi kanan.
         legend: {
-            show: false, // Digantikan oleh vertical scale bar di sisi kanan.
+            show: false,
         },
-        grid: { left: 24, right: 210, top: 40, bottom: 48, containLabel: true }, // right: 210 memberi ruang legenda skala vertikal.
+        // Mengatur margin ruang kanvas; right: 210 memberi ruang lebar untuk Vertical Scale Bar di sisi kanan.
+        grid: { left: 24, right: 210, top: 40, bottom: 48, containLabel: true },
+        // Sumbu X: skala persentase 0% sampai 100%.
         xAxis: {
             type: 'value',
             min: 0,
@@ -180,10 +211,12 @@ const stackedOption = computed(() => {
             axisLabel: { formatter: '{value}%', color: '#64748B', fontSize: 11 },
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
+        // Sumbu Y: daftar program studi dari atas ke bawah (inverse: true).
         yAxis: {
             type: 'category',
             inverse: true,
             data: labels,
+            // Lebar maksimal label prodi 170px dengan pembungkusan baris otomatis agar tidak terpotong.
             axisLabel: {
                 color: '#1E293B',
                 fontWeight: 500,
@@ -194,14 +227,14 @@ const stackedOption = computed(() => {
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#CBD5E1' } },
         },
+        // Elemen grafis kustom untuk Vertical Scale Bar legenda skala penilaian 1-5 di sisi kanan kanvas.
         graphic: [
-            // Vertical Scale Bar Legenda Skala Penilaian di sisi kanan (Urutan: 5 Hijau Tua paling atas s/d 1 Merah paling bawah)
             {
                 type: 'group',
                 right: 18,
                 top: 'middle',
                 children: [
-                    // Teks vertikal "Tingkat Keselarasan"
+                    // Teks judul vertikal "Skala Penilaian" yang diputar -90 derajat.
                     {
                         type: 'text',
                         left: 0,
@@ -215,7 +248,7 @@ const stackedOption = computed(() => {
                         },
                     },
 
-                    // Segmen 5: Hijau Tua - Sangat Erat (Skala 5)
+                    // Segmen 5: Hijau Tua - Sangat Erat (Skala 5).
                     {
                         type: 'text',
                         left: 18,
@@ -236,7 +269,7 @@ const stackedOption = computed(() => {
                         style: { text: 'Sangat Erat', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
                     },
 
-                    // Segmen 4: Hijau Muda - Erat (Skala 4)
+                    // Segmen 4: Hijau Muda - Erat (Skala 4).
                     {
                         type: 'text',
                         left: 18,
@@ -257,7 +290,7 @@ const stackedOption = computed(() => {
                         style: { text: 'Erat', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
                     },
 
-                    // Segmen 3: Kuning - Cukup Erat (Skala 3)
+                    // Segmen 3: Kuning - Cukup Erat (Skala 3).
                     {
                         type: 'text',
                         left: 18,
@@ -278,7 +311,7 @@ const stackedOption = computed(() => {
                         style: { text: 'Cukup Erat', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
                     },
 
-                    // Segmen 2: Oranye - Kurang Erat (Skala 2)
+                    // Segmen 2: Oranye - Kurang Erat (Skala 2).
                     {
                         type: 'text',
                         left: 18,
@@ -299,7 +332,7 @@ const stackedOption = computed(() => {
                         style: { text: 'Kurang Erat', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
                     },
 
-                    // Segmen 1: Merah - Tidak Sama Sekali (Skala 1)
+                    // Segmen 1: Merah - Tidak Sama Sekali (Skala 1).
                     {
                         type: 'text',
                         left: 18,
@@ -322,6 +355,7 @@ const stackedOption = computed(() => {
                 ],
             },
         ],
+        // Tooltip HTML saat kursor menyentuh segmen batang keselarasan bidang.
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'item',
@@ -345,11 +379,12 @@ const stackedOption = computed(() => {
                 `;
             },
         },
+        // Memasang 5 seri batang bertumpuk yang sudah dibangun pada seriesList.
         series: seriesList,
     };
 });
 
-// Data tabel tabulasi distribusi skala keselarasan bidang per program studi.
+// Data tabel tabulasi distribusi skala keselarasan bidang (skala 1 s.d. 5) per program studi.
 const stackedTable = computed(() => ({
     columns: [
         { key: 'prodi', label: 'Program Studi' },
@@ -401,10 +436,10 @@ const stackedTable = computed(() => ({
 // -----------------------------------------------------------------------------
 // 2. MATRIKS HEATMAP: Sebaran Keselarasan Bidang per Program Studi (Mengadopsi Indikator 02)
 // -----------------------------------------------------------------------------
-// Daftar nama kategori skala Likert terurut sebagai sumbu kolom heatmap.
+// Daftar nama kategori skala Likert terurut dari 1 sampai 5 untuk kolom heatmap.
 const heatmapCategories = computed(() => orderedLevels.map((lvl) => scaleDescriptions[lvl]));
 
-// Pengolahan data matriks persentase dan intensitas warna heatmap per prodi.
+// Mengolah data matriks 2 dimensi (prodi x kategori skala) serta normalisasi intensitas warna 1-5 untuk heatmap.
 const heatmapData = computed(() => {
     const listProdis = prodis.value;
     const cats = heatmapCategories.value;
@@ -448,8 +483,7 @@ const heatmapData = computed(() => {
         });
     });
 
-    // Persentase asli tetap dipakai untuk tooltip dan tabel. Skor 1-5 hanya
-    // dipakai untuk palet diskret merah-ke-hijau yang sama dengan Indikator 02.
+    // Persentase asli tetap dipakai untuk tooltip dan tabel; skor intensitas 1-5 dipakai untuk pewarnaan sel heatmap.
     const positivePercentages = rawValues
         .map((item) => item.value[2])
         .filter((percentage) => percentage > 0);
@@ -471,7 +505,7 @@ const heatmapData = computed(() => {
     return { values, maxPct, prodiTotals };
 });
 
-// Konfigurasi grafik heatmap sebaran keselarasan bidang studi antarprodi.
+// Konfigurasi ECharts untuk grafik heatmap sebaran keselarasan bidang studi antarprodi.
 const heatmapOption = computed(() => {
     const { values, prodiTotals } = heatmapData.value;
     const cats = heatmapCategories.value;
@@ -480,7 +514,9 @@ const heatmapOption = computed(() => {
 
     return {
         ...baseOption(records.value.length),
+        // Mengatur margin ruang kanvas; top: 75 untuk label kolom di atas, right: 150 untuk visualMap di kanan.
         grid: { left: 20, right: 150, top: 75, bottom: 20, containLabel: true },
+        // Sumbu X di bagian atas ('top') menampilkan 5 kategori skala Likert.
         xAxis: {
             type: 'category',
             position: 'top',
@@ -496,6 +532,7 @@ const heatmapOption = computed(() => {
             axisLine: { lineStyle: { color: '#CBD5E1' } },
             splitArea: { show: false },
         },
+        // Sumbu Y menampilkan daftar program studi dari atas ke bawah.
         yAxis: {
             type: 'category',
             inverse: true,
@@ -505,6 +542,7 @@ const heatmapOption = computed(() => {
             axisLine: { lineStyle: { color: '#CBD5E1' } },
             splitArea: { show: false },
         },
+        // Legenda warna kontinu dari merah (proporsi terendah) hingga hijau tua UKDW (proporsi tertinggi).
         visualMap: {
             type: 'continuous',
             min: 1,
@@ -522,6 +560,7 @@ const heatmapOption = computed(() => {
             textGap: 10,
             textStyle: { color: '#1E293B', fontSize: 11, fontWeight: 600 },
         },
+        // Tooltip HTML saat kursor menyentuh sel heatmap.
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'item',
@@ -537,6 +576,7 @@ const heatmapOption = computed(() => {
                 `;
             },
         },
+        // Seri tunggal bertipe 'heatmap' dengan label persentase muncul saat sel di-hover (emphasis).
         series: [{
             name: 'Proporsi Keselarasan Bidang',
             type: 'heatmap',
@@ -603,7 +643,7 @@ const heatmapTable = computed(() => {
 // 2. GRAFIK GARIS: Horizontal Match (Persentase Selaras) per Program Studi
 // Menampilkan rumus dan rincian alumni Sangat Erat + Erat terhadap total responden
 // -----------------------------------------------------------------------------
-// Perhitungan persentase Horizontal Match (Sangat Erat + Erat) per program studi.
+// Menghitung persentase Horizontal Match (akumulasi "Sangat Erat" + "Erat" dibagi total responden) per program studi.
 const prodiMatchLineData = computed(() => {
     if (props.chart?.prodi_series) {
         return props.chart.prodi_series.map((item) => {
@@ -650,20 +690,24 @@ const prodiMatchLineData = computed(() => {
     }).sort((a, b) => b.percentage - a.percentage);
 });
 
-// Konfigurasi grafik garis tren persentase Horizontal Match per program studi.
+// Konfigurasi ECharts untuk grafik garis tren persentase Horizontal Match per program studi.
 const lineMatchOption = computed(() => {
     const list = prodiMatchLineData.value;
+    // Label sumbu X 2 baris: nama prodi dan jumlah sampel (n=...).
     const labels = list.map((i) => `${i.prodi}\n(n=${i.total})`);
 
     return {
         ...baseOption(validResponses.value),
+        // Mengatur margin ruang kanvas; bottom: 80 memberi ruang label prodi yang dimiringkan 30 derajat.
         grid: { left: 24, right: 36, top: 28, bottom: 80, containLabel: true },
+        // Sumbu X: daftar nama prodi dimiringkan 30 derajat agar tidak bertabrakan.
         xAxis: {
             type: 'category',
             data: labels,
             axisLabel: { color: '#334155', fontSize: 11, interval: 0, rotate: 30, lineHeight: 14 },
             axisLine: { lineStyle: { color: '#CBD5E1' } },
         },
+        // Sumbu Y: skala persentase Horizontal Match (0% - 100%).
         yAxis: {
             type: 'value',
             name: 'Persentase Horizontal Match (%)',
@@ -671,6 +715,7 @@ const lineMatchOption = computed(() => {
             axisLabel: { formatter: '{value}%' },
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
+        // Tooltip HTML yang menampilkan persentase, jumlah alumni selaras, dan rumus kalkulasi IKU 1.
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'axis',
@@ -688,15 +733,19 @@ const lineMatchOption = computed(() => {
                 `;
             },
         },
+        // Seri garis tunggal berwarna hijau UKDW (#0D542B) dengan label persentase di atas setiap titik simpul.
         series: [{
             name: 'Horizontal Match',
             type: 'line',
             data: list.map((i) => i.percentage),
+            // Warna titik simpul: Hijau UKDW (#0D542B); ganti hex ini untuk mengubah warna titik.
             itemStyle: { color: '#0D542B' },
+            // Gaya garis penghubung: tebal 3px, warna Hijau UKDW (#0D542B).
             lineStyle: { width: 3, color: '#0D542B' },
             symbol: 'circle',
             symbolSize: 8,
             emphasis: { scale: 1.5 },
+            // Label persentase di atas titik simpul garis.
             label: {
                 show: true,
                 position: 'top',
@@ -709,7 +758,7 @@ const lineMatchOption = computed(() => {
     };
 });
 
-// Data tabel rincian rumus dan persentase Horizontal Match tiap prodi.
+// Data tabel rincian rumus dan persentase Horizontal Match tiap program studi.
 const lineMatchTable = computed(() => ({
     columns: [
         { key: 'prodi', label: 'Program Studi' },
@@ -734,7 +783,7 @@ const lineMatchTable = computed(() => ({
 // -----------------------------------------------------------------------------
 // 3. DONUT CHART: Distribusi Kuesioner Tingkat Universitas
 // -----------------------------------------------------------------------------
-// Konfigurasi grafik donat distribusi keselarasan bidang tingkat universitas.
+// Konfigurasi ECharts untuk grafik donat distribusi keselarasan bidang tingkat universitas.
 const univDonutOption = computed(() => {
     const data = series.value.map((item, index) => {
         const label = seriesLabel(item);
@@ -753,17 +802,20 @@ const univDonutOption = computed(() => {
 
     return {
         ...baseOption(validResponses.value),
+        // Legenda horizontal di bagian bawah grafik donat.
         legend: {
             orient: 'horizontal',
             bottom: 0,
             icon: 'circle',
             textStyle: { color: '#334155', fontSize: 11, fontWeight: 600 },
         },
+        // Tooltip HTML saat kursor menyentuh potongan grafik donat.
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'item',
             formatter: ({ data }) => `<strong>${escapeHtml(data.name)}</strong><br>Jumlah: <strong>${formatNumber(data.value, 0)} alumni</strong><br>Proporsi: <strong>${formatPercentage(data.percentage)}</strong>`,
         },
+        // Seri tunggal bertipe 'pie' dengan radius dalam-luar membentuk donat (44% - 70%).
         series: [{
             name: 'Distribusi Keselarasan',
             type: 'pie',
@@ -801,7 +853,7 @@ const univDonutTable = computed(() => ({
     })),
 }));
 
-// Analisis dinamis Horizontal Match per Program Studi
+// Narasi analisis dinamis Horizontal Match per program studi sesuai rumus baku IKU 1.
 const dynamicHorizontalAnalysis = computed(() => {
     const list = prodiMatchLineData.value;
     if (list.length === 0) {
@@ -827,9 +879,10 @@ const dynamicHorizontalAnalysis = computed(() => {
     };
 });
 
-// Konfigurasi views untuk kontainer terpadu
+// Menyusun konfigurasi 2 tab visualisasi (Komposisi Antarprodi dan Horizontal Match Garis) untuk AnalyticsTabbedContainer.
 const views = computed(() => [
     {
+        // Tab 1: Grafik batang bertumpuk 100% komposisi keselarasan bidang per program studi.
         key: 'stacked',
         chartType: 'stacked_horizontal_100',
         tabLabel: 'Komposisi Antarprodi',
@@ -837,6 +890,7 @@ const views = computed(() => [
         description: 'Perbandingan komposisi keselarasan bidang kerja antarprogram studi dengan skala penilaian 1-5 (mengadopsi desain & palet Indikator 02).',
         option: stackedOption.value,
         tableData: stackedTable.value,
+        // Tinggi dinamis minimal 380px atau bertambah 36px per prodi agar batang tidak rapat.
         height: Math.max(380, prodis.value.length * 36 + 120),
         analysis: {
             title: 'Kilas Keselarasan Kurikulum & Karier',
@@ -849,6 +903,7 @@ const views = computed(() => [
         },
     },
     {
+        // Tab 2: Grafik garis tren Horizontal Match (Sangat Erat + Erat) per program studi.
         key: 'line_match',
         chartType: 'percentage_line',
         tabLabel: 'Horizontal Match Garis',
@@ -856,6 +911,7 @@ const views = computed(() => [
         description: 'Persentase keselarasan dihitung dari akumulasi alumni yang menjawab "Sangat Erat" dan "Erat" dibagi total responden di masing-masing program studi × 100% (standar baku IKU 1).',
         option: lineMatchOption.value,
         tableData: lineMatchTable.value,
+        // Tinggi kanvas grafik tab 2 (400px); ubah angka ini untuk menyesuaikan tinggi grafik garis.
         height: 400,
         analysis: dynamicHorizontalAnalysis.value,
     },
@@ -863,6 +919,7 @@ const views = computed(() => [
 </script>
 
 <template>
+    <!-- Kontainer tab terpadu yang merender grafik, tabel, dan analisis serta meneruskan event klik (@select) dan reset (@reset) ke induk -->
     <AnalyticsTabbedContainer
         :views="views"
         :rows="records"

@@ -12,51 +12,66 @@ import Swal from 'sweetalert2';
 import AdminSidebar from '@/components/AdminSidebar.vue';
 
 // Properti data alumni, opsi filter, statistik ringkasan, dan konfigurasi peran dari server.
+// Dikirim oleh controller direktori masing-masing peran (`DaftarAlumniSuperAdminController`,
+// `DaftarAlumniFakultasController`, `DaftarAlumniProdiController`, `DaftarAlumniController`)
+// melalui `AlumniDirectoryQueryService::getDirectoryData()`.
 const props = defineProps({
+    // Data pengguna admin yang sedang login (dari Auth session).
     user: {
         type: Object,
         default: null,
     },
+    // Kode peran admin (`superadmin`, `admin_fakultas`, `admin_prodi`, `admin_biro3`).
     role: {
         type: String,
         default: 'superadmin',
     },
+    // Judul peran yang tampil pada `<Head>` dan header halaman.
     roleTitle: {
         type: String,
         default: 'Super Administrator',
     },
+    // Prefix URL rute sesuai peran (`superadmin`, `fakultas`, `prodi`, `biro3`) untuk `router.get` & `<Link>`.
     prefix: {
         type: String,
         default: 'superadmin',
     },
+    // Informasi prodi aktif jika login sebagai `admin_prodi`.
     prodi: {
         type: Object,
         default: null,
     },
+    // Informasi fakultas aktif jika login sebagai `admin_fakultas`.
     fakultas: {
         type: Object,
         default: null,
     },
+    // Daftar baris alumni terformat pada halaman aktif (dari `v_alumni_audit_rekap` + `evaluasi_atasan` + `linkedin_sync_results`).
     alumnis: {
         type: Array,
         default: () => [],
     },
+    // Daftar tahun kelulusan yang tersedia dari tabel `data_akademik`.
     daftarTahun: {
         type: Array,
         default: () => [],
     },
+    // Daftar target tahun tracer study.
     daftarTarget: {
         type: Array,
         default: () => [],
     },
+    // Daftar program studi dari `ref_prodi` untuk dropdown filter Prodi.
     prodis: {
         type: Array,
         default: () => [],
     },
+    // Nilai filter aktif yang dikembalikan server agar state UI sinkron dengan query string URL.
     filters: {
         type: Object,
         default: () => ({}),
     },
+    // Angka 5 kartu statistik ringkasan di bagian atas halaman dari `AlumniDirectoryQueryService::getDirectoryData()`.
     stats: {
         type: Object,
         default: () => ({
@@ -68,26 +83,32 @@ const props = defineProps({
             persentase_linkedin: 0,
         }),
     },
+    // Metadata paginasi server (`current_page`, `from`, `to`, `last_page`, `per_page`, `total`).
     pagination: {
         type: Object,
         default: null,
     },
+    // Flag izin tombol ekspor ZIP / Excel data alumni.
     canExportZip: {
         type: Boolean,
         default: false,
     },
+    // Flag izin tombol Kirim Pengingat (Blast Email) ke alumni yang belum selesai kuesioner.
     canBlastEmail: {
         type: Boolean,
         default: false,
     },
+    // Flag apakah dropdown Program Studi ditampilkan (false untuk `admin_prodi`).
     showProdiFilter: {
         type: Boolean,
         default: true,
     },
+    // Opsi dropdown cascading (`wilayah`, `head_office`, `skills`, `bidang`, `unit`) dari `v_alumni_audit_rekap`.
     filterOptions: {
         type: Object,
         default: () => ({
             wilayah: {
+                negara: [],
                 provinsi: [],
                 kabupaten: [],
             },
@@ -111,6 +132,8 @@ const semester = ref(props.filters.semester || 'all');
 const target = ref(props.filters.target || 'all');
 // State untuk menyimpan filter status kelengkapan kuesioner alumni.
 const status = ref(props.filters.status || 'all');
+// State untuk menyimpan filter status karier utama F8 alumni.
+const statusKarier = ref(props.filters.status_karier || 'all');
 // State untuk menyimpan filter program studi yang dipilih.
 const prodiId = ref(props.filters.kode_prodi || 'all');
 // State untuk menyimpan filter status sinkronisasi LinkedIn alumni.
@@ -146,6 +169,9 @@ watch(() => props.filters, (newFilters) => {
         }
         if (newFilters.semester !== undefined) {
             semester.value = newFilters.semester || 'all';
+        }
+        if (newFilters.status_karier !== undefined) {
+            statusKarier.value = newFilters.status_karier || 'all';
         }
         if (newFilters.target !== undefined) {
             target.value = newFilters.target || 'all';
@@ -366,6 +392,8 @@ const getInitials = (name) => {
 
 let searchTimeout = null;
 // Mengirim parameter filter dan paginasi ke server menggunakan Inertia router.
+// Mengirim seluruh parameter filter aktif ke rute GET `/${props.prefix}/alumni`.
+// Controller memanggil `AlumniDirectoryQueryService::getDirectoryData()` lalu mengembalikan props baru (`alumnis`, `stats`, `filterOptions`, `pagination`).
 const applyFilters = (page = 1) => {
     currentPage.value = page;
     router.get(`/${props.prefix}/alumni`, {
@@ -374,6 +402,7 @@ const applyFilters = (page = 1) => {
         semester: semester.value !== 'all' ? semester.value : undefined,
         target: target.value !== 'all' ? target.value : undefined,
         status: status.value !== 'all' ? status.value : undefined,
+        status_karier: statusKarier.value !== 'all' ? statusKarier.value : undefined,
         kode_prodi: prodiId.value !== 'all' ? prodiId.value : undefined,
         linkedin_status: linkedinStatus.value !== 'all' ? linkedinStatus.value : undefined,
         kode_negara: negara.value !== 'all' ? negara.value : undefined,
@@ -431,6 +460,7 @@ const resetFilters = () => {
     semester.value = 'all';
     target.value = 'all';
     status.value = 'all';
+    statusKarier.value = 'all';
     prodiId.value = 'all';
     linkedinStatus.value = 'all';
     negara.value = 'all';
@@ -493,6 +523,7 @@ const resetSecondaryFilters = () => {
     semester.value = 'all';
     target.value = 'all';
     status.value = 'all';
+    statusKarier.value = 'all';
     prodiId.value = 'all';
     linkedinStatus.value = 'all';
     negara.value = 'all';
@@ -755,7 +786,7 @@ const careerSummary = (alumni) => {
         .filter(Boolean)
         .join(' - ');
 
-    if (category.includes('melanjutkan') || studyDetails) {
+    if (category.includes('melanjutkan')) {
         return [
             'Studi lanjut',
             studyDetails || 'Detail studi belum diisi',
@@ -766,7 +797,7 @@ const careerSummary = (alumni) => {
         return ['Wiraswasta', alumni.posisi_wiraswasta || alumni.experience || 'Detail usaha belum diisi'];
     }
 
-    if (category.includes('tidak') || category.includes('mencari')) {
+    if (category.includes('tidak') || category.includes('mencari') || category.includes('belum memungkinkan') || category.includes('belum bekerja')) {
         return ['Aktivitas', alumni.kategori_pekerjaan || 'Belum bekerja'];
     }
 
@@ -1583,6 +1614,23 @@ const formatTanggal = (dateStr) => {
                                 </option>
                             </select>
                         </div>
+
+                        <!-- Filter status karier utama berdasarkan pertanyaan F8. -->
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Status Karier (F8)</label>
+                            <select
+                                v-model="statusKarier"
+                                @change="applyFilters(1)"
+                                class="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D542B]/20 focus:border-[#0D542B] transition-all cursor-pointer"
+                            >
+                                <option value="all">Semua Status Karier</option>
+                                <option value="bekerja">Bekerja</option>
+                                <option value="wiraswasta">Wiraswasta</option>
+                                <option value="melanjutkan">Melanjutkan Pendidikan</option>
+                                <option value="mencari_kerja">Sedang Mencari Kerja</option>
+                                <option value="belum_memungkinkan">Belum Memungkinkan Bekerja</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
 
@@ -1727,10 +1775,10 @@ const formatTanggal = (dateStr) => {
                                     </td>
 
                                     <!-- Experience menyesuaikan status bekerja, studi lanjut, atau wiraswasta. -->
-                                    <td class="py-3.5 px-4">
-                                        <div class="max-w-[210px] text-xs" :title="careerSummary(item)[1]">
+                                    <td class="py-3.5 px-4 align-top">
+                                        <div class="min-w-[240px] max-w-[320px] text-xs" :title="careerSummary(item)[1]">
                                             <div class="font-semibold text-slate-500">{{ careerSummary(item)[0] }}:</div>
-                                            <div class="mt-0.5 line-clamp-2 text-slate-700">{{ careerSummary(item)[1] }}</div>
+                                            <div class="mt-0.5 whitespace-pre-line leading-relaxed text-slate-700 break-words">{{ careerSummary(item)[1] }}</div>
                                         </div>
                                     </td>
 

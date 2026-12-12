@@ -1,3 +1,8 @@
+{{--
+  Template Email Reset Kata Sandi Akun Portal Tracer Study UKDW.
+  Dikirim oleh: Mailable reset kata sandi dari `LupaKataSandiController` (berlaku 60 menit).
+  Variabel yang diterima: `$user` (model `User`) dan `$resetUrl` (tautan token reset password).
+--}}
 @extends('emails.layout')
 
 @section('title', 'Reset Kata Sandi - Tracer Study UKDW')

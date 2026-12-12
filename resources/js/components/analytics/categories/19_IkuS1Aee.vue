@@ -1,3 +1,4 @@
+<!-- Komponen Indikator IKU S1 AEE (Rasio Kelulusan Tepat Waktu Maks. 4 Tahun). -->
 <script setup>
 /**
  * Komponen indikator IKU Rasio Kelulusan Tepat Waktu S1 (Maks. 4 Tahun).
@@ -7,55 +8,69 @@
  * dengan segmen hijau menampilkan kelulusan tepat waktu (<= 4 tahun) beserta
  * label persentase langsung di dalam batang.
  */
+// Mengimpor computed (nilai reaktif otomatis) dan ref (state lokal untuk tombol urutan) dari Vue.
 import { computed, ref } from 'vue';
+// Mengimpor kontainer tab terpadu yang menangani render grafik ECharts, tabel, dan klik drill-down.
 import AnalyticsTabbedContainer from '../AnalyticsTabbedContainer.vue';
+// Mengimpor baseOption (template dasar ECharts) dan formatter angka/persentase dari analyticsChartOptions.js.
 import { baseOption, formatNumber, formatPercentage } from '../analyticsChartOptions';
 
-// Kontrak payload indikator Rasio Kelulusan Tepat Waktu dari backend.
+// Mendefinisikan props yang dikirim komponen induk analitik.
 const props = defineProps({
+    // Objek data indikator AEE dari backend berisi series (per prodi), records (mahasiswa S1), dan summary.
     chart: { type: Object, default: () => ({}) },
+    // Nama program studi yang sedang dipilih user untuk efek sorot batang.
     selectedLabel: { type: String, default: '' },
+    // Status loading saat data sedang diambil dari server.
     loading: { type: Boolean, default: false },
 });
 
-// Event seleksi diteruskan ke panel analitik induk.
+// Mendefinisikan event klik 'select' (pilih prodi/batang) dan 'reset' (hapus pilihan) ke komponen induk.
 const emit = defineEmits(['select', 'reset']);
 
-// Seri rasio kelulusan per program studi dan catatan akademik individu.
+// Mengambil array series rasio kelulusan per program studi dari payload backend.
 const series = computed(() => props.chart?.series || []);
-// Data baris detail mahasiswa S1 untuk tabel drill-down.
+// Mengambil array records mahasiswa S1 individu untuk tabel drill-down saat batang diklik.
 const records = computed(() => props.chart?.records || []);
-// Ringkasan capaian AEE tingkat universitas dari backend.
+// Mengambil objek summary capaian AEE tingkat universitas dari backend.
 const summary = computed(() => props.chart?.summary || {});
 
-// State urutan grafik dan tabel; false berarti capaian tertinggi ditampilkan lebih dahulu.
+// State lokal untuk urutan batang: false = persentase tertinggi di atas, true = terendah di atas (diubah via tombol klik).
 const sortAsc = ref(false);
 
-// Target status visual dikirim backend agar tidak menjadi angka hardcode di Vue.
+// Mengambil target capaian AEE dari summary backend (default 60% jika tidak dikirim) agar tidak hardcode.
 const statusTarget = computed(() => Number(summary.value.status_target || 60));
 
-// Menentukan warna dan label status capaian berdasarkan realisasi kelulusan tepat waktu.
+// Fungsi helper penentu warna dan label status capaian berdasarkan persentase kelulusan tepat waktu.
 const getStatus = (percentage) => {
+    // Jika persentase >= target universitas, status Hijau (#0D542B).
     if (percentage >= statusTarget.value) {
         return { key: 'green', label: 'Hijau: >= Target', color: '#0D542B' };
     }
 
+    // Jika persentase minimal 75% dari target, status Kuning/Amber (#D97706).
     if (percentage >= statusTarget.value * 0.75) {
         return { key: 'yellow', label: 'Kuning: 75%-<100% Target', color: '#D97706' };
     }
 
+    // Jika di bawah 75% target, status Merah (#DC2626).
     return { key: 'red', label: 'Merah: <75% Target', color: '#DC2626' };
 };
 
-// Menyiapkan baris visual dengan denominator, persentase, dan status warna.
+// Memetakan series dari backend menjadi baris siap pakai untuk grafik dan tabel, lalu mengurutkannya sesuai sortAsc.
 const chartRows = computed(() => [...series.value]
     .map((item) => {
         return {
             ...item,
+            // Jumlah lulusan S1 yang masuk perhitungan denominator dari field eligible backend.
             denominator: Number(item.eligible || 0),
+            // Jumlah mahasiswa yang lulus tepat waktu (<= 4 tahun) dari field on_time backend.
             onTime: Number(item.on_time || 0),
+            // Jumlah mahasiswa yang lulus melewati 4 tahun dari field late backend.
             late: Number(item.late || 0),
+            // Persentase realisasi AEE dari field aee_realization backend.
             percentage: Number(item.aee_realization || 0),
+            // Objek status warna dan label dari backend (status_key, status_label, status_color).
             status: {
                 key: item.status_key,
                 label: item.status_label,
@@ -63,6 +78,7 @@ const chartRows = computed(() => [...series.value]
             },
         };
     })
+    // Mengurutkan berdasarkan persentase AEE; jika seri sama, urutkan berdasarkan jumlah denominator.
     .sort((left, right) => {
         const percentageDifference = sortAsc.value
             ? left.percentage - right.percentage
@@ -73,45 +89,71 @@ const chartRows = computed(() => [...series.value]
             : right.denominator - left.denominator);
     }));
 
-// Opsi stacked bar horizontal dengan panjang berbasis jumlah mahasiswa.
+// Computed utama yang menyusun seluruh konfigurasi ECharts untuk grafik stacked bar horizontal AEE.
 const chartOption = computed(() => {
+    // Mengambil baris prodi yang sudah diurutkan.
     const rows = chartRows.value;
+    // Mencari nilai denominator terbesar untuk menentukan batas kanan sumbu X.
     const maxDenominator = Math.max(...rows.map((item) => item.denominator), 0);
+    // Membulatkan batas sumbu X ke kelipatan 10 terdekat (minimal 10) agar angka sumbu rapi.
     const axisMax = Math.max(10, Math.ceil(maxDenominator / 10) * 10);
-    // Segmen menempatkan belum tepat waktu (merah) di urutan pertama (sisi kiri) dan lulusan tepat waktu (hijau) di sisi kanan.
+    // Definisi 2 segmen batang bertumpuk: kiri = belum tepat waktu (merah), kanan = tepat waktu (hijau).
+    // Kalau mau ganti warna batang merah/hijau atau teks legendanya, edit properti color/label di dua baris ini.
     const segmentDefinitions = [
         { key: 'late', valueKey: 'late', label: 'Merah: Belum Tepat Waktu (> 4 Thn)', color: '#DC2626', stackOrder: 0 },
         { key: 'on_time', valueKey: 'onTime', label: 'Hijau: Tepat Waktu (<= 4 Thn)', color: '#0D542B', stackOrder: 1 },
     ];
 
     return {
+        // Mewarisi konfigurasi dasar ECharts (font, background putih, animasi, dan N valid).
         ...baseOption(rows.reduce((total, item) => total + item.denominator, 0)),
-        // Palet dikunci agar normalizer global mempertahankan makna setiap segmen.
+        // Mengunci palet warna tema agar normalizer global di analyticsChartOptions.js tidak menimpa warna merah/hijau.
         themePalette: segmentDefinitions.map((item) => item.color),
-        // Label urutan dan legenda disajikan lewat toolbar HTML rapi di atas grafik.
+        // Mengosongkan graphic bawaan agar tidak tumpang tindih dengan toolbar HTML di atas grafik.
         graphic: [],
+        // Menyembunyikan legend bawaan ECharts karena legenda sudah dibuat khusus dengan HTML di slot #before-chart.
         legend: { show: false },
+        // Mengatur jarak area plot terhadap tepi kanvas; containLabel: true mencegah nama prodi terpotong.
         grid: { left: 24, right: 72, top: 24, bottom: 46, containLabel: true },
+        // Konfigurasi sumbu X (horizontal) untuk menampilkan jumlah mahasiswa dalam satuan orang.
         xAxis: {
+            // Tipe nilai numerik kontinu.
             type: 'value',
+            // Mulai dari 0 mahasiswa.
             min: 0,
+            // Batas atas otomatis hasil pembulatan kelipatan 10.
             max: axisMax,
+            // Judul sumbu X di bagian bawah tengah.
             name: 'Jumlah mahasiswa (orang)',
+            // Posisi judul sumbu di tengah.
             nameLocation: 'middle',
+            // Jarak judul sumbu dari garis sumbu X (dalam piksel).
             nameGap: 28,
+            // Warna dan ukuran font angka pada sumbu X.
             axisLabel: { color: '#64748B', fontSize: 11 },
+            // Garis bantu vertikal putus-putus abu-abu lembut.
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
+        // Konfigurasi sumbu Y (vertikal) untuk menampilkan daftar nama Program Studi.
         yAxis: {
+            // Tipe kategori (teks nama prodi).
             type: 'category',
+            // Dibalik agar baris indeks 0 (peringkat teratas) tampil di posisi paling atas.
             inverse: true,
+            // Daftar label prodi sesuai urutan chartRows.
             data: rows.map((item) => item.nama_prodi),
+            // Batas lebar label prodi 180px; jika lebih panjang akan dipotong dengan elipsis (...).
             axisLabel: { color: '#334155', width: 180, overflow: 'truncate' },
+            // Menyembunyikan garis kecil (tick) di sebelah nama prodi agar tampilan bersih.
             axisTick: { show: false },
         },
+        // Konfigurasi kotak tooltip saat mouse diarahkan ke batang prodi.
         tooltip: {
+            // Memicu tooltip berdasarkan sumbu (menampilkan ringkasan seluruh segmen prodi tersebut).
             trigger: 'axis',
+            // Efek bayangan halus di belakang baris prodi yang disorot.
             axisPointer: { type: 'shadow' },
+            // Fungsi pembentuk isi HTML tooltip: menampilkan nama prodi, realisasi AEE, jumlah terlambat, dan status target.
             formatter: (params) => {
                 const item = rows[params?.[0]?.dataIndex];
                 if (!item) return '';
@@ -119,13 +161,20 @@ const chartOption = computed(() => {
                 return `${item.nama_prodi}<br/>Realisasi AEE (&le; 4 Thn): ${formatPercentage(item.percentage)} (${item.onTime}/${item.denominator} mhs)<br/>Belum Tepat Waktu (&gt; 4 Thn): ${formatNumber(item.late, 0)} mhs<br/>Status target: ${item.status.label}`;
             },
         },
+        // Daftar seri batang bertumpuk yang dibangun dari segmentDefinitions (late lalu on_time).
         series: [
             ...segmentDefinitions.map((definition) => ({
+                // Nama seri sesuai label segmen.
                 name: definition.label,
+                // Tipe grafik batang.
                 type: 'bar',
+                // Nama grup tumpukan yang sama ('total') agar kedua segmen menumpuk dalam satu batang horizontal.
                 stack: 'total',
+                // Urutan tumpukan agar merah selalu di kiri (0) dan hijau di kanan (1).
                 stackOrder: definition.stackOrder,
+                // Ketebalan maksimal batang 26px; ubah angka ini jika ingin batang lebih tebal atau tipis.
                 barMaxWidth: 26,
+                // Gaya batang: warna sesuai definition.color dan opacity meredup jadi 0.22 jika prodi lain sedang dipilih.
                 itemStyle: {
                     color: definition.color,
                     opacity: (params) => {
@@ -133,9 +182,13 @@ const chartOption = computed(() => {
                         return !props.selectedLabel || props.selectedLabel === row?.nama_prodi ? 1 : 0.22;
                     },
                 },
+                // Label teks persentase dan rasio langsung di dalam segmen batang.
                 label: {
+                    // Menampilkan label di dalam batang.
                     show: true,
+                    // Posisi teks di tengah dalam segmen batang.
                     position: 'inside',
+                    // Sembunyikan label jika persentase < 7% agar tidak bertumpuk; tampilkan rasio jika >= 16%.
                     formatter: ({ data }) => {
                         if (!data?.value || data.percentage < 7) return '';
 
@@ -144,10 +197,13 @@ const chartOption = computed(() => {
                             ? `${formatPercentage(data.percentage)} (${data.count}/${data.total})`
                             : `${formatPercentage(data.percentage)}`;
                     },
+                    // Warna teks label putih (#FFFFFF) agar kontras di atas batang merah dan hijau.
                     color: '#FFFFFF',
+                    // Tebal font bold (700) ukuran 10px.
                     fontWeight: 700,
                     fontSize: 10,
                 },
+                // Data tiap batang per prodi: menyimpan value, percentage, count, total, dan prodi untuk tooltip & klik.
                 data: rows.map((item) => ({
                     name: item.nama_prodi,
                     category: definition.label,
@@ -164,7 +220,7 @@ const chartOption = computed(() => {
     };
 });
 
-// Tabel ringkasan numerik dengan pembilang, penyebut, dan status capaian AEE.
+// Menyusun kolom dan baris tabel ringkasan numerik AEE per program studi.
 const tableData = computed(() => ({
     columns: [
         { key: 'name', label: 'Program Studi' },
@@ -187,7 +243,7 @@ const tableData = computed(() => ({
     })),
 }));
 
-// Narasi ringkas menjelaskan cakupan dan capaian AEE rasio kelulusan aktual.
+// Menyusun narasi ringkas "Kilas AEE S1" dari data summary universitas dan perbandingannya dengan target.
 const analysis = computed(() => {
     const realization = Number(summary.value.aee_realization || 0);
     const onTime = Number(summary.value.on_time_count || 0);
@@ -213,7 +269,7 @@ const analysis = computed(() => {
     };
 });
 
-// Konfigurasi tampilan grafik dan tabel AEE Rasio Kelulusan Tepat Waktu.
+// Konfigurasi tab tunggal AEE untuk AnalyticsTabbedContainer beserta kolom tabel drill-down mahasiswa.
 const views = computed(() => [{
     key: 'aee',
     chartType: 'stacked_horizontal',
@@ -222,8 +278,10 @@ const views = computed(() => [{
     description: 'AEE (Apparent Educational Efficiency) S1: Batang horizontal menunjukkan jumlah lulusan S1: hijau untuk tepat waktu (<= 4 tahun) lengkap dengan persentase di dalam batang, dan merah untuk belum tepat waktu (> 4 tahun).',
     option: chartOption.value,
     tableData: tableData.value,
+    // Tinggi grafik dinamis: minimal 380px, maksimal 700px, bertambah 42px per prodi; ubah angka di sini untuk atur tinggi.
     height: Math.max(380, Math.min(series.value.length * 42 + 145, 700)),
     analysis: analysis.value,
+    // Daftar kolom yang muncul pada tabel detail mahasiswa saat user mengklik salah satu batang prodi.
     drillDownColumns: [
         { key: 'nama', label: 'Nama Mahasiswa' },
         { key: 'nim', label: 'NIM' },
@@ -236,6 +294,7 @@ const views = computed(() => [{
 </script>
 
 <template>
+    <!-- Kontainer tab terpadu yang merender grafik AEE dan meneruskan event klik (@select/@reset) ke induk. -->
     <AnalyticsTabbedContainer
         :views="views"
         :rows="records"
@@ -245,10 +304,12 @@ const views = computed(() => [{
         @select="emit('select', $event)"
         @reset="emit('reset')"
     >
+        <!-- Slot di atas kanvas grafik untuk tombol kontrol urutan dan legenda warna manual. -->
         <template #before-chart>
             <div class="mb-3 space-y-2.5">
                 <!-- Toolbar Kontrol: Toggle Urutan Capaian -->
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <!-- Tombol klik untuk membalik urutan batang prodi (Tertinggi -> Terendah atau sebaliknya). -->
                     <button
                         type="button"
                         class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-700 transition-colors hover:bg-slate-100"

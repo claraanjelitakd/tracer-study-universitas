@@ -48,20 +48,26 @@ const IkuS1Outcomes = defineAsyncComponent(() => import('./categories/20_IkuS1Ou
 // Komponen grafik indikator IKU S1 bobot UMP.
 const IkuS1UmpWeighted = defineAsyncComponent(() => import('./categories/21_IkuS1UmpWeighted.vue'));
 
-// Kontrak properti data indikator aktif dari controller.
+// Kontrak properti data indikator aktif yang diteruskan dari GrafikUniv.vue (berasal dari TracerAnalyticsController@index / TracerAnalyticsService).
 const props = defineProps({
-    user: { type: Object, default: null }, // Data user login (untuk cek role & cakupan).
-    chart: { type: Object, default: () => ({}) }, // Payload data grafik aktif dari backend.
-    selectedChart: { type: String, default: 'response_rate' }, // Key indikator aktif (misal 'response_rate', 'wait_time').
-    selectedYear: { type: String, default: '' }, // Filter tahun kelulusan aktif.
-    availableUmpYears: { type: Array, default: () => [] }, // Daftar tahun UMP yang tersedia untuk komparasi gaji.
-    selectedUmpYear: { type: String, default: '' }, // Tahun UMP yang sedang dipilih.
-    selectedLabel: { type: String, default: '' }, // Label kategori yang sedang diklik (cross-filter).
-    loading: { type: Boolean, default: false }, // Status loading saat mengganti filter/indikator.
+    user: { type: Object, default: null }, // Data user login dari Inertia shared props (berisi id, role, kode_prodi, nama).
+    chart: { type: Object, default: () => ({}) }, // Payload data grafik aktif dari backend (berisi type, title, subtitle, summary, series, records, methodology).
+    selectedChart: { type: String, default: 'response_rate' }, // Key indikator aktif (misal 'response_rate', 'wait_time', 'salary_vs_ump').
+    selectedYear: { type: String, default: '' }, // Filter tahun kelulusan aktif (contoh: '2024' atau 'ALL').
+    availableUmpYears: { type: Array, default: () => [] }, // Daftar tahun UMP yang tersedia dari backend untuk komparasi gaji.
+    selectedUmpYear: { type: String, default: '' }, // Tahun UMP yang sedang dipilih pada filter.
+    selectedLabel: { type: String, default: '' }, // Label kategori yang sedang diklik untuk sinkronisasi cross-filter.
+    loading: { type: Boolean, default: false }, // Status loading saat mengganti filter atau indikator.
 });
 
-// Event diteruskan ke halaman induk (GrafikUniv.vue) untuk koordinasi filter global & tabel data.
-const emit = defineEmits(['select-category', 'select-province', 'change-ump-year', 'show-data', 'show-methodology']);
+// Event yang dipancarkan ke halaman induk (GrafikUniv.vue) untuk koordinasi filter global & tabel data.
+const emit = defineEmits([
+    'select-category',  // Dipicu saat elemen grafik/baris diklik untuk menyaring data responden (cross-filter).
+    'select-province',  // Dipicu saat wilayah provinsi diklik pada peta sebaran lokasi kerja.
+    'change-ump-year',  // Dipicu saat pengguna mengganti tahun acuan UMP pada indikator gaji.
+    'show-data',        // Dipicu saat pengguna meminta berpindah ke tab Data Alumni.
+    'show-methodology', // Dipicu saat pengguna meminta membuka rincian metodologi perhitungan.
+]);
 
 // Selection lokal untuk cross-filter, disinkronkan dengan prop selectedLabel
 const selectedLabel = ref(props.selectedLabel || '');
@@ -70,32 +76,33 @@ const heatmapMode = ref('count');
 // Menyimpan pesan error apabila komponen grafik kategori gagal dimuat atau dirender.
 const componentError = ref('');
 
-// Memuat ulang halaman jika terjadi perubahan build aset pada peramban
+// Memuat ulang halaman penuh jika terjadi perubahan build aset Vite pada peramban.
 const reloadPage = () => {
-    window.location.reload();
+    window.location.reload(); // Segarkan halaman agar browser mengunduh manifest aset terbaru.
 };
 
-// Menampilkan error setup komponen agar kegagalan grafik tidak berubah menjadi ruang kosong.
+// Menangkap error runtime/render komponen anak agar kegagalan grafik tidak berubah menjadi ruang kosong.
 onErrorCaptured((error, _instance, info) => {
-    const msg = String(error?.message || '');
+    const msg = String(error?.message || ''); // Ambil pesan error dalam bentuk string aman.
+    // Deteksi error kegagalan fetch chunk JS dinamis (biasanya terjadi setelah deploy/build Vite baru).
     if (msg.includes('Failed to fetch dynamically imported module') || msg.includes('dynamically imported module') || msg.includes('Importing a module script failed')) {
-        const lastReload = sessionStorage.getItem('vite_chunk_panel_reload');
-        const now = Date.now();
+        const lastReload = sessionStorage.getItem('vite_chunk_panel_reload'); // Cek timestamp reload terakhir untuk mencegah loop reload.
+        const now = Date.now(); // Waktu saat ini dalam milidetik.
         if (!lastReload || now - parseInt(lastReload, 10) > 8000) {
-            sessionStorage.setItem('vite_chunk_panel_reload', String(now));
-            window.location.reload();
-            return false;
+            sessionStorage.setItem('vite_chunk_panel_reload', String(now)); // Catat waktu reload terbaru.
+            window.location.reload(); // Muat ulang halaman otomatis satu kali.
+            return false; // Hentikan propagasi error ke Vue global handler.
         }
     }
 
-    componentError.value = `${msg || 'Kesalahan tidak diketahui'} (${info})`;
-    console.error('[AnalyticsChartsPanel] Gagal merender kategori grafik.', error);
-    return false;
+    componentError.value = `${msg || 'Kesalahan tidak diketahui'} (${info})`; // Simpan detail error untuk ditampilkan di banner UI.
+    console.error('[AnalyticsChartsPanel] Gagal merender kategori grafik.', error); // Log error untuk debugging pengembang.
+    return false; // Cegah error merobohkan seluruh pohon komponen halaman.
 });
 
-// Sinkronisasi bila props.selectedLabel berubah dari luar (misal klik KPI card di atas)
+// Sinkronisasi bila props.selectedLabel berubah dari luar (misal klik kartu KPI atau reset dari GrafikUniv.vue).
 watch(() => props.selectedLabel, (val) => {
-    selectedLabel.value = val || '';
+    selectedLabel.value = val || ''; // Perbarui state seleksi lokal mengikuti prop induk.
 });
 
 // Registry pemetaan key indikator (GU01-GU21) ke komponen Vue kategori masing-masing.
@@ -125,52 +132,55 @@ const categoryComponents = {
 // Komponen aktif berdasarkan indikator yang dipilih di filter
 const activeComponent = computed(() => categoryComponents[props.selectedChart] || ResponseRate);
 
-// Pembersih label hasil klik dari informasi jumlah sampel seperti "(n=15)"
+// Pembersih label hasil klik dari informasi jumlah sampel seperti "(n=15)" dan baris baru.
 const cleanLabel = (raw) => String(raw || '')
-    .replace(/\s*\(n=\d+\)/gi, '')
-    .replace(/\n+/g, ' ')
+    .replace(/\s*\(n=\d+\)/gi, '') // Hapus sufiks "(n=angka)" agar cocok dengan nilai kategori record.
+    .replace(/\n+/g, ' ') // Ubah newline menjadi spasi tunggal.
     .trim();
 
-// Normalisasi label hasil klik pada elemen chart atau tabel data
+// Normalisasi parameter hasil klik pada elemen chart ECharts atau baris tabel data menjadi objek seleksi seragam.
 const selectionFromParams = (params) => {
+    // Jika parameter berupa string langsung, kembalikan objek sederhana dengan label bersih.
     if (typeof params === 'string') {
         const cleaned = cleanLabel(params);
         return { label: cleaned, name: cleaned };
     }
+    // Ambil objek `data` di dalam params ECharts jika berbentuk objek (bukan array).
     const data = params?.data && typeof params.data === 'object' && !Array.isArray(params.data)
         ? params.data
         : {};
+    // Tentukan label mentah dari prioritas field: label, category, target, name, atau prodi.
     const rawLabel = params?.label || data.category || data.target || data.name || data.prodi || params?.category || params?.name || '';
-    const label = cleanLabel(rawLabel);
+    const label = cleanLabel(rawLabel); // Bersihkan label dari anotasi jumlah sampel.
 
     return {
         ...data,
         ...params,
         label,
-        series_name: params?.seriesName || params?.series_name || '',
-        data_type: params?.dataType || params?.data_type || '',
+        series_name: params?.seriesName || params?.series_name || '', // Nama seri grafik (misal kategori stack).
+        data_type: params?.dataType || params?.data_type || '',       // Tipe data ECharts (node/edge/dll).
     };
 };
 
-// Klik chart atau baris tabel memperbarui selection
+// Menangani klik elemen chart atau baris tabel, lalu memperbarui selection lokal dan memancarkan ke GrafikUniv.vue.
 const selectPoint = (params) => {
-    const selection = selectionFromParams(params);
-    if (!selection.label) return;
+    const selection = selectionFromParams(params); // Normalisasi objek hasil klik.
+    if (!selection.label) return; // Abaikan jika tidak memiliki label yang valid.
 
-    selectedLabel.value = selection.label;
-    emit('select-category', selection);
+    selectedLabel.value = selection.label; // Simpan label aktif secara lokal.
+    emit('select-category', selection); // Teruskan ke GrafikUniv.vue untuk menyaring tabel responden.
 };
 
-// Reset selection mengembalikan filter lokal dan global
+// Mengembalikan filter seleksi lokal dan global ke kondisi kosong (menampilkan semua data).
 const resetSelection = () => {
-    selectedLabel.value = '';
-    emit('select-category', { label: '' });
+    selectedLabel.value = ''; // Kosongkan label terpilih lokal.
+    emit('select-category', { label: '' }); // Beri tahu GrafikUniv.vue untuk menghapus filter kategori.
 };
 
-// Pergantian indikator selalu mereset filter lokal
+// Memantau pergantian indikator aktif; selalu mereset filter lokal dan mode heatmap ke awal.
 watch(() => props.selectedChart, () => {
-    selectedLabel.value = '';
-    heatmapMode.value = 'count';
+    selectedLabel.value = ''; // Reset label yang dipilih sebelumnya.
+    heatmapMode.value = 'count'; // Kembalikan mode heatmap ke jumlah responden ('count').
 });
 </script>
 
@@ -186,6 +196,7 @@ watch(() => props.selectedChart, () => {
                     </p>
                     <p class="mt-2 text-[11px] font-mono text-slate-500 bg-slate-50 p-2 rounded border border-slate-100 max-w-2xl overflow-x-auto">{{ componentError }}</p>
                 </div>
+                <!-- Tombol pemulihan dengan memuat ulang halaman jika terjadi gagal muat modul -->
                 <button
                     type="button"
                     @click="reloadPage"
@@ -199,6 +210,7 @@ watch(() => props.selectedChart, () => {
         <div v-else :class="{ 'opacity-60 pointer-events-none transition-opacity duration-200': loading }">
             <!-- Fallback menjaga area grafik tetap informatif saat chunk kategori diambil. -->
             <Suspense>
+                <!-- Merender komponen kategori dinamis (01..21) dan meneruskan event interaksi ke GrafikUniv.vue -->
                 <component
                     :is="activeComponent"
                     :chart="chart"

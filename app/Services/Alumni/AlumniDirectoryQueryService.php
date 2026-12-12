@@ -26,11 +26,23 @@ use Illuminate\Support\Facades\DB;
 class AlumniDirectoryQueryService
 {
     /**
-     * Ambil data direktori alumni lengkap beserta statistik ringkasan dan metadata filter.
+     * Ambil data direktori alumni lengkap beserta statistik ringkasan, opsi filter cascading, dan paginasi.
      *
-     * @param  Request  $request  HTTP Request berisi query string filter
-     * @param  array<string, mixed>  $options  Opsi pembatasan scope (prodi_id, fakultas_id, atau prodi_ids)
-     * @return array<string, mixed> Data direktori, opsi dropdown tahun/target, dan kartu statistik
+     * Sumber data utama:
+     * - Database View `v_alumni_audit_rekap` (gabungan `biodata`, `data_akademik`, `ref_prodi`, `fakultas`,
+     *   `perusahaan`, `atasan`, `propinsi`, `kabupaten`, `ref_negara`, dan status kelengkapan kuesioner).
+     * - Tabel `linkedin_sync_results` (status sinkronisasi & preview profil LinkedIn terakhir).
+     * - Tabel `evaluasi_atasan` (status pengisian kuesioner pengguna lulusan).
+     *
+     * @param  Request  $request  HTTP Request berisi query string filter dari `AlumniDirectoryShared.vue` (`applyFilters`).
+     * @param  array<string, mixed>  $options  Opsi pembatasan scope (`prodi_id`, `fakultas_id`, atau `prodi_ids`) serta `server_pagination`.
+     * @return array<string, mixed> Payload Inertia untuk halaman `AlumniDirectoryShared.vue`:
+     *                              - `alumnis`: array baris alumni terformat
+     *                              - `pagination`: metadata halaman (`current_page`, `last_page`, `per_page`, `total`)
+     *                              - `daftarTahun` / `daftarTarget`: daftar tahun lulus & target tracer
+     *                              - `filters`: nilai filter aktif untuk sinkronisasi UI
+     *                              - `filterOptions`: opsi dropdown cascading (`wilayah`, `head_office`, `skills`, `bidang`, `unit`)
+     *                              - `stats`: angka 5 kartu ringkasan (`total_alumni`, `total_selesai`, `total_belum_selesai`, `persentase_selesai`, `total_linkedin_synced`, `persentase_linkedin`)
      */
     public function getDirectoryData(Request $request, array $options = []): array
     {
@@ -38,6 +50,7 @@ class AlumniDirectoryQueryService
         $pencarian = $request->input('search');
         $semesterTerpilih = $request->input('semester');
         $statusTerpilih = $request->input('status');
+        $statusKarierTerpilih = $request->input('status_karier');
         $targetTerpilih = $request->input('target');
         $linkedinStatusTerpilih = $request->input('linkedin_status', 'all');
         $kodeNegaraTerpilih = $request->input('kode_negara');
@@ -118,8 +131,24 @@ class AlumniDirectoryQueryService
             ->values()
             ->all();
 
-        // 4. Kueri opsi filter (skills, perusahaan, bidang, unit/divisi) disaring sesuai tahun & prodi aktif (Cascading Dependent Filter)
-        $directoryFilterRowsQuery = DB::table('v_alumni_profile_summary')
+        // 4. Kueri opsi filter (head office, skills, bidang, unit/divisi) disaring mengikuti SEMUA filter aktif
+        // (tahun, prodi, target, semester, status kuesioner, status F8, LinkedIn, dan wilayah negara/provinsi/kabupaten).
+        $baseFilterParams = [
+            'pencarian' => $pencarian,
+            'tahunTerpilih' => $tahunTerpilih,
+            'tahunNormalized' => $tahunNormalized,
+            'prodiIdTerpilih' => $scopedProdiId ? null : $prodiIdTerpilih,
+            'targetTerpilih' => $targetTerpilih,
+            'semesterTerpilih' => $semesterTerpilih,
+            'statusTerpilih' => $statusTerpilih,
+            'statusKarierTerpilih' => $statusKarierTerpilih,
+            'kodeNegaraTerpilih' => $kodeNegaraTerpilih,
+            'kodeProvinsiTerpilih' => $kodeProvinsiTerpilih,
+            'kodeKabupatenTerpilih' => $kodeKabupatenTerpilih,
+            'linkedinStatusTerpilih' => $serverPagination ? $linkedinStatusTerpilih : 'all',
+        ];
+
+        $directoryFilterRowsQuery = DB::table('v_alumni_audit_rekap')
             ->select([
                 'kode_provinsi',
                 'kode_kabupaten',
@@ -131,17 +160,7 @@ class AlumniDirectoryQueryService
                 'skills',
             ]);
         $this->applyScope($directoryFilterRowsQuery, $scopedProdiId, $scopedFakultasId, $scopedProdiIds);
-
-        if ($tahunTerpilih && $tahunTerpilih !== 'all') {
-            $directoryFilterRowsQuery->where(function ($q) use ($tahunTerpilih, $tahunNormalized) {
-                $q->where('tahun_lulus', $tahunNormalized)
-                    ->orWhere('tahun_lulus', $tahunTerpilih);
-            });
-        }
-
-        if (! $scopedProdiId && $prodiIdTerpilih && $prodiIdTerpilih !== 'all') {
-            $directoryFilterRowsQuery->where('kode_prodi', $prodiIdTerpilih);
-        }
+        $this->applyBaseDirectoryFilters($directoryFilterRowsQuery, $baseFilterParams);
 
         $directoryFilterRows = $directoryFilterRowsQuery->get();
         $optionValues = static fn (string $field): array => $directoryFilterRows
@@ -217,76 +236,7 @@ class AlumniDirectoryQueryService
         // 5. Bangun kueri utama dari database view v_alumni_audit_rekap
         $query = DB::table('v_alumni_audit_rekap');
         $this->applyScope($query, $scopedProdiId, $scopedFakultasId, $scopedProdiIds);
-
-        // Filter Program Studi (hanya berlaku jika bukan scoped prodi tunggal)
-        if (! $scopedProdiId && $prodiIdTerpilih && $prodiIdTerpilih !== 'all') {
-            $query->where('kode_prodi', $prodiIdTerpilih);
-        }
-
-        // Filter Target Kelulusan (Semester + Tahun Lulus)
-        if ($targetTerpilih && $targetTerpilih !== 'all') {
-            $query->where('tahun_akademik_lulus', $targetTerpilih);
-        }
-
-        // Filter Pencarian Universal (NIM, Nama, Email)
-        if ($pencarian) {
-            $query->where(function ($w) use ($pencarian) {
-                $w->where('nim', 'like', "%{$pencarian}%")
-                    ->orWhere('nama', 'like', "%{$pencarian}%")
-                    ->orWhere('email', 'like', "%{$pencarian}%");
-            });
-        }
-
-        // Filter Tahun Kelulusan
-        if ($tahunTerpilih && $tahunTerpilih !== 'all') {
-            $tahunNormalized = preg_match('/(\d{4})/', (string) $tahunTerpilih, $m) ? $m[1] : $tahunTerpilih;
-            $query->where(function ($q) use ($tahunTerpilih, $tahunNormalized) {
-                $q->where('tahun_lulus', $tahunNormalized)
-                    ->orWhere('tahun_lulus', $tahunTerpilih);
-            });
-        }
-
-        // Filter Semester Kelulusan (Gasal / Genap)
-        if ($semesterTerpilih && $semesterTerpilih !== 'all') {
-            $query->where('tahun_akademik_lulus', 'like', "%{$semesterTerpilih}%");
-        }
-
-        // Filter Wilayah: Negara
-        if ($kodeNegaraTerpilih && $kodeNegaraTerpilih !== 'all') {
-            if ($kodeNegaraTerpilih === 'Luar Negeri' || $kodeNegaraTerpilih === 'LUAR_NEGERI') {
-                $query->where(function ($w): void {
-                    $w->where('jenis_lokasi_perusahaan', 'Luar Negeri')
-                        ->orWhere(function ($sub): void {
-                            $sub->whereNotNull('kode_negara_perusahaan')
-                                ->where('kode_negara_perusahaan', '!=', 'ID');
-                        });
-                });
-            } elseif ($kodeNegaraTerpilih === 'ID') {
-                $query->where(function ($w): void {
-                    $w->where('jenis_lokasi_perusahaan', 'Dalam Negeri')
-                        ->orWhere('kode_negara_perusahaan', 'ID')
-                        ->orWhereNull('kode_negara_perusahaan');
-                });
-            } else {
-                $query->where('kode_negara_perusahaan', $kodeNegaraTerpilih);
-            }
-        }
-
-        if ($kodeProvinsiTerpilih === 'LUAR_NEGERI' || $kodeProvinsiTerpilih === 'Luar Negeri') {
-            $query->where(function ($w): void {
-                $w->where('jenis_lokasi_perusahaan', 'Luar Negeri')
-                    ->orWhere(function ($sub): void {
-                        $sub->whereNotNull('kode_negara_perusahaan')
-                            ->where('kode_negara_perusahaan', '!=', 'ID');
-                    });
-            });
-        } elseif ($kodeProvinsiTerpilih && $kodeProvinsiTerpilih !== 'all') {
-            $query->where('kode_provinsi', $kodeProvinsiTerpilih);
-        }
-
-        if ($kodeKabupatenTerpilih && $kodeKabupatenTerpilih !== 'all') {
-            $query->where('kode_kabupaten', $kodeKabupatenTerpilih);
-        }
+        $this->applyBaseDirectoryFilters($query, $baseFilterParams);
 
         if ($headOfficeTerpilih && $headOfficeTerpilih !== 'all') {
             $query->where('nama_perusahaan', $headOfficeTerpilih);
@@ -302,18 +252,6 @@ class AlumniDirectoryQueryService
 
         if ($unitTerpilih && $unitTerpilih !== 'all') {
             $query->where('divisi', $unitTerpilih);
-        }
-
-        // Filter Status Kelengkapan Kuesioner (Selesai vs Belum Selesai berdasarkan kuesioner universitas)
-        if ($statusTerpilih === 'selesai') {
-            $query->where('is_complete_univ', 1);
-        } elseif ($statusTerpilih === 'belum_selesai') {
-            $query->where('is_complete_univ', 0);
-        }
-
-        // Filter LinkedIn diterapkan di database agar pagination tidak menyisakan halaman kosong.
-        if ($serverPagination) {
-            $this->applyLinkedinStatusFilter($query, $linkedinStatusTerpilih);
         }
 
         $pagination = null;
@@ -345,24 +283,11 @@ class AlumniDirectoryQueryService
 
             if (empty($approvedSyncBiodataIds)) {
                 $totalLinkedinSynced = 0;
-            } elseif ($statusTerpilih === 'selesai' || $statusTerpilih === 'belum_selesai') {
+            } else {
+                // Hitung alumni tersinkron LinkedIn dari himpunan query aktif agar rasio selalu 0-100%.
                 $totalLinkedinSynced = (int) (clone $query)
                     ->whereIn('biodata_id', $approvedSyncBiodataIds)
                     ->count();
-            } else {
-                $linkedinCountQuery = DB::table('v_alumni_profile_summary')
-                    ->whereIn('biodata_id', $approvedSyncBiodataIds);
-                $this->applyScope($linkedinCountQuery, $scopedProdiId, $scopedFakultasId, $scopedProdiIds);
-                if ($tahunTerpilih && $tahunTerpilih !== 'all') {
-                    $linkedinCountQuery->where(function ($q) use ($tahunTerpilih, $tahunNormalized) {
-                        $q->where('tahun_lulus', $tahunNormalized)
-                            ->orWhere('tahun_lulus', $tahunTerpilih);
-                    });
-                }
-                if (! $scopedProdiId && $prodiIdTerpilih && $prodiIdTerpilih !== 'all') {
-                    $linkedinCountQuery->where('kode_prodi', $prodiIdTerpilih);
-                }
-                $totalLinkedinSynced = (int) $linkedinCountQuery->count();
             }
 
             $requestedPage = max((int) $request->input('page', 1), 1);
@@ -634,6 +559,7 @@ class AlumniDirectoryQueryService
                 'semester' => $semesterTerpilih,
                 'target' => $targetTerpilih ?? 'all',
                 'status' => $statusTerpilih,
+                'status_karier' => $statusKarierTerpilih ?? 'all',
                 'kode_prodi' => $prodiIdTerpilih,
                 'linkedin_status' => $linkedinStatusTerpilih,
                 'kode_negara' => $kodeNegaraTerpilih ?? 'all',
@@ -719,6 +645,134 @@ class AlumniDirectoryQueryService
             ->unique(fn (string $skill): string => mb_strtolower($skill))
             ->values()
             ->all();
+    }
+
+    /**
+     * Menerapkan filter dasar direktori alumni (tahun, prodi, target, semester, pencarian,
+     * status kuesioner, status F8, status LinkedIn, serta wilayah negara/provinsi/kabupaten).
+     * Dipakai bersama oleh kueri tabel utama dan kueri pembentuk opsi cascading dropdown.
+     *
+     * @param  Builder  $query  Query builder target
+     * @param  array<string, mixed>  $params  Parameter filter aktif
+     */
+    protected function applyBaseDirectoryFilters(Builder $query, array $params): void
+    {
+        $prodiIdTerpilih = $params['prodiIdTerpilih'] ?? null;
+        $targetTerpilih = $params['targetTerpilih'] ?? null;
+        $pencarian = $params['pencarian'] ?? null;
+        $tahunTerpilih = $params['tahunTerpilih'] ?? null;
+        $tahunNormalized = $params['tahunNormalized'] ?? null;
+        $semesterTerpilih = $params['semesterTerpilih'] ?? null;
+        $kodeNegaraTerpilih = $params['kodeNegaraTerpilih'] ?? null;
+        $kodeProvinsiTerpilih = $params['kodeProvinsiTerpilih'] ?? null;
+        $kodeKabupatenTerpilih = $params['kodeKabupatenTerpilih'] ?? null;
+        $statusTerpilih = $params['statusTerpilih'] ?? null;
+        $statusKarierTerpilih = $params['statusKarierTerpilih'] ?? null;
+        $linkedinStatusTerpilih = $params['linkedinStatusTerpilih'] ?? 'all';
+
+        // Filter Program Studi (hanya berlaku jika bukan scoped prodi tunggal)
+        if ($prodiIdTerpilih && $prodiIdTerpilih !== 'all') {
+            $query->where('kode_prodi', $prodiIdTerpilih);
+        }
+
+        // Filter Target Kelulusan (Semester + Tahun Lulus)
+        if ($targetTerpilih && $targetTerpilih !== 'all') {
+            $query->where('tahun_akademik_lulus', $targetTerpilih);
+        }
+
+        // Filter Pencarian Universal (NIM, Nama, Email)
+        if ($pencarian) {
+            $query->where(function ($w) use ($pencarian) {
+                $w->where('nim', 'like', "%{$pencarian}%")
+                    ->orWhere('nama', 'like', "%{$pencarian}%")
+                    ->orWhere('email', 'like', "%{$pencarian}%");
+            });
+        }
+
+        // Filter Tahun Kelulusan
+        if ($tahunTerpilih && $tahunTerpilih !== 'all') {
+            $query->where(function ($q) use ($tahunTerpilih, $tahunNormalized) {
+                $q->where('tahun_lulus', $tahunNormalized)
+                    ->orWhere('tahun_lulus', $tahunTerpilih);
+            });
+        }
+
+        // Filter Semester Kelulusan (Gasal / Genap)
+        if ($semesterTerpilih && $semesterTerpilih !== 'all') {
+            $query->where('tahun_akademik_lulus', 'like', "%{$semesterTerpilih}%");
+        }
+
+        // Filter Wilayah: Negara
+        if ($kodeNegaraTerpilih && $kodeNegaraTerpilih !== 'all') {
+            if ($kodeNegaraTerpilih === 'Luar Negeri' || $kodeNegaraTerpilih === 'LUAR_NEGERI') {
+                $query->where(function ($w): void {
+                    $w->where('jenis_lokasi_perusahaan', 'Luar Negeri')
+                        ->orWhere(function ($sub): void {
+                            $sub->whereNotNull('kode_negara_perusahaan')
+                                ->where('kode_negara_perusahaan', '!=', 'ID');
+                        });
+                });
+            } elseif ($kodeNegaraTerpilih === 'ID') {
+                $query->where(function ($w): void {
+                    $w->where('jenis_lokasi_perusahaan', 'Dalam Negeri')
+                        ->orWhere('kode_negara_perusahaan', 'ID')
+                        ->orWhereNull('kode_negara_perusahaan');
+                });
+            } else {
+                $query->where('kode_negara_perusahaan', $kodeNegaraTerpilih);
+            }
+        }
+
+        // Filter Wilayah: Provinsi / Luar Negeri
+        if ($kodeProvinsiTerpilih === 'LUAR_NEGERI' || $kodeProvinsiTerpilih === 'Luar Negeri') {
+            $query->where(function ($w): void {
+                $w->where('jenis_lokasi_perusahaan', 'Luar Negeri')
+                    ->orWhere(function ($sub): void {
+                        $sub->whereNotNull('kode_negara_perusahaan')
+                            ->where('kode_negara_perusahaan', '!=', 'ID');
+                    });
+            });
+        } elseif ($kodeProvinsiTerpilih && $kodeProvinsiTerpilih !== 'all') {
+            $query->where('kode_provinsi', $kodeProvinsiTerpilih);
+        }
+
+        // Filter Wilayah: Kabupaten / Kota
+        if ($kodeKabupatenTerpilih && $kodeKabupatenTerpilih !== 'all') {
+            $query->where('kode_kabupaten', $kodeKabupatenTerpilih);
+        }
+
+        // Filter Status Kelengkapan Kuesioner (Selesai vs Belum Selesai berdasarkan kuesioner universitas)
+        if ($statusTerpilih === 'selesai') {
+            $query->where('is_complete_univ', 1);
+        } elseif ($statusTerpilih === 'belum_selesai') {
+            $query->where('is_complete_univ', 0);
+        }
+
+        // Filter Status Karier / F8 (Bekerja, Wiraswasta, Melanjutkan Pendidikan, Mencari Kerja, Belum Memungkinkan)
+        if ($statusKarierTerpilih && $statusKarierTerpilih !== 'all') {
+            $query->where(function ($w) use ($statusKarierTerpilih): void {
+                if ($statusKarierTerpilih === 'bekerja') {
+                    $w->where(function ($sub): void {
+                        $sub->whereRaw('LOWER(kategori_pekerjaan) LIKE ?', ['%bekerja%'])
+                            ->whereRaw('LOWER(kategori_pekerjaan) NOT LIKE ?', ['%belum memungkinkan%'])
+                            ->whereRaw('LOWER(kategori_pekerjaan) NOT LIKE ?', ['%tidak bekerja%']);
+                    })->orWhereRaw('LOWER(kategori_pekerjaan) = ?', ['pekerja']);
+                } elseif ($statusKarierTerpilih === 'wiraswasta') {
+                    $w->whereRaw('LOWER(kategori_pekerjaan) LIKE ?', ['%wiraswasta%'])
+                        ->orWhereRaw('LOWER(kategori_pekerjaan) LIKE ?', ['%wirausaha%']);
+                } elseif ($statusKarierTerpilih === 'melanjutkan') {
+                    $w->whereRaw('LOWER(kategori_pekerjaan) LIKE ?', ['%melanjutkan%']);
+                } elseif ($statusKarierTerpilih === 'mencari_kerja') {
+                    $w->whereRaw('LOWER(kategori_pekerjaan) LIKE ?', ['%mencari kerja%']);
+                } elseif ($statusKarierTerpilih === 'belum_memungkinkan') {
+                    $w->whereRaw('LOWER(kategori_pekerjaan) LIKE ?', ['%belum memungkinkan%'])
+                        ->orWhereRaw('LOWER(kategori_pekerjaan) IN (?, ?)', ['tidak bekerja', 'belum bekerja']);
+                }
+            });
+        }
+
+        // Filter Status Sinkronisasi LinkedIn
+        $this->applyLinkedinStatusFilter($query, (string) $linkedinStatusTerpilih);
     }
 
     /**

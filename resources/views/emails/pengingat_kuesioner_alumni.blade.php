@@ -1,3 +1,8 @@
+{{--
+  Template Email Pengingat Pengisian Kuesioner Alumni (Blast Email).
+  Dikirim oleh: Mailable `PengingatKuesionerAlumniMail` (dipicu dari tombol "Kirim Pengingat (Blast)" di Direktori Alumni).
+  Variabel yang diterima: `$namaAlumni`, `$nim`, `$portalUrl`, dan `$pesanTambahan` (opsional dari admin).
+--}}
 @extends('emails.layout')
 
 @section('title', 'Pengingat Tracer Study UKDW')

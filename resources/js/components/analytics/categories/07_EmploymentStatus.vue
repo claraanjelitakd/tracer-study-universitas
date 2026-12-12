@@ -11,50 +11,71 @@
  * - Bekerja: Nama perusahaan, posisi/jabatan, provinsi lokasi kerja
  * - Wiraswasta: Nama usaha/startup, jenis usaha, peran/jabatan
  */
+// Mengimpor computed (nilai turunan reaktif) dan ref dari Vue.
 import { computed, ref } from 'vue';
+// Mengimpor komponen kontainer tab analitik standar untuk merender grafik, tabel, dan kartu analisis.
 import AnalyticsTabbedContainer from '../AnalyticsTabbedContainer.vue';
+// Mengimpor helper palet, konfigurasi dasar ECharts, dan pemformat angka/teks dari modul bersama.
 import {
+    // Mengimpor palet skala warna ordinal 5 tingkat (indeks 0 merah hingga indeks 4 hijau tua).
     analyticsScalePalette,
+    // Mengimpor fungsi opsi dasar ECharts (font, animasi, tooltip default).
     baseOption,
+    // Mengimpor fungsi sanitasi HTML untuk mengamankan teks pada tooltip.
     escapeHtml,
+    // Mengimpor pemformat angka ribuan lokal Indonesia.
     formatNumber,
+    // Mengimpor pemformat persentase dengan simbol %.
     formatPercentage,
+    // Mengimpor helper pembaca kategori standar dari objek record responden.
     recordCategory,
+    // Mengimpor helper pembaca label kategori dari objek item seri.
     seriesLabel,
+    // Mengimpor helper pembaca nilai jumlah responden dari objek item seri.
     seriesMetric,
 } from '../analyticsChartOptions';
 
-// Kontrak properti data indikator, filter aktif, dan status pemuatan data.
+// Kontrak properti data indikator, filter aktif, dan status pemuatan data dari komponen induk.
 const props = defineProps({
+    // Objek data status pekerjaan F8 dari backend (series, prodi_series, records, summary).
     chart: { type: Object, default: () => ({}) },
+    // Label status pekerjaan yang sedang diklik/dipilih untuk cross-filtering dan panel drill-down bawah.
     selectedLabel: { type: String, default: '' },
+    // Mode tampilan heatmap jika diteruskan oleh kontainer induk.
     heatmapMode: { type: String, default: 'count' },
+    // Penanda status loading saat data sedang diambil.
     loading: { type: Boolean, default: false },
 });
 
-// Event seleksi data diteruskan ke panel induk untuk cross-filtering.
+// Event seleksi data diteruskan ke panel induk untuk cross-filtering dan reset filter.
 const emit = defineEmits(['select', 'reset']);
 
-// Ekstraksi data seri dan catatan responden.
+// Mengambil array ringkasan jumlah dan persentase per status pekerjaan tingkat universitas.
 const series = computed(() => props.chart?.series || []);
-// Daftar catatan detail alumni untuk kategori status pekerjaan.
+// Mengambil daftar catatan responden individu lengkap dengan detail perusahaan, usaha, atau studi lanjut.
 const records = computed(() => props.chart?.records || []);
-// Jumlah total responden valid yang menjawab instrumen status pekerjaan.
+// Mengambil total responden valid dari summary backend, atau panjang records sebagai cadangan.
 const validResponses = computed(() => props.chart?.summary?.answered_count || records.value.length);
 
-// Palet ordinal bersama Indikator 02: status paling positif memakai hijau tua dan status paling rendah memakai merah.
+// Peta warna ordinal bersama Indikator 02: status paling positif memakai hijau tua dan status paling rendah memakai merah.
+// Jika ingin mengganti warna status tertentu, ubah indeks analyticsScalePalette atau ganti dengan kode hex di baris terkait.
 const statusColorMap = {
-    'Bekerja': analyticsScalePalette[4],                    // Hijau Tua (#1E6B37).
-    'Wiraswasta': analyticsScalePalette[3],                 // Hijau Muda (#5EBA7D).
-    'Melanjutkan pendidikan': analyticsScalePalette[2],     // Kuning Emas (#FACC15).
-    'Sedang mencari kerja': analyticsScalePalette[1],       // Oranye (#EA580C).
-    'Belum memungkinkan bekerja': analyticsScalePalette[0], // Merah (#B91C1C).
+    // Hijau Tua (#1E6B37) untuk status Bekerja.
+    'Bekerja': analyticsScalePalette[4],
+    // Hijau Muda (#5EBA7D) untuk status Wiraswasta.
+    'Wiraswasta': analyticsScalePalette[3],
+    // Kuning Emas (#FACC15) untuk status Melanjutkan pendidikan.
+    'Melanjutkan pendidikan': analyticsScalePalette[2],
+    // Oranye (#EA580C) untuk status Sedang mencari kerja.
+    'Sedang mencari kerja': analyticsScalePalette[1],
+    // Merah (#B91C1C) untuk status Belum memungkinkan bekerja.
+    'Belum memungkinkan bekerja': analyticsScalePalette[0],
 };
 
-// Mengambil warna batang dan legenda sesuai label status pekerjaan.
+// Fungsi helper untuk mengambil warna batang dan legenda sesuai label status (fallback ke slate #475569).
 const getStatusColor = (label) => statusColorMap[label] || '#475569';
 
-// Urutan eksplisit menjaga posisi stack dari status paling rendah menuju paling terserap.
+// Peta urutan eksplisit untuk menjaga posisi tumpukan (stack) dari status terendah (1) menuju paling terserap (5).
 const statusStackOrderMap = {
     'Belum memungkinkan bekerja': 1,
     'Sedang mencari kerja': 2,
@@ -63,15 +84,18 @@ const statusStackOrderMap = {
     'Bekerja': 5,
 };
 
-// Mengambil urutan tumpukan kategori status untuk grafik stacked bar.
+// Fungsi helper untuk mengambil nomor urut tumpukan grafik stacked bar berdasarkan label status.
 const getStatusStackOrder = (label) => statusStackOrderMap[label] || 99;
 
-// Legenda skala vertikal menyamakan pola baca Komposisi Prodi dengan Indikator 02.
+// Komponen ECharts `graphic` berupa legenda skala vertikal 1-5 di sisi kanan grafik Komposisi Prodi.
+// Menyamakan pola baca legenda skala vertikal dengan Indikator 02.
 const employmentStatusScaleLegend = [{
+    // Grup kontainer elemen grafis yang ditempatkan di kanan tengah area kanvas.
     type: 'group',
     right: 18,
     top: 'middle',
     children: [
+        // Judul vertikal "Status pekerjaan" yang diputar 90 derajat di sisi paling kiri legenda.
         {
             type: 'text',
             left: 0,
@@ -84,6 +108,7 @@ const employmentStatusScaleLegend = [{
                 textAlign: 'center',
             },
         },
+        // Angka skala 5 dan kotak warna + label untuk status 'Bekerja'.
         {
             type: 'text',
             left: 18,
@@ -103,6 +128,7 @@ const employmentStatusScaleLegend = [{
             top: 15,
             style: { text: 'Bekerja', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
         },
+        // Angka skala 4 dan kotak warna + label untuk status 'Wiraswasta'.
         {
             type: 'text',
             left: 18,
@@ -122,6 +148,7 @@ const employmentStatusScaleLegend = [{
             top: 59,
             style: { text: 'Wiraswasta', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
         },
+        // Angka skala 3 dan kotak warna + label untuk status 'Lanjut studi'.
         {
             type: 'text',
             left: 18,
@@ -141,6 +168,7 @@ const employmentStatusScaleLegend = [{
             top: 103,
             style: { text: 'Lanjut studi', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
         },
+        // Angka skala 2 dan kotak warna + label untuk status 'Mencari kerja'.
         {
             type: 'text',
             left: 18,
@@ -160,6 +188,7 @@ const employmentStatusScaleLegend = [{
             top: 147,
             style: { text: 'Mencari kerja', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
         },
+        // Angka skala 1 dan kotak warna + label untuk status 'Belum memungkinkan'.
         {
             type: 'text',
             left: 18,
@@ -182,7 +211,7 @@ const employmentStatusScaleLegend = [{
     ],
 }];
 
-// Deskripsi makna persentase untuk setiap kategori status pekerjaan (IKU 1)
+// Kamus deskripsi makna persentase untuk setiap kategori status pekerjaan (IKU 1) pada tooltip dan kartu ringkasan.
 const statusMeaningMap = {
     'Bekerja': 'Persentase alumni yang telah terserap di dunia kerja sebagai profesional, pegawai, atau karyawan swasta/BUMN/pemerintah.',
     'Wiraswasta': 'Persentase alumni yang mendirikan usaha mandiri, merintis startup teknologi, atau mengembangkan usaha milik keluarga.',
@@ -191,43 +220,60 @@ const statusMeaningMap = {
     'Belum memungkinkan bekerja': 'Persentase alumni yang untuk sementara waktu belum memungkinkan bekerja karena fokus keluarga, kesehatan, atau jeda persiapan karir.',
 };
 
-// Mengambil penjelasan makna kategori status pekerjaan untuk tooltip dan ringkasan.
+// Fungsi helper untuk mengambil kalimat penjelasan makna kategori status pekerjaan.
 const getStatusMeaning = (label) => statusMeaningMap[label] || `Proporsi alumni dengan kategori aktivitas ${label}.`;
 
 // -----------------------------------------------------------------------------
 // 1. BAR CHART: Proporsi Status Pekerjaan Universitas (Horizontal Bar)
 // Hanya menampilkan kategori yang memiliki isi (>0 responden) sesuai arahan pengguna.
 // -----------------------------------------------------------------------------
+// Menyaring kategori status pekerjaan yang memiliki jumlah > 0 lalu mengurutkan naik agar kategori terbanyak di paling atas.
 const activeSeries = computed(() => {
     return series.value
         .filter((item) => seriesMetric(item) > 0)
-        .sort((a, b) => seriesMetric(a) - seriesMetric(b)); // Urutkan naik agar kategori terbanyak berada di paling atas horizontal bar
+        .sort((a, b) => seriesMetric(a) - seriesMetric(b));
 });
 
-// Konfigurasi grafik batang horizontal untuk proporsi status pekerjaan universitas.
+// Konfigurasi ECharts grafik batang horizontal untuk proporsi status pekerjaan tingkat universitas.
 const barOption = computed(() => {
+    // Daftar seri aktif yang sudah difilter dan diurutkan.
     const list = activeSeries.value;
-    // Susun data batang per status lengkap dengan warna semantik dan status seleksi.
+    // Memetakan setiap status menjadi objek batang lengkap dengan warna dari statusColorMap dan status seleksi.
     const data = list.map((item) => {
+        // Mengambil label status pekerjaan.
         const label = seriesLabel(item);
+        // Mengambil jumlah alumni pada status tersebut.
         const count = seriesMetric(item);
+        // Mengecek apakah status ini sedang dipilih (atau tidak ada filter aktif).
         const selected = !props.selectedLabel || props.selectedLabel === label;
+        // Mengembalikan objek titik data batang ECharts.
         return {
+            // Nama status di sumbu Y.
             name: label,
+            // Panjang batang (jumlah alumni).
             value: count,
+            // Persentase responden untuk label kanan dan tooltip.
             percentage: item.percentage || 0,
+            // Gaya visual batang individual.
             itemStyle: {
-                color: getStatusColor(label), // Warna mengikuti statusColorMap.
-                opacity: selected ? 1 : 0.22, // Redupkan batang lain jika ada status terpilih.
+                // Warna batang mengikuti pemetaan semantik di statusColorMap; ubah di statusColorMap jika ingin mengganti warna.
+                color: getStatusColor(label),
+                // Opasitas penuh (1) jika aktif, redup (0.22) jika status lain sedang dipilih.
+                opacity: selected ? 1 : 0.22,
+                // Membulatkan sudut kanan batang sebesar 4px.
                 borderRadius: [0, 4, 4, 0],
             },
         };
     });
 
+    // Menghitung tinggi kanvas dinamis; ubah angka minimum (300) atau pengali baris (48) untuk mengatur tinggi grafik.
     const chartHeight = Math.max(300, data.length * 48 + 60);
 
+    // Mengembalikan objek konfigurasi lengkap ECharts.
     return {
+        // Mewarisi opsi dasar ECharts dengan jumlah responden valid.
         ...baseOption(validResponses.value),
+        // Margin area plot grafik; ubah left/right/top/bottom jika label status atau angka kanan terpotong.
         grid: {
             left: 20,
             right: 110,
@@ -235,7 +281,7 @@ const barOption = computed(() => {
             bottom: 36,
             containLabel: true,
         },
-        // Sumbu X: jumlah alumni (skala horizontal).
+        // Sumbu X (horizontal): skala nilai numerik jumlah alumni.
         xAxis: {
             type: 'value',
             name: 'Jumlah Alumni',
@@ -244,7 +290,7 @@ const barOption = computed(() => {
             axisLabel: { color: '#64748B', fontSize: 11 },
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
-        // Sumbu Y: nama kategori status pekerjaan alumni.
+        // Sumbu Y (vertikal): daftar nama kategori status pekerjaan.
         yAxis: {
             type: 'category',
             data: data.map((d) => d.name),
@@ -284,10 +330,11 @@ const barOption = computed(() => {
                 `;
             },
         },
-        // Seri batang horizontal tunggal dengan label jumlah + persentase di kanan.
+        // Seri batang horizontal tunggal dengan label jumlah dan persentase di ujung kanan batang.
         series: [{
             name: 'Jumlah Alumni',
             type: 'bar',
+            // Ketebalan maksimum batang (24px); ubah angka ini untuk menebalkan atau menipiskan batang.
             barMaxWidth: 24,
             data,
             label: {
@@ -300,11 +347,12 @@ const barOption = computed(() => {
                 color: '#0F172A',
             },
         }],
+        // Tinggi kanvas dinamis untuk pembungkus grafik.
         _dynamicHeight: chartHeight,
     };
 });
 
-// Data tabel ringkasan proporsi status pekerjaan tingkat universitas.
+// Menyusun kolom dan baris tabel ringkasan proporsi status pekerjaan tingkat universitas.
 const barTable = computed(() => ({
     columns: [
         { key: 'status', label: 'Status Aktivitas Alumni' },
@@ -321,13 +369,13 @@ const barTable = computed(() => ({
 // -----------------------------------------------------------------------------
 // 2. STACKED BAR: Komposisi Status per Program Studi (Dilengkapi n & %)
 // -----------------------------------------------------------------------------
-// Daftar unik nama program studi dari catatan responden.
+// Mengambil daftar unik nama program studi dari catatan responden.
 const prodis = computed(() => [...new Set(records.value.map((r) => r.nama_prodi || 'Tanpa prodi'))]);
-// Distribusi status per prodi sudah diagregasi backend; data ini hanya dipetakan ke format chart.
+// Mengambil distribusi status per program studi yang sudah diagregasi oleh backend.
 const prodiSeries = computed(() => props.chart?.prodi_series || []);
-// Alias data agregat status pekerjaan per program studi.
+// Alias referensi data agregat status pekerjaan per program studi.
 const prodiStatusSeries = prodiSeries;
-// Urutan stack dibaca dari risiko tertinggi (merah) ke serapan tertinggi (hijau).
+// Menyusun daftar kategori status yang tersedia dengan urutan tetap dari risiko tertinggi (merah) ke serapan tertinggi (hijau).
 const statusCategories = computed(() => {
     const statusOrder = [
         'Belum memungkinkan bekerja',
@@ -341,18 +389,23 @@ const statusCategories = computed(() => {
     return statusOrder.filter((label) => available.has(label));
 });
 
-// Konfigurasi grafik batang bertumpuk 100% untuk komposisi status per prodi.
+// Konfigurasi ECharts grafik batang bertumpuk 100% horizontal untuk komposisi status per program studi.
 const stackedOption = computed(() => {
+    // Daftar program studi untuk sumbu Y.
     const listProdis = prodis.value;
+    // Daftar kategori status terurut dari terendah ke tertinggi.
     const cats = statusCategories.value;
 
+    // Peta total responden tiap program studi (dari backend prodiStatusSeries atau hitung manual dari records).
     const prodiTotals = Object.fromEntries(listProdis.map((p) => [
         p,
         prodiStatusSeries.value.find((item) => item.prodi === p)?.total
             ?? records.value.filter((r) => (r.nama_prodi || 'Tanpa prodi') === p).length,
     ]));
 
+    // Membentuk satu seri batang bertumpuk untuk setiap kategori status pekerjaan.
     const seriesList = cats.map((cat) => {
+        // Menyusun data persentase per program studi untuk kategori status ini.
         const catData = listProdis.map((prodi) => {
             const backendItem = prodiStatusSeries.value.find((item) => item.prodi === prodi)?.items?.find((item) => item.label === cat);
             const count = backendItem?.count ?? records.value.filter((r) => (r.nama_prodi || 'Tanpa prodi') === prodi && recordCategory(r) === cat).length;
@@ -367,14 +420,19 @@ const stackedOption = computed(() => {
             };
         });
 
+        // Mengecek apakah kategori status ini sedang dipilih (atau belum ada filter aktif).
         const selected = !props.selectedLabel || props.selectedLabel === cat;
 
+        // Mengembalikan konfigurasi seri batang bertumpuk untuk status ini.
         return {
             name: cat,
             type: 'bar',
             stack: 'total',
+            // Menjaga urutan tumpukan konsisten sesuai peta statusStackOrderMap.
             stackOrder: getStatusStackOrder(cat),
+            // Ketebalan maksimum batang (28px); ubah angka ini untuk mengatur ketebalan batang.
             barMaxWidth: 28,
+            // Label persentase di dalam segmen batang (ditampilkan jika persentase >= 2%).
             label: {
                 show: true,
                 position: 'inside',
@@ -382,9 +440,11 @@ const stackedOption = computed(() => {
                     return params.value >= 2 ? `${formatNumber(params.value, 1)}%` : '';
                 },
                 fontSize: 10,
+                // Menggunakan teks gelap di atas warna kuning emas 'Melanjutkan pendidikan' agar tetap terbaca jelas.
                 color: cat === 'Melanjutkan pendidikan' ? '#1E293B' : '#FFFFFF',
                 fontWeight: 600,
             },
+            // Gaya visual segmen batang: warna dari statusColorMap dengan border putih 1px antar-segmen.
             itemStyle: {
                 color: getStatusColor(cat),
                 opacity: selected ? 1 : 0.22,
@@ -395,16 +455,22 @@ const stackedOption = computed(() => {
         };
     });
 
+    // Label sumbu Y menampilkan nama program studi beserta jumlah sampel responden `(n=...)`.
     const labels = listProdis.map((p) => `${p} (n=${prodiTotals[p]})`);
 
+    // Mengembalikan objek konfigurasi lengkap ECharts stacked bar.
     return {
+        // Mewarisi opsi dasar ECharts.
         ...baseOption(validResponses.value),
-        // Palet mengikuti urutan seri aktual agar kategori tetap berwarna sama saat filter menghilangkan kategori lain.
+        // Palet tema mengikuti urutan seri aktual agar kategori tetap berwarna sama saat filter menghilangkan kategori lain.
         themePalette: cats.map((category) => getStatusColor(category)),
+        // Legenda bawaan ECharts dimatikan karena digantikan legenda skala vertikal `graphic` di kanan.
         legend: {
             show: false,
         },
+        // Margin area plot; right: 244 menyediakan ruang cukup untuk legenda skala vertikal di kanan.
         grid: { left: 24, right: 244, top: 24, bottom: 32, containLabel: true },
+        // Sumbu X (horizontal): skala 0% sampai 100% dengan garis bantu putus-putus.
         xAxis: {
             type: 'value',
             min: 0,
@@ -413,6 +479,7 @@ const stackedOption = computed(() => {
             axisLine: { lineStyle: { color: '#CBD5E1' } },
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
+        // Sumbu Y (vertikal): daftar program studi dari atas ke bawah.
         yAxis: {
             type: 'category',
             inverse: true,
@@ -426,6 +493,7 @@ const stackedOption = computed(() => {
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#CBD5E1' } },
         },
+        // Tooltip HTML menampilkan nama prodi, persentase, status, jumlah alumni, dan keterangan makna status.
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'item',
@@ -451,12 +519,14 @@ const stackedOption = computed(() => {
                 `;
             },
         },
+        // Menempelkan legenda skala vertikal 1-5 di sisi kanan grafik.
         graphic: employmentStatusScaleLegend,
+        // Daftar seri batang bertumpuk per status pekerjaan.
         series: seriesList,
     };
 });
 
-// Data tabel tabulasi komposisi status pekerjaan per program studi.
+// Menyusun data tabel tabulasi komposisi status pekerjaan per program studi.
 const stackedTable = computed(() => ({
     columns: [
         { key: 'prodi', label: 'Program Studi' },
@@ -466,6 +536,7 @@ const stackedTable = computed(() => ({
         { key: 'studi', label: 'Lanjut Studi', align: 'right' },
         { key: 'lainnya', label: 'Lainnya / Mencari', align: 'right' },
     ],
+    // Menggunakan prodiStatusSeries backend jika tersedia; jika tidak, menghitung agregat manual dari records.
     rows: prodiStatusSeries.value.length > 0
         ? prodiStatusSeries.value.map((item) => {
             const getCount = (label) => item.items.find((status) => status.label === label)?.count || 0;
@@ -510,16 +581,18 @@ const stackedTable = computed(() => ({
 // -----------------------------------------------------------------------------
 // 3. SANKEY DIAGRAM: Aliran Program Studi ke Status Pekerjaan (Rapi & Bebas Clipping)
 // -----------------------------------------------------------------------------
-// Konfigurasi diagram Sankey untuk memetakan aliran dari prodi ke status pekerjaan.
+// Konfigurasi ECharts diagram Sankey untuk memetakan aliran alumni dari program studi ke status pekerjaan.
 const sankeyOption = computed(() => {
     const prodiNames = prodis.value;
     const catNames = statusCategories.value;
 
+    // Menyusun simpul (nodes): simpul prodi berwarna hijau UKDW (#0D542B) dan simpul status mengikuti statusColorMap.
     const nodes = [
         ...prodiNames.map((name) => ({ name, itemStyle: { color: '#0D542B' } })),
         ...catNames.map((name) => ({ name, itemStyle: { color: getStatusColor(name) } })),
     ];
 
+    // Menyusun garis aliran (links) antara tiap prodi dan status pekerjaan yang memiliki jumlah > 0.
     const links = [];
     prodiNames.forEach((prodi) => {
         catNames.forEach((cat) => {
@@ -575,10 +648,10 @@ const sankeyOption = computed(() => {
     };
 });
 
-// Data tabel untuk tampilan Sankey yang merujuk ke tabel komposisi prodi.
+// Data tabel untuk tampilan Sankey yang merujuk ke tabel komposisi program studi.
 const sankeyTable = computed(() => stackedTable.value);
 
-// Kamus analisis dinamis untuk kartu ringkasan saat kursor mengarah (hover) atau segmen status dipilih
+// Kamus analisis dinamis untuk memperbarui kartu ringkasan saat pengguna mengarahkan kursor (hover) atau mengklik segmen status.
 const donutAnalysisMap = computed(() => {
     const map = {};
     series.value.forEach((item) => {
@@ -599,9 +672,10 @@ const donutAnalysisMap = computed(() => {
     return map;
 });
 
-// Konfigurasi views untuk kontainer terpadu
+// Menyusun konfigurasi daftar tab tampilan (views) untuk kontainer terpadu AnalyticsTabbedContainer.
 const views = computed(() => [
     {
+        // Kunci unik tab pertama (Proporsi Universitas).
         key: 'proportion',
         chartType: 'horizontal_bar',
         tabLabel: 'Proporsi Universitas',
@@ -609,6 +683,7 @@ const views = computed(() => [
         description: 'Distribusi status alumni (Bekerja, Melanjutkan Pendidikan, Wiraswasta, dan Mencari Kerja) tingkat universitas.',
         option: barOption.value,
         tableData: barTable.value,
+        // Tinggi kanvas dinamis; ubah angka di baris ini untuk mengatur tinggi grafik Proporsi Universitas.
         height: Math.max(300, activeSeries.value.length * 48 + 60),
         analysis: {
             title: 'Kilas Capaian Keterserapan Alumni (IKU 1)',
@@ -619,9 +694,11 @@ const views = computed(() => [
                 : 'Data status pekerjaan terdata lengkap.',
             detail: 'Kombinasi alumni yang berstatus bekerja, wiraswasta, dan melanjutkan studi pascasarjana menjadi pilar utama pemenuhan Indikator Kinerja Utama (IKU 1) Universitas Kristen Duta Wacana.',
         },
+        // Peta narasi per kategori untuk pembaruan kartu ringkasan interaktif saat hover/klik.
         analysisMap: donutAnalysisMap.value,
     },
     {
+        // Kunci unik tab kedua (Komposisi per Program Studi).
         key: 'stacked',
         chartType: 'stacked_horizontal_100',
         tabLabel: 'Komposisi Prodi',
@@ -629,6 +706,7 @@ const views = computed(() => [
         description: 'Perbandingan distribusi persentase dan jumlah responden (n) status pekerjaan di setiap jurusan.',
         option: stackedOption.value,
         tableData: stackedTable.value,
+        // Tinggi kanvas dinamis sesuai jumlah prodi; ubah angka di baris ini untuk mengubah tinggi grafik stacked bar.
         height: Math.max(380, prodis.value.length * 36 + 120),
         analysis: {
             title: 'Kilas Keterserapan Antarprogram Studi',
@@ -667,13 +745,13 @@ const views = computed(() => [
 // -----------------------------------------------------------------------------
 // DRILL-DOWN CERDAS KONTEKSTUAL (Ketika Pengguna Mengeklik Kategori Tertentu)
 // -----------------------------------------------------------------------------
-// Menyaring daftar responden sesuai label status pekerjaan yang sedang dipilih.
+// Menyaring daftar catatan responden sesuai label status pekerjaan yang sedang dipilih pengguna.
 const activeFilteredRecords = computed(() => {
     if (!props.selectedLabel) return [];
     return records.value.filter((r) => recordCategory(r) === props.selectedLabel);
 });
 
-// Menentukan mode tabel drill-down berdasarkan kategori yang sedang dipilih
+// Menentukan mode kolom tabel drill-down (pendidikan, wiraswasta, bekerja, atau umum) berdasarkan label kategori terpilih.
 const drillDownType = computed(() => {
     const lbl = String(props.selectedLabel || '').toLowerCase();
     if (lbl.includes('pendidikan') || lbl.includes('studi')) return 'pendidikan';
@@ -684,7 +762,11 @@ const drillDownType = computed(() => {
 </script>
 
 <template>
+    <!-- Pembungkus vertikal untuk kontainer grafik tab dan panel tabel drill-down di bawahnya -->
     <div class="space-y-6">
+        <!-- Kontainer tab terpadu untuk grafik status pekerjaan dan tabel ringkasan -->
+        <!-- Event @select meneruskan kategori yang diklik ke komponen induk sehingga selectedLabel aktif dan memunculkan panel drill-down -->
+        <!-- Event @reset menghapus seleksi kategori aktif -->
         <AnalyticsTabbedContainer
             :views="views"
             :rows="records"
@@ -696,20 +778,25 @@ const drillDownType = computed(() => {
         />
 
         <!-- Panel Drill-Down Kontekstual Kaya Data (Muncul Mulus Saat Kategori Diklik) -->
+        <!-- Tampil hanya ketika selectedLabel terisi dan ada minimal 1 record alumni yang cocok -->
         <div
             v-if="selectedLabel && activeFilteredRecords.length > 0"
             class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-all"
         >
+            <!-- Header panel drill-down berisi lencana kategori aktif, jumlah alumni, deskripsi kontekstual, dan tombol Tutup Profil -->
             <div class="flex flex-col gap-2 border-b border-slate-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <div class="flex items-center gap-2">
+                        <!-- Lencana status terpilih berwarna hijau UKDW (#0D542B) -->
                         <span class="rounded bg-[#0D542B] px-2.5 py-0.5 text-xs font-bold text-white">
                             Profil Rincian: {{ selectedLabel }}
                         </span>
+                        <!-- Jumlah total alumni pada kategori yang dipilih -->
                         <span class="text-xs font-semibold text-slate-500">
                             {{ activeFilteredRecords.length }} alumni terdata
                         </span>
                     </div>
+                    <!-- Penjelasan isi tabel menyesuaikan mode drillDownType -->
                     <p class="mt-1 text-xs text-slate-600">
                         <template v-if="drillDownType === 'pendidikan'">
                             Daftar perguruan tinggi tujuan, program studi lanjutan, dan jenjang pendidikan alumni yang melanjutkan studi.
@@ -725,6 +812,7 @@ const drillDownType = computed(() => {
                         </template>
                     </p>
                 </div>
+                <!-- Tombol Tutup Profil memancarkan event @reset untuk menutup panel drill-down dan mengembalikan sorotan grafik -->
                 <button
                     type="button"
                     class="rounded border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
@@ -735,6 +823,7 @@ const drillDownType = computed(() => {
             </div>
 
             <!-- TABEL 1: DRILL-DOWN PENDIDIKAN LANJUT -->
+            <!-- Ditampilkan ketika kategori terpilih adalah Melanjutkan pendidikan -->
             <div v-if="drillDownType === 'pendidikan'" class="mt-4 overflow-x-auto">
                 <table class="w-full text-left text-xs">
                     <thead class="bg-slate-50 text-[11px] font-bold uppercase text-slate-600">
@@ -766,6 +855,7 @@ const drillDownType = computed(() => {
             </div>
 
             <!-- TABEL 2: DRILL-DOWN BEKERJA (Perusahaan & Lokasi) -->
+            <!-- Ditampilkan ketika kategori terpilih adalah Bekerja -->
             <div v-else-if="drillDownType === 'bekerja'" class="mt-4 overflow-x-auto">
                 <table class="w-full text-left text-xs">
                     <thead class="bg-slate-50 text-[11px] font-bold uppercase text-slate-600">
@@ -799,6 +889,7 @@ const drillDownType = computed(() => {
             </div>
 
             <!-- TABEL 3: DRILL-DOWN WIRASWASTA (Usaha & Peran) -->
+            <!-- Ditampilkan ketika kategori terpilih adalah Wiraswasta -->
             <div v-else-if="drillDownType === 'wiraswasta'" class="mt-4 overflow-x-auto">
                 <table class="w-full text-left text-xs">
                     <thead class="bg-slate-50 text-[11px] font-bold uppercase text-slate-600">
@@ -830,6 +921,7 @@ const drillDownType = computed(() => {
             </div>
 
             <!-- TABEL 4: DRILL-DOWN UMUM -->
+            <!-- Ditampilkan untuk kategori status lainnya (misal Sedang mencari kerja atau Belum memungkinkan bekerja) -->
             <div v-else class="mt-4 overflow-x-auto">
                 <table class="w-full text-left text-xs">
                     <thead class="bg-slate-50 text-[11px] font-bold uppercase text-slate-600">

@@ -5,44 +5,56 @@
  * Mengelola pipeline lamaran per prodi, tabel audit individu, konversi tahapan,
  * dan median tahapan lamaran tingkat universitas.
  */
+// Mengimpor fungsi computed dari Vue untuk menghitung nilai turunan reaktif.
 import { computed } from 'vue';
+// Mengimpor kontainer tab analitik standar untuk merender grafik, tabel data, dan kartu analisis.
 import AnalyticsTabbedContainer from '../AnalyticsTabbedContainer.vue';
+// Mengimpor helper konfigurasi dasar ECharts dan pemformat angka/teks dari modul bersama.
 import {
+    // Mengimpor fungsi opsi dasar ECharts (font, animasi, tooltip default).
     baseOption,
+    // Mengimpor fungsi sanitasi HTML agar karakter khusus di tooltip aman dirender.
     escapeHtml,
+    // Mengimpor pemformat angka ribuan/desimal lokal Indonesia.
     formatNumber,
+    // Mengimpor helper pembaca label kategori dari objek item seri.
     seriesLabel,
 } from '../analyticsChartOptions';
 
-// Kontrak properti data indikator, filter aktif, dan status pemuatan data.
+// Kontrak properti data indikator, filter aktif, dan status pemuatan data dari komponen induk.
 const props = defineProps({
+    // Objek data pipeline lamaran dari backend (prodi_pipeline, conversion_stages, series, scatter, relation_tables, alumni_list).
     chart: { type: Object, default: () => ({}) },
+    // Label kategori atau prodi yang sedang dipilih pengguna untuk cross-filtering.
     selectedLabel: { type: String, default: '' },
+    // Mode tampilan heatmap jika diteruskan oleh kontainer induk.
     heatmapMode: { type: String, default: 'count' },
+    // Penanda status loading saat data sedang dimuat.
     loading: { type: Boolean, default: false },
 });
 
-// Event seleksi data diteruskan ke panel induk untuk cross-filtering.
+// Event seleksi data diteruskan ke panel induk untuk cross-filtering dan reset filter.
 const emit = defineEmits(['select', 'reset']);
 
-// Ekstraksi data dari payload backend.
+// Mengambil data scatter plot hubungan jumlah lamaran (F6) dan respons perusahaan (F7).
 const scatter1 = computed(() => props.chart?.scatter_applications_responses || {});
-// Mengambil data scatter perbandingan respons perusahaan dan undangan wawancara.
+// Mengambil data scatter plot hubungan respons perusahaan (F7) dan undangan wawancara (F7a).
 const scatter2 = computed(() => props.chart?.scatter_responses_interviews || {});
-// Mengambil data rasio konversi tahapan rekrutmen dari payload grafik.
+// Mengambil data rasio konversi tahapan rekrutmen dari payload backend.
 const conversion = computed(() => props.chart?.conversion_stages || {});
-// Mengambil data seri ringkasan tahapan lamaran tingkat universitas.
+// Mengambil data seri ringkasan median tahapan lamaran tingkat universitas.
 const series = computed(() => props.chart?.series || []);
-// Mengambil daftar catatan responden individu dari payload grafik.
+// Mengambil daftar catatan responden individu dari payload backend.
 const records = computed(() => props.chart?.records || []);
-// Mengambil daftar lengkap data alumni beserta jumlah lamaran, respons, dan wawancara.
+// Mengambil daftar lengkap alumni beserta nilai F6, F7, dan F7a untuk tabel dan ekspor.
 const alumniList = computed(() => props.chart?.alumni_list || []);
-// Menghitung total responden valid pada indikator pipeline lamaran kerja.
+// Mengambil total responden valid dari summary backend, atau panjang records sebagai cadangan.
 const validResponses = computed(() => props.chart?.summary?.answered_count || props.chart?.summary?.response_count || records.value.length);
 
-// Menghubungkan daftar alumni terpadu tanpa duplikasi alias kolom untuk tampilan tabel dan ekspor Excel
+// Menyusun baris data alumni terpadu tanpa duplikasi kolom untuk kebutuhan tabel dan ekspor Excel.
 const enrichedRows = computed(() => {
     const list = alumniList.value;
+    // Jika alumniList tersedia, petakan 7 field kanonik per alumni; jika kosong, fallback ke records.
     if (list && list.length > 0) {
         return list.map((a) => ({
             nim: a.nim,
@@ -63,9 +75,10 @@ const enrichedRows = computed(() => {
  * menggunakan algoritma Sunflower / Fermat spiral (radius r <= 0.32).
  */
 function applyClusterJitter(points, xKey = 'f6', yKey = 'f7') {
+    // Kembalikan array kosong jika tidak ada titik data.
     if (!points || !points.length) return [];
 
-    // Kelompokkan indeks titik berdasarkan koordinat bulat asli (rawX, rawY)
+    // Mengelompokkan indeks titik berdasarkan koordinat bulat asli (rawX, rawY) agar titik bertumpuk bisa dideteksi.
     const groups = {};
     points.forEach((pt, idx) => {
         const rawX = Number(pt[xKey] ?? pt.value?.[0] ?? 0);
@@ -75,6 +88,7 @@ function applyClusterJitter(points, xKey = 'f6', yKey = 'f7') {
         groups[key].push(idx);
     });
 
+    // Menyebar koordinat tiap titik dalam kelompok yang sama membentuk pola spiral Fermat agar tidak saling menutupi.
     return points.map((pt, idx) => {
         const rawX = Number(pt[xKey] ?? pt.value?.[0] ?? 0);
         const rawY = Number(pt[yKey] ?? pt.value?.[1] ?? 0);
@@ -86,8 +100,8 @@ function applyClusterJitter(points, xKey = 'f6', yKey = 'f7') {
         let jx = 0;
         let jy = 0;
         if (count > 1) {
-            // Golden angle dispersion: theta = i * 137.507764 deg (2.399963 rad)
-            // Radius mekar proporsional hingga maksimum 0.32 agar tidak melompat ke bilangan bulat berikutnya
+            // Golden angle dispersion: theta = i * 137.507764 deg (2.399963 rad).
+            // Radius dibatasi maksimum 0.32 agar titik tidak melompat ke koordinat bilangan bulat berikutnya.
             const maxRadius = Math.min(0.32, 0.08 + (count * 0.01));
             const r = maxRadius * Math.sqrt((posInGroup + 0.5) / count);
             const theta = posInGroup * 2.399963;
@@ -95,6 +109,7 @@ function applyClusterJitter(points, xKey = 'f6', yKey = 'f7') {
             jy = r * Math.sin(theta);
         }
 
+        // Mengembalikan titik beserta koordinat asli (rawX, rawY) untuk tooltip dan koordinat tergeser (value) untuk plot.
         return {
             ...pt,
             rawX,
@@ -111,6 +126,7 @@ function applyClusterJitter(points, xKey = 'f6', yKey = 'f7') {
 // 1. LINE CHART: Tahapan Lamaran per Program Studi (Gambar 4.7 Laporan Resmi)
 // Data pipeline per program studi dan nilai median dihitung secara terpusat oleh backend.
 // -----------------------------------------------------------------------------
+// Mengambil array data pipeline rekrutmen per program studi dari backend.
 const prodiPipelineData = computed(() => {
     if (props.chart?.prodi_pipeline && props.chart.prodi_pipeline.length > 0) {
         return props.chart.prodi_pipeline;
@@ -126,27 +142,36 @@ const prodiPipelineData = computed(() => {
 // - Kuning (#EAB308): Direspons (F7)
 // - Hijau (#0D542B): Diwawancara (F7a)
 // -----------------------------------------------------------------------------
+// Konfigurasi ECharts grafik batang bertumpuk 100% horizontal untuk pipeline rekrutmen per program studi.
 const pipelineStackedBarOption = computed(() => {
+    // Daftar data pipeline per prodi dari backend.
     const list = prodiPipelineData.value;
-    const categories = ['Mengirim Lamaran', 'Direspons', 'Diwawancara']; // Urutan label 3 tahap rekrutmen.
-    const stageKeys = ['dilamar', 'merespon', 'wawancara']; // Kunci field dari payload backend.
-    const colors = ['#B91C1C', '#EAB308', '#0D542B']; // Warna batang tiap tahap: Merah, Kuning Emas, Hijau UKDW.
-    const labelColors = ['#FFFFFF', '#1E293B', '#FFFFFF']; // Warna teks persentase di dalam batang (gelap di atas kuning).
+    // Urutan label 3 tahap rekrutmen pada legenda dan seri.
+    const categories = ['Mengirim Lamaran', 'Direspons', 'Diwawancara'];
+    // Kunci field nilai median/jumlah pada payload prodi_pipeline backend.
+    const stageKeys = ['dilamar', 'merespon', 'wawancara'];
+    // Warna batang tiap tahap: Merah (#B91C1C), Kuning Emas (#EAB308), Hijau UKDW (#0D542B). Ubah di baris ini untuk mengganti warna tahap.
+    const colors = ['#B91C1C', '#EAB308', '#0D542B'];
+    // Warna teks persentase di dalam segmen batang (teks gelap #1E293B di atas kuning agar kontras terbaca).
+    const labelColors = ['#FFFFFF', '#1E293B', '#FFFFFF'];
+    // Menghitung total gabungan 3 tahap per prodi untuk penyebut proporsi 100% stacked bar.
     const rows = list.map((item) => {
         const total = Number(item.dilamar || 0) + Number(item.merespon || 0) + Number(item.wawancara || 0);
 
         return { ...item, total };
     });
 
-    // Helper memformat angka desimal hanya jika bukan bilangan bulat.
+    // Fungsi helper memformat angka tanpa desimal jika bilangan bulat, atau 1 desimal jika pecahan.
     const fmtCount = (val) => {
         if (val === null || val === undefined) return '0';
         return val % 1 === 0 ? formatNumber(val, 0) : formatNumber(val, 1);
     };
 
+    // Mengembalikan objek konfigurasi lengkap ECharts stacked bar.
     return {
+        // Mewarisi opsi dasar ECharts dengan jumlah responden valid.
         ...baseOption(validResponses.value),
-        // Legenda 3 tahap rekrutmen di bagian atas grafik.
+        // Legenda 3 tahap rekrutmen di bagian atas grafik; ubah top/itemGap/textStyle di sini jika ingin menyesuaikan legenda.
         legend: {
             data: categories,
             top: 8,
@@ -155,10 +180,11 @@ const pipelineStackedBarOption = computed(() => {
             itemWidth: 14,
             itemHeight: 12,
             itemGap: 18,
-            textStyle: { color: '#334155', fontWeight: 600, fontSize: 12 }, // Warna teks legenda: Slate gelap (#334155).
+            textStyle: { color: '#334155', fontWeight: 600, fontSize: 12 },
         },
+        // Margin area plot grafik; top: 48 memberi jarak cukup untuk legenda di atas.
         grid: { left: 16, right: 48, top: 48, bottom: 28, containLabel: true },
-        // Sumbu X: proporsi 0% - 100%.
+        // Sumbu X (horizontal): proporsi persentase 0% sampai 100% dengan garis bantu putus-putus.
         xAxis: {
             type: 'value',
             min: 0,
@@ -166,14 +192,14 @@ const pipelineStackedBarOption = computed(() => {
             axisLabel: { formatter: '{value}%', color: '#64748B' },
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
-        // Sumbu Y: nama prodi beserta jumlah sampel responden (n=...).
+        // Sumbu Y (vertikal): daftar nama prodi beserta jumlah sampel responden `(n=...)`.
         yAxis: {
             type: 'category',
             inverse: true,
             data: rows.map((item) => `${item.prodi} (n=${item.count})`),
             axisLabel: { color: '#334155', width: 190, overflow: 'truncate', fontWeight: 500 },
         },
-        // Tooltip HTML menampilkan jumlah perusahaan dan persentase tiap tahap saat batang disentuh.
+        // Tooltip HTML menampilkan jumlah perusahaan dan persentase tiap tahap saat batang disentuh kursor.
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'axis',
@@ -196,7 +222,7 @@ const pipelineStackedBarOption = computed(() => {
                 `;
             },
         },
-        // Susun 3 seri batang bertumpuk (stack: 'pipeline') untuk masing-masing tahap seleksi.
+        // Menyusun 3 seri batang bertumpuk (`stack: 'pipeline'`) untuk masing-masing tahap seleksi.
         series: categories.map((category, index) => {
             const key = stageKeys[index];
 
@@ -204,25 +230,30 @@ const pipelineStackedBarOption = computed(() => {
                 name: category,
                 type: 'bar',
                 stack: 'pipeline',
+                // Menjaga urutan tumpukan dari kiri ke kanan: Mengirim Lamaran -> Direspons -> Diwawancara.
                 stackOrder: index + 1,
+                // Ketebalan maksimum batang (24px); ubah angka ini untuk menebalkan atau menipiskan batang.
                 barMaxWidth: 24,
+                // Warna segmen dari array `colors`, serta pembulatan sudut hanya di ujung paling kiri dan paling kanan.
                 itemStyle: {
                     color: colors[index],
                     borderRadius: index === 0 ? [4, 0, 0, 4] : (index === categories.length - 1 ? [0, 4, 4, 0] : [0, 0, 0, 0]),
                 },
+                // Label persentase dan jumlah di dalam segmen (disembunyikan otomatis jika lebar segmen < 8%).
                 label: {
                     show: true,
                     position: 'inside',
                     formatter: ({ data }) => {
                         const pct = data?.percentage;
                         const count = data?.count;
-                        if (!pct || pct < 8) return ''; // Sembunyikan label jika lebar segmen < 8%.
+                        if (!pct || pct < 8) return '';
                         return `${Math.round(pct)}% (${fmtCount(count)})`;
                     },
                     color: labelColors[index],
                     fontWeight: 700,
                     fontSize: 10,
                 },
+                // Data segmen tiap prodi lengkap dengan persentase dan stageKey ('f6', 'f7', 'f7a').
                 data: rows.map((item) => {
                     const value = Number(item[key] || 0);
                     const percentage = item.total > 0 ? (value / item.total) * 100 : 0;
@@ -279,11 +310,14 @@ const pipelineLineTable = computed(() => ({
 // -----------------------------------------------------------------------------
 // 2. SCATTER PLOT 1: Lamaran vs Respons Perusahaan (F6 vs F7)
 // -----------------------------------------------------------------------------
+// Konfigurasi ECharts scatter plot hubungan jumlah lamaran (F6) dan respons perusahaan (F7) beserta garis tren OLS.
 const scatter1Option = computed(() => {
     const s1 = scatter1.value;
+    // Menerapkan jitter spiral pada titik yang bertumpuk di koordinat bulat yang sama.
     const points = applyClusterJitter(s1.data || [], 'f6', 'f7');
     const trendline = s1.trendline;
 
+    // Seri titik scatter alumni dengan efek sorot membesar saat kursor diarahkan.
     const seriesList = [
         {
             name: 'Alumni',
@@ -307,6 +341,7 @@ const scatter1Option = computed(() => {
         },
     ];
 
+    // Jika data garis tren regresi linier tersedia, tambahkan seri garis putus-putus hijau UKDW (#0D542B).
     if (trendline && trendline.start && trendline.end) {
         seriesList.push({
             name: 'Garis Tren',
@@ -386,7 +421,7 @@ const scatter1Option = computed(() => {
     };
 });
 
-// Menyusun tabel ringkasan statistik korelasi dan regresi lamaran terhadap respons.
+// Menyusun tabel ringkasan statistik korelasi Spearman dan regresi OLS lamaran terhadap respons.
 const legacyScatter1Table = computed(() => {
     const s1 = scatter1.value;
     const summary = s1.summary || {};
@@ -443,11 +478,14 @@ const legacyScatter1Table = computed(() => {
 // -----------------------------------------------------------------------------
 // 3. SCATTER PLOT 2: Respons vs Undangan Wawancara (F7 vs F7a)
 // -----------------------------------------------------------------------------
+// Konfigurasi ECharts scatter plot hubungan respons perusahaan (F7) dan undangan wawancara (F7a) beserta garis tren OLS.
 const scatter2Option = computed(() => {
     const s2 = scatter2.value;
+    // Menerapkan jitter spiral pada titik bertumpuk koordinat (F7, F7a).
     const points = applyClusterJitter(s2.data || [], 'f7', 'f7a');
     const trendline = s2.trendline;
 
+    // Seri titik scatter alumni.
     const seriesList = [
         {
             name: 'Alumni',
@@ -471,6 +509,7 @@ const scatter2Option = computed(() => {
         },
     ];
 
+    // Menambahkan garis tren OLS putus-putus hijau UKDW (#0D542B) jika data tersedia.
     if (trendline && trendline.start && trendline.end) {
         seriesList.push({
             name: 'Garis Tren',
@@ -604,21 +643,21 @@ const legacyScatter2Table = computed(() => {
     };
 });
 
-// Tabel audit individu untuk lamaran terhadap respons perusahaan dari backend.
+// Mengambil data tabel pivot lamaran terhadap respons perusahaan yang sudah disusun backend.
 const scatter1Table = computed(() => props.chart?.relation_tables?.applications_responses || {
     columns: [],
     rows: [],
     summary: { columns: [], rows: [] },
 });
 
-// Tabel audit individu untuk respons perusahaan terhadap undangan wawancara dari backend.
+// Mengambil data tabel pivot respons perusahaan terhadap undangan wawancara dari backend.
 const scatter2Table = computed(() => props.chart?.relation_tables?.responses_interviews || {
     columns: [],
     rows: [],
     summary: { columns: [], rows: [] },
 });
 
-// Tabel audit individu untuk lamaran terhadap undangan wawancara / diterima dari backend.
+// Mengambil data tabel pivot lamaran terhadap undangan wawancara dari backend.
 const scatter3Table = computed(() => props.chart?.relation_tables?.applications_interviews || {
     columns: [],
     rows: [],
@@ -628,6 +667,7 @@ const scatter3Table = computed(() => props.chart?.relation_tables?.applications_
 // -----------------------------------------------------------------------------
 // 4. BAR CHART: Persentase Konversi Tahapan Rekrutmen (2-Bar Stacked)
 // -----------------------------------------------------------------------------
+// Mengambil array tahapan konversi dari backend, atau mengembalikan 3 tahapan default bernilai nol jika belum ada data.
 const conversionStagesData = computed(() => {
     const st = props.chart?.conversion_stages?.stages;
     if (Array.isArray(st) && st.length > 0) {
@@ -641,27 +681,33 @@ const conversionStagesData = computed(() => {
     ];
 });
 
-// Opsi 2-bar stacked horizontal untuk konversi agregat universitas.
-// Menggunakan palet standar Masa Tunggu / UMP: Abu-abu (#CBD5E1) paling kiri, Hijau UKDW (#0D542B) di kanan.
-// Bar 1: Melamar -> Direspons (100% basis lamaran)
-// Bar 2: Respons -> Diwawancara (100% basis respons)
+// Opsi ECharts 2-bar stacked horizontal untuk rasio konversi agregat tingkat universitas.
+// Memakai palet standar Masa Tunggu / UMP: Abu-abu (#CBD5E1) di kiri, Hijau UKDW (#0D542B) di kanan.
+// Bar 1: Melamar -> Direspons (100% basis lamaran).
+// Bar 2: Respons -> Diwawancara (100% basis respons).
 const conversionBarOption = computed(() => {
     const stages = conversionStagesData.value;
+    // Mengambil tahap 1 (Melamar -> Direspons) dan tahap 2 (Respons -> Diwawancara).
     const st1 = stages.find((s) => s.key === 'app_to_resp') || { from_count: 0, to_count: 0, percentage: 0 };
     const st2 = stages.find((s) => s.key === 'resp_to_intv') || { from_count: 0, to_count: 0, percentage: 0 };
 
+    // Label kategori 2 baris pada sumbu Y.
     const stageCategories = [
         '1. Melamar → Direspons',
         '2. Respons → Diwawancara',
     ];
 
+    // Menghitung persentase lolos dan persentase sisanya (belum tercapai) agar total tepat 100%.
     const pct1 = Number(st1.percentage || 0);
     const pct1Belum = Math.max(0, 100 - pct1);
     const pct2 = Number(st2.percentage || 0);
     const pct2Belum = Math.max(0, 100 - pct2);
 
+    // Mengembalikan objek konfigurasi lengkap ECharts 2-bar stacked.
     return {
+        // Mewarisi opsi dasar ECharts dengan jumlah alumni pada alumniList.
         ...baseOption(alumniList.value.length),
+        // Legenda 2 status di bagian atas grafik; ubah top/itemGap/textStyle di sini jika ingin menyesuaikan legenda.
         legend: {
             data: ['Belum Tercapai / Belum Lolos', 'Berhasil Lolos (Direspons / Diwawancara)'],
             top: 8,
@@ -672,6 +718,7 @@ const conversionBarOption = computed(() => {
             itemGap: 18,
             textStyle: { color: '#334155', fontWeight: 600, fontSize: 12 },
         },
+        // Margin area plot grafik; ubah left/right/top/bottom jika label terpotong.
         grid: {
             left: 24,
             right: 48,
@@ -679,6 +726,7 @@ const conversionBarOption = computed(() => {
             bottom: 36,
             containLabel: true,
         },
+        // Sumbu X (horizontal): skala persentase 0% sampai 100%.
         xAxis: {
             type: 'value',
             min: 0,
@@ -696,6 +744,7 @@ const conversionBarOption = computed(() => {
                 lineStyle: { color: '#E2E8F0', type: 'dashed' },
             },
         },
+        // Sumbu Y (vertikal): 2 nama tahapan konversi dari atas ke bawah.
         yAxis: {
             type: 'category',
             inverse: true,
@@ -708,6 +757,7 @@ const conversionBarOption = computed(() => {
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#CBD5E1' } },
         },
+        // Tooltip HTML merinci persentase keberhasilan, jumlah lolos, belum tercapai, dan total basis awal.
         tooltip: {
             trigger: 'axis',
             axisPointer: { type: 'shadow' },
@@ -732,19 +782,23 @@ const conversionBarOption = computed(() => {
                 `;
             },
         },
+        // Dua seri batang bertumpuk: seri pertama abu-abu (belum lolos) di kiri, seri kedua hijau UKDW (berhasil lolos) di kanan.
         series: [
             {
                 name: 'Belum Tercapai / Belum Lolos',
                 type: 'bar',
                 stack: 'conversion_stack',
+                // Ketebalan maksimum batang (28px); ubah angka ini untuk mengubah ketebalan batang.
                 barMaxWidth: 28,
                 itemStyle: {
+                    // Warna segmen belum lolos: Slate abu-abu lembut (#CBD5E1). Ubah kode hex ini untuk mengganti warna.
                     color: '#CBD5E1',
                     borderRadius: [4, 0, 0, 4],
                 },
                 label: {
                     show: true,
                     position: 'inside',
+                    // Sembunyikan teks persentase di dalam batang jika lebarnya < 10% agar tidak bertumpuk.
                     formatter: ({ value }) => value >= 10 ? `${formatNumber(value, 1)}%` : '',
                     color: '#1E293B',
                     fontWeight: 600,
@@ -761,6 +815,7 @@ const conversionBarOption = computed(() => {
                 stack: 'conversion_stack',
                 barMaxWidth: 28,
                 itemStyle: {
+                    // Warna segmen berhasil lolos: Hijau UKDW (#0D542B). Ubah kode hex ini untuk mengganti warna.
                     color: '#0D542B',
                     borderRadius: [0, 4, 4, 0],
                 },
@@ -824,24 +879,32 @@ const conversionBarTable = computed(() => {
 // -----------------------------------------------------------------------------
 // 5. BAR CHART: Median Tahapan Lamaran Universitas
 // -----------------------------------------------------------------------------
+// Konfigurasi ECharts grafik batang horizontal untuk median jumlah perusahaan per tahapan lamaran tingkat universitas.
 const stagesBarOption = computed(() => {
+    // Memetakan setiap tahapan dari series backend menjadi item batang berwarna hijau UKDW (#0D542B).
     const list = series.value.map((item) => ({
         name: seriesLabel(item),
         value: Number(item.median || 0),
         count: item.count,
+        // Ubah kode hex '#0D542B' di baris ini jika ingin mengganti warna batang Median Universitas.
         itemStyle: { color: '#0D542B', borderRadius: [0, 4, 4, 0] },
     }));
 
     return {
+        // Mewarisi opsi dasar ECharts dengan jumlah responden valid.
         ...baseOption(validResponses.value),
+        // Margin area plot grafik; ubah left/right/top/bottom jika label terpotong.
         grid: { left: 24, right: 48, top: 20, bottom: 30, containLabel: true },
+        // Sumbu X (horizontal): skala median jumlah perusahaan dengan garis bantu putus-putus.
         xAxis: { type: 'value', name: 'Median Jumlah Perusahaan', splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } } },
+        // Sumbu Y (vertikal): daftar nama tahapan lamaran dari atas ke bawah.
         yAxis: {
             type: 'category',
             inverse: true,
             data: list.map((i) => i.name),
             axisLabel: { color: '#334155', fontWeight: 600, fontSize: 12 },
         },
+        // Tooltip HTML menampilkan nilai median dan jumlah responden valid saat kursor diarahkan ke batang.
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'axis',
@@ -851,15 +914,18 @@ const stagesBarOption = computed(() => {
                 return `<strong>${escapeHtml(pt.name)}</strong><br>Median: <strong>${formatNumber(pt.value, 1)} perusahaan</strong><br>Respon valid: ${formatNumber(pt.count, 0)} alumni`;
             },
         },
+        // Seri batang horizontal tunggal dengan label nilai median di ujung kanan.
         series: [{
             name: 'Median',
             type: 'bar',
+            // Ketebalan maksimum batang (32px); ubah angka ini untuk menebalkan atau menipiskan batang.
             barMaxWidth: 32,
             data: list,
             label: {
                 show: true,
                 position: 'right',
                 fontWeight: 'bold',
+                // Warna teks label angka kanan (#0D542B); ubah kode hex ini untuk mengganti warna label.
                 color: '#0D542B',
                 formatter: ({ value }) => `${formatNumber(value, 1)} perusahaan`,
             },
@@ -884,6 +950,7 @@ const stagesBarTable = computed(() => ({
 // -----------------------------------------------------------------------------
 // Konfigurasi Views untuk Kontainer Terpadu (Stay & Zero Layout Shift)
 // -----------------------------------------------------------------------------
+// Menyusun 6 tab tampilan untuk komponen AnalyticsTabbedContainer (3 tab grafik + 3 tab tabel pivot).
 const views = computed(() => {
     const s1 = scatter1.value;
     const s2 = scatter2.value;
@@ -893,6 +960,7 @@ const views = computed(() => {
 
     return [
         {
+            // Tab 1: Pipeline Rekrutmen per Program Studi (100% Stacked Bar).
             key: 'pipeline_prodi',
             chartType: 'grouped_horizontal_bar',
             tabLabel: 'Pipeline per Prodi',
@@ -900,6 +968,7 @@ const views = computed(() => {
             description: 'Proporsi median perusahaan dilamar, direspons, dan wawancara.',
             option: pipelineStackedBarOption.value,
             tableData: pipelineLineTable.value,
+            // Tinggi kanvas grafik (480px); ubah angka ini untuk mengatur tinggi grafik Pipeline per Prodi.
             height: 480,
             analysis: {
                 title: 'Kilas Efisiensi Rekrutmen Prodi',
@@ -910,6 +979,7 @@ const views = computed(() => {
             },
         },
         {
+            // Tab 2: Konversi Tahapan Rekrutmen (2-Bar Stacked).
             key: 'conversion_stages',
             chartType: 'horizontal_bar',
             tabLabel: 'Konversi Tahapan',
@@ -917,6 +987,7 @@ const views = computed(() => {
             description: 'Rasio konversi tahapan proses rekrutmen dari lamaran hingga wawancara.',
             option: conversionBarOption.value,
             tableData: conversionBarTable.value,
+            // Tinggi kanvas grafik (320px); ubah angka ini untuk mengatur tinggi grafik Konversi Tahapan.
             height: 320,
             analysis: {
                 title: 'Kilas Efisiensi Konversi Rekrutmen',
@@ -927,6 +998,7 @@ const views = computed(() => {
             },
         },
         {
+            // Tab 3: Median Pipeline Universitas (Horizontal Bar).
             key: 'stages',
             chartType: 'horizontal_bar',
             tabLabel: 'Median Universitas',
@@ -934,6 +1006,7 @@ const views = computed(() => {
             description: 'Agregat median lamaran, respons, dan wawancara universitas.',
             option: stagesBarOption.value,
             tableData: stagesBarTable.value,
+            // Tinggi kanvas grafik (320px); ubah angka ini untuk mengatur tinggi grafik Median Universitas.
             height: 320,
             analysis: {
                 title: 'Kilas Rerata Universitas',
@@ -944,6 +1017,7 @@ const views = computed(() => {
             },
         },
         {
+            // Tab 4: Tabel Pivot Lamaran vs Respons (tanpa grafik).
             key: 'scatter_applications_responses',
             chartType: 'table',
             tabLabel: 'Pivot Lamaran vs Respons',
@@ -961,6 +1035,7 @@ const views = computed(() => {
             },
         },
         {
+            // Tab 5: Tabel Pivot Respons vs Wawancara (tanpa grafik).
             key: 'scatter_responses_interviews',
             chartType: 'table',
             tabLabel: 'Pivot Respons vs Wawancara',
@@ -978,6 +1053,7 @@ const views = computed(() => {
             },
         },
         {
+            // Tab 6: Tabel Pivot Lamaran vs Wawancara (tanpa grafik).
             key: 'scatter_applications_interviews',
             chartType: 'table',
             tabLabel: 'Pivot Lamaran vs Wawancara',
@@ -999,6 +1075,9 @@ const views = computed(() => {
 </script>
 
 <template>
+    <!-- Kontainer tab terpadu untuk merender grafik pipeline, tabel pivot, dan ringkasan analisis -->
+    <!-- Event @select meneruskan klik batang grafik ke komponen induk untuk cross-filtering -->
+    <!-- Event @reset meneruskan permintaan hapus filter kembali ke komponen induk -->
     <AnalyticsTabbedContainer
         :views="views"
         :rows="enrichedRows"

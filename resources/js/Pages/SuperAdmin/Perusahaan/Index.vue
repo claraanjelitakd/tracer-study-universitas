@@ -20,57 +20,80 @@ import AdminProdiSidebar from '../../AdminProdi/Components/Sidebar.vue';
 import PaginationControls from '@/components/PaginationControls.vue';
 
 // Properti data perusahaan, wilayah, opsi referensi, filter aktif, dan statistik dari server.
+// Dikirim oleh `VerifikasiPerusahaanSuperAdminController::index()`, `VerifikasiPerusahaanFakultasController::index()`,
+// atau `VerifikasiPerusahaanProdiController::index()` via `PerusahaanDirectoryQueryService::getDirectoryData()`.
 const props = defineProps({
+    // Data pengguna admin yang sedang login (dari Auth session).
     user: Object,
+    // Peran admin aktif (`superadmin`, `admin_fakultas`, atau `admin_prodi`).
     role: {
         type: String,
         default: 'superadmin',
     },
+    // Base route URL sesuai peran (`/superadmin/perusahaan`, `/fakultas/perusahaan`, atau `/prodi/perusahaan`) untuk `router.get` & `fetch`.
     basePath: {
         type: String,
         default: '/superadmin/perusahaan',
     },
+    // Route URL dashboard masing-masing peran untuk link breadcrumb.
     dashboardPath: {
         type: String,
         default: '/superadmin/dashboard',
     },
+    // Data fakultas jika login sebagai `admin_fakultas`.
     fakultas: {
         type: Object,
         default: () => ({}),
     },
+    // Data prodi jika login sebagai `admin_prodi`.
     prodi: {
         type: Object,
         default: () => ({}),
     },
+    // Flag izin menampilkan tombol Tambah Perusahaan.
     canCreate: {
         type: Boolean,
         default: true,
     },
+    // Daftar program studi dari tabel `ref_prodi` untuk dropdown filter.
     prodis: {
         type: Array,
         default: () => [],
     },
+    // Objek paginasi Laravel berisi `data` (daftar perusahaan + relasi `biodata` & `linkedin_reference`), `links`, `from`, `to`, `total`.
     companies: Object,
+    // Daftar master provinsi dari tabel `propinsi` (untuk modal Tambah/Edit dan fallback filter).
     propinsis: {
         type: Array,
         default: () => [],
     },
+    // Daftar kabupaten/kota dari tabel `kabupaten` (tersaring sesuai provinsi terpilih).
     kabupatens: {
         type: Array,
         default: () => [],
     },
+    // Daftar master negara dari tabel `ref_negara`.
     negaras: {
         type: Array,
         default: () => [],
     },
+    // Daftar kode negara unik yang ada pada perusahaan dalam scope aktif.
     filterNegaras: {
         type: Array,
         default: () => [],
     },
+    // Nilai filter aktif yang dikembalikan server agar state lokal sinkron dengan query string URL.
     filters: {
         type: Object,
         default: () => ({}),
     },
+    // Opsi dropdown cascading dari `PerusahaanDirectoryQueryService::buildCascadingFilterOptions()`:
+    // `{ negara: [], provinsi: [], kabupaten: [], skala: [], bidang: [], unit: [] }`.
+    filterOptions: {
+        type: Object,
+        default: () => ({ negara: [], provinsi: [], kabupaten: [], skala: [], bidang: [], unit: [] }),
+    },
+    // Statistik 4 kartu ringkasan dari `PerusahaanDirectoryQueryService::buildStats()` sesuai filter aktif (kecuali filter `status`).
     stats: {
         type: Object,
         default: () => ({
@@ -80,6 +103,7 @@ const props = defineProps({
             total_rejected: 0,
         }),
     },
+    // Opsi referensi standar (`jenis_perusahaan`, `skala`, `bentuk_perusahaan`, dll.) dari `AdminAlumniProfileService::getRefOptions()`.
     refOptions: {
         type: Object,
         default: () => ({}),
@@ -124,16 +148,29 @@ const selectedKodeNegara = ref(props.filters.kode_negara || '');
 const selectedPropinsiId = ref(props.filters.kode_provinsi || '');
 // State untuk menyimpan kode kabupaten atau kota yang dipilih pada filter wilayah.
 const selectedKabupatenId = ref(props.filters.kode_kabupaten || '');
+// State untuk menyimpan filter skala perusahaan.
+const selectedSkala = ref(props.filters.skala || '');
+// State untuk menyimpan filter status karier F8 alumni yang terhubung.
+const selectedStatusKarier = ref(props.filters.status_karier || '');
+// State untuk menyimpan filter bidang pekerjaan alumni yang terhubung.
+const selectedBidang = ref(props.filters.bidang || '');
+// State untuk menyimpan filter unit/divisi pekerjaan alumni yang terhubung.
+const selectedUnit = ref(props.filters.unit || '');
+// State untuk menyimpan urutan tampilan perusahaan (terbaru, alumni terbanyak, paling sedikit, atau A-Z).
+const selectedSort = ref(props.filters.sort || 'latest');
 // State untuk menyimpan jumlah baris data yang ditampilkan per halaman.
 const perPage = ref(props.filters.per_page || 10);
 // State untuk menyimpan daftar opsi kabupaten atau kota pada dropdown filter.
-const availableKabupatensForFilter = ref(props.kabupatens || []);
+const availableKabupatensForFilter = ref(props.filterOptions?.kabupaten || props.kabupatens || []);
 // State penanda proses pemuatan daftar kabupaten pada filter sedang berlangsung.
 const isLoadingKabupatenFilter = ref(false);
 
-// Sinkronisasi opsi kabupaten saat menerima props dari server
-watch(() => props.kabupatens, (newKabupatens) => {
-    availableKabupatensForFilter.value = Array.isArray(newKabupatens) ? newKabupatens : [];
+// Sinkronisasi opsi kabupaten secara cascading dari filterOptions atau props kabupatens.
+watch([() => props.filterOptions?.kabupaten, () => props.kabupatens, selectedPropinsiId], () => {
+    const source = props.filterOptions?.kabupaten ?? props.kabupatens ?? [];
+    availableKabupatensForFilter.value = selectedPropinsiId.value
+        ? source.filter((k) => k.kode_provinsi === selectedPropinsiId.value)
+        : source;
     isLoadingKabupatenFilter.value = false;
 }, { immediate: true });
 
@@ -147,15 +184,43 @@ watch(() => props.filters, (newFilters) => {
     selectedKodeNegara.value = newFilters.kode_negara || '';
     selectedPropinsiId.value = newFilters.kode_provinsi || '';
     selectedKabupatenId.value = newFilters.kode_kabupaten || '';
+    selectedSkala.value = newFilters.skala || '';
+    selectedStatusKarier.value = newFilters.status_karier || '';
+    selectedBidang.value = newFilters.bidang || '';
+    selectedUnit.value = newFilters.unit || '';
+    selectedSort.value = newFilters.sort || 'latest';
     perPage.value = Number(newFilters.per_page || 10);
 }, { deep: true });
 
-// Menyiapkan daftar opsi negara terformat untuk dropdown filter wilayah.
+// Menyiapkan daftar opsi negara secara cascading dari filterOptions.
 const negaraOptions = computed(() => {
+    const source = props.filterOptions?.negara;
+    if (Array.isArray(source)) {
+        return source;
+    }
     return (props.negaras || []).map((negara) => ({
         kode_negara: negara.kode_negara,
         nama_negara: negara.nama_negara,
     }));
+});
+
+// Menyiapkan opsi lingkup pengajuan dinamis (Opsi A): menyesuaikan saat Prodi dipilih atau Semua Prodi.
+const scopeOptions = computed(() => {
+    if (selectedProdiId.value || isProdi.value) {
+        return [
+            { value: 'all', label: 'Semua Keterkaitan (Pengusul & Bekerja)' },
+            { value: 'pengusul', label: 'Hanya Pengusul dari Prodi Terpilih' },
+            { value: 'pekerja', label: 'Hanya Alumni Bekerja di Sini' },
+            { value: 'belum_pekerja', label: 'Usulan Prodi Belum Ada Alumni Bekerja' },
+        ];
+    }
+
+    return [
+        { value: 'all', label: 'Semua Perusahaan' },
+        { value: 'pekerja', label: 'Memiliki Alumni Bekerja' },
+        { value: 'belum_pekerja', label: 'Belum Ada Alumni Bekerja' },
+        { value: 'pengusul', label: 'Diusulkan Alumni / Prodi' },
+    ];
 });
 
 // Mengecek apakah terdapat minimal satu filter pencarian atau jumlah per halaman yang aktif.
@@ -168,6 +233,11 @@ const hasActiveFilters = computed(() => {
         selectedKodeNegara.value ||
         selectedPropinsiId.value ||
         selectedKabupatenId.value ||
+        selectedSkala.value ||
+        selectedStatusKarier.value ||
+        selectedBidang.value ||
+        selectedUnit.value ||
+        selectedSort.value !== 'latest' ||
         perPage.value != 10
     );
 });
@@ -207,7 +277,8 @@ const handlePropinsiChangeFilter = () => {
     applyFilters();
 };
 
-// Mengirim parameter filter aktif ke server melalui Inertia router.
+// Mengirim seluruh parameter filter aktif ke rute GET `props.basePath` (`/superadmin/perusahaan`, `/fakultas/perusahaan`, atau `/prodi/perusahaan`).
+// Controller memanggil `PerusahaanDirectoryQueryService::getDirectoryData()` lalu mengembalikan props baru (`companies`, `stats`, `filterOptions`, `filters`).
 const applyFilters = () => {
     router.get(props.basePath, {
         search: search.value || undefined,
@@ -217,6 +288,11 @@ const applyFilters = () => {
         kode_negara: selectedKodeNegara.value || undefined,
         kode_provinsi: selectedPropinsiId.value || undefined,
         kode_kabupaten: selectedKabupatenId.value || undefined,
+        skala: selectedSkala.value || undefined,
+        status_karier: selectedStatusKarier.value || undefined,
+        bidang: selectedBidang.value || undefined,
+        unit: selectedUnit.value || undefined,
+        sort: selectedSort.value !== 'latest' ? selectedSort.value : undefined,
         per_page: perPage.value != 10 ? perPage.value : undefined,
     }, {
         preserveState: true,
@@ -236,6 +312,11 @@ const resetFilters = () => {
     selectedKodeNegara.value = '';
     selectedPropinsiId.value = '';
     selectedKabupatenId.value = '';
+    selectedSkala.value = '';
+    selectedStatusKarier.value = '';
+    selectedBidang.value = '';
+    selectedUnit.value = '';
+    selectedSort.value = 'latest';
     availableKabupatensForFilter.value = [];
     perPage.value = 10;
     router.get(props.basePath, {}, { preserveState: true });
@@ -1321,7 +1402,7 @@ const handleVerificationAction = (company, event) => {
                                 class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B] font-medium cursor-pointer"
                             >
                                 <option value="">Semua Program Studi</option>
-                                <option v-for="p in prodis" :key="p.id" :value="p.id">
+                                <option v-for="p in prodis" :key="p.kode_prodi" :value="p.kode_prodi">
                                     {{ p.kode_prodi ? `[${p.kode_prodi}] ` : '' }}{{ p.nama_prodi }}
                                 </option>
                             </select>
@@ -1342,23 +1423,23 @@ const handleVerificationAction = (company, event) => {
                             </select>
                         </div>
 
-                        <!-- Filter Lingkup Pengajuan -->
-                        <div v-if="isSuperAdmin">
-                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Lingkup Pengajuan</label>
+                        <!-- Filter Lingkup Keterkaitan (Opsi A: menyesuaikan saat Prodi dipilih atau Semua Prodi) -->
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Lingkup Keterkaitan</label>
                             <select
                                 v-model="scope"
                                 @change="applyFilters"
                                 class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B] font-medium cursor-pointer"
                             >
-                                <option value="all">Semua Keterkaitan (Pengusul & Bekerja)</option>
-                                <option value="pengusul">Hanya Pengusul dari Prodi Terpilih</option>
-                                <option value="pekerja">Hanya Alumni Bekerja di Sini</option>
+                                <option v-for="opt in scopeOptions" :key="opt.value" :value="opt.value">
+                                    {{ opt.label }}
+                                </option>
                             </select>
                         </div>
                     </div>
 
-                    <!-- Baris Filter Wilayah: Negara, Provinsi, Kabupaten/Kota -->
-                    <div class="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3.5 text-xs">
+                    <!-- Baris Filter Wilayah & Atribut Lanjutan (Cascading) -->
+                    <div class="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
                         <!-- Filter Negara -->
                         <div>
                             <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Negara</label>
@@ -1368,7 +1449,7 @@ const handleVerificationAction = (company, event) => {
                                 class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B] font-medium cursor-pointer"
                             >
                                 <option value="">Semua Negara</option>
-                                <option value="ID">Indonesia</option>
+                                <option v-if="negaraOptions.some(n => n.kode_negara === 'ID')" value="ID">Indonesia</option>
                                 <option value="Luar Negeri">Luar Negeri (Semua)</option>
                                 <option
                                     v-for="neg in negaraOptions.filter(n => n.kode_negara !== 'ID')"
@@ -1390,7 +1471,7 @@ const handleVerificationAction = (company, event) => {
                                 class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B] font-medium cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                             >
                                 <option value="">Semua Provinsi</option>
-                                <option v-for="prov in propinsis" :key="prov.kode_provinsi" :value="prov.kode_provinsi">
+                                <option v-for="prov in (filterOptions?.provinsi || propinsis)" :key="prov.kode_provinsi" :value="prov.kode_provinsi">
                                     {{ prov.nama_provinsi }}
                                 </option>
                             </select>
@@ -1405,13 +1486,90 @@ const handleVerificationAction = (company, event) => {
                             <select
                                 v-model="selectedKabupatenId"
                                 @change="applyFilters"
-                                :disabled="!selectedPropinsiId || (selectedKodeNegara !== '' && selectedKodeNegara !== 'ID')"
+                                :disabled="(selectedKodeNegara !== '' && selectedKodeNegara !== 'ID')"
                                 class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B] font-medium cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed"
                             >
                                 <option value="">Semua Kabupaten / Kota</option>
                                 <option v-for="kab in availableKabupatensForFilter" :key="kab.kode_kabupaten" :value="kab.kode_kabupaten">
                                     {{ kab.nama_kabupaten }}
                                 </option>
+                            </select>
+                        </div>
+
+                        <!-- Filter Skala Perusahaan -->
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Skala Perusahaan</label>
+                            <select
+                                v-model="selectedSkala"
+                                @change="applyFilters"
+                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B] font-medium cursor-pointer"
+                            >
+                                <option value="">Semua Skala</option>
+                                <option v-for="skalaOpt in (filterOptions?.skala || [])" :key="skalaOpt" :value="skalaOpt">
+                                    {{ skalaOpt }}
+                                </option>
+                            </select>
+                        </div>
+
+                        <!-- Filter Status Karier (F8) Alumni Terhubung -->
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Status Karier (F8)</label>
+                            <select
+                                v-model="selectedStatusKarier"
+                                @change="applyFilters"
+                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B] font-medium cursor-pointer"
+                            >
+                                <option value="">Semua Status Karier</option>
+                                <option value="bekerja">Bekerja</option>
+                                <option value="wiraswasta">Wiraswasta</option>
+                                <option value="melanjutkan">Melanjutkan Pendidikan</option>
+                                <option value="mencari_kerja">Sedang Mencari Kerja</option>
+                                <option value="belum_memungkinkan">Belum Memungkinkan Bekerja</option>
+                            </select>
+                        </div>
+
+                        <!-- Filter Bidang Pekerjaan Alumni Terhubung -->
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Bidang</label>
+                            <select
+                                v-model="selectedBidang"
+                                @change="applyFilters"
+                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B] font-medium cursor-pointer"
+                            >
+                                <option value="">Semua Bidang</option>
+                                <option v-for="bidangOpt in (filterOptions?.bidang || [])" :key="bidangOpt" :value="bidangOpt">
+                                    {{ bidangOpt }}
+                                </option>
+                            </select>
+                        </div>
+
+                        <!-- Filter Unit / Divisi Alumni Terhubung -->
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Unit / Divisi</label>
+                            <select
+                                v-model="selectedUnit"
+                                @change="applyFilters"
+                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B] font-medium cursor-pointer"
+                            >
+                                <option value="">Semua Unit / Divisi</option>
+                                <option v-for="unitOpt in (filterOptions?.unit || [])" :key="unitOpt" :value="unitOpt">
+                                    {{ unitOpt }}
+                                </option>
+                            </select>
+                        </div>
+
+                        <!-- Pengurutan Daftar Perusahaan -->
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Urutkan</label>
+                            <select
+                                v-model="selectedSort"
+                                @change="applyFilters"
+                                class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B] font-medium cursor-pointer"
+                            >
+                                <option value="latest">Terbaru Diperbarui</option>
+                                <option value="alumni_desc">Alumni Terbanyak - Paling Sedikit</option>
+                                <option value="alumni_asc">Alumni Paling Sedikit - Terbanyak</option>
+                                <option value="nama_asc">Nama Perusahaan (A - Z)</option>
                             </select>
                         </div>
                     </div>

@@ -76,15 +76,15 @@ echarts.use([
     VisualMapComponent,
 ]);
 
-// Props menerima opsi ECharts murni agar wrapper tetap reusable di semua grafik.
+// Props menerima opsi ECharts murni dari komponen kategori grafik (01..21) atau pemanggil agar wrapper tetap reusable di semua grafik.
 const props = defineProps({
-    // Objek konfigurasi lengkap ECharts (series, xAxis, yAxis, tooltip, legend, warna, dll).
+    // Objek konfigurasi lengkap ECharts (berisi series, xAxis, yAxis, tooltip, legend, grid, visualMap, warna, dll).
     option: { type: Object, required: true },
-    // Tinggi kanvas grafik dalam piksel (angka) atau CSS string (misal '400px').
+    // Tinggi kanvas grafik dalam piksel (Number, default 380) atau CSS string (misal '400px').
     height: { type: [Number, String], default: 380 },
-    // Penanda status loading untuk menampilkan animasi spinner bawaan ECharts.
+    // Penanda status loading (Boolean) untuk menampilkan animasi spinner bawaan ECharts.
     loading: { type: Boolean, default: false },
-    // Label aksesibilitas untuk pembaca layar (screen reader) pada elemen grafik.
+    // Label aksesibilitas (String) untuk pembaca layar (screen reader) pada elemen grafik.
     ariaLabel: { type: String, default: 'Grafik analitik interaktif' },
 });
 
@@ -149,10 +149,15 @@ const renderChart = async () => {
 
     // Gabungkan pengaturan animasi (350ms saat awal, 280ms saat update) dengan opsi grafik yang sudah dinormalisasi.
     const chartOption = {
+        // Aktifkan animasi hanya jika pengguna tidak mengaktifkan preferensi reduced motion.
         animation: !prefersReducedMotion(),
+        // Durasi animasi render awal dalam milidetik (0 jika reduced motion aktif).
         animationDuration: prefersReducedMotion() ? 0 : 350,
+        // Durasi animasi saat data/opsi diperbarui dalam milidetik.
         animationDurationUpdate: prefersReducedMotion() ? 0 : 280,
+        // Kurva percepatan animasi pembaruan grafik agar terasa halus.
         animationEasingUpdate: 'cubicOut',
+        // Sebarkan seluruh konfigurasi seri, sumbu, dan tooltip yang telah dinormalisasi.
         ...normalizedOption,
     };
 
@@ -160,6 +165,7 @@ const renderChart = async () => {
     try {
         chartInstance.setOption(chartOption, { notMerge: true });
     } catch (error) {
+        // Catat error ke konsol agar mudah ditelusuri jika ada opsi chart yang tidak valid.
         console.error('[AnalyticsEChart] Gagal merender opsi grafik, memakai opsi asli.', error);
         chartInstance.clear(); // Bersihkan kanvas jika opsi normalisasi error, lalu render ulang pakai props.option asli.
         chartInstance.setOption({
@@ -195,7 +201,9 @@ const syncLoading = () => {
 
 // Mengembalikan zoom, legenda, dan selection internal grafik ke kondisi awal.
 const reset = () => {
+    // Kirim aksi restore bawaan ECharts untuk mengembalikan zoom/seleksi ke awal.
     chartInstance?.dispatchAction({ type: 'restore' });
+    // Render ulang grafik agar konfigurasi kembali bersih.
     renderChart();
 };
 
@@ -288,6 +296,7 @@ defineExpose({ downloadPng, getImageDataUrl, reset, resize, toggleLegend });
 
 <template>
     <!-- Container chart memiliki tinggi eksplisit dan overflow-hidden agar ECharts stabil tanpa osilasi scrollbar. -->
+    <!-- ref="chartElement" mengikat elemen DOM ini ke instance ECharts; :style mengatur tinggi tetap; role="img" dan :aria-label mendukung aksesibilitas. -->
     <div
         ref="chartElement"
         class="w-full overflow-hidden"

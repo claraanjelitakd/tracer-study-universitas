@@ -1,3 +1,4 @@
+<!-- Komponen Indikator IKU S1 Audit UMP, Masa Tunggu, dan Bobot IKU. -->
 <script setup>
 /**
  * Menampilkan audit UMP, masa tunggu, dan bobot IKU S1.
@@ -5,8 +6,11 @@
  * Seluruh klasifikasi, agregasi, persentase, dan bobot berasal dari backend.
  * Komponen ini hanya memetakan payload final ke grafik, tabel, dan drill-down.
  */
+// Mengimpor computed dari Vue untuk menghitung opsi grafik dan tabel secara reaktif saat props berubah.
 import { computed } from 'vue';
+// Mengimpor kontainer tab terpadu yang merender grafik ECharts, tabel data, dan event klik.
 import AnalyticsTabbedContainer from '../AnalyticsTabbedContainer.vue';
+// Mengimpor palet warna, baseOption ECharts, dan formatter angka/persentase dari analyticsChartOptions.js.
 import {
     analyticsColors,
     baseOption,
@@ -14,29 +18,32 @@ import {
     formatPercentage,
 } from '../analyticsChartOptions';
 
-// Kontrak payload indikator UMP berbobot dari service analitik.
+// Mendefinisikan props yang diterima dari komponen induk analitik.
 const props = defineProps({
+    // Payload indikator UMP & masa tunggu dari backend berisi records, role_stats, wait_stats, dan summary.
     chart: { type: Object, default: () => ({}) },
+    // Label role karier/segmen yang sedang dipilih user untuk cross-filter tabel drill-down.
     selectedLabel: { type: String, default: '' },
+    // Status loading untuk menampilkan skeleton saat data dimuat.
     loading: { type: Boolean, default: false },
 });
 
-// Event seleksi baris atau reset selection diteruskan ke panel induk.
+// Mendefinisikan event klik 'select' (pilih batang/segmen) dan 'reset' (hapus filter) ke komponen induk.
 const emit = defineEmits(['select', 'reset']);
 
-// Records dan ringkasan hanya dibaca untuk tabel detail dan metadata visual.
+// Mengambil array records detail individu alumni dari payload backend untuk tabel drill-down.
 const records = computed(() => props.chart?.records || []);
-// Ringkasan agregasi pemenuhan UMP dan skor bobot IKU dari backend.
+// Mengambil objek summary agregasi pemenuhan UMP dan skor bobot IKU dari backend.
 const summary = computed(() => props.chart?.summary || {});
 
-// Warna status konsisten dengan Response Rate: Abu-abu (kiri), Merah, Kuning, Hijau (kanan).
+// Palet warna 3 segmen status UMP (Abu-abu kiri -> Merah tengah -> Hijau kanan); ubah kode hex di sini untuk ganti warna.
 const umpStatusColors = {
     unavailable: '#CBD5E1', // Abu-abu slate muda: gaji/UMP belum dapat dibandingkan.
     below: '#DC2626',       // Merah: pendapatan di bawah ambang 1,2x UMP provinsi.
     above: '#0D542B',       // Hijau UKDW: pendapatan memenuhi >= 1,2x UMP provinsi.
 };
 
-// Urutan kanonik role karier agar konsisten di semua tab dan grafik IKU.
+// Urutan baku role karier dari atas ke bawah agar tampilan tab Status UMP dan Masa Tunggu selalu seragam.
 const CANONICAL_ROLE_ORDER = [
     'Karyawan',
     'Founder / Co-Founder',
@@ -46,13 +53,13 @@ const CANONICAL_ROLE_ORDER = [
     'Tidak memenuhi klasifikasi',
 ];
 
-// Mengambil indeks urutan baku role karier agar tampilan selalu konsisten.
+// Fungsi helper untuk mencari indeks urutan role karier di CANONICAL_ROLE_ORDER (role tak dikenal ditaruh di urutan 99).
 const getRoleSortIndex = (role) => {
     const idx = CANONICAL_ROLE_ORDER.indexOf(role);
     return idx === -1 ? 99 : idx;
 };
 
-// Menampilkan persentase dan rasio jumlah (count/total) secara proporsional agar tidak bertubrukan pada segmen sempit.
+// Fungsi formatter label di dalam segmen batang bertumpuk; menyembunyikan label jika segmen terlalu sempit agar tidak tumpang tindih.
 const formatStackPercentageLabel = ({ data }) => {
     const count = Number(data?.count || 0);
     const total = Number(data?.total || 0);
@@ -76,7 +83,7 @@ const formatStackPercentageLabel = ({ data }) => {
     return formatPercentage(percentage);
 };
 
-// Menormalkan nama properti payload backend tanpa menghitung ulang records, diurutkan konsisten.
+// Memetakan role_stats dari backend (tanpa hitung ulang records) dan mengurutkannya sesuai CANONICAL_ROLE_ORDER.
 const roleStats = computed(() => [...(props.chart?.role_stats || [])]
     .map((item) => ({
         ...item,
@@ -94,22 +101,35 @@ const roleStats = computed(() => [...(props.chart?.role_stats || [])]
     }))
     .sort((a, b) => getRoleSortIndex(a.role) - getRoleSortIndex(b.role)));
 
-// Opsi grafik komposisi status UMP per role dari agregasi backend (Abu-abu kiri -> Merah -> Hijau kanan).
+// Computed opsi ECharts untuk Tab 1: Grafik batang bertumpuk Status UMP per Role Karier.
 const umpCompositionOption = computed(() => {
+    // Mengambil data roleStats yang sudah terurut.
     const rows = roleStats.value;
+    // Nama 3 segmen bertumpuk dari kiri ke kanan.
     const categories = ['Belum dapat dibandingkan', 'Di bawah 1,2× UMP', 'Di atas 1,2× UMP'];
+    // Urutan warna segmen diambil dari umpStatusColors.
     const colors = [umpStatusColors.unavailable, umpStatusColors.below, umpStatusColors.above];
+    // Warna teks di dalam masing-masing segmen (gelap untuk abu-abu, putih untuk merah & hijau).
     const labelColors = ['#0F172A', '#FFFFFF', '#FFFFFF'];
+    // Mencari total responden terbanyak di satu role untuk batas sumbu X.
     const maxTotal = Math.max(1, ...rows.map((item) => item.count));
+    // Membulatkan batas atas sumbu X ke kelipatan 10 terdekat (minimal 10).
     const axisMax = Math.max(10, Math.ceil(maxTotal / 10) * 10);
 
     return {
+        // Mewarisi opsi dasar ECharts beserta total records untuk label N valid.
         ...baseOption(records.value.length),
+        // Mengunci palet warna tema agar normalizer global mempertahankan urutan Abu-abu -> Merah -> Hijau.
         themePalette: colors,
+        // Menyembunyikan legend bawaan ECharts karena legenda sudah ditampilkan dengan HTML di slot #before-chart.
         legend: { show: false },
+        // Mengatur margin area plot; containLabel: true memastikan nama role di sumbu Y tidak terpotong.
         grid: { left: 24, right: 80, top: 20, bottom: 44, containLabel: true },
+        // Sumbu X (horizontal): nilai jumlah alumni dari 0 hingga axisMax.
         xAxis: { type: 'value', min: 0, max: axisMax, name: 'Jumlah alumni (orang)', nameLocation: 'middle', nameGap: 30, axisLabel: { formatter: (value) => formatNumber(value, 0), color: '#64748B' }, splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } } },
+        // Sumbu Y (vertikal): daftar role karier (inverse: true agar role pertama di atas), lebar label maks 190px.
         yAxis: { type: 'category', inverse: true, data: rows.map((item) => item.role), axisLabel: { color: '#334155', fontWeight: 500, width: 190, overflow: 'truncate' }, axisTick: { show: false } },
+        // Tooltip saat kursor diarahkan ke batang role: menampilkan jumlah dan persentase ketiga status UMP.
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'axis',
@@ -121,14 +141,23 @@ const umpCompositionOption = computed(() => {
                 return `${item.role}<br/>Di atas 1,2× UMP (Memenuhi): ${item.above} (${formatPercentage(item.abovePercentage)})<br/>Di bawah 1,2× UMP: ${item.below} (${formatPercentage(item.belowPercentage)})<br/>Belum dapat dibandingkan: ${item.unavailable} (${formatPercentage(item.unavailablePercentage)})<br/>Total responden: ${item.count}`;
             },
         },
+        // Membangun 3 seri batang bertumpuk (Belum dapat dibandingkan, Di bawah 1,2x UMP, Di atas 1,2x UMP).
         series: categories.map((category, index) => ({
+            // Nama segmen.
             name: category,
+            // Tipe grafik batang.
             type: 'bar',
+            // Grup tumpukan yang sama agar menyatu dalam satu batang horizontal.
             stack: 'total',
+            // Urutan segmen dari kiri (0) ke kanan (2).
             stackOrder: index,
+            // Ketebalan maksimal batang 26px; ubah angka ini untuk mengubah ketebalan batang.
             barMaxWidth: 26,
+            // Warna segmen dari array colors.
             itemStyle: { color: colors[index] },
+            // Label persentase di dalam segmen memakai formatStackPercentageLabel dan warna dari labelColors.
             label: { show: true, position: 'inside', formatter: formatStackPercentageLabel, color: labelColors[index], fontWeight: 700, fontSize: 10 },
+            // Memetakan nilai jumlah dan persentase per role untuk tiap segmen.
             data: rows.map((item) => ({
                 name: item.role,
                 category,
@@ -143,13 +172,16 @@ const umpCompositionOption = computed(() => {
     };
 });
 
-// Distribusi masa tunggu per role yang sudah diagregasi backend, diurutkan konsisten dengan Status UMP.
+// Mengambil array wait_stats dari backend dan mengurutkannya sesuai CANONICAL_ROLE_ORDER.
 const waitStats = computed(() => [...(props.chart?.wait_stats || [])]
     .sort((a, b) => getRoleSortIndex(a.role) - getRoleSortIndex(b.role)));
 
-// Opsi stacked bar masa tunggu dengan 4 warna konsisten Response Rate (Abu-abu kiri -> Merah -> Kuning -> Hijau kanan).
+// Computed opsi ECharts untuk Tab 2: Grafik batang bertumpuk Distribusi Masa Tunggu per Role Karier.
 const waitTimeOption = computed(() => {
+    // Mengambil data waitStats yang sudah terurut.
     const rows = waitStats.value;
+    // Definisi 4 segmen masa tunggu (Abu-abu kiri -> Merah -> Kuning -> Hijau kanan).
+    // Kalau mau ganti warna atau teks label kategori masa tunggu, edit properti color/textColor/label di sini.
     const segmentDefs = [
         {
             key: 'unavailable',
@@ -181,19 +213,29 @@ const waitTimeOption = computed(() => {
             color: '#0D542B',
             textColor: '#FFFFFF',
             stackOrder: 3,
+            // Menggabungkan kategori 'Sebelum Lulus' dan '<6 bulan' menjadi satu segmen hijau utama.
             getCount: (item) => Number(item.counts?.['Sebelum Lulus'] || 0) + Number(item.counts?.['<6 bulan'] || 0),
         },
     ];
+    // Mencari total responden terbesar di satu role untuk batas sumbu X.
     const maxTotal = Math.max(1, ...rows.map((item) => item.total));
+    // Membulatkan batas atas sumbu X ke kelipatan 10 terdekat (minimal 10).
     const axisMax = Math.max(10, Math.ceil(maxTotal / 10) * 10);
 
     return {
+        // Mewarisi opsi dasar ECharts.
         ...baseOption(records.value.length),
+        // Mengunci palet warna 4 segmen masa tunggu.
         themePalette: segmentDefs.map((s) => s.color),
+        // Menyembunyikan legend bawaan ECharts karena legenda sudah dibuat di slot #before-chart.
         legend: { show: false },
+        // Mengatur margin area plot; containLabel: true agar label sumbu tidak terpotong.
         grid: { left: 24, right: 80, top: 20, bottom: 44, containLabel: true },
+        // Sumbu X (horizontal): jumlah alumni dari 0 hingga axisMax.
         xAxis: { type: 'value', min: 0, max: axisMax, name: 'Jumlah alumni (orang)', nameLocation: 'middle', nameGap: 30, axisLabel: { formatter: (value) => formatNumber(value, 0), color: '#64748B' }, splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } } },
+        // Sumbu Y (vertikal): daftar role karier (inverse: true agar role pertama di atas).
         yAxis: { type: 'category', inverse: true, data: rows.map((item) => item.role), axisLabel: { color: '#334155', fontWeight: 500, width: 190, overflow: 'truncate' }, axisTick: { show: false } },
+        // Tooltip saat hover: menampilkan rincian 5 kategori masa tunggu asli dari backend beserta persentasenya.
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'axis',
@@ -206,14 +248,23 @@ const waitTimeOption = computed(() => {
                 return `${item.role}<br/>${rawCategories.map((category) => `${category}: ${item.counts[category]} (${formatPercentage(item.percentages?.[category] || 0)})`).join('<br/>')}<br/>Total responden: ${item.total}`;
             },
         },
+        // Membangun 4 seri batang bertumpuk masa tunggu dari segmentDefs.
         series: segmentDefs.map((seg) => ({
+            // Nama segmen.
             name: seg.label,
+            // Tipe grafik batang.
             type: 'bar',
+            // Grup tumpukan yang sama.
             stack: 'total',
+            // Urutan segmen dari kiri (0) ke kanan (3).
             stackOrder: seg.stackOrder,
+            // Ketebalan maksimal batang 26px; ubah angka ini untuk mengubah ketebalan batang.
             barMaxWidth: 26,
+            // Warna segmen dari segmentDefs.
             itemStyle: { color: seg.color },
+            // Label persentase di dalam segmen memakai formatStackPercentageLabel dan warna dari seg.textColor.
             label: { show: true, position: 'inside', formatter: formatStackPercentageLabel, color: seg.textColor, fontWeight: 700, fontSize: 10 },
+            // Memetakan jumlah dan persentase masa tunggu per role untuk tiap segmen.
             data: rows.map((item) => {
                 const count = seg.getCount(item);
                 const total = Number(item.total || 0);
@@ -234,7 +285,7 @@ const waitTimeOption = computed(() => {
     };
 });
 
-// Tabel ringkasan role menampilkan nilai agregat yang dikirim backend.
+// Menyusun tabel ringkasan Status UMP & Bobot IKU per role karier dari roleStats.
 const tableData = computed(() => ({
     columns: [
         { key: 'name', label: 'Role Karier' },
@@ -256,7 +307,7 @@ const tableData = computed(() => ({
     })),
 }));
 
-// Tabel pivot ringkasan distribusi masa tunggu per role karier.
+// Menyusun tabel pivot ringkasan distribusi masa tunggu per role karier dari waitStats.
 const waitTableData = computed(() => ({
     columns: [
         { key: 'name', label: 'Role Karier' },
@@ -269,6 +320,7 @@ const waitTableData = computed(() => ({
     ],
     rows: waitStats.value.map((item) => {
         const total = Number(item.total || 0);
+        // Helper untuk memformat sel masa tunggu: menampilkan jumlah dan persentase, atau '0' jika kosong.
         const fmt = (cat) => {
             const cnt = Number(item.counts?.[cat] || 0);
             const pct = Number(item.percentages?.[cat] || 0);
@@ -287,7 +339,7 @@ const waitTableData = computed(() => ({
     }),
 }));
 
-// Narasi ringkas menjelaskan cakupan seluruh data, dihitung dinamis dari data aktif.
+// Menyusun kartu narasi ringkas "Kilas Pendapatan, Masa Tunggu, dan Bobot IKU S1" dari summary backend.
 const analysis = computed(() => {
     const totalRecords = records.value.length;
     const comparable = Number(summary.value.comparable_count || 0);
@@ -305,7 +357,7 @@ const analysis = computed(() => {
     };
 });
 
-// Dua view audit memisahkan pembanding gaji dan masa tunggu terhadap standar IKU.
+// Menyusun 2 tab visualisasi ('Status UMP' dan 'Masa Tunggu') beserta kolom drill-down alumni masing-masing.
 const views = computed(() => [
     {
         key: 'ump-composition',
@@ -315,6 +367,7 @@ const views = computed(() => [
         description: 'Panjang bar menunjukkan jumlah alumni; label segmen menunjukkan persentase dalam role karier.',
         option: umpCompositionOption.value,
         tableData: tableData.value,
+        // Tinggi grafik dinamis: minimal 340px, maksimal 620px, bertambah 54px per role; ubah angka ini untuk atur tinggi.
         height: Math.max(340, Math.min(roleStats.value.length * 54 + 110, 620)),
         analysis: analysis.value,
         drillDownColumns: [
@@ -338,6 +391,7 @@ const views = computed(() => [
         description: 'Panjang bar menunjukkan jumlah alumni; label segmen menunjukkan persentase dalam role karier.',
         option: waitTimeOption.value,
         tableData: waitTableData.value,
+        // Tinggi grafik dinamis: minimal 360px, maksimal 650px, bertambah 54px per role; ubah angka ini untuk atur tinggi.
         height: Math.max(360, Math.min(waitStats.value.length * 54 + 120, 650)),
         analysis: analysis.value,
         drillDownColumns: [
@@ -357,6 +411,7 @@ const views = computed(() => [
 </script>
 
 <template>
+    <!-- Kontainer tab terpadu yang merender grafik Status UMP / Masa Tunggu dan meneruskan event klik (@select/@reset). -->
     <AnalyticsTabbedContainer
         :views="views"
         :rows="records"
@@ -366,6 +421,7 @@ const views = computed(() => [
         @select="emit('select', $event)"
         @reset="emit('reset')"
     >
+        <!-- Slot di atas grafik yang menampilkan legenda warna dinamis sesuai tab aktif (view.key). -->
         <template #before-chart="{ view }">
             <div class="mb-3">
                 <!-- Legenda Status UMP jika tab aktif adalah Status UMP (Urutan Kiri ke Kanan: Abu-abu -> Merah -> Hijau) -->

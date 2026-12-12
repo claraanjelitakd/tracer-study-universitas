@@ -49,7 +49,8 @@ class PerusahaanVerificationService
      * @var array<int, string>
      */
     protected array $genericIndustryWords = [
-        'bank', 'universitas', 'univ', 'institut', 'sekolah', 'rs', 'hospital',
+        'bank', 'universitas', 'univ', 'institut', 'sekolah', 'rs', 'rsud', 'rsu', 'hospital',
+        'sma', 'sman', 'smk', 'smkn', 'smp', 'smpn', 'sd', 'sdn', 'tk', 'paud', 'yayasan',
         'hotel', 'studio', 'restoran', 'resto', 'cafe', 'toko', 'media', 'lab', 'laboratorium',
     ];
 
@@ -554,8 +555,8 @@ class PerusahaanVerificationService
             //              Kata "bca" adalah akronim dari "Bank Central Asia" -> Terdeteksi kemiripan entitas terkait!
             //   - Kasus B: "BCA Finance", "BCA Syariah", "Mandiri Sekuritas".
             elseif (
-                (! empty($verifiedAcronyms) && count($matchedAcrTokens = array_intersect($pendingTokens, $verifiedAcronyms)) > 0) ||
-                (! empty($pendingAcronyms) && count($matchedAcrTokens = array_intersect($verifiedTokens, $pendingAcronyms)) > 0)
+                (! empty($verifiedAcronyms) && count($matchedAcrTokens = array_diff(array_intersect($pendingTokens, $verifiedAcronyms), $this->genericIndustryWords)) > 0) ||
+                (! empty($pendingAcronyms) && count($matchedAcrTokens = array_diff(array_intersect($verifiedTokens, $pendingAcronyms), $this->genericIndustryWords)) > 0)
             ) {
                 $matchedWord = strtoupper(implode(', ', $matchedAcrTokens));
                 $totalTokens = max(count($pendingTokens), count($verifiedTokens));

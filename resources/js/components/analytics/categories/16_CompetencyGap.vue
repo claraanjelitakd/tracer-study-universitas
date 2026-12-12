@@ -10,8 +10,11 @@
  *
  * Dilengkapi narasi analisis mendalam berstandar laporan resmi Tracer Study UKDW Subbab 4.17.
  */
+// Mengimpor helper computed dan ref dari Vue untuk nilai turunan reaktif dan state dimensi kompetensi terpilih.
 import { computed, ref } from 'vue';
+// Mengimpor komponen kontainer tab yang membungkus grafik, slot tombol pemilih dimensi, tabel, dan analisis.
 import AnalyticsTabbedContainer from '../AnalyticsTabbedContainer.vue';
+// Mengimpor palet warna bersama, opsi dasar ECharts, dan helper pemformatan angka/teks.
 import {
     analyticsColors,
     baseOption,
@@ -20,45 +23,53 @@ import {
     seriesLabel,
 } from '../analyticsChartOptions';
 
-// Kontrak properti data indikator, filter aktif, dan status pemuatan data.
+// Mendefinisikan props (input data dari komponen induk) untuk indikator gap kompetensi lulusan (F17).
 const props = defineProps({
+    // Objek utama data grafik dari backend (berisi series 7 aspek F17, records, dan summary).
     chart: { type: Object, default: () => ({}) },
+    // Label kategori yang sedang aktif dipilih user untuk cross-filtering.
     selectedLabel: { type: String, default: '' },
+    // Mode tampilan heatmap (disiapkan untuk konsistensi kontrak antar-komponen kategori).
     heatmapMode: { type: String, default: 'count' },
+    // Status loading boolean; jika true maka kontainer menampilkan animasi memuat data.
     loading: { type: Boolean, default: false },
 });
 
-// Event seleksi data diteruskan ke panel induk untuk cross-filtering.
+// Mendefinisikan event emit ('select' saat elemen grafik diklik, 'reset' saat filter dikosongkan) ke induk.
 const emit = defineEmits(['select', 'reset']);
 
-// Ekstraksi data seri dan catatan responden valid.
+// Mengambil array 7 dimensi kompetensi F17 beserta skor kelulusan dan kebutuhan kerja dari props.chart.series.
 const series = computed(() => props.chart?.series || []);
-// Data baris detail responden untuk tabel rincian alumni.
+// Mengambil array catatan responden individu dari props.chart.records untuk tabel detail.
 const records = computed(() => props.chart?.records || []);
-// Ringkasan statistik umum hasil evaluasi kompetensi.
+// Mengambil objek ringkasan statistik evaluasi kompetensi dari props.chart.summary.
 const summary = computed(() => props.chart?.summary || {});
-// Jumlah total responden valid pada indikator gap kompetensi.
+// Mengambil jumlah total responden valid dari summary.answered_count atau panjang records.
 const validResponses = computed(() => summary.value.answered_count || records.value.length);
 
-// State aspek kompetensi yang sedang diamati satu per satu (default: aspek pertama)
+// State reaktif indeks aspek kompetensi yang sedang diamati satu per satu pada Diagram Gap (default: 0 / aspek pertama).
 const selectedAspectIndex = ref(0);
 
-// Daftar aspek kompetensi dari data backend
+// Memetakan daftar aspek kompetensi dari props.chart.series menjadi struktur yang rapi untuk tombol selector dan grafik.
 const aspects = computed(() => {
     return series.value.map((item, index) => ({
         ...item,
         index,
         key: item.key || `aspect_${index}`,
         label: seriesLabel(item),
+        // Skor rata-rata bekal kompetensi saat lulus (Performance / Where We Are).
         grad: Number(item.graduation_score || 0),
+        // Skor rata-rata kompetensi yang dibutuhkan di dunia kerja (Potential / Where We Want To Be).
         need: Number(item.need_score || 0),
+        // Selisih gap (grad - need); bernilai negatif jika defisit dan positif jika surplus.
         gap: Number(item.gap || 0),
         count: Number(item.count || 0),
+        // Penanda boolean apakah dimensi ini mengalami defisit (bekal < tuntutan kerja).
         isDeficit: Boolean(item.is_deficit),
     }));
 });
 
-// Objek aspek kompetensi aktif
+// Mengambil objek aspek kompetensi yang sedang aktif sesuai selectedAspectIndex (dengan fallback aman jika data kosong).
 const activeAspect = computed(() => {
     return aspects.value[selectedAspectIndex.value] || aspects.value[0] || {
         label: 'Etika',
@@ -69,47 +80,62 @@ const activeAspect = computed(() => {
     };
 });
 
-// Pilih aspek kompetensi
+// Fungsi handler saat user mengklik tombol pill dimensi kompetensi untuk mengganti grafik Gap Analysis yang tampil.
 const selectAspect = (index) => {
     selectedAspectIndex.value = index;
 };
 
-// Palet indikator mengikuti tema bersama seluruh grafik analitik UKDW.
+// Kamus warna utama grafik kompetensi mengikuti tema hijau UKDW; ganti kode hex di sini untuk mengubah warna garis/batang.
 const chartColors = {
-    potential: '#0D542B',   // Hijau UKDW (Target / Potential)
-    performance: '#059669', // Emerald (Bekal Lulus / Performance)
+    // Warna hijau institusi UKDW (#0D542B) untuk garis Potential (tuntutan kerja) dan batang saat lulus pada komparasi.
+    potential: '#0D542B',
+    // Warna hijau emerald (#059669) untuk garis Performance (bekal saat lulus) pada Diagram Gap.
+    performance: '#059669',
+    // Warna teks label sumbu Y pada grafik komparasi (#64748B).
     axis: '#64748B',
+    // Warna garis bantu kisi horizontal (#E2E8F0).
     gridLine: '#E2E8F0',
 };
 
 // -----------------------------------------------------------------------------
 // 1. GAP ANALYSIS DIAGRAM (VISUALISASI SATU PER SATU SESUAI GAMBAR POWERPOINT)
 // -----------------------------------------------------------------------------
+// Konfigurasi ECharts untuk Diagram Gap Analysis per dimensi (membandingkan garis Potential vs Performance dan area segitiga THE GAP).
 const gapDiagramOption = computed(() => {
+    // Mengambil data aspek kompetensi yang sedang aktif dipilih user.
     const item = activeAspect.value;
+    // Skor bekal kompetensi saat lulus (Performance).
     const gradScore = item.grad;
+    // Skor tuntutan kompetensi dunia kerja (Potential).
     const needScore = item.need;
+    // Nilai selisih gap dari backend.
     const gap = item.gap;
+    // Status apakah dimensi ini mengalami defisit.
     const isDeficit = item.isDeficit;
-    // Satu label gabungan mencegah teks Potential dan Performance bertumpuk saat nilainya sama.
+    // Jika gap === 0 atau skor sama, gabungkan label kanan agar teks Potential dan Performance tidak saling menumpuk.
     const isNeutral = gap === 0 || needScore === gradScore;
+    // Format angka gap dengan tanda '+' di depan jika bernilai positif.
     const gapSign = gap > 0 ? `+${gap}` : `${gap}`;
-    // Status mengikuti gap dari server yang dihitung dari rata-rata desimal.
+    // Teks status evaluasi berdasarkan nilai gap dari server.
     const statusText = gap === 0
         ? 'Selaras (Tidak ada gap)'
         : (gap > 0 ? 'Surplus (Bekal Terpenuhi)' : 'Defisit (Kebutuhan Penguatan)');
 
-    // Baseline di titik awal (Skala Likert minimal 1.0)
+    // Titik awal bersama di sumbu X=0 (Skala Likert minimal 1.0) tempat kedua garis mulai bercabang.
     const baselineY = 1.0;
 
-    // Warna arsiran area segitiga THE GAP: Oranye lembut saat defisit (bekal < tuntutan), Hijau lembut saat surplus.
+    // Warna arsiran area segitiga THE GAP: oranye lembut jika defisit, hijau lembut jika surplus; ubah RGBA di sini jika ingin ganti warna arsiran.
     const gapAreaColor = isDeficit ? 'rgba(234, 88, 12, 0.14)' : 'rgba(13, 84, 43, 0.14)';
+    // Warna garis tepi segitiga dan garis penghubung vertikal di sisi kanan.
     const gapBorderColor = isDeficit ? 'rgba(234, 88, 12, 0.55)' : 'rgba(13, 84, 43, 0.55)';
+    // Warna teks selisih poin di tengah segitiga THE GAP.
     const gapTextColor = isDeficit ? '#9A3412' : '#0D542B';
 
+    // Mengembalikan objek konfigurasi lengkap ECharts untuk Diagram Gap Analysis.
     return {
+        // Mewarisi konfigurasi dasar ECharts termasuk catatan total responden N.
         ...baseOption(validResponses.value),
-        // Judul & subjudul di kiri atas kanvas grafik Gap Analysis.
+        // Judul dan subjudul grafik di bagian kiri atas kanvas yang dinamis mengikuti dimensi aktif.
         title: {
             text: `Gap Analysis Diagram: ${item.label}`,
             subtext: `Evaluasi selisih bekal lulusan (Performance) vs tuntutan dunia kerja (Potential) • N valid: ${formatNumber(validResponses.value, 0)}`,
@@ -125,7 +151,7 @@ const gapDiagramOption = computed(() => {
                 color: '#64748B',
             },
         },
-        // Legenda garis Potential vs Performance di bagian bawah grafik.
+        // Legenda garis Potential vs Performance di bagian bawah kanvas.
         legend: {
             show: true,
             bottom: 10,
@@ -137,7 +163,7 @@ const gapDiagramOption = computed(() => {
                 'Performance (Where We Are) - Bekal Saat Lulus',
             ],
         },
-        // right: 250 memberi ruang agar label keterangan titik di sisi kanan tidak terpotong.
+        // Mengatur margin area plot; right: 250 memberi ruang lebar agar label keterangan di kanan titik tidak terpotong.
         grid: {
             left: 48,
             right: 250,
@@ -145,9 +171,10 @@ const gapDiagramOption = computed(() => {
             bottom: 64,
             containLabel: true,
         },
-        // Sumbu X: 2 titik waktu (Titik Masuk Kuliah -> Evaluasi di Dunia Kerja).
+        // Sumbu X: dua titik fase waktu dari Titik Masuk Kuliah hingga Evaluasi di Dunia Kerja.
         xAxis: {
             type: 'category',
+            // boundaryGap: false agar titik pertama menempel tepat di sumbu Y dan titik kedua di ujung kanan plot.
             boundaryGap: false,
             data: ['Titik Masuk Kuliah (Baseline)', 'Evaluasi di Dunia Kerja'],
             axisLine: { lineStyle: { color: '#94A3B8', width: 2 } },
@@ -160,7 +187,7 @@ const gapDiagramOption = computed(() => {
             },
             splitLine: { show: false },
         },
-        // Sumbu Y: skala Likert 1 sampai 5.
+        // Sumbu Y: skala Likert terkunci dari 1 sampai 5 dengan interval 1 poin.
         yAxis: {
             type: 'value',
             min: 1,
@@ -173,6 +200,7 @@ const gapDiagramOption = computed(() => {
             axisLabel: { color: '#475569', fontWeight: 600, fontSize: 11 },
             splitLine: { lineStyle: { color: chartColors.gridLine, type: 'dashed' } },
         },
+        // Tooltip HTML saat kursor menyentuh titik atau garis grafik.
         tooltip: {
             trigger: 'item',
             formatter: () => `
@@ -184,14 +212,18 @@ const gapDiagramOption = computed(() => {
                 </div>
             `,
         },
+        // Tiga seri pembentuk Diagram Gap: 1) Poligon area segitiga kustom, 2) Garis Potential, 3) Garis Performance.
         series: [
-            // Series 1: Area Segitiga Arsiran "THE GAP" (Hanya jika ada selisih gap/tidak netral)
+            // Series 1: Area Segitiga Arsiran "THE GAP" menggunakan tipe 'custom' (hanya digambar jika ada selisih gap).
             {
                 id: 'gap_triangle_area',
                 name: 'The Gap Area',
                 type: 'custom',
+                // z: 2 menempatkan arsiran segitiga di belakang garis (z: 5) agar garis tetap tajam.
                 z: 2,
+                // Fungsi renderItem menggambar poligon segitiga, garis penutup vertikal, dan teks "THE GAP" di titik tengah segitiga.
                 renderItem: (params, api) => {
+                    // Jika nilai Potential dan Performance sama (netral), kembalikan grup kosong tanpa segitiga.
                     if (isNeutral) {
                         return {
                             type: 'group',
@@ -199,18 +231,20 @@ const gapDiagramOption = computed(() => {
                         };
                     }
 
+                    // Mengonversi koordinat data [x, y] menjadi posisi piksel layar [px, py] pada kanvas.
                     const p0 = api.coord([0, baselineY]);
                     const pPotential = api.coord([1, needScore]);
                     const pPerformance = api.coord([1, gradScore]);
 
-                    // Titik tengah / centroid segitiga
+                    // Menghitung titik tengah (centroid) segitiga untuk meletakkan tulisan "THE GAP".
                     const centerX = (p0[0] + pPotential[0] + pPerformance[0]) / 3;
                     const centerY = (p0[1] + pPotential[1] + pPerformance[1]) / 3;
 
+                    // Mengembalikan grup elemen grafis penyusun area segitiga gap.
                     return {
                         type: 'group',
                         children: [
-                            // Area Segitiga
+                            // Poligon segitiga arsiran antara titik awal, titik Potential, dan titik Performance.
                             {
                                 type: 'polygon',
                                 shape: {
@@ -223,7 +257,7 @@ const gapDiagramOption = computed(() => {
                                     lineDash: [4, 4],
                                 },
                             },
-                            // Garis Penutup Vertikal di Kanan Antara Titik Potential & Performance
+                            // Garis penutup vertikal di sisi kanan yang menghubungkan titik Potential dan Performance.
                             {
                                 type: 'line',
                                 shape: {
@@ -237,7 +271,7 @@ const gapDiagramOption = computed(() => {
                                     lineWidth: 2,
                                 },
                             },
-                            // Teks "THE GAP"
+                            // Teks judul "THE GAP" di tengah area segitiga.
                             {
                                 type: 'text',
                                 style: {
@@ -252,7 +286,7 @@ const gapDiagramOption = computed(() => {
                                     letterSpacing: 2,
                                 },
                             },
-                            // Teks Selisih Poin
+                            // Teks angka selisih poin (Defisit/Surplus) tepat di bawah tulisan "THE GAP".
                             {
                                 type: 'text',
                                 style: {
@@ -269,20 +303,24 @@ const gapDiagramOption = computed(() => {
                         ],
                     };
                 },
+                // Data pemicu renderItem (menyertakan item.key dan selectedAspectIndex agar selalu re-render saat dimensi diganti).
                 data: isNeutral ? [] : [[needScore, gradScore, gap, item.key, selectedAspectIndex.value]],
             },
-            // Series 2: Garis Potential (Where We Want To Be) - Tuntutan Kerja
+            // Series 2: Garis Potential (Where We Want To Be) - Tuntutan Kerja.
             {
                 id: 'line_potential',
                 name: 'Potential (Where We Want To Be) - Tuntutan Kerja',
                 type: 'line',
                 z: 5,
+                // Dua titik data: baselineY di awal dan needScore di evaluasi dunia kerja.
                 data: [baselineY, needScore],
+                // Garis putus-putus tebal 3.5px berwarna Hijau UKDW (#0D542B).
                 lineStyle: {
                     width: 3.5,
                     type: 'dashed',
                     color: chartColors.potential,
                 },
+                // Titik simpul berwarna Hijau UKDW dengan border putih 2.5px.
                 itemStyle: {
                     color: chartColors.potential,
                     borderColor: '#FFFFFF',
@@ -290,6 +328,7 @@ const gapDiagramOption = computed(() => {
                 },
                 symbol: 'circle',
                 symbolSize: 13,
+                // Label keterangan yang hanya ditampilkan pada titik ujung kanan (dataIndex === 1).
                 label: {
                     show: true,
                     formatter: (param) => {
@@ -309,18 +348,21 @@ const gapDiagramOption = computed(() => {
                     lineHeight: 16,
                 },
             },
-            // Series 3: Garis Performance (Where We Are) - Bekal Saat Lulus
+            // Series 3: Garis Performance (Where We Are) - Bekal Saat Lulus.
             {
                 id: 'line_performance',
                 name: 'Performance (Where We Are) - Bekal Saat Lulus',
                 type: 'line',
                 z: 5,
+                // Dua titik data: baselineY di awal dan gradScore di evaluasi dunia kerja.
                 data: [baselineY, gradScore],
+                // Garis solid tebal 3.5px berwarna Hijau Emerald (#059669).
                 lineStyle: {
                     width: 3.5,
                     type: 'solid',
                     color: chartColors.performance,
                 },
+                // Titik simpul berwarna Hijau Emerald dengan border putih 2.5px.
                 itemStyle: {
                     color: chartColors.performance,
                     borderColor: '#FFFFFF',
@@ -328,6 +370,7 @@ const gapDiagramOption = computed(() => {
                 },
                 symbol: 'circle',
                 symbolSize: 13,
+                // Label keterangan hanya tampil di ujung kanan jika nilainya tidak sama dengan Potential (tidak netral).
                 label: {
                     show: true,
                     formatter: (param) => {
@@ -348,16 +391,18 @@ const gapDiagramOption = computed(() => {
     };
 });
 
-// Analisis naratif khusus dimensi terpilih
+// Narasi analisis dinamis khusus dimensi kompetensi yang sedang dipilih pada tab Diagram Gap.
 const aspectAnalysis = computed(() => {
     const item = activeAspect.value;
     const isDeficit = item.isDeficit;
-    // Gap nol memiliki makna selaras, bukan surplus.
+    // Gap nol dimaknai sebagai selaras (bukan surplus).
     const isNeutral = item.gap === 0;
     const gapSign = item.gap > 0 ? `+${item.gap}` : `${item.gap}`;
 
+    // Kalimat pembuka yang membandingkan skor Performance vs Potential dimensi aktif.
     const lead = `Pada dimensi "${item.label}", alumni menilai rata-rata bekal kompetensi saat lulus berada pada skor ${item.grad} (Performance / Where We Are), sementara tuntutan kebutuhan nyata di dunia kerja berada pada skor ${item.need} (Potential / Where We Want To Be).`;
 
+    // Kalimat detail rekomendasi berdasarkan kondisi netral, defisit, atau surplus.
     const detail = isNeutral
         ? `Bekal kompetensi "${item.label}" dan tuntutan dunia kerja berada pada skor yang sama. Tidak terdapat gap yang perlu ditutup pada dimensi ini.`
         : (isDeficit
@@ -375,7 +420,7 @@ const aspectAnalysis = computed(() => {
     };
 });
 
-// Tabel ringkasan khusus dimensi terpilih
+// Data tabel ringkasan 3 baris (Potential, Performance, dan THE GAP) khusus dimensi aktif.
 const aspectTable = computed(() => ({
     columns: [
         { key: 'metric', label: 'Indikator Evaluasi' },
@@ -406,14 +451,22 @@ const aspectTable = computed(() => ({
 // -----------------------------------------------------------------------------
 // 2. GRAFIK KOMPARASI SELURUH DIMENSI (PETA KOMPARASI MAKRO 7 ASPEK)
 // -----------------------------------------------------------------------------
+// Konfigurasi ECharts untuk grafik batang berpasangan (grouped bar) seluruh 7 aspek kompetensi F17 sekaligus.
 const unifiedOption = computed(() => {
+    // Daftar nama 7 dimensi kompetensi untuk sumbu X.
     const labels = series.value.map(seriesLabel);
+    // Array nilai skor saat lulus untuk masing-masing dimensi.
     const gradScores = series.value.map((item) => Number(item.graduation_score || 0));
+    // Array nilai skor kebutuhan dunia kerja untuk masing-masing dimensi.
     const needScores = series.value.map((item) => Number(item.need_score || 0));
+    // Array nilai gap selisih per dimensi.
     const gapScores = series.value.map((item) => Number(item.gap || 0));
 
+    // Mengembalikan objek konfigurasi ECharts untuk grafik komparasi 7 dimensi.
     return {
+        // Mewarisi konfigurasi dasar ECharts.
         ...baseOption(validResponses.value),
+        // Judul dan subjudul grafik komparasi makro.
         title: {
             text: 'Peta Komparasi Seluruh Dimensi Kompetensi (7 Aspek F17)',
             subtext: `Perbandingan bekal saat lulus dan tuntutan kerja seluruh aspek • N valid: ${formatNumber(validResponses.value, 0)}`,
@@ -422,6 +475,7 @@ const unifiedOption = computed(() => {
             textStyle: { fontSize: 16, fontWeight: 'bold', color: '#0F172A' },
             subtextStyle: { fontSize: 11, color: '#64748B' },
         },
+        // Legenda dua seri batang berpasangan di bagian bawah kanvas.
         legend: {
             data: ['Kompetensi Saat Lulus', 'Kompetensi Diperlukan Kerja'],
             bottom: 8,
@@ -429,7 +483,9 @@ const unifiedOption = computed(() => {
             icon: 'circle',
             textStyle: { color: '#334155', fontWeight: 600, fontSize: 11 },
         },
+        // Mengatur margin ruang kanvas grafik.
         grid: { left: 40, right: 30, top: 64, bottom: 48, containLabel: true },
+        // Sumbu X: 7 nama dimensi kompetensi dengan pembungkusan baris otomatis (width: 118).
         xAxis: {
             type: 'category',
             data: labels,
@@ -443,6 +499,7 @@ const unifiedOption = computed(() => {
             },
             axisLine: { lineStyle: { color: '#CBD5E1', width: 1 } },
         },
+        // Sumbu Y: skala Likert 0 sampai 5.
         yAxis: {
             type: 'value',
             min: 0,
@@ -454,6 +511,7 @@ const unifiedOption = computed(() => {
             axisLabel: { color: chartColors.axis },
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
+        // Tooltip HTML yang menampilkan perbandingan skor Saat Lulus dan Diperlukan Kerja pada satu dimensi.
         tooltip: {
             ...baseOption().tooltip,
             trigger: 'axis',
@@ -472,14 +530,20 @@ const unifiedOption = computed(() => {
                 `;
             },
         },
+        // Dua seri batang berpasangan: Kompetensi Saat Lulus (Hijau UKDW) dan Kompetensi Diperlukan Kerja (Slate Abu-abu).
         series: [
             {
+                // Seri batang kiri: rata-rata bekal kompetensi saat lulus.
                 name: 'Kompetensi Saat Lulus',
                 type: 'bar',
+                // Ketebalan maksimal batang (22px); ubah angka ini jika ingin batang lebih lebar/ramping.
                 barMaxWidth: 22,
+                // Jarak antar dua batang dalam satu dimensi (18%).
                 barGap: '18%',
                 data: gradScores,
+                // Warna batang Hijau UKDW (#0D542B) dengan sudut atas membulat 4px.
                 itemStyle: { color: chartColors.potential, borderRadius: [4, 4, 0, 0] },
+                // Label skor angka tepat di atas ujung batang.
                 label: {
                     show: true,
                     position: 'top',
@@ -490,12 +554,15 @@ const unifiedOption = computed(() => {
                 },
             },
             {
+                // Seri batang kanan: rata-rata kompetensi yang dibutuhkan di dunia kerja.
                 name: 'Kompetensi Diperlukan Kerja',
                 type: 'bar',
                 barMaxWidth: 22,
                 barGap: '18%',
                 data: needScores,
+                // Warna batang Slate sedang (#64748B) dengan sudut atas membulat 4px; ganti hex ini untuk mengubah warna batang kebutuhan.
                 itemStyle: { color: '#64748B', borderRadius: [4, 4, 0, 0] },
+                // Label skor angka tepat di atas ujung batang.
                 label: {
                     show: true,
                     position: 'top',
@@ -509,7 +576,7 @@ const unifiedOption = computed(() => {
     };
 });
 
-// Data tabel komparasi skor saat lulus, kebutuhan kerja, dan gap untuk seluruh dimensi.
+// Data tabel komparasi skor saat lulus, kebutuhan kerja, gap selisih, dan status evaluasi untuk seluruh 7 dimensi.
 const unifiedTable = computed(() => ({
     columns: [
         { key: 'name', label: 'Dimensi Kompetensi (7 Aspek F17)' },
@@ -530,7 +597,7 @@ const unifiedTable = computed(() => ({
     }),
 }));
 
-// Narasi analisis otomatis yang merangkum dimensi dengan gap surplus dan defisit terbesar.
+// Narasi analisis dinamis yang otomatis mencari dimensi dengan kepemilikan tertinggi/terendah dan gap surplus/defisit terbesar.
 const dynamicGapAnalysis = computed(() => {
     const items = aspects.value;
     if (items.length === 0) {
@@ -543,10 +610,12 @@ const dynamicGapAnalysis = computed(() => {
         };
     }
 
+    // Urutkan aspek dari gap tertinggi (paling surplus) ke terendah (paling defisit).
     const sortedByGap = [...items].sort((a, b) => b.gap - a.gap);
     const topGap = sortedByGap[0];
     const bottomGap = sortedByGap[sortedByGap.length - 1];
 
+    // Urutkan aspek dari skor bekal saat lulus tertinggi ke terendah.
     const sortedByGrad = [...items].sort((a, b) => b.grad - a.grad);
     const topGrad = sortedByGrad[0];
     const bottomGrad = sortedByGrad[sortedByGrad.length - 1];
@@ -566,9 +635,10 @@ const dynamicGapAnalysis = computed(() => {
     };
 });
 
-// Konfigurasi views kontainer analitik
+// Menyusun konfigurasi 2 tab visualisasi (Diagram Gap per Dimensi dan Komparasi Seluruh Dimensi) untuk AnalyticsTabbedContainer.
 const views = computed(() => [
     {
+        // Tab 1: Diagram Gap Analysis segitiga per dimensi yang dapat diganti melalui bar tombol pills.
         key: 'gap_analysis_diagram',
         chartType: 'line',
         tabLabel: 'Diagram Gap per Dimensi',
@@ -576,10 +646,12 @@ const views = computed(() => [
         description: 'Visualisasi Gap Analysis Diagram: membandingkan garis ekspektasi tuntutan kerja (Potential / Where We Want To Be) dengan garis bekal kelulusan (Performance / Where We Are) serta area selisih (THE GAP).',
         option: gapDiagramOption.value,
         tableData: aspectTable.value,
+        // Tinggi kanvas grafik tab 1 (440px); ubah angka ini untuk menyesuaikan tinggi Diagram Gap.
         height: 440,
         analysis: aspectAnalysis.value,
     },
     {
+        // Tab 2: Grafik batang berpasangan seluruh 7 aspek kompetensi F17.
         key: 'unified_gap',
         chartType: 'combo_bar_line',
         tabLabel: 'Komparasi Seluruh Dimensi',
@@ -587,6 +659,7 @@ const views = computed(() => [
         description: 'Grafik komparasi makro: batang hijau menunjukkan rata-rata bekal saat lulus UKDW dan batang abu-abu menunjukkan rata-rata kebutuhan dunia kerja.',
         option: unifiedOption.value,
         tableData: unifiedTable.value,
+        // Tinggi kanvas grafik tab 2 (420px); ubah angka ini untuk menyesuaikan tinggi grafik komparasi.
         height: 420,
         analysis: dynamicGapAnalysis.value,
     },
@@ -594,6 +667,7 @@ const views = computed(() => [
 </script>
 
 <template>
+    <!-- Kontainer tab terpadu yang merender grafik, tabel, analisis, serta meneruskan event klik (@select) dan reset (@reset) ke induk -->
     <AnalyticsTabbedContainer
         :views="views"
         :rows="records"
@@ -603,11 +677,12 @@ const views = computed(() => [
         @select="emit('select', $event)"
         @reset="emit('reset')"
     >
-        <!-- Slot Kontrol Tambahan: Bar Selector Dimensi Kompetensi (Satu per Satu) -->
+        <!-- Slot Kontrol Tambahan di atas kanvas grafik: hanya tampil saat tab 'gap_analysis_diagram' aktif -->
         <template #before-chart="{ view }">
             <div v-if="view.key === 'gap_analysis_diagram'" class="mb-4 space-y-3">
                 <!-- Baris Tombol Pemilih Dimensi Kompetensi (Chips Pills) -->
                 <div>
+                    <!-- Label instruksi dan indikator posisi dimensi yang sedang dilihat -->
                     <div class="flex items-center justify-between mb-1.5 flex-wrap gap-2">
                         <span class="text-xs font-bold text-slate-700">
                             Pilih Dimensi Kompetensi untuk Ditinjau Satu per Satu:
@@ -617,6 +692,7 @@ const views = computed(() => [
                         </span>
                     </div>
 
+                    <!-- Daftar tombol dimensi kompetensi; klik tombol memanggil selectAspect(idx) untuk memperbarui grafik dan kartu ringkasan -->
                     <div class="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none flex-wrap sm:flex-nowrap">
                         <button
                             v-for="(asp, idx) in aspects"
@@ -629,6 +705,7 @@ const views = computed(() => [
                                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'"
                         >
                             <span>{{ asp.label }}</span>
+                            <!-- Lencana nilai gap pada setiap tombol dimensi (abu-abu jika 0, amber jika defisit, hijau jika surplus) -->
                             <span
                                 class="text-[10px] px-1.5 py-0.2 rounded-md font-mono"
                                 :class="selectedAspectIndex === idx
@@ -641,9 +718,9 @@ const views = computed(() => [
                     </div>
                 </div>
 
-                <!-- Kartu Ringkasan Indikator Cepat untuk Dimensi Aktif -->
+                <!-- Kartu Ringkasan Indikator Cepat (Potential, Performance, dan THE GAP) untuk Dimensi Aktif -->
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-                    <!-- Potential (Tuntutan Kerja) -->
+                    <!-- Kolom 1: Skor Potential (Tuntutan Kerja) -->
                     <div class="flex items-center gap-2.5">
                         <div class="w-2.5 h-2.5 rounded-full bg-[#0D542B] shrink-0"></div>
                         <div>
@@ -652,7 +729,7 @@ const views = computed(() => [
                         </div>
                     </div>
 
-                    <!-- Performance (Bekal Lulus) -->
+                    <!-- Kolom 2: Skor Performance (Bekal Lulus) -->
                     <div class="flex items-center gap-2.5">
                         <div class="w-2.5 h-2.5 rounded-full bg-[#059669] shrink-0"></div>
                         <div>
@@ -661,7 +738,7 @@ const views = computed(() => [
                         </div>
                     </div>
 
-                    <!-- Gap Selisih -->
+                    <!-- Kolom 3: Nilai THE GAP (Selisih Evaluasi) -->
                     <div class="flex items-center gap-2.5 sm:border-l sm:border-slate-200 sm:pl-3">
                         <div
                             class="w-2.5 h-2.5 rounded-full shrink-0"

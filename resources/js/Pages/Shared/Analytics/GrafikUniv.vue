@@ -12,23 +12,27 @@ import Sidebar from '../Components/Sidebar.vue';
 import AnalyticsChartsPanel from '@/components/analytics/AnalyticsChartsPanel.vue';
 import PaginationControls from '@/components/PaginationControls.vue';
 
-// Data awal yang dikirim dari TracerAnalyticsController@index melalui Inertia (berisi user & payload analytics).
+// Data awal yang dikirim dari TracerAnalyticsController@index (via TracerAnalyticsService) melalui Inertia.
 const props = defineProps({
+    // Data pengguna yang sedang login dari Inertia shared props (berisi id, nama, role, kode_prodi).
     user: Object,
+    // Payload analitik universitas dari backend (filters, chart_options, selected_chart, chart).
     analytics: {
         type: Object,
         default: () => ({ filters: {}, chart_options: [], selected_chart: 'response_rate', chart: {} }),
     },
 });
 
-// Menentukan apakah kanal kontak boleh dipakai berdasarkan lingkup admin aktif.
+// Menentukan apakah admin aktif boleh mengakses kanal kontak (WhatsApp/Email) alumni berdasarkan role & prodi.
 const canContactRecord = (record) => {
-    const role = props.user?.role;
+    const role = props.user?.role; // Ambil peran user aktif.
 
+    // Superadmin dan admin fakultas boleh menghubungi alumni lintas prodi.
     if (role === 'superadmin' || role === 'admin_fakultas') {
         return true;
     }
 
+    // Admin prodi hanya boleh menghubungi alumni yang kode_prodi-nya sama dengan prodi yang dikelola.
     return role === 'admin_prodi'
         && String(props.user?.kode_prodi || '') === String(record?.kode_prodi || '');
 };
@@ -48,18 +52,18 @@ let filterTimer = null;
 // Kunci penyimpanan tab analitik agar pilihan Grafik/Data konsisten lintas indikator.
 const ANALYTICS_PANEL_STORAGE_KEY = 'tracer.analytics.active-panel';
 
-// Membaca tab terakhir dengan fallback aman untuk SSR atau browser tanpa localStorage.
+// Membaca tab terakhir dari localStorage dengan fallback aman untuk SSR atau browser tanpa localStorage.
 const storedAnalyticsPanel = () => {
-    if (typeof window === 'undefined') return 'charts';
+    if (typeof window === 'undefined') return 'charts'; // Fallback aman saat SSR.
 
-    const storedPanel = window.localStorage.getItem(ANALYTICS_PANEL_STORAGE_KEY);
-    return ['charts', 'data'].includes(storedPanel) ? storedPanel : 'charts';
+    const storedPanel = window.localStorage.getItem(ANALYTICS_PANEL_STORAGE_KEY); // Ambil tab terakhir yang tersimpan.
+    return ['charts', 'data'].includes(storedPanel) ? storedPanel : 'charts'; // Pastikan hanya nilai valid ('charts' atau 'data').
 };
 
 // Tab panel yang sedang aktif di tampilan: 'charts' (Grafik) atau 'data' (Data).
 const activePanel = ref(storedAnalyticsPanel());
 
-// Menyimpan tab aktif agar pergantian indikator tidak mengubah konteks pengguna.
+// Menyimpan tab aktif ke localStorage agar pergantian indikator tidak mengubah konteks pengguna.
 watch(activePanel, (panel) => {
     if (typeof window !== 'undefined') {
         window.localStorage.setItem(ANALYTICS_PANEL_STORAGE_KEY, panel);
@@ -926,34 +930,34 @@ const analyticsBaseUrl = computed(() => {
     return '/superadmin';
 });
 
-// Membangun URL endpoint JSON dengan parameter query string (grafik, tahun, tahun_ump, kode_prodi, angkatan).
+// Membangun URL endpoint JSON `/{role}/analitik/data` dengan parameter query string (grafik, tahun, tahun_ump, kode_prodi, angkatan).
 const analyticsDataUrl = (chartKey = selectedChartKey.value) => {
-    const query = new URLSearchParams({ grafik: chartKey, tahun: selectedYear.value });
-    if (selectedUmpYear.value) query.set('tahun_ump', selectedUmpYear.value);
-    if (selectedProdiId.value) query.set('kode_prodi', selectedProdiId.value);
-    if (selectedAngkatan.value && selectedAngkatan.value !== 'ALL') query.set('angkatan', selectedAngkatan.value);
+    const query = new URLSearchParams({ grafik: chartKey, tahun: selectedYear.value }); // Parameter wajib: key indikator & tahun lulusan.
+    if (selectedUmpYear.value) query.set('tahun_ump', selectedUmpYear.value); // Opsional: tahun acuan UMP untuk indikator gaji.
+    if (selectedProdiId.value) query.set('kode_prodi', selectedProdiId.value); // Opsional: filter kode program studi.
+    if (selectedAngkatan.value && selectedAngkatan.value !== 'ALL') query.set('angkatan', selectedAngkatan.value); // Opsional: filter angkatan masuk.
     return `${analyticsBaseUrl.value}/analitik/data?${query.toString()}`;
 };
 
 // Memperbarui URL di address bar browser tanpa reload halaman agar kondisi filter bisa disalin/dibagikan.
 const syncBrowserUrl = (chartKey) => {
-    const url = analyticsDataUrl(chartKey).replace('/analitik/data', '/analitik');
-    window.history.replaceState(window.history.state, '', url);
+    const url = analyticsDataUrl(chartKey).replace('/analitik/data', '/analitik'); // Ubah path API JSON ke path halaman Inertia.
+    window.history.replaceState(window.history.state, '', url); // Perbarui address bar tanpa menambah history baru.
 };
 
-// Mengambil data indikator baru secara asinkron dari backend dan memperbarui state halaman tanpa reload.
+// Mengambil data indikator baru secara asinkron dari backend (`/{role}/analitik/data`) dan memperbarui state halaman tanpa reload.
 const loadAnalytics = async (chartKey = selectedChartKey.value) => {
     analyticsRequest.cancel(); // Batalkan request HTTP sebelumnya jika user cepat mengganti filter.
     loadError.value = '';      // Bersihkan pesan error sebelumnya.
 
-    // Kirim GET JSON ke endpoint `/analitik/data?...` menggunakan Inertia useHttp.
+    // Kirim GET JSON ke endpoint `/{role}/analitik/data?grafik=...&tahun=...` menggunakan Inertia useHttp.
     await analyticsRequest.get(analyticsDataUrl(chartKey), {
         onSuccess: (data) => {
             currentAnalytics.value = data; // Simpan payload baru ke memori Vue.
             selectedChartKey.value = data.selected_chart; // Sinkronkan key indikator aktif dari server.
-            selectedYear.value = String(data.filters?.selected_year || selectedYear.value);
-            selectedUmpYear.value = String(data.filters?.selected_ump_year || selectedUmpYear.value);
-            selectedAngkatan.value = String(data.filters?.selected_angkatan || 'ALL');
+            selectedYear.value = String(data.filters?.selected_year || selectedYear.value); // Sinkronkan tahun lulusan.
+            selectedUmpYear.value = String(data.filters?.selected_ump_year || selectedUmpYear.value); // Sinkronkan tahun UMP.
+            selectedAngkatan.value = String(data.filters?.selected_angkatan || 'ALL'); // Sinkronkan angkatan masuk.
             selectedItem.value = null;     // Reset seleksi elemen grafik sebelumnya.
             selectedProvince.value = null; // Reset filter provinsi peta.
             statusFilter.value = 'all';    // Kembalikan filter status ke 'Semua'.
@@ -963,11 +967,11 @@ const loadAnalytics = async (chartKey = selectedChartKey.value) => {
         },
         onHttpException: (response) => {
             selectedChartKey.value = selectedChart.value; // Kembalikan dropdown ke indikator sebelumnya jika gagal.
-            loadError.value = `Data analitik gagal dimuat (HTTP ${response.status}).`;
+            loadError.value = `Data analitik gagal dimuat (HTTP ${response.status}).`; // Tampilkan kode status HTTP error.
         },
         onNetworkError: () => {
-            selectedChartKey.value = selectedChart.value;
-            loadError.value = 'Koneksi terputus saat memuat data analitik.';
+            selectedChartKey.value = selectedChart.value; // Kembalikan dropdown ke indikator sebelumnya jika koneksi putus.
+            loadError.value = 'Koneksi terputus saat memuat data analitik.'; // Tampilkan pesan error jaringan.
         },
     });
 };
@@ -1048,43 +1052,43 @@ const detailUrl = (record) => {
     return `${detailBaseUrl}/alumni/${record.biodata_id || record.user_id}`;
 };
 
-// Mengunduh file Excel response rate sesuai status ('all'/'sudah'/'belum') dan prodi yang sedang difilter.
+// Mengunduh file Excel response rate dari rute `/{role}/analitik/export-response-rate` sesuai status ('all'/'sudah'/'belum') dan filter aktif.
 const downloadFilteredExcel = () => {
     const params = new URLSearchParams({
-        tahun: selectedYear.value,
-        status: statusFilter.value === 'sudah' ? 'sudah' : (statusFilter.value === 'belum' ? 'belum' : 'all'),
+        tahun: selectedYear.value, // Filter tahun lulusan aktif.
+        status: statusFilter.value === 'sudah' ? 'sudah' : (statusFilter.value === 'belum' ? 'belum' : 'all'), // Tab status kuesioner.
     });
-    if (selectedProdiId.value) params.set('kode_prodi', selectedProdiId.value);
-    window.location.href = `${analyticsBaseUrl.value}/analitik/export-response-rate?${params.toString()}`;
+    if (selectedProdiId.value) params.set('kode_prodi', selectedProdiId.value); // Opsional: filter kode prodi.
+    window.location.href = `${analyticsBaseUrl.value}/analitik/export-response-rate?${params.toString()}`; // Picu unduhan file Excel.
 };
 
-// Mengunduh file Excel lengkap seluruh status (Ringkasan, Sudah Mengisi, Belum Mengisi).
+// Mengunduh file Excel lengkap seluruh status dari rute `/{role}/analitik/export-response-rate` (Ringkasan, Sudah Mengisi, Belum Mengisi).
 const downloadFullWorkbook = () => {
     const params = new URLSearchParams({
-        tahun: selectedYear.value,
-        status: 'all',
+        tahun: selectedYear.value, // Filter tahun lulusan aktif.
+        status: 'all',             // Sertakan semua status (sudah & belum mengisi).
     });
-    if (selectedProdiId.value) params.set('kode_prodi', selectedProdiId.value);
-    window.location.href = `${analyticsBaseUrl.value}/analitik/export-response-rate?${params.toString()}`;
+    if (selectedProdiId.value) params.set('kode_prodi', selectedProdiId.value); // Opsional: filter kode prodi.
+    window.location.href = `${analyticsBaseUrl.value}/analitik/export-response-rate?${params.toString()}`; // Picu unduhan workbook Excel.
 };
 
 // Mengalihkan tampilan ke tab 'Data Alumni' dan otomatis mengisi kotak pencarian jika ada label filter.
 const showDataPanel = (filterInfo = null) => {
-    activePanel.value = 'data';
-    drawerOpen.value = false;
+    activePanel.value = 'data'; // Pindah ke tab Data Alumni.
+    drawerOpen.value = false;   // Tutup drawer samping jika sedang terbuka.
     if (filterInfo) {
         if (typeof filterInfo === 'string') {
-            tableSearch.value = filterInfo;
+            tableSearch.value = filterInfo; // Isi pencarian dari string langsung.
         } else if (filterInfo?.label) {
-            tableSearch.value = filterInfo.label;
+            tableSearch.value = filterInfo.label; // Isi pencarian dari label item yang diklik.
         }
     }
 };
 
 // Membuka akordeon metodologi perhitungan di bawah halaman lalu menggulir layar ke sana dengan halus.
 const showMethodology = async () => {
-    methodologyOpen.value = true;
-    await nextTick();
+    methodologyOpen.value = true; // Buka elemen <details> metodologi.
+    await nextTick(); // Tunggu DOM ter-render terbuka sebelum scroll.
     document.getElementById('analytics-methodology')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 };
 
@@ -1092,18 +1096,18 @@ const showMethodology = async () => {
 const sortTable = (columnIndex) => {
     if (sortColumn.value === columnIndex) sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc';
     else {
-        sortColumn.value = columnIndex;
-        sortDirection.value = 'asc';
+        sortColumn.value = columnIndex; // Ganti kolom pengurutan ke kolom yang baru diklik.
+        sortDirection.value = 'asc';    // Mulai dari urut naik (A-Z / 0-9).
     }
     currentPage.value = 1; // Kembalikan ke halaman 1 setelah urutan berubah.
 };
 
 // Mereset filter prodi, angkatan, dan tahun UMP ke nilai awal tanpa mengganti indikator yang sedang dibuka.
 const resetGlobalFilters = () => {
-    selectedProdiId.value = '';
-    selectedAngkatan.value = 'ALL';
-    selectedUmpYear.value = String(currentAnalytics.value?.filters?.available_ump_years?.[0] || selectedYear.value);
-    scheduleLoad();
+    selectedProdiId.value = ''; // Kosongkan prodi agar kembali mencakup seluruh universitas.
+    selectedAngkatan.value = 'ALL'; // Kembalikan filter angkatan ke semua angkatan.
+    selectedUmpYear.value = String(currentAnalytics.value?.filters?.available_ump_years?.[0] || selectedYear.value); // Pilih tahun UMP terbaru.
+    scheduleLoad(); // Muat ulang data dari backend.
 };
 
 // Kembalikan tabel ke halaman 1 setiap kali kata kunci pencarian, jumlah baris per halaman, atau filter status berubah.

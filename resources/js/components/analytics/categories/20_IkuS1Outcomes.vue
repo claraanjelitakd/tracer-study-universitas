@@ -1,3 +1,4 @@
+<!-- Komponen Indikator IKU S1 Outcomes: Distribusi Bobot Karier Lulusan S1. -->
 <script setup>
 /**
  * Komponen indikator capaian karier lulusan S1 (IKU Outcomes).
@@ -8,31 +9,38 @@
  * persentase perolehan bobot (1.2, 1.0, 0.8, 0.6, 0.2-0.5, dan 0.0).
  * Sesuai standar Kepmendikbudristek No. 210/M/2023.
  */
+// Mengimpor computed dan ref (untuk state buka/tutup panel panduan bobot) dari Vue.
 import { computed, ref } from 'vue';
+// Mengimpor kontainer tab terpadu yang menangani render grafik ECharts, tabel, dan event klik.
 import AnalyticsTabbedContainer from '../AnalyticsTabbedContainer.vue';
+// Mengimpor template dasar ECharts dan formatter angka/persentase dari analyticsChartOptions.js.
 import { baseOption, formatNumber, formatPercentage } from '../analyticsChartOptions';
 
-// Kontrak payload indikator capaian lulusan dari backend.
+// Mendefinisikan props yang diterima dari komponen induk analitik.
 const props = defineProps({
+    // Payload data IKU Outcomes dari backend berisi series (per kategori karier), records (alumni), dan summary.
     chart: { type: Object, default: () => ({}) },
+    // Label kategori/segmen yang sedang dipilih user untuk cross-filter tabel drill-down.
     selectedLabel: { type: String, default: '' },
+    // Status loading untuk menampilkan skeleton saat data diambil.
     loading: { type: Boolean, default: false },
 });
 
-// Event seleksi diteruskan ke panel analitik induk untuk drill-down tabel detail.
+// Mendefinisikan event klik 'select' (pilih segmen/kategori) dan 'reset' (hapus filter) ke komponen induk.
 const emit = defineEmits(['select', 'reset']);
 
-// State toggle panduan aturan bobot IKU (aktif default agar langsung terbaca).
+// State toggle untuk menampilkan atau menyembunyikan panel panduan rumus bobot IKU di atas grafik.
 const showWeightGuide = ref(true);
 
-// Seri kategori karier dan rincian klasifikasi individu.
+// Mengambil array series ringkasan per kategori karier dari props.chart.
 const series = computed(() => props.chart?.series || []);
-// Data baris detail klasifikasi karier dan bobot IKU setiap alumni.
+// Mengambil array records detail klasifikasi karier dan bobot setiap alumni.
 const records = computed(() => props.chart?.records || []);
-// Ringkasan total responden valid, poin bobot, dan skor akhir IKU.
+// Mengambil objek summary total responden valid, total poin bobot, dan skor akhir IKU.
 const summary = computed(() => props.chart?.summary || {});
 
-// Definisi tier bobot detail standar Kepmendikbudristek No. 210/M/2023 dengan palet konsisten Response Rate.
+// Definisi 6 tier bobot detail sesuai standar Kepmendikbudristek No. 210/M/2023 (dipakai di tooltip dan tabel).
+// Kalau mau ubah warna ikon tier di tooltip atau label/syarat bobot, edit properti color/label/desc di bawah ini.
 const WEIGHT_TIERS = [
     {
         key: 'w12',
@@ -84,7 +92,8 @@ const WEIGHT_TIERS = [
     },
 ];
 
-// Kelompok segmen grafik bertumpuk selaras dengan 4 warna Response Rate (Abu-abu di kiri, diikuti Merah, Kuning, Hijau).
+// Pengelompokan 4 warna segmen pada grafik batang bertumpuk (Abu-abu di kiri -> Merah -> Kuning -> Hijau di kanan).
+// Kalau mau ganti warna segmen batang atau warna teks label di dalam segmen, edit properti color/textColor di sini.
 const CHART_COLOR_TIERS = [
     {
         key: 'tier_00',
@@ -124,7 +133,7 @@ const CHART_COLOR_TIERS = [
     },
 ];
 
-// Kamus kriteria spesifik per kategori karier sesuai Kepmendikbudristek No. 210/M/2023.
+// Fungsi helper untuk mengambil deskripsi syarat bobot spesifik sesuai kategori karier (Karyawan, Founder, Studi, Freelancer).
 const getCategoryTierDesc = (category, tierKey) => {
     const catLower = (category || '').toLowerCase();
     const isKaryawan = catLower.includes('karyawan') || catLower.includes('bekerja');
@@ -172,39 +181,64 @@ const getCategoryTierDesc = (category, tierKey) => {
     return '';
 };
 
-// Opsi grafik horizontal stacked bar chart per kategori karier.
+// Computed utama pembentuk opsi ECharts untuk grafik batang bertumpuk horizontal per kategori karier.
 const stackedOption = computed(() => {
-    // Label sumbu Y memuat nama kategori karier selaras dengan format sumbu AEE.
+    // Mengambil daftar nama kategori karier dari series backend untuk label sumbu Y.
     const categories = series.value.map((catItem) => catItem.label);
 
+    // Mencari jumlah alumni terbanyak pada satu kategori untuk menentukan batas kanan sumbu X.
     const maxVal = Math.max(1, ...series.value.map((item) => item.count || 0));
+    // Membulatkan batas sumbu X ke kelipatan 10 terdekat (minimal 10).
     const axisMax = Math.max(10, Math.ceil(maxVal / 10) * 10);
 
     return {
+        // Mewarisi opsi dasar ECharts (font, latar putih, animasi).
         ...baseOption(),
+        // Mengunci palet warna 4 tier agar normalizer global mempertahankan urutan warna segmen.
         themePalette: CHART_COLOR_TIERS.map((t) => t.color),
+        // Menyembunyikan legend bawaan ECharts karena legenda sudah dibuat rapi dengan HTML di slot #before-chart.
         legend: { show: false },
+        // Mengatur jarak area plot ke tepi kanvas; containLabel: true mencegah label kategori terpotong.
         grid: { left: 24, right: 80, top: 20, bottom: 44, containLabel: true },
+        // Konfigurasi sumbu X (horizontal) untuk menampilkan jumlah alumni.
         xAxis: {
+            // Tipe nilai kontinu.
             type: 'value',
+            // Mulai dari 0.
             min: 0,
+            // Batas atas hasil pembulatan kelipatan 10.
             max: axisMax,
+            // Judul sumbu X di bawah tengah.
             name: 'Jumlah alumni (orang)',
+            // Posisi judul di tengah.
             nameLocation: 'middle',
+            // Jarak judul dari garis sumbu X.
             nameGap: 30,
+            // Format angka ribuan Indonesia dan warna abu-abu slate pada label sumbu X.
             axisLabel: { formatter: (value) => formatNumber(value, 0), color: '#64748B' },
+            // Garis bantu vertikal putus-putus.
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
+        // Konfigurasi sumbu Y (vertikal) untuk menampilkan nama kategori karier.
         yAxis: {
+            // Tipe kategori.
             type: 'category',
+            // Dibalik agar kategori pertama berada di baris paling atas.
             inverse: true,
+            // Daftar nama kategori karier.
             data: categories,
+            // Warna, ketebalan, dan batas lebar label kategori 190px (dipotong jika terlalu panjang).
             axisLabel: { color: '#334155', fontWeight: 500, width: 190, overflow: 'truncate' },
+            // Menyembunyikan garis kecil tick di sumbu Y.
             axisTick: { show: false },
         },
+        // Konfigurasi tooltip HTML detail saat kursor diarahkan ke baris kategori karier.
         tooltip: {
+            // Memicu tooltip berdasarkan sumbu kategori (menampilkan rincian semua tier bobot dalam kategori tersebut).
             trigger: 'axis',
+            // Efek bayangan sorot di belakang batang.
             axisPointer: { type: 'shadow' },
+            // Formatter HTML: memecah tiap tier bobot (1.2 s.d. 0.0), jumlah alumni memenuhi IKU, total poin, dan kontribusi.
             formatter: (params) => {
                 const catIdx = params?.[0]?.dataIndex;
                 const catItem = series.value[catIdx];
@@ -247,20 +281,34 @@ const stackedOption = computed(() => {
                     + `</div>`;
             },
         },
+        // Membangun 4 seri batang bertumpuk dari CHART_COLOR_TIERS (abu-abu, merah, kuning, hijau).
         series: CHART_COLOR_TIERS.map((tier) => ({
+            // ID unik seri per tier bobot.
             id: `tier_${tier.key}`,
+            // Nama seri.
             name: tier.label,
+            // Tipe grafik batang.
             type: 'bar',
+            // Grup stack yang sama agar seluruh tier menyatu dalam satu batang horizontal per kategori.
             stack: 'total',
+            // Urutan posisi segmen dari kiri (0) ke kanan (3).
             stackOrder: tier.stackOrder,
+            // Ketebalan maksimal batang 26px; ubah angka ini untuk mengubah tebal batang.
             barMaxWidth: 26,
+            // Warna isi segmen diambil dari CHART_COLOR_TIERS.
             itemStyle: { color: tier.color },
+            // Konfigurasi label angka persentase/rasio di dalam segmen batang.
             label: {
+                // Tampilkan label.
                 show: true,
+                // Posisi di tengah dalam segmen.
                 position: 'inside',
+                // Warna teks menyesuaikan latar segmen (gelap untuk abu-abu, putih untuk lainnya).
                 color: tier.textColor,
+                // Tebal font bold (700) ukuran 10px.
                 fontWeight: 700,
                 fontSize: 10,
+                // Formatter adaptif: sembunyikan label pada segmen sempit agar tidak bertabrakan dengan segmen sebelah.
                 formatter: ({ value, data }) => {
                     const count = Number(data?.count || value || 0);
                     const total = Number(data?.total || 0);
@@ -283,6 +331,7 @@ const stackedOption = computed(() => {
                     return `${formatPercentage(percentage)}`;
                 },
             },
+            // Menghitung jumlah alumni yang masuk tier bobot ini untuk setiap kategori karier.
             data: series.value.map((catItem) => {
                 const catRows = records.value.filter((r) => r.career_category === catItem.label);
                 const tierRows = catRows.filter((r) => tier.match(r.weight));
@@ -307,7 +356,7 @@ const stackedOption = computed(() => {
     };
 });
 
-// Tabel rincian perolehan bobot per kategori karier.
+// Menyusun tabel ringkasan perolehan setiap tingkat bobot (1.2 sampai 0.0) per kategori karier.
 const tableData = computed(() => ({
     columns: [
         { key: 'name', label: 'Kategori Karier' },
@@ -328,6 +377,7 @@ const tableData = computed(() => ({
         const valid = catItem.valid_count || catRows.filter((r) => Number(r.weight || 0) > 0).length;
         const validPct = Number(((valid / total) * 100).toFixed(1));
 
+        // Helper untuk memformat isi sel tabel: jumlah alumni dan persentasenya pada tier bobot tertentu.
         const getTierCell = (tierKey) => {
             const tier = WEIGHT_TIERS.find((t) => t.key === tierKey);
             const count = catRows.filter((r) => tier.match(r.weight)).length;
@@ -352,7 +402,7 @@ const tableData = computed(() => ({
     }),
 }));
 
-// Narasi ringkas untuk capaian bobot IKU.
+// Menyusun kartu narasi ringkas "Kilas Distribusi Bobot" dari summary backend.
 const weightAnalysis = computed(() => ({
     title: 'Kilas Distribusi Bobot Karier Lulusan S1',
     statusBadge: `${formatNumber(summary.value.weighted_score, 2)} Total Poin Bobot`,
@@ -361,7 +411,7 @@ const weightAnalysis = computed(() => ({
     detail: 'Grafik batang bertumpuk (stacked) menyajikan perolehan bobot per kategori karier. Angka n pada label sumbu kiri menunjukkan jumlah responden per kategori, sedangkan nilai di dalam segmen batang menunjukkan jumlah alumni beserta persentase perolehan bobotnya.',
 }));
 
-// Kolom drill-down detail alumni yang seragam dengan tabel data analitik.
+// Daftar kolom tabel drill-down detail alumni yang muncul saat segmen grafik diklik.
 const drillDownColumns = [
     { key: 'nim', label: 'NIM' },
     { key: 'nama', label: 'Nama Alumni' },
@@ -376,7 +426,7 @@ const drillDownColumns = [
     { key: 'qualifies', label: 'Memenuhi IKU' },
 ];
 
-// Konfigurasi tampilan grafik dan tabel capaian lulusan berbobot IKU.
+// Konfigurasi tab visualisasi untuk AnalyticsTabbedContainer.
 const views = computed(() => [
     {
         key: 'stacked_weights',
@@ -386,6 +436,7 @@ const views = computed(() => [
         description: 'Grafik batang bertumpuk (stacked) menampilkan sebaran perolehan nilai bobot (1.2, 1.0, 0.8, 0.6, 0.2-0.5, dan 0.0) di setiap kategori karier. Label di dalam segmen menampilkan jumlah alumni dan persentase terhadap kategori tersebut.',
         option: stackedOption.value,
         tableData: tableData.value,
+        // Tinggi grafik dinamis: minimal 360px, maksimal 600px, bertambah 62px per kategori; ubah angka ini untuk atur tinggi.
         height: Math.max(360, Math.min(series.value.length * 62 + 140, 600)),
         analysis: weightAnalysis.value,
         drillDownColumns,
@@ -394,6 +445,7 @@ const views = computed(() => [
 </script>
 
 <template>
+    <!-- Kontainer tab terpadu yang merender grafik bobot IKU dan meneruskan event klik (@select/@reset) ke induk. -->
     <AnalyticsTabbedContainer
         :views="views"
         :rows="records"
@@ -403,6 +455,7 @@ const views = computed(() => [
         @select="emit('select', $event)"
         @reset="emit('reset')"
     >
+        <!-- Slot di atas grafik untuk legenda warna bobot dan panel panduan formula IKU S1. -->
         <template #before-chart>
             <div class="mb-3 space-y-2.5">
                 <!-- Legenda Keterangan Warna di Atas Grafik (Konsisten dengan Response Rate) -->
@@ -430,6 +483,7 @@ const views = computed(() => [
                         </div>
                     </div>
 
+                    <!-- Tombol klik untuk menampilkan atau menyembunyikan panel panduan perhitungan bobot IKU. -->
                     <button
                         type="button"
                         class="inline-flex cursor-pointer items-center gap-1.5 rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-100"

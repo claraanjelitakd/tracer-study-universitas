@@ -12,66 +12,74 @@
  * 6. Inline Data Drill-Down ("Don't Make Me Think"): Rincian distribusi skala (1 warna konsisten hijau UKDW)
  *    dan ranking prodi terbuka mulus saat metode diklik.
  */
+// Mengimpor helper reaktif Vue (`computed`, `ref`, `watch`) untuk mengelola state tab, seleksi metode, dan data olahan grafik.
 import { computed, ref, watch } from 'vue';
+// Mengimpor komponen pembungkus kanvas ECharts yang menangani resize otomatis, event klik (`@select`), dan ekspor PNG.
 import AnalyticsEChart from '../AnalyticsEChart.vue';
+// Mengimpor kamus tipe grafik, opsi dasar ECharts, formatter, dan palet skala dari `analyticsChartOptions.js`.
 import {
-    analyticsChartTypeReasons,
-    analyticsChartTypes,
-    baseOption,
-    escapeHtml,
-    formatNumber,
-    formatPercentage,
-    analyticsScalePalette,
-    seriesLabel,
+    analyticsChartTypeReasons, // Kamus teks alasan pemilihan tipe grafik (radar, stacked, heatmap).
+    analyticsChartTypes, // Kamus nama tipe grafik standar aplikasi.
+    baseOption, // Opsi dasar ECharts (font, grid default, animasi, tooltip dasar).
+    escapeHtml, // Membersihkan karakter HTML agar tooltip aman dari XSS.
+    formatNumber, // Memformat angka dengan pemisah ribuan/desimal Indonesia.
+    formatPercentage, // Memformat angka persentase agar seragam.
+    analyticsScalePalette, // Palet 5 warna skala Likert (1: Merah s.d. 5: Hijau Tua).
+    seriesLabel, // Mengambil label utama item seri dari backend.
 } from '../analyticsChartOptions';
+// Mengimpor utilitas generator PDF untuk tombol "Laporan PDF".
 import { generateAnalyticsPdf } from '@/utils/analyticsPdfExporter';
 
-// Kontrak properti data indikator, filter aktif, dan status pemuatan data.
+// Mendefinisikan props yang diterima komponen ini dari panel induk `AnalyticsChartsPanel.vue`.
 const props = defineProps({
-    chart: { type: Object, default: () => ({}) },
-    selectedLabel: { type: String, default: '' },
-    heatmapMode: { type: String, default: 'count' },
-    loading: { type: Boolean, default: false },
+    chart: { type: Object, default: () => ({}) }, // Payload data F21-F27 dari backend (berisi `series`, `prodi_series`, `records`, dan `summary`).
+    selectedLabel: { type: String, default: '' }, // Label metode pembelajaran yang sedang dipilih untuk cross-filter.
+    heatmapMode: { type: String, default: 'count' }, // Mode tampilan heatmap dari induk ('count' atau 'percentage').
+    loading: { type: Boolean, default: false }, // Status loading dari induk; jika true, grafik menampilkan indikator memuat.
 });
 
-// Event seleksi data diteruskan ke panel induk untuk cross-filtering.
+// Mendefinisikan event yang dikirim komponen ini ke induk saat pengguna klik metode (`select`) atau reset filter (`reset`).
 const emit = defineEmits(['select', 'reset']);
 
-// Mode tab visualisasi aktif: 'radar', 'stacked', atau 'heatmap' (perbandingan prodi).
+// State tab visualisasi aktif: `'radar'` (Diagram Radar), `'stacked'` (Distribusi Skala 100%), atau `'heatmap'` (Perbandingan Prodi).
 const activeChartTab = ref('radar');
 
-// Label dan alasan grafik aktif mengambil sumber dari kamus tipe pusat.
+// Mengambil label tipe grafik aktif dari kamus `analyticsChartTypes` berdasarkan tab yang sedang dibuka.
 const activeChartType = computed(() => ({
     radar: analyticsChartTypes.radar,
     stacked: analyticsChartTypes.stacked_horizontal_100,
     heatmap: analyticsChartTypes.heatmap,
 }[activeChartTab.value] || analyticsChartTypes.table));
-// Mengambil penjelasan alasan pemilihan jenis grafik yang sedang aktif.
+// Mengambil penjelasan alasan metodologis pemilihan tipe grafik aktif dari `analyticsChartTypeReasons`.
 const activeChartReason = computed(() => ({
     radar: analyticsChartTypeReasons.radar,
     stacked: analyticsChartTypeReasons.stacked_horizontal_100,
     heatmap: analyticsChartTypeReasons.heatmap,
 }[activeChartTab.value] || analyticsChartTypeReasons.table));
 
-// Mode tampilan: 'chart' (Visualisasi Interaktif) atau 'table' (Data Ringkasan).
+// State mode tampilan utama kartu: `'chart'` (Visualisasi Interaktif) atau `'table'` (Tabel Data Ringkasan).
 const activeViewMode = ref('chart');
 
-// Referensi komponen EChart untuk unduh berkas gambar PNG
+// Referensi komponen `AnalyticsEChart` aktif untuk mengambil gambar PNG atau base64 PDF.
 const echartRef = ref(null);
 
-// Mengunduh gambar grafik metode pembelajaran yang sedang aktif dalam format PNG.
+// Fungsi handler tombol "Unduh Grafik" untuk mengekspor kanvas grafik aktif menjadi berkas PNG.
 const handleDownloadChart = () => {
-    if (activeViewMode.value !== 'chart') activeViewMode.value = 'chart';
+    if (activeViewMode.value !== 'chart') activeViewMode.value = 'chart'; // Pindah ke mode grafik terlebih dahulu jika sedang di mode tabel.
+    // Menunggu 120ms agar kanvas ECharts selesai dirender sebelum diekspor ke PNG.
     setTimeout(() => {
         echartRef.value?.downloadPng(`grafik-penekanan-metode-pembelajaran-${activeChartTab.value}`);
     }, 120);
 };
 
-// Menyusun dan mengunduh laporan analisis metode pembelajaran dalam format PDF.
+// Fungsi handler tombol "Laporan PDF" untuk menyusun dan mengunduh laporan analisis metode pembelajaran.
 const handleDownloadPdf = () => {
+    // Mengambil gambar grafik PNG base64 dari kanvas aktif via ref `echartRef`.
     const chartBase64 = echartRef.value?.getImageDataUrl ? echartRef.value.getImageDataUrl() : null;
 
+    // Header kolom tabel ringkasan yang dicetak ke PDF.
     const headers = ['Kode', 'Metode Pembelajaran', 'Rata-rata', 'Skor INT', 'Kategori Penilaian', 'Responden (N)'];
+    // Memetakan baris tabel ringkasan menjadi array string untuk PDF.
     const rows = (summaryTableData.value || []).map((row) => [
         row.key,
         row.name,
@@ -81,6 +89,7 @@ const handleDownloadPdf = () => {
         formatNumber(row.count, 0),
     ]);
 
+    // Memilih objek narasi analisis yang sesuai dengan tab grafik aktif saat PDF diunduh.
     const activeAnalysisObj = activeChartTab.value === 'radar'
         ? radarAnalysis.value
         : activeChartTab.value === 'line'
@@ -89,12 +98,14 @@ const handleDownloadPdf = () => {
                 ? stackedAnalysis.value
                 : heatmapAnalysis.value;
 
+    // Menggabungkan judul, kalimat utama, dan detail narasi menjadi paragraf ringkasan PDF.
     const summaryNarrative = [
         activeAnalysisObj?.title ? `${activeAnalysisObj.title}:` : '',
         activeAnalysisObj?.lead || '',
         activeAnalysisObj?.detail || '',
     ].filter(Boolean).join(' ');
 
+    // Memanggil generator PDF resmi aplikasi (`analyticsPdfExporter.js`).
     generateAnalyticsPdf({
         title: '02. Penekanan Metode Pembelajaran',
         subtitle: 'Evaluasi Penekanan 7 Metode Pembelajaran Berdasarkan Persepsi Alumni',
@@ -106,10 +117,10 @@ const handleDownloadPdf = () => {
     });
 };
 
-// Kunci metode pembelajaran yang sedang dipilih untuk drill-down inline (misal: 'F21').
+// State untuk menyimpan kode metode pembelajaran yang sedang dipilih untuk drill-down inline (misal: `'F21'`).
 const selectedMethodKey = ref('');
 
-// Kamus predikat resmi instrumen Tracer Study UKDW F21-F27 (skor 5 menunjukkan penekanan tertinggi).
+// Kamus predikat resmi skala Likert 1-5 instrumen Tracer Study UKDW F21-F27 (skor 5 = penekanan tertinggi).
 const scaleDescriptions = {
     1: 'Tidak Sama Sekali',
     2: 'Kurang',
@@ -118,33 +129,33 @@ const scaleDescriptions = {
     5: 'Sangat Besar',
 };
 
-// Styling tooltip universal bersih, formal, dan profesional (light theme tanpa saturasi biru).
+// Konfigurasi gaya dasar tooltip HTML yang bersih dan formal (latar putih, teks gelap, tanpa bayangan berlebih) untuk seluruh grafik di komponen ini.
 const lightTooltipConfig = {
-    trigger: 'item',
-    confine: true,
-    appendToBody: false,
-    backgroundColor: '#FFFFFF',
-    borderColor: 'transparent',
-    borderWidth: 0,
-    padding: [10, 14],
+    trigger: 'item', // Default memicu tooltip pada item yang disentuh kursor.
+    confine: true, // Memaksa kotak tooltip tetap berada di dalam batas kanvas grafik agar tidak terpotong di tepi layar.
+    appendToBody: false, // Merender tooltip di dalam kontainer grafik.
+    backgroundColor: '#FFFFFF', // Warna latar kotak tooltip: Putih.
+    borderColor: 'transparent', // Tanpa warna garis tepi.
+    borderWidth: 0, // Ketebalan garis tepi 0px.
+    padding: [10, 14], // Jarak dalam kotak tooltip [atas-bawah, kiri-kanan] (px).
     textStyle: {
-        color: '#0F172A',
-        fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif',
-        fontSize: 12,
+        color: '#0F172A', // Warna teks utama di dalam tooltip: Slate sangat gelap.
+        fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif', // Jenis huruf tooltip.
+        fontSize: 12, // Ukuran huruf dasar tooltip (px).
     },
-    extraCssText: 'border:0;box-shadow:none;border-radius:6px;',
+    extraCssText: 'border:0;box-shadow:none;border-radius:6px;', // CSS tambahan untuk sudut membulat 6px.
 };
 
-// Ekstraksi data seri, catatan responden, dan ringkasan dari payload backend (100% dinamis).
+// Mengambil array `series` (7 metode pembelajaran F21-F27 beserta rata-rata & distribusinya) dari `props.chart`.
 const series = computed(() => props.chart?.series || []);
-// Mengambil daftar catatan responden individu dari payload grafik.
+// Mengambil array `records` (daftar jawaban individu alumni) dari `props.chart` untuk tabel responden drill-down.
 const records = computed(() => props.chart?.records || []);
-// Mengambil objek ringkasan statistik indikator dari payload grafik.
+// Mengambil objek `summary` (ringkasan statistik universitas) dari `props.chart`.
 const summary = computed(() => props.chart?.summary || {});
-// Menghitung total responden valid yang mengisi instrumen metode pembelajaran.
+// Mengambil jumlah total responden valid dari `summary.answered_count` (fallback ke panjang `records`).
 const validResponses = computed(() => summary.value?.answered_count || records.value.length);
 
-// Sinkronisasi seleksi eksternal jika ada filter label yang dikirimkan dari panel induk.
+// Menyinkronkan `selectedMethodKey` jika `props.selectedLabel` diubah atau direset dari panel induk.
 watch(() => props.selectedLabel, (newVal) => {
     if (!newVal) {
         selectedMethodKey.value = '';
@@ -156,14 +167,13 @@ watch(() => props.selectedLabel, (newVal) => {
     }
 }, { immediate: true });
 
-// Objek data metode pembelajaran yang sedang aktif dipilih untuk rincian drill-down.
+// Mengambil objek data lengkap metode pembelajaran yang sedang aktif dipilih (`selectedMethodKey`) untuk panel drill-down.
 const selectedMethodItem = computed(() => {
     if (!selectedMethodKey.value) return null;
     return series.value.find((item) => item.key === selectedMethodKey.value) || null;
 });
 
-// Ringkasan agregat per program studi untuk analisis naratif pola antar program studi.
-// Nilai rata-rata dan skor integer dihitung secara terpusat oleh backend.
+// Mengagregasi data `prodi_series` dari backend menjadi daftar datar ringkasan per program studi untuk analisis naratif heatmap.
 const prodiSummaries = computed(() => {
     if (props.chart?.prodi_series && props.chart.prodi_series.length > 0) {
         return props.chart.prodi_series.flatMap((item) => item.methods || [])
@@ -189,6 +199,7 @@ const prodiSummaries = computed(() => {
 // Masing-masing visualisasi (Radar, Line, Stacked, Heatmap, Tabel, Drill-down)
 // memiliki analisis unik, data-driven, dan terpasang langsung di bawah grafiknya.
 // -----------------------------------------------------------------------------
+// Menghitung konteks statistik bersama (metode tertinggi, terendah, rata-rata keseluruhan) untuk seluruh kotak analisis dinamis.
 const analysisContext = computed(() => {
     const totalAlumni = validResponses.value;
     const list = series.value.filter((s) => Number(s.count || 0) > 0);
@@ -238,7 +249,7 @@ const analysisContext = computed(() => {
     };
 });
 
-// 1. Analisis Radar Chart (Jaring Laba-laba Profil 7 Dimensi)
+// 1. Narasi analisis otomatis khusus untuk tab Radar Chart (Jaring Laba-laba Profil 7 Dimensi).
 const radarAnalysis = computed(() => {
     if (drilldownAnalysis.value) return drilldownAnalysis.value;
     const ctx = analysisContext.value;
@@ -261,7 +272,7 @@ const radarAnalysis = computed(() => {
     };
 });
 
-// 2. Analisis Stacked Bar Chart (Distribusi Skala Responden)
+// 2. Narasi analisis otomatis khusus untuk tab Stacked Bar Chart (Distribusi Pilihan Skala Responden).
 const stackedAnalysis = computed(() => {
     if (drilldownAnalysis.value) return drilldownAnalysis.value;
     const ctx = analysisContext.value;
@@ -275,7 +286,7 @@ const stackedAnalysis = computed(() => {
         };
     }
 
-    // Hitung metode dengan proporsi 'Sangat Besar' tertinggi dan rentang penilaian negatif (skala 1 dan 2)
+    // Menghitung metode dengan proporsi 'Sangat Besar' (skala 5) tertinggi dan rentang penilaian negatif (skala 1 dan 2).
     let maxSangatBesarMethod = null;
     let maxSangatBesarPct = 0;
     let maxSangatBesarCount = 0;
@@ -311,7 +322,7 @@ const stackedAnalysis = computed(() => {
     };
 });
 
-// 4. Analisis matriks perbandingan program studi.
+// 4. Narasi analisis otomatis khusus untuk tab Heatmap (Perbandingan Metode per Program Studi).
 const heatmapAnalysis = computed(() => {
     if (drilldownAnalysis.value) return drilldownAnalysis.value;
     const ctx = analysisContext.value;
@@ -355,7 +366,7 @@ const heatmapAnalysis = computed(() => {
     };
 });
 
-// 5. Analisis Tabel Data Ringkasan
+// 5. Narasi analisis otomatis khusus untuk mode Tabulasi Data Ringkasan.
 const tableAnalysis = computed(() => {
     const ctx = analysisContext.value;
     const total = ctx ? ctx.totalAlumni : validResponses.value;
@@ -368,7 +379,7 @@ const tableAnalysis = computed(() => {
     };
 });
 
-// 6. Analisis Rincian Metode Terpilih (Drill-down Inline)
+// 6. Narasi analisis dinamis saat pengguna memilih salah satu metode pembelajaran (Drill-down Inline).
 const drilldownAnalysis = computed(() => {
     const item = selectedMethodItem.value;
     if (!item) return null;
@@ -396,62 +407,63 @@ const drilldownAnalysis = computed(() => {
 // Visualisasi poligon 7 dimensi elegan dengan hijau institusi UKDW (#0D542B)
 // Bersih, tanpa banner "cincin terluar" dan tanpa warna biru.
 // -----------------------------------------------------------------------------
+// Konfigurasi ECharts Radar Chart untuk memetakan 7 dimensi metode pembelajaran pada skala 1-5.
 const methodsRadarOption = computed(() => {
-    const list = series.value;
-    // Definisikan 7 sumbu sudut poligon radar (skala 0 s.d. 5) untuk setiap metode belajar.
+    const list = series.value; // Sumber data 7 metode pembelajaran dari backend.
+    // Membentuk 7 sumbu sudut poligon radar (skala 0 s.d. 5) untuk setiap metode belajar.
     const indicators = list.map((item, index) => ({
-        name: seriesLabel(item),
-        max: 5,
-        min: 0,
-        // Menampilkan angka skala 1-5 di setiap 5 garis cincin radar pada sumbu utama vertikal
+        name: seriesLabel(item), // Nama metode yang tampil di ujung luar setiap sudut poligon.
+        max: 5, // Nilai skala maksimum (Sangat Besar = 5).
+        min: 0, // Titik pusat radar bernilai 0.
+        // Menampilkan angka skala 1-5 di setiap 5 garis cincin radar hanya pada sumbu pertama (indeks 0) agar tidak penuh.
         ...(index === 0 ? {
             axisLabel: {
                 show: true,
-                color: '#64748B', // Warna angka skala 1-5: Slate (#64748B).
+                color: '#64748B', // Warna angka skala 1-5 pada garis cincin: Slate (#64748B).
                 fontSize: 10,
                 fontWeight: 600,
-                formatter: (val) => val === 0 ? '' : String(val),
+                formatter: (val) => val === 0 ? '' : String(val), // Sembunyikan angka 0 di titik pusat.
             },
         } : {}),
     }));
 
-    // Memetakan skor bulat integer (INT) agar simpul data menempel pas di atas garis skala cincin radar.
+    // Memetakan skor bulat integer (INT) ke rentang 1..5 agar simpul poligon menempel tepat di atas garis cincin radar.
     const visualValues = list.map((item) => {
         const scoreInt = Number(item.score ?? Math.round(item.average ?? 3));
         return Math.max(1, Math.min(5, scoreInt));
     });
 
-    const rawAverages = list.map((item) => Number(item.average ?? item.score ?? 3));
-    const rawScores = list.map((item) => Number(item.score ?? 3));
+    const rawAverages = list.map((item) => Number(item.average ?? item.score ?? 3)); // Nilai rata-rata desimal untuk ditampilkan di tooltip.
+    const rawScores = list.map((item) => Number(item.score ?? 3)); // Nilai skor bulat INT untuk ditampilkan di tooltip.
 
     return {
-        ...baseOption(validResponses.value),
-        // Konfigurasi jaring radar poligon 5 cincin.
+        ...baseOption(validResponses.value), // Mewarisi konfigurasi dasar ECharts dari `analyticsChartOptions.js`.
+        // Mengatur geometri jaring radar poligon 5 cincin.
         radar: {
-            shape: 'polygon',
-            indicator: indicators,
-            triggerEvent: true,
-            splitNumber: 5,
-            radius: '78%',
-            center: ['50%', '50%'],
+            shape: 'polygon', // Bentuk jaring segi banyak (bukan lingkaran).
+            indicator: indicators, // Daftar 7 sumbu metode pembelajaran.
+            triggerEvent: true, // Mengaktifkan event klik pada label nama metode di sudut luar radar.
+            splitNumber: 5, // Membagi jari-jari menjadi 5 cincin skala (1 sampai 5).
+            radius: '78%', // Ukuran diameter poligon terhadap tinggi/lebar kanvas; ubah persentase ini untuk memperbesar/memperkecil radar.
+            center: ['50%', '50%'], // Titik pusat radar berada tepat di tengah kanvas.
             axisName: {
-                color: '#1E293B', // Warna label nama metode di ujung luar radar: Slate tua (#1E293B).
+                color: '#1E293B', // Warna label nama metode di ujung luar radar; ubah hex ini untuk ganti warna teks sudut.
                 fontWeight: 600,
-                fontSize: 12,
-                nameGap: 14,
+                fontSize: 12, // Ukuran huruf label sudut radar (px).
+                nameGap: 14, // Jarak antara ujung luar poligon dan teks label metode (px).
                 formatter: (name) => name,
             },
             splitLine: {
-                lineStyle: { color: '#B9D8C3', width: 1 }, // Warna garis cincin jaring laba-laba: Hijau sage lembut (#B9D8C3).
+                lineStyle: { color: '#B9D8C3', width: 1 }, // Warna garis cincin jaring laba-laba: Hijau sage lembut; ubah `color` di sini.
             },
-            splitArea: { show: false }, // Tanpa warna selang-seling area agar tampilan tetap bersih.
+            splitArea: { show: false }, // Tanpa warna selang-seling area antar cincin agar tampilan tetap bersih.
             axisLine: {
-                lineStyle: { color: '#B9D8C3' }, // Warna garis jari-jari dari pusat ke luar (#B9D8C3).
+                lineStyle: { color: '#B9D8C3' }, // Warna garis jari-jari dari pusat ke tiap sudut.
             },
         },
-        // Tooltip HTML menampilkan ringkasan skor rata-rata dan skor INT untuk semua 7 metode sekaligus.
+        // Mengatur tooltip HTML yang menampilkan daftar skor rata-rata dan skor INT semua 7 metode sekaligus.
         tooltip: {
-            ...lightTooltipConfig,
+            ...lightTooltipConfig, // Mewarisi gaya tooltip putih bersih dari `lightTooltipConfig`.
             formatter: () => {
                 let html = `
                     <div style="min-width: 230px;">
@@ -483,31 +495,31 @@ const methodsRadarOption = computed(() => {
                 return html;
             },
         },
-        // Seri poligon radar dengan garis, titik simpul, dan arsiran transparan hijau UKDW (#0D542B).
+        // Mengatur seri poligon radar tunggal dengan titik simpul, garis tepi, dan arsiran hijau UKDW.
         series: [{
-            name: 'Profil Penekanan Pembelajaran',
-            type: 'radar',
+            name: 'Profil Penekanan Pembelajaran', // Nama seri ECharts.
+            type: 'radar', // Jenis grafik radar.
             data: [{
-                value: visualValues,
+                value: visualValues, // Nilai skor bulat 1-5 pada masing-masing dari 7 sumbu.
                 name: 'Penekanan Metode Belajar',
-                symbol: 'circle',
-                symbolSize: 8,
+                symbol: 'circle', // Bentuk titik simpul di setiap sudut nilai.
+                symbolSize: 8, // Ukuran diameter titik simpul (px).
                 itemStyle: {
-                    color: '#0D542B',       // Warna titik simpul: Hijau UKDW (#0D542B).
-                    borderColor: '#FFFFFF', // Pinggiran titik putih agar kontras.
-                    borderWidth: 2,
+                    color: '#0D542B', // Warna titik simpul: Hijau UKDW; ubah hex di sini untuk ubah warna titik.
+                    borderColor: '#FFFFFF', // Pinggiran titik putih agar kontras terhadap garis poligon.
+                    borderWidth: 2, // Ketebalan pinggiran titik (px).
                 },
-                lineStyle: { width: 2.5, color: '#0D542B' }, // Warna garis tepi poligon: Hijau UKDW (#0D542B).
+                lineStyle: { width: 2.5, color: '#0D542B' }, // Warna dan ketebalan garis tepi poligon; ubah `color` atau `width` di sini.
                 areaStyle: {
-                    color: 'rgba(13, 84, 43, 0.16)', // Warna isi area poligon: Hijau UKDW transparan 16%.
+                    color: 'rgba(13, 84, 43, 0.16)', // Warna arsiran isi area poligon (hijau UKDW transparansi 16%); ubah angka `0.16` untuk ubah kepekatan arsiran.
                 },
                 label: {
-                    show: true,
-                    color: '#0D542B', // Angka skor bulat di tiap titik simpul: Hijau UKDW.
+                    show: true, // Tampilkan angka skor bulat di atas setiap titik simpul.
+                    color: '#0D542B', // Warna teks angka skor di simpul: Hijau UKDW.
                     fontWeight: 700,
                     fontSize: 12,
-                    position: 'top',
-                    distance: 6,
+                    position: 'top', // Posisi angka di atas titik simpul.
+                    distance: 6, // Jarak angka dari titik simpul (px).
                     formatter: (param) => {
                         const val = Number(param.value);
                         return Number.isFinite(val) ? String(Math.round(val)) : '';
@@ -523,10 +535,12 @@ const methodsRadarOption = computed(() => {
 // Sesuai desain standar visual: 5 warna skala bertumpuk 100% horizontal
 // dengan Vertical Scale Bar di sisi kanan lengkap dengan angka dan label predikat.
 // -----------------------------------------------------------------------------
+// Konfigurasi ECharts Stacked Bar 100% Horizontal untuk distribusi skala Likert 1-5 tiap metode pembelajaran.
 const methodsStackedOption = computed(() => {
-    const list = [...series.value];
-    const categories = list.map(seriesLabel);
+    const list = [...series.value]; // Salinan daftar 7 metode dari backend.
+    const categories = list.map(seriesLabel); // Daftar label metode untuk sumbu Y.
 
+    // Pemetaan warna 5 skala penilaian dari `analyticsScalePalette` (1: Merah s.d. 5: Hijau Tua).
     const scaleColors = {
         1: analyticsScalePalette[0], // Merah (#B91C1C) - Tidak Sama Sekali
         2: analyticsScalePalette[1], // Oranye (#EA580C) - Kurang
@@ -535,8 +549,7 @@ const methodsStackedOption = computed(() => {
         5: analyticsScalePalette[4], // Hijau Tua (#1E6B37) - Sangat Besar
     };
 
-    // Identifikasi HANYA 2 level skala dengan persentase/jumlah terbesar per indikator metode
-    // Sesuai permintaan: segmen yang persentasenya kecil tidak ditampilkan labelnya, cukup 2 terbesar saja.
+    // Mengidentifikasi 2 level skala dengan persentase terbesar per metode (metadata internal untuk referensi tampilan).
     const topTwoByMethod = {};
     list.forEach((item) => {
         const itemScores = [1, 2, 3, 4, 5].map((lvl) => {
@@ -549,39 +562,40 @@ const methodsStackedOption = computed(() => {
                 pct: Number(distItem?.percentage ?? 0),
             };
         });
-        // Urutkan menurun (descending) berdasarkan persentase lalu jumlah responden
+        // Urutkan menurun berdasarkan persentase lalu jumlah responden.
         itemScores.sort((a, b) => {
             if (b.pct !== a.pct) {
                 return b.pct - a.pct;
             }
             return b.count - a.count;
         });
-        // Simpan hanya 2 level skala terbesar yang memiliki nilai > 0
+        // Simpan maksimal 2 level skala terbesar yang memiliki nilai > 0.
         topTwoByMethod[item.key] = itemScores
             .filter((s) => s.pct > 0)
             .slice(0, 2)
             .map((s) => s.lvl);
     });
 
+    // Membentuk 5 seri batang bertumpuk (skala 1 sampai 5) secara berurutan dari kiri ke kanan.
     const seriesData = [1, 2, 3, 4, 5].map((lvl) => {
         return {
-            name: `${lvl} = ${scaleDescriptions[lvl]}`,
-            type: 'bar',
-            stack: 'total',
-            barMaxWidth: 26,
-            itemStyle: { color: scaleColors[lvl] },
+            name: `${lvl} = ${scaleDescriptions[lvl]}`, // Nama seri untuk tooltip.
+            type: 'bar', // Jenis grafik batang horizontal.
+            stack: 'total', // Menumpuk ke-5 seri skala dalam satu batang penuh 100%.
+            barMaxWidth: 26, // Ketebalan maksimal batang (px); ubah angka ini jika ingin batang lebih tebal/ramping.
+            itemStyle: { color: scaleColors[lvl] }, // Warna segmen diambil dari `scaleColors`; ubah di `scaleColors` atau `analyticsScalePalette`.
             label: {
-                show: true,
-                position: 'inside',
+                show: true, // Tampilkan persentase di dalam segmen batang.
+                position: 'inside', // Posisi label di tengah segmen.
                 formatter: (param) => {
                     const val = Number(param.value ?? 0);
-                    // Sesuai aturan: persentase < 10% tidak diberi label agar tidak menumpuk/memenuhi bar
+                    // Persentase < 10% disembunyikan agar teks tidak menumpuk di segmen sempit.
                     if (val < 10) {
                         return '';
                     }
-                    return `${Math.round(val)}%`;
+                    return `${Math.round(val)}%`; // Dibulatkan ke bilangan bulat terdekat.
                 },
-                color: lvl === 3 ? '#1E293B' : '#FFFFFF',
+                color: lvl === 3 ? '#1E293B' : '#FFFFFF', // Teks gelap di atas segmen kuning (skala 3), putih di atas segmen warna lain.
                 fontSize: 11,
                 fontWeight: 700,
             },
@@ -596,7 +610,7 @@ const methodsStackedOption = computed(() => {
                     value: Number(pct),
                     count: distItem?.count ?? 0,
                     scoreLevel: lvl,
-                    methodKey: item.key,
+                    methodKey: item.key, // Kunci metode untuk drill-down saat segmen batang diklik.
                     isTopTwo,
                 };
             }),
@@ -604,7 +618,8 @@ const methodsStackedOption = computed(() => {
     });
 
     return {
-        ...baseOption(validResponses.value),
+        ...baseOption(validResponses.value), // Mewarisi konfigurasi dasar ECharts.
+        // Judul internal kanvas ECharts (ikut terekam saat tombol "Unduh Grafik" PNG ditekan).
         title: {
             text: 'Distribusi Skala Penilaian Alumni per Indikator',
             subtext: `Diagram batang bertumpuk 100% horizontal • N valid: ${formatNumber(validResponses.value, 0)}`,
@@ -621,9 +636,11 @@ const methodsStackedOption = computed(() => {
             },
         },
         legend: {
-            show: false, // Digantikan oleh vertical scale bar di sebelah kanan
+            show: false, // Legenda horizontal bawaan disembunyikan karena digantikan Vertical Scale Bar (`graphic`) di sisi kanan.
         },
+        // Margin area plot; `right: 210` memberi ruang khusus bagi legenda vertikal (`graphic`) di sisi kanan kanvas.
         grid: { left: 24, right: 210, top: 72, bottom: 48, containLabel: true },
+        // Sumbu X: skala proporsi 0% - 100%.
         xAxis: {
             type: 'value',
             min: 0,
@@ -631,23 +648,25 @@ const methodsStackedOption = computed(() => {
             name: 'Proporsi jawaban alumni',
             nameLocation: 'middle',
             nameGap: 30,
-            axisLabel: { formatter: '{value}%', color: '#64748B', fontSize: 11 },
-            splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
+            axisLabel: { formatter: '{value}%', color: '#64748B', fontSize: 11 }, // Warna angka %: Slate (#64748B).
+            splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } }, // Garis bantu vertikal putus-putus.
         },
+        // Sumbu Y: daftar 7 metode pembelajaran.
         yAxis: {
             type: 'category',
-            inverse: true,
+            inverse: true, // Urutan pertama tampil di paling atas.
             data: categories,
             axisLabel: {
-                color: '#1E293B',
+                color: '#1E293B', // Warna teks metode pembelajaran: Slate tua.
                 fontWeight: 500,
                 fontSize: 12,
-                width: 170,
+                width: 170, // Lebar maksimal teks metode sebelum dibungkus ke baris baru.
                 overflow: 'break',
             },
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#CBD5E1' } },
         },
+        // Elemen grafis kustom ECharts (`graphic`) untuk menggambar Vertical Scale Bar Legenda 5 warna di sisi kanan grafik.
         graphic: [
             // Vertical Scale Bar Legenda Skala Penilaian di sisi kanan (Urutan: 5 Hijau paling atas s/d 1 Merah paling bawah)
             {
@@ -776,9 +795,10 @@ const methodsStackedOption = computed(() => {
                 ],
             },
         ],
+        // Mengatur tooltip HTML saat kursor menyentuh salah satu segmen skala pada batang metode.
         tooltip: {
             ...lightTooltipConfig,
-            trigger: 'item',
+            trigger: 'item', // Memicu tooltip hanya untuk segmen skala yang disentuh.
             formatter: (params) => {
                 const d = params.data || {};
                 return `
@@ -799,7 +819,7 @@ const methodsStackedOption = computed(() => {
                 `;
             },
         },
-        series: seriesData,
+        series: seriesData, // Menggunakan 5 seri bertumpuk yang sudah dibangun di atas.
     };
 });
 
@@ -810,6 +830,7 @@ const methodsStackedOption = computed(() => {
 // Setiap skor 1-5 memiliki warna sel dan teks terdedikasi agar angka selalu terbaca
 // sempurna dan tidak pernah hilang saat kursor di-hover ke atas sel.
 // -----------------------------------------------------------------------------
+// Mengambil daftar nama program studi untuk label sumbu Y matriks heatmap.
 const prodis = computed(() => {
     if (props.chart?.prodi_series) {
         return props.chart.prodi_series.map((item) => item.prodi);
@@ -819,8 +840,7 @@ const prodis = computed(() => {
     return list.sort();
 });
 
-// Pemetaan warna latar dan teks untuk menjamin kontras tinggi & terbaca jelas
-// Sesuai arahan: spektrum hijau institusional dengan highlight merah untuk skor 1 - 2
+// Kamus warna latar dan teks matriks per skor 1-5 (spektrum hijau institusional dengan highlight merah untuk skor 1-2).
 const heatmapPalette = {
     1: { bg: '#B91C1C', text: '#FFFFFF', label: 'Tidak Sama Sekali' },
     2: { bg: '#EF4444', text: '#FFFFFF', label: 'Kurang' },
@@ -829,7 +849,7 @@ const heatmapPalette = {
     5: { bg: '#0D542B', text: '#FFFFFF', label: 'Sangat Besar' },
 };
 
-// Menyusun data sel matriks heatmap skor metode pembelajaran per program studi.
+// Menyusun koordinat sel matriks `[xIndex, yIndex, scoreInt]` untuk setiap pasangan prodi dan metode pembelajaran.
 const heatmapData = computed(() => {
     if (props.chart?.prodi_series && props.chart.prodi_series.length > 0) {
         const listProdis = props.chart.prodi_series;
@@ -840,14 +860,14 @@ const heatmapData = computed(() => {
                 const method = prodiItem.methods?.find((item) => item.key === key) || {};
                 const scoreInt = Number(method.score_int || 0);
                 values.push({
-                    value: [xIndex, yIndex, scoreInt],
+                    value: [xIndex, yIndex, scoreInt], // Format koordinat ECharts heatmap: [kolom, baris, nilai].
                     rawAvg: Number(method.average || 0),
                     scoreInt,
                     count: Number(method.count || 0),
                     prodi: prodiItem.prodi,
-                    methodKey: key,
+                    methodKey: key, // Kunci metode untuk drill-down saat sel diklik.
                     methodLabel: method.label || key,
-                    label: { color: scoreInt === 3 ? '#0F172A' : '#FFFFFF' },
+                    label: { color: scoreInt === 3 ? '#0F172A' : '#FFFFFF' }, // Warna angka saat sel di-hover agar kontras.
                 });
             });
         });
@@ -857,27 +877,29 @@ const heatmapData = computed(() => {
     return { values: [] };
 });
 
-// Mengatur konfigurasi grafik heatmap ECharts perbandingan antar program studi.
+// Konfigurasi ECharts Heatmap untuk membandingkan skor penekanan 7 metode antar program studi.
 const heatmapOption = computed(() => {
-    const { values } = heatmapData.value;
-    const methodLabels = series.value.map(seriesLabel);
+    const { values } = heatmapData.value; // Data sel matriks `[x, y, skor]`.
+    const methodLabels = series.value.map(seriesLabel); // Daftar nama metode untuk sumbu X.
 
     return {
-        ...baseOption(validResponses.value),
+        ...baseOption(validResponses.value), // Mewarisi konfigurasi dasar ECharts.
+        // Margin area plot; `top: 75` untuk label metode miring di atas, `right: 150` untuk legenda warna `visualMap`.
         grid: { left: 20, right: 150, top: 75, bottom: 20, containLabel: true },
+        // Sumbu X (atas): nama 7 metode pembelajaran dimiringkan -35 derajat.
         xAxis: {
             type: 'category',
-            position: 'top',
+            position: 'top', // Meletakkan label metode di bagian atas matriks seperti header tabel.
             data: methodLabels,
             axisLabel: {
-                rotate: -35,
-                color: '#1E293B',
+                rotate: -35, // Miringkan label -35 derajat agar tidak bertabrakan.
+                color: '#1E293B', // Warna teks header metode.
                 fontSize: 11,
                 fontWeight: 600,
-                interval: 0,
+                interval: 0, // Tampilkan semua 7 label metode tanpa ada yang disembunyikan.
                 formatter: (val) => {
                     if (val.includes('Partisipasi')) {
-                        return 'Partisipasi Riset';
+                        return 'Partisipasi Riset'; // Persingkat label agar rapi.
                     }
                     return val;
                 },
@@ -886,15 +908,17 @@ const heatmapOption = computed(() => {
             axisLine: { lineStyle: { color: '#CBD5E1' } },
             splitArea: { show: false },
         },
+        // Sumbu Y (kiri): daftar nama program studi dari atas ke bawah.
         yAxis: {
             type: 'category',
-            inverse: true,
+            inverse: true, // Prodi pertama tampil di baris paling atas.
             data: prodis.value,
             axisLabel: { color: '#1E293B', width: 170, fontSize: 11, fontWeight: 500 },
             axisTick: { show: true, alignWithLabel: true, lineStyle: { color: '#CBD5E1' } },
             axisLine: { lineStyle: { color: '#CBD5E1' } },
             splitArea: { show: false },
         },
+        // Pemetaan nilai skor 1-5 ke gradasi warna sel matriks dan legenda bar vertikal di sebelah kanan.
         visualMap: {
             type: 'continuous',
             min: 1,
@@ -907,11 +931,11 @@ const heatmapOption = computed(() => {
             itemHeight: 240,
             inRange: {
                 color: [
-                    '#B91C1C', // 1: Merah pekat (Highlight)
-                    '#EF4444', // 2: Merah terang (Highlight)
-                    '#E2F3E7', // 3: Hijau pucat netral
-                    '#2F7D4A', // 4: Hijau sedang
-                    '#0D542B', // 5: Hijau tua institusi UKDW
+                    '#B91C1C', // 1: Merah pekat (Highlight skor rendah). Ubah hex di sini untuk mengganti warna skala heatmap.
+                    '#EF4444', // 2: Merah terang (Highlight skor kurang).
+                    '#E2F3E7', // 3: Hijau pucat netral.
+                    '#2F7D4A', // 4: Hijau sedang.
+                    '#0D542B', // 5: Hijau tua institusi UKDW.
                 ],
             },
             text: ['5 (Sangat Besar)', '1 (Tidak Sama Sekali)'],
@@ -922,6 +946,7 @@ const heatmapOption = computed(() => {
                 fontWeight: 600,
             },
         },
+        // Tooltip HTML saat kursor menyentuh salah satu sel matriks.
         tooltip: {
             ...lightTooltipConfig,
             formatter: ({ data }) => {
@@ -944,19 +969,20 @@ const heatmapOption = computed(() => {
                 `;
             },
         },
+        // Seri matriks heatmap.
         series: [{
             name: 'Rata-rata Skor per Prodi',
             type: 'heatmap',
             data: values,
             itemStyle: {
-                borderColor: '#FFFFFF',
-                borderWidth: 1.5,
+                borderColor: '#FFFFFF', // Garis pemisah putih antarsel matriks.
+                borderWidth: 1.5, // Ketebalan garis pemisah (px).
             },
-            // Tidak menampilkan tulisan angka dalam kondisi default (hanya warna matriks bersih)
+            // Angka disembunyikan pada kondisi diam agar matriks warna terlihat bersih.
             label: {
                 show: false,
             },
-            // Saat di-hover: warna sel tidak berubah, hanya angka integer yang muncul
+            // Saat sel disentuh kursor: warna sel dipertahankan dan angka skor bulat dimunculkan.
             emphasis: {
                 focus: 'none',
                 itemStyle: {
@@ -980,7 +1006,7 @@ const heatmapOption = computed(() => {
 // LOGIKA DRILL-DOWN INLINE ("Don't Make Me Think" - Tanpa Pindah Tab)
 // -----------------------------------------------------------------------------
 
-// Memilih metode pembelajaran untuk rincian data inline.
+// Fungsi untuk memilih atau membatalkan pilihan metode pembelajaran (`selectedMethodKey`) sekaligus mengirim event ke induk.
 const selectMethod = (key) => {
     if (selectedMethodKey.value === key) {
         selectedMethodKey.value = '';
@@ -995,19 +1021,20 @@ const selectMethod = (key) => {
     }
 };
 
-// Reset seleksi metode inline.
+// Fungsi untuk mereset pilihan metode pembelajaran kembali ke analisis keseluruhan.
 const resetMethodSelection = () => {
     selectedMethodKey.value = '';
     emit('reset');
 };
 
-// Menangani event klik dari grafik ECharts.
+// Fungsi handler event klik dari `AnalyticsEChart` (`@select`): mengekstrak `methodKey` atau mencocokkan nama metode yang diklik.
 const handleChartClick = (params) => {
-    const key = params?.data?.key || params?.data?.methodKey;
+    const key = params?.data?.key || params?.data?.methodKey; // Ambil langsung jika elemen membawa `key` atau `methodKey` (misal Stacked Bar / Heatmap).
     if (key) {
         selectMethod(key);
         return;
     }
+    // Fallback untuk Radar Chart: cocokkan teks `params.name` dengan label metode di `series`.
     const rawName = String(params?.name || '').replace(/\n+/g, ' ').trim();
     const matched = series.value.find((item) => {
         const lbl = seriesLabel(item);
@@ -1018,8 +1045,7 @@ const handleChartClick = (params) => {
     }
 };
 
-// Rincian skor per program studi untuk metode yang sedang dipilih.
-// Seluruh agregat prodi dipasok langsung oleh backend.
+// Mengambil rincian skor rata-rata per program studi khusus untuk metode yang sedang dipilih (`selectedMethodKey`).
 const prodiScoresForSelectedMethod = computed(() => {
     if (!selectedMethodKey.value) return [];
     const key = selectedMethodKey.value;
@@ -1043,6 +1069,7 @@ const prodiScoresForSelectedMethod = computed(() => {
 // -----------------------------------------------------------------------------
 // TABEL DATA RINGKASAN UTAMA
 // -----------------------------------------------------------------------------
+// Menyusun baris data untuk mode tampilan tabel ringkasan (tombol "Data").
 const summaryTableData = computed(() => {
     return series.value.map((item) => {
         const val = Number(item.score ?? 0);
@@ -1057,26 +1084,26 @@ const summaryTableData = computed(() => {
     });
 });
 
-// Kontrol pencarian dan paginasi tabel rincian responden per metode
+// State kata kunci pencarian pada tabel daftar jawaban responden individu di panel drill-down.
 const respondentSearch = ref('');
-// State untuk menyimpan nomor halaman aktif pada tabel rincian responden.
+// State nomor halaman aktif pada paginasi tabel jawaban responden individu.
 const respondentPage = ref(1);
-// Konstanta jumlah baris responden yang ditampilkan per halaman.
+// Konstanta jumlah baris responden per halaman (10 baris).
 const respondentPageSize = 10;
 
-// Mereset kata kunci pencarian dan halaman paginasi saat metode yang dipilih berubah.
+// Mereset pencarian dan kembali ke halaman 1 setiap kali metode pembelajaran yang dipilih berubah.
 watch(selectedMethodKey, () => {
     respondentSearch.value = '';
     respondentPage.value = 1;
 });
 
-// Menyaring daftar catatan responden berdasarkan kode metode pembelajaran yang dipilih.
+// Menyaring daftar `records` alumni berdasarkan kode pertanyaan metode pembelajaran yang dipilih (`selectedMethodKey`).
 const methodRecords = computed(() => {
     if (!selectedMethodKey.value) return [];
     return records.value.filter((r) => r.kode_pertanyaan === selectedMethodKey.value);
 });
 
-// Menyaring catatan responden metode terpilih sesuai kata kunci pencarian.
+// Menyaring `methodRecords` berdasarkan kata kunci pencarian (`respondentSearch`) pada NIM, nama, prodi, atau kategori skor.
 const filteredMethodRecords = computed(() => {
     const q = respondentSearch.value.trim().toLowerCase();
     if (!q) return methodRecords.value;
@@ -1088,10 +1115,10 @@ const filteredMethodRecords = computed(() => {
     });
 });
 
-// Menghitung jumlah total halaman paginasi untuk tabel rincian responden.
+// Menghitung jumlah total halaman paginasi untuk tabel jawaban responden individu.
 const totalRespondentPages = computed(() => Math.max(1, Math.ceil(filteredMethodRecords.value.length / respondentPageSize)));
 
-// Mengambil potongan data responden sesuai halaman paginasi yang sedang aktif.
+// Memotong data `filteredMethodRecords` sesuai halaman aktif (`respondentPage`).
 const paginatedMethodRecords = computed(() => {
     const start = (respondentPage.value - 1) * respondentPageSize;
     return filteredMethodRecords.value.slice(start, start + respondentPageSize);

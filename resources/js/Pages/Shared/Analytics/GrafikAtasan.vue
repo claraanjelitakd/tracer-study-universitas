@@ -23,9 +23,12 @@ import {
 } from '@/components/analytics/analyticsChartOptions';
 import { generateAnalyticsPdf } from '@/utils/analyticsPdfExporter';
 
-// Props awal berisi payload evaluasi atasan dari controller.
+// Props awal berisi payload evaluasi atasan dari `AtasanAnalyticsController` via `AtasanAnalyticsService::build()`.
 const props = defineProps({
+    // Data admin yang sedang login (dari Auth session, menentukan `analyticsBaseUrl` prefix role).
     user: { type: Object, default: () => ({}) },
+    // Payload analitik evaluasi pengguna lulusan:
+    // `{ filters: { selected_year, selected_kode_prodi, available_years, prodis }, summary: { population, submitted, pending, response_rate, average_score }, question_stats: [], readiness: {}, prodi_metrics: [], records: [], has_data: boolean }`.
     analytics: { type: Object, default: () => ({ filters: {}, summary: {}, question_stats: [], records: [] }) },
 });
 

@@ -3,13 +3,13 @@
 namespace App\Http\Controllers\AdminProdi\VerifikasiPerusahaan;
 
 use App\Http\Controllers\Controller;
-use App\Models\Kabupaten;
 use App\Models\LogActivity;
 use App\Models\Perusahaan;
 use App\Models\Propinsi;
 use App\Models\RefNegara;
 use App\Models\User;
 use App\Services\Alumni\AdminAlumniProfileService;
+use App\Services\Perusahaan\PerusahaanDirectoryQueryService;
 use App\Services\Perusahaan\PerusahaanVerificationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -67,7 +67,7 @@ class VerifikasiPerusahaanProdiController extends Controller
     /**
      * Menampilkan daftar perusahaan tempat alumni bekerja yang menunggu verifikasi.
      */
-    public function index(Request $request): Response
+    public function index(Request $request, PerusahaanDirectoryQueryService $directoryService): Response
     {
         /** @var User $user */
         $user = Auth::user();
@@ -79,32 +79,10 @@ class VerifikasiPerusahaanProdiController extends Controller
             abort(403, 'Akun Anda belum terhubung dengan program studi.');
         }
 
-        $filters = [
-            'search' => $request->query('search', ''),
-            'scope' => $request->query('scope', 'prodi'), // 'prodi' atau 'all'
-            'status' => $request->query('status', 'all'),
-            'kode_negara' => $request->query('kode_negara', ''),
-            'kode_provinsi' => $request->query('kode_provinsi', ''),
-            'kode_kabupaten' => $request->query('kode_kabupaten', ''),
-            'per_page' => (int) $request->query('per_page', 10),
-        ];
-
-        $companies = $this->verificationService->getPendingForProdi($prodiId, $filters);
+        $directoryData = $directoryService->getDirectoryData($request, $user);
 
         $propinsis = Propinsi::select('kode_provinsi', 'nama_provinsi')->orderBy('nama_provinsi')->get();
-        $kabupatens = ! empty($filters['kode_provinsi'])
-            ? Kabupaten::where('kode_provinsi', $filters['kode_provinsi'])->select('kode_kabupaten', 'kode_provinsi', 'nama_kabupaten')->orderBy('nama_kabupaten')->get()
-            : [];
         $negaras = RefNegara::select('kode_negara', 'nama_negara')->orderBy('nama_negara')->get();
-        // Fix: filterNegaras sebelumnya tidak dikirim, menyebabkan dropdown filter negara kosong
-        $distinctNegaras = $this->companiesInScopeQuery($prodiId)
-            ->whereNotNull('kode_negara')
-            ->where('kode_negara', '!=', '')
-            ->distinct()
-            ->pluck('kode_negara')
-            ->filter()
-            ->sort()
-            ->values();
 
         return Inertia::render('SuperAdmin/Perusahaan/Index', [
             'user' => $user,
@@ -114,14 +92,12 @@ class VerifikasiPerusahaanProdiController extends Controller
             'canCreate' => true,
             'prodi' => $prodi,
             'prodis' => [$prodi],
-            'companies' => $companies,
             'propinsis' => $propinsis,
-            'kabupatens' => $kabupatens,
+            'kabupatens' => $directoryData['filterOptions']['kabupaten'] ?? [],
             'negaras' => $negaras,
-            'filterNegaras' => $distinctNegaras,
-            'filters' => $filters,
-            'stats' => $this->buildScopedStats($prodiId),
+            'filterNegaras' => collect($directoryData['filterOptions']['negara'] ?? [])->pluck('kode_negara')->values(),
             'refOptions' => AdminAlumniProfileService::getRefOptions(),
+            ...$directoryData,
         ]);
     }
 

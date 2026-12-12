@@ -10,15 +10,30 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
+ * AtasanAnalyticsService
+ *
  * Menyusun statistik evaluasi pengguna lulusan dari jawaban atasan
- * menggunakan master bank soal terpadu (KuesionerPertanyaan target 'atasan').
+ * menggunakan master bank soal terpadu (`KuesionerPertanyaan` target `'atasan'`).
+ *
+ * Dipanggil oleh: `AtasanAnalyticsController` (rute GET `/superadmin/grafik-atasan`, `/fakultas/grafik-atasan`,
+ * `/prodi/grafik-atasan`, `/biro3/grafik-atasan`, serta endpoint JSON filter dinamis).
+ * Sumber data: tabel `evaluasi_atasan`, `kuesioner_jawaban`, `kuesioner_pertanyaan`, `kuesioner_opsi`,
+ * `kuesioner_section_pertanyaan`, `biodata`, `data_akademik`, `ref_prodi`, `perusahaan`, dan `atasan`.
  */
 class AtasanAnalyticsService
 {
     /**
      * Membangun payload halaman grafik evaluasi atasan.
      *
-     * @return array<string, mixed>
+     * @param  string|null  $requestedYear  Tahun lulusan terpilih atau `'ALL'`.
+     * @param  string|null  $prodiId  Kode program studi terpilih (`ref_prodi.kode_prodi`).
+     * @return array<string, mixed> Payload Inertia / JSON untuk `Shared/Analytics/GrafikAtasan.vue`:
+     *                              - `filters`: `{ selected_year, selected_kode_prodi, available_years, prodis }`
+     *                              - `summary`: `{ population, submitted, pending, response_rate, average_score, ... }`
+     *                              - `question_stats`: statistik per butir aspek kompetensi Likert 1-5
+     *                              - `readiness`: distribusi tingkat kesiapan kerja (`EVA_tingkat_kesiapan_kerja`)
+     *                              - `prodi_metrics`: agregasi skor rata-rata per program studi
+     *                              - `records`: daftar responden alumni-atasan-perusahaan untuk tabel drill-down
      */
     public function build(?string $requestedYear = null, ?string $prodiId = null): array
     {

@@ -15,26 +15,37 @@ import Swal from 'sweetalert2';
 import ProfilPertanyaanInput from '@/Components/AlumniProfil/ProfilPertanyaanInput.vue';
 
 // ============================================================================
-// 1. PROPS DARI PARENT (Index.vue)
+// 1. PROPS DARI PARENT (`Profil/Index.vue` atau `TabProfil.vue`)
+// Sumber backend: `ProfilController::index()` / `AdminAlumniProfileService::buildFormData()`
 // ============================================================================
 const props = defineProps({
+    // Objek form Inertia (`useForm(props.formData)`) untuk menyimpan kategori pekerjaan, perusahaan, atasan, gaji, skills, dan studi lanjut.
     form: Object,
+    // Daftar provinsi dari tabel `propinsi` untuk filter wilayah perusahaan.
     provinces: Array,
+    // Daftar kabupaten/kota dari tabel `kabupaten`.
     kabupatens: Array,
+    // Daftar negara dari tabel `ref_negara` untuk lokasi kantor luar negeri.
     negaras: Array,
+    // Daftar master perusahaan dari tabel `perusahaan` (autocomplete & head office).
     companies: Array,
+    // Data mentah `Biodata` alumni dari controller untuk fallback tampilan detail.
     alumniData: Object,
+    // Opsi referensi standar (`jenis_perusahaan`, `skala`, `posisi_jabatan`, `bidang`, dll.) dari `AdminAlumniProfileService::getRefOptions()`.
     refOptions: Object,
+    // Pertanyaan dinamis modul profil dari `KuesionerSyncService::getDynamicProfileQuestions()`.
     profileQuestions: {
         type: Array,
         default: () => [],
     },
+    // Konfigurasi label & status wajib (`wajib`) per kode (`F2E`, `F2F`, `F2G`, `F505`, dll.) dari tabel `kuesioner_pertanyaan` + `kuesioner_section_pertanyaan`.
     profileQuestionConfigs: {
         type: Object,
         default: () => ({}),
     },
+    // Record `evaluasi_atasan` terakhir (menentukan apakah form atasan terkunci karena sudah dinilai).
     evaluasiAtasan: Object,
-    /** Mode baca-saja untuk detail alumni di luar lingkup admin. */
+    /** Mode baca-saja untuk detail alumni di luar lingkup admin (mis. Biro 3 atau analitik lintas fakultas). */
     readonly: {
         type: Boolean,
         default: false,

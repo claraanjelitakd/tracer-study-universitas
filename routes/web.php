@@ -53,6 +53,25 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash; // Facade Hash untuk mengenkripsi password fixture pengujian lokal.
 use Illuminate\Support\Facades\Route;
 
+/*
+|--------------------------------------------------------------------------
+| Peta Rute Utama Aplikasi Tracer Study UKDW (`routes/web.php`)
+|--------------------------------------------------------------------------
+| 1. Publik & Otentikasi:
+|    - `/` -> BerandaController -> `Tamu/Beranda.vue`
+|    - `/login`, `/lupa-kata-sandi`, `/reset-password/{token}` -> LoginController / LupaKataSandiController
+|    - `/evaluasi-atasan/{token}` -> EvaluasiAtasanController (tanpa login, validasi token unik)
+| 2. Portal Alumni (`/alumni/*`, middleware `auth`, `role:alumni`):
+|    - `/alumni/dashboard`, `/alumni/profile`, `/alumni/kuesioner`, `/alumni/kuesioner-prodi`
+| 3. Portal Admin (`/superadmin/*`, `/fakultas/*`, `/prodi/*`, `/biro3/*`):
+|    - `/alumni` -> Direktori Alumni (`AlumniDirectoryQueryService` -> `AlumniDirectoryShared.vue`)
+|    - `/alumni/{id}` -> Detail & Audit Alumni (`AlumniDetailShared.vue`)
+|    - `/atasan` -> Master Data Atasan (`AtasanDirectoryQueryService` -> `Shared/DataAtasan/Index.vue`)
+|    - `/perusahaan` -> Master Data Perusahaan (`PerusahaanDirectoryQueryService` -> `SuperAdmin/Perusahaan/Index.vue`)
+|    - `/analitik`, `/grafik-prodi`, `/grafik-atasan` -> Grafik Analitik & Evaluasi Atasan
+|--------------------------------------------------------------------------
+*/
+
 // =========================================================================
 // Rute Tamu & Akses Publik (Guest / Public Token)
 // =========================================================================

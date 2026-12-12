@@ -13,9 +13,11 @@ import ProdiPivotTable from '@/components/prodi-analytics/ProdiPivotTable.vue';
 import PaginationControls from '@/components/PaginationControls.vue';
 import { generateAnalyticsPdf } from '@/utils/analyticsPdfExporter';
 
-// Props awal dari controller berisi filter, instrumen, ringkasan, grafik, dan records.
+// Props awal yang dikirim dari ProdiAnalyticsController@index melalui Inertia (berisi profil user login dan payload analitik prodi).
 const props = defineProps({
+    // Objek user login dari Inertia shared props (berisi id, nama, role, kode_prodi).
     user: { type: Object, default: () => ({}) },
+    // Objek payload analitik program studi dari ProdiAnalyticsService (has_data, prodi, filters, chart, message).
     analytics: {
         type: Object,
         default: () => ({ has_data: false, prodi: {}, filters: {}, chart: {} }),
@@ -31,12 +33,15 @@ const loadError = ref('');
 // Menahan request filter selama 250 ms agar perubahan dropdown tidak bertubi-tubi.
 let filterTimer = null;
 
-// Mengambil kode program studi yang sesuai dengan login peran atau data instrumen.
+// Mengambil kode program studi default yang sesuai dengan peran user login atau daftar prodi yang memiliki instrumen.
 const defaultProdiId = (payload) => {
+    // Jika login sebagai admin_prodi, kunci pilihan ke kode_prodi miliknya sendiri.
     if (props.user?.role === 'admin_prodi' && props.user?.kode_prodi) {
         return String(props.user.kode_prodi);
     }
+    // Ambil daftar prodi yang tersedia dari payload filter backend.
     const prodis = payload?.filters?.available_prodis || [];
+    // Prioritaskan prodi terpilih dari server, lalu kode '72', lalu prodi pertama yang punya pertanyaan, lalu item pertama.
     return String(
         payload?.filters?.selected_kode_prodi
         || prodis.find((prodi) => String(prodi.kode_prodi) === '72')?.kode_prodi
@@ -56,18 +61,18 @@ const selectedYear = ref(String(props.analytics?.filters?.selected_year || 'ALL'
 // Kunci penyimpanan tab analitik agar pilihan Grafik/Data konsisten lintas indikator.
 const ANALYTICS_PANEL_STORAGE_KEY = 'tracer.analytics.active-panel';
 
-// Membaca tab terakhir dengan fallback aman untuk SSR atau browser tanpa localStorage.
+// Membaca tab terakhir dari localStorage dengan fallback aman untuk SSR atau browser tanpa localStorage.
 const storedAnalyticsPanel = () => {
-    if (typeof window === 'undefined') return 'charts';
+    if (typeof window === 'undefined') return 'charts'; // Fallback aman saat dirender di sisi server.
 
-    const storedPanel = window.localStorage.getItem(ANALYTICS_PANEL_STORAGE_KEY);
-    return ['charts', 'pivot', 'data'].includes(storedPanel) ? storedPanel : 'charts';
+    const storedPanel = window.localStorage.getItem(ANALYTICS_PANEL_STORAGE_KEY); // Ambil nilai tab tersimpan.
+    return ['charts', 'pivot', 'data'].includes(storedPanel) ? storedPanel : 'charts'; // Validasi agar hanya nilai tab valid yang dipakai.
 };
 
-// Panel utama mengikuti Grafik Universitas: Grafik, Pivot, atau Data.
+// Panel utama mengikuti Grafik Universitas: 'charts' (Grafik), 'pivot' (Pivot), atau 'data' (Data).
 const activePanel = ref(storedAnalyticsPanel());
 
-// Menyimpan tab aktif agar pergantian bagian dan program studi tidak mengubah konteks pengguna.
+// Menyimpan tab aktif ke localStorage agar pergantian bagian dan program studi tidak mengubah konteks pengguna.
 watch(activePanel, (panel) => {
     if (typeof window !== 'undefined') {
         window.localStorage.setItem(ANALYTICS_PANEL_STORAGE_KEY, panel);
@@ -116,47 +121,47 @@ const records = computed(() => chart.value?.records || []);
 const selectedSectionOrder = computed(() => Number((filters.value.sections || [])
     .find((section) => String(section.id) === String(filters.value.selected_section_id))?.order || 0));
 
-// Memilih tahun berjalan bila tersedia dan ALL bila tahun berjalan belum ada.
+// Memilih tahun berjalan bila tersedia di daftar tahun lulusan, atau 'ALL' bila tahun berjalan belum ada.
 const defaultYear = () => {
-    const currentYear = String(new Date().getFullYear());
+    const currentYear = String(new Date().getFullYear()); // Tahun kalender saat ini dalam string.
     return (filters.value.available_years || []).includes(currentYear) ? currentYear : 'ALL';
 };
 
-// Memformat angka dengan format Indonesia untuk kartu dan tabel.
+// Memformat angka dengan standar pemisah ribuan Indonesia (titik) untuk kartu KPI dan tabel.
 const formatNumber = (value, digits = 1) => Number(value || 0).toLocaleString('id-ID', { maximumFractionDigits: digits });
 
-// Membuat tautan WhatsApp dari nomor alumni tanpa mengubah data kontak yang tersimpan.
+// Membuat tautan WhatsApp dari nomor telepon alumni tanpa mengubah data kontak asli yang tersimpan.
 const formatWhatsAppUrl = (record) => {
-    const raw = String(record.nomor_telepon || '').replace(/\D/g, '');
-    if (!raw) return '';
-    const formatted = raw.startsWith('0') ? `62${raw.slice(1)}` : (raw.startsWith('62') ? raw : `62${raw}`);
+    const raw = String(record.nomor_telepon || '').replace(/\D/g, ''); // Buang semua karakter non-digit.
+    if (!raw) return ''; // Kembalikan string kosong jika nomor tidak tersedia.
+    const formatted = raw.startsWith('0') ? `62${raw.slice(1)}` : (raw.startsWith('62') ? raw : `62${raw}`); // Normalisasi awalan '0' ke kode negara '62'.
     const text = encodeURIComponent(`Halo ${record.nama || 'Alumni'}, kami dari Tracer Study UKDW ingin menindaklanjuti jawaban kuesioner program studi Anda. Terima kasih.`);
 
     return `https://wa.me/${formatted}?text=${text}`;
 };
 
-// Membuat tautan email untuk tindak lanjut jawaban alumni.
+// Membuat tautan mailto untuk tindak lanjut jawaban alumni melalui aplikasi email.
 const formatEmailUrl = (record) => {
-    if (!record.email) return '';
+    if (!record.email) return ''; // Abaikan jika alamat email kosong.
     const subject = encodeURIComponent('Tindak lanjut kuesioner Program Studi UKDW');
     const body = encodeURIComponent(`Halo ${record.nama || 'Alumni'},\n\nKami dari Tracer Study UKDW ingin menindaklanjuti jawaban kuesioner program studi Anda.\n\nTerima kasih.`);
 
     return `mailto:${record.email}?subject=${subject}&body=${body}`;
 };
 
-// Menampilkan tautan profil LinkedIn hanya untuk URL profil yang valid.
+// Memvalidasi tautan profil LinkedIn agar hanya URL HTTP/HTTPS ke domain linkedin.com yang ditampilkan.
 const isValidLinkedInProfileUrl = (value) => {
     if (!value) return false;
 
     try {
-        const url = new URL(value);
+        const url = new URL(value); // Parse URL untuk mengecek protokol dan hostname.
         return ['http:', 'https:'].includes(url.protocol) && /(^|\.)linkedin\.com$/i.test(url.hostname);
     } catch {
-        return false;
+        return false; // Tolak URL yang tidak valid secara sintaks.
     }
 };
 
-// Mengarahkan aksi detail ke halaman alumni yang sama dengan Grafik Universitas.
+// Mengarahkan aksi detail ke halaman profil alumni yang rutenya menyesuaikan prefix role pengguna aktif.
 const detailUrl = (record) => {
     const detailBaseUrl = analyticsBaseUrl.value === '/fakultas'
         ? '/fakultas/analitik'
@@ -167,11 +172,12 @@ const detailUrl = (record) => {
     return `${detailBaseUrl}/alumni/${record.biodata_id}`;
 };
 
-// Menampilkan kartu ringkasan dengan ukuran dan hierarki yang sama seperti universitas.
+// Menampilkan 4 kartu ringkasan KPI yang menyesuaikan tipe bagian aktif (likert, choice, atau terbuka).
 const kpiCards = computed(() => {
-    const activeItem = activeQuestionContext.value || visualizations.value[0] || {};
-    const activeStat = activeItem.stat || {};
+    const activeItem = activeQuestionContext.value || visualizations.value[0] || {}; // Pertanyaan aktif dari panel grafik atau item pertama.
+    const activeStat = activeItem.stat || {}; // Statistik khusus pertanyaan pilihan yang sedang disorot.
 
+    // Kasus 1: Bagian bertipe skala Likert (1-5).
     if (chart.value.type === 'likert') {
         return [
             { label: 'Responden Evaluasi', value: formatNumber(summary.value.total_respondents, 0), note: `Dari ${formatNumber(summary.value.population_count, 0)} alumni terdata` },
@@ -181,6 +187,7 @@ const kpiCards = computed(() => {
         ];
     }
 
+    // Kasus 2: Bagian bertipe pertanyaan pilihan (single/multiple choice).
     if (chart.value.type === 'choice') {
         return [
             { label: 'Responden Evaluasi', value: formatNumber(summary.value.total_respondents, 0), note: `Dari ${formatNumber(summary.value.population_count, 0)} alumni terdata` },
@@ -190,6 +197,7 @@ const kpiCards = computed(() => {
         ];
     }
 
+    // Kasus 3: Fallback untuk bagian bertipe pertanyaan terbuka / isian bebas.
     return [
         { label: 'Responden Evaluasi', value: formatNumber(summary.value.total_respondents, 0), note: `Dari ${formatNumber(summary.value.population_count, 0)} alumni terdata` },
         { label: 'Pertanyaan Aktif', value: formatNumber(summary.value.total_questions, 0), note: 'Pertanyaan terbuka pada bagian aktif' },
@@ -198,56 +206,58 @@ const kpiCards = computed(() => {
     ];
 });
 
-// Prefix dasar rute analitik yang menyesuaikan role pengguna aktif
+// Prefix dasar rute analitik yang menyesuaikan role pengguna aktif dari URL browser.
 const analyticsBaseUrl = computed(() => {
     if (typeof window !== 'undefined') {
         const path = window.location.pathname;
-        if (path.startsWith('/prodi')) return '/prodi';
-        if (path.startsWith('/fakultas')) return '/fakultas';
-        if (path.startsWith('/biro3')) return '/biro3';
+        if (path.startsWith('/prodi')) return '/prodi';       // Portal admin prodi.
+        if (path.startsWith('/fakultas')) return '/fakultas'; // Portal admin fakultas.
+        if (path.startsWith('/biro3')) return '/biro3';       // Portal Biro 3 / Kemahasiswaan.
     }
-    return '/superadmin';
+    return '/superadmin'; // Default portal superadmin.
 });
 
-// Menjadwalkan pemuatan JSON agar perubahan filter tidak mengirim request bertubi-tubi.
+// Menjadwalkan pemuatan JSON ke endpoint `/{role}/analitik-prodi/data` dengan debounce 250ms agar perubahan filter tidak bertubi-tubi.
 const scheduleLoad = () => {
-    clearTimeout(filterTimer);
+    clearTimeout(filterTimer); // Batalkan timer sebelumnya jika pengguna masih mengganti dropdown.
     filterTimer = setTimeout(async () => {
-        isLoading.value = true;
-        loadError.value = '';
-        selectedItem.value = null;
-        activeQuestionContext.value = null;
+        isLoading.value = true;           // Aktifkan indikator loading.
+        loadError.value = '';             // Bersihkan pesan error sebelumnya.
+        selectedItem.value = null;        // Reset seleksi elemen grafik yang diklik.
+        activeQuestionContext.value = null; // Reset konteks pertanyaan aktif.
+        // Susun query parameter untuk endpoint JSON analitik prodi.
         const params = new URLSearchParams({
-            kode_prodi: selectedProdiId.value,
-            section_id: selectedSectionId.value,
-            tahun: selectedYear.value,
+            kode_prodi: selectedProdiId.value,   // Kode program studi yang dipilih.
+            section_id: selectedSectionId.value, // ID bagian/dimensi pertanyaan kuesioner prodi.
+            tahun: selectedYear.value,           // Filter tahun lulusan ('ALL' atau tahun spesifik).
         });
 
         try {
+            // Kirim HTTP GET ke rute `{analyticsBaseUrl}/analitik-prodi/data` dengan header JSON AJAX.
             const response = await fetch(`${analyticsBaseUrl.value}/analitik-prodi/data?${params.toString()}`, {
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
             if (!response.ok) {
-                throw new Error('analytics-request-failed');
+                throw new Error('analytics-request-failed'); // Lempar error jika status HTTP bukan 2xx.
             }
-            currentAnalytics.value = await response.json();
-            selectedSectionId.value = String(currentAnalytics.value.filters?.selected_section_id || '');
-            currentPage.value = 1;
-            tableSearch.value = '';
+            currentAnalytics.value = await response.json(); // Perbarui payload analitik aktif dari respons server.
+            selectedSectionId.value = String(currentAnalytics.value.filters?.selected_section_id || ''); // Sinkronkan ID bagian terpilih dari server.
+            currentPage.value = 1; // Kembalikan paginasi tabel Data ke halaman 1.
+            tableSearch.value = ''; // Kosongkan kotak pencarian tabel Data.
         } catch (error) {
             console.error('Gagal memuat analitik prodi:', error);
-            loadError.value = 'Gagal memuat data analitik program studi.';
+            loadError.value = 'Gagal memuat data analitik program studi.'; // Tampilkan pesan error ke pengguna.
         } finally {
-            isLoading.value = false;
+            isLoading.value = false; // Matikan indikator loading baik sukses maupun gagal.
         }
     }, 250);
 };
 
-// Menetapkan filter tahun berjalan saat program studi diganti.
+// Menetapkan filter bagian kosong dan tahun berjalan saat program studi diganti, lalu memuat data baru.
 const handleProdiChange = () => {
-    selectedSectionId.value = '';
-    selectedYear.value = String(new Date().getFullYear());
-    scheduleLoad();
+    selectedSectionId.value = ''; // Kosongkan agar server memilih section pertama milik prodi baru.
+    selectedYear.value = String(new Date().getFullYear()); // Reset ke tahun berjalan.
+    scheduleLoad(); // Panggil fetch data JSON.
 };
 
 // Mengembalikan filter ke program studi aktif, bagian default, dan tahun berjalan.
@@ -302,17 +312,18 @@ const handleQuestionContext = (item) => {
     }
 };
 
-// Menghapus filter drill-down agar grafik kembali ke ringkasan seluruh bagian.
+// Mengembalikan filter drill-down ke kondisi kosong agar grafik kembali menampilkan seluruh bagian.
 const clearSelection = () => {
-    selectedItem.value = null;
-    drillCurrentPage.value = 1;
-    drillSearch.value = '';
+    selectedItem.value = null;   // Hapus kategori/item grafik yang dipilih.
+    drillCurrentPage.value = 1;  // Reset paginasi drill-down ke halaman 1.
+    drillSearch.value = '';      // Kosongkan kata kunci pencarian drill-down.
 };
 
-// Teks ringkasan fokus analisis yang sedang dipilih
+// Menyusun teks ringkasan fokus analisis yang sedang dipilih pada banner drill-down.
 const selectedItemHeadline = computed(() => {
     if (!selectedItem.value) return '';
     const sel = selectedItem.value;
+    // Cek apakah item yang dipilih berasal dari pertanyaan bertipe pilihan (choice).
     const isChoice = sel.item?.type === 'choice'
         || ['choice', 'single_choice', 'multiple_choice', 'select'].includes(sel.type);
 
@@ -325,8 +336,9 @@ const selectedItemHeadline = computed(() => {
     return `Butir: "${sel.item?.title || sel.label}" (Rata-rata: ${sel.value ? Number(sel.value).toFixed(2) : '-'} / 5)`;
 });
 
-// Styling netral tanpa warna-warni untuk jawaban terpilih pada tabel rincian.
+// Menghasilkan kelas CSS netral dan label badge untuk jawaban terpilih pada tabel rincian.
 const getAnswerBadge = (record) => {
+    // Jika memiliki skor numerik (Likert 1-5), tampilkan nomor skor beserta label kategorinya.
     if (record.skor !== null && record.skor !== undefined && !isNaN(Number(record.skor))) {
         const score = Number(record.skor);
         const fallbackLabel = score === 5
@@ -345,6 +357,7 @@ const getAnswerBadge = (record) => {
         };
     }
 
+    // Untuk non-Likert (choice/isian), tampilkan label jawaban apa adanya.
     return {
         class: 'bg-slate-50 text-slate-800 border border-slate-200 font-medium',
         label: record.jawaban_label || '-',
@@ -574,26 +587,26 @@ const handleDownloadProdiChart = () => {
     }
 };
 
-// Menyesuaikan halaman ketika hasil pencarian menjadi lebih pendek.
+// Menyesuaikan halaman tabel tab Data ke 1 ketika kata kunci pencarian atau jumlah baris berubah.
 watch([tableSearch, rowsPerPage], () => { currentPage.value = 1; });
 // Menjaga halaman aktif tab Data agar tidak melebihi total halaman yang tersedia.
 watch(totalPages, () => {
     if (currentPage.value > totalPages.value) currentPage.value = totalPages.value;
 });
 
-// Menyesuaikan halaman drill-down ketika kata kunci atau ukuran baris berubah.
+// Menyesuaikan halaman drill-down ke 1 ketika kata kunci atau ukuran baris berubah.
 watch([drillSearch, drillRowsPerPage], () => { drillCurrentPage.value = 1; });
 // Menjaga halaman aktif drill-down agar tidak melebihi total halaman yang tersedia.
 watch(drillTotalPages, () => {
     if (drillCurrentPage.value > drillTotalPages.value) drillCurrentPage.value = drillTotalPages.value;
 });
 
-// Menyelaraskan filter lokal setelah server mengembalikan payload baru.
+// Menyelaraskan payload dan filter lokal ketika Inertia mengirimkan props.analytics baru dari server.
 watch(() => props.analytics, (newAnalytics) => {
-    currentAnalytics.value = newAnalytics;
-    selectedProdiId.value = String(newAnalytics?.filters?.selected_kode_prodi || defaultProdiId(newAnalytics));
-    selectedSectionId.value = String(newAnalytics?.filters?.selected_section_id || '');
-    selectedYear.value = String(newAnalytics?.filters?.selected_year || 'ALL');
+    currentAnalytics.value = newAnalytics; // Perbarui data analitik aktif.
+    selectedProdiId.value = String(newAnalytics?.filters?.selected_kode_prodi || defaultProdiId(newAnalytics)); // Sinkronkan prodi.
+    selectedSectionId.value = String(newAnalytics?.filters?.selected_section_id || ''); // Sinkronkan bagian pertanyaan.
+    selectedYear.value = String(newAnalytics?.filters?.selected_year || 'ALL'); // Sinkronkan tahun lulusan.
 }, { deep: true });
 </script>
 
@@ -731,6 +744,7 @@ watch(() => props.analytics, (newAnalytics) => {
                             <!-- Bilah Aksi Terpadu: Grafik | Pivot | Data | Unduh Grafik | Laporan PDF -->
                             <div class="flex flex-wrap items-center gap-2 self-start lg:self-center shrink-0">
                                 <div class="flex items-center gap-1 rounded-lg bg-slate-100 p-1 border border-slate-200 text-xs no-print">
+                                    <!-- Tombol switch ke tab Grafik -->
                                     <button
                                         type="button"
                                         class="rounded-md px-3 py-1.5 font-bold transition-all cursor-pointer whitespace-nowrap"
@@ -739,6 +753,7 @@ watch(() => props.analytics, (newAnalytics) => {
                                     >
                                         Grafik
                                     </button>
+                                    <!-- Tombol switch ke tab Pivot Tabulasi -->
                                     <button
                                         type="button"
                                         class="rounded-md px-3 py-1.5 font-bold transition-all cursor-pointer whitespace-nowrap"
@@ -747,6 +762,7 @@ watch(() => props.analytics, (newAnalytics) => {
                                     >
                                         Pivot
                                     </button>
+                                    <!-- Tombol switch ke tab Data Responden Lengkap -->
                                     <button
                                         type="button"
                                         class="rounded-md px-3 py-1.5 font-bold transition-all cursor-pointer whitespace-nowrap"
@@ -756,6 +772,7 @@ watch(() => props.analytics, (newAnalytics) => {
                                         Data
                                     </button>
                                     <span class="mx-0.5 h-3.5 w-px bg-slate-300"></span>
+                                    <!-- Tombol ekspor gambar grafik aktif ke PNG -->
                                     <button
                                         type="button"
                                         class="rounded-md px-3 py-1.5 font-medium text-slate-700 hover:bg-white hover:text-[#0D542B] transition-all cursor-pointer whitespace-nowrap"
@@ -765,6 +782,7 @@ watch(() => props.analytics, (newAnalytics) => {
                                         Unduh Grafik
                                     </button>
                                     <span class="mx-0.5 h-3.5 w-px bg-slate-300"></span>
+                                    <!-- Tombol ekspor laporan lengkap prodi ke PDF -->
                                     <button
                                         type="button"
                                         class="rounded-md px-3 py-1.5 font-medium text-slate-700 hover:bg-white hover:text-[#0D542B] transition-all cursor-pointer whitespace-nowrap"
@@ -780,6 +798,7 @@ watch(() => props.analytics, (newAnalytics) => {
                         <!-- Panel grafik menampilkan visualisasi, analisis, dan drill-down inline. -->
                         <div v-if="activePanel === 'charts'" class="mt-5 space-y-6">
                             <div class="min-w-0">
+                                <!-- Hub panel grafik prodi: @select menyaring tabel drill-down; @context-change menyelaraskan KPI dengan pertanyaan aktif -->
                                 <ProdiAnalyticsChartsPanel :items="visualizations" :section-order="selectedSectionOrder" :chart-type="chart.type" @select="handleChartSelect" @context-change="handleQuestionContext" />
                                 <p class="mt-3 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500">
                                     <span class="font-semibold text-[#0D542B]">Petunjuk:</span>

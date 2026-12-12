@@ -20,73 +20,79 @@ import {
 } from './analyticsChartOptions';
 import { generateAnalyticsPdf } from '@/utils/analyticsPdfExporter';
 
-// Kontrak properti kontainer terpadu
+// Kontrak properti kontainer terpadu yang dikirim dari komponen kategori grafik (01..21) melalui AnalyticsChartsPanel.
 const props = defineProps({
-    // Daftar tampilan visualisasi: [{ key, chartType, tabLabel, title, description, reason, option, tableData, height, analysis, isMap, tableOnly }]
+    // Daftar tampilan visualisasi dari komponen kategori: [{ key, chartType, tabLabel, title, description, reason, option, tableData, height, analysis, isMap, tableOnly }].
     views: { type: Array, required: true },
-    // Catatan record responden untuk drill-down inline
+    // Catatan record responden individu dari chart.records (TracerAnalyticsService) untuk drill-down inline & ekspor CSV.
     rows: { type: Array, default: () => [] },
-    // Label item atau kategori yang sedang aktif tersaring
+    // Label item atau kategori yang sedang aktif tersaring (sinkron dengan GrafikUniv.vue).
     selectedLabel: { type: String, default: '' },
-    // Status loading data
+    // Status loading data saat filter/indikator sedang diperbarui.
     loading: { type: Boolean, default: false },
-    // Badge indikator (opsional, misal "Indikator 03")
+    // Badge indikator (opsional, misal "Indikator 03").
     indicatorBadge: { type: String, default: '' },
-    // Kunci tab default yang aktif pertama kali
+    // Kunci tab default yang aktif pertama kali.
     defaultTab: { type: String, default: '' },
 });
 
-// Event seleksi elemen, arah kursor (hover), dan reset filter
-const emit = defineEmits(['select', 'reset', 'select-province', 'hover', 'hover-out']);
+// Event seleksi elemen, arah kursor (hover), dan reset filter yang dipancarkan ke komponen kategori induk.
+const emit = defineEmits([
+    'select',          // Dipicu saat elemen grafik diklik untuk cross-filter & drill-down.
+    'reset',           // Dipicu saat tombol reset filter seleksi diklik.
+    'select-province', // Dipicu saat wilayah provinsi dipilih pada peta.
+    'hover',           // Dipicu saat kursor diarahkan ke elemen grafik untuk narasi dinamis.
+    'hover-out',       // Dipicu saat kursor meninggalkan elemen grafik.
+]);
 
-// State tab visualisasi yang sedang aktif
+// State tab visualisasi yang sedang aktif (default mengikuti defaultTab atau tab pertama dari views).
 const activeTabKey = ref(props.defaultTab || props.views[0]?.key || '');
 
-// Sinkronisasi jika defaultTab atau views berubah
+// Sinkronisasi tab aktif jika daftar views berubah saat berganti indikator.
 watch(() => props.views, (newViews) => {
     if (!newViews.some((v) => v.key === activeTabKey.value)) {
-        activeTabKey.value = newViews[0]?.key || '';
+        activeTabKey.value = newViews[0]?.key || ''; // Pilih tab pertama jika key sebelumnya tidak ada di indikator baru.
     }
 }, { immediate: true });
 
 // Kunci penyimpanan mode visualisasi agar Grafik/Data Ringkasan tetap konsisten lintas indikator.
 const ANALYTICS_VIEW_MODE_STORAGE_KEY = 'tracer.analytics.view-mode';
 
-// Membaca mode terakhir dengan fallback aman untuk SSR atau browser tanpa localStorage.
+// Membaca mode terakhir ('chart' atau 'table') dari localStorage dengan fallback aman untuk SSR.
 const storedAnalyticsViewMode = () => {
-    if (typeof window === 'undefined') return 'chart';
+    if (typeof window === 'undefined') return 'chart'; // Fallback aman saat dirender di server.
 
-    const storedMode = window.localStorage.getItem(ANALYTICS_VIEW_MODE_STORAGE_KEY);
-    return ['chart', 'table'].includes(storedMode) ? storedMode : 'chart';
+    const storedMode = window.localStorage.getItem(ANALYTICS_VIEW_MODE_STORAGE_KEY); // Ambil mode tersimpan.
+    return ['chart', 'table'].includes(storedMode) ? storedMode : 'chart'; // Validasi nilai yang diizinkan.
 };
 
 // Mode tampilan: 'chart' (grafik visual) atau 'table' (data ringkasan).
 const activeViewMode = ref(storedAnalyticsViewMode());
 
-// Menyimpan mode aktif agar pergantian grafik tidak mengembalikan pengguna ke mode lain.
+// Menyimpan mode aktif ke localStorage agar pergantian grafik tidak mengembalikan pengguna ke mode lain.
 watch(activeViewMode, (mode) => {
     if (typeof window !== 'undefined') {
         window.localStorage.setItem(ANALYTICS_VIEW_MODE_STORAGE_KEY, mode);
     }
 });
 
-// Objek view yang sedang aktif saat ini
+// Objek konfigurasi view yang sedang aktif berdasarkan activeTabKey (fallback ke view pertama).
 const currentView = computed(() => {
     return props.views.find((v) => v.key === activeTabKey.value) || props.views[0] || {};
 });
 
-// Menandai view yang hanya menyediakan tabel tanpa visualisasi grafik.
+// Menandai view yang hanya menyediakan tabel ringkasan tanpa visualisasi grafik.
 const currentViewIsTableOnly = computed(() => currentView.value.tableOnly === true);
 
-// Memilih tab dan langsung menyesuaikan mode tampilan sesuai kontrak view.
+// Memilih tab grafik dan langsung memaksa mode ke 'table' bila tab tersebut bertipe tableOnly.
 const selectView = (view) => {
-    activeTabKey.value = view.key;
+    activeTabKey.value = view.key; // Perbarui tab yang sedang aktif.
     if (view.tableOnly) {
-        activeViewMode.value = 'table';
+        activeViewMode.value = 'table'; // Paksa tampilkan tabel karena tab ini tidak memiliki grafik.
     }
 };
 
-// Menjaga view tabel-only tidak pernah kembali ke mode grafik.
+// Menjaga view tabel-only tidak pernah kembali ke mode grafik saat berpindah tab.
 watch(currentViewIsTableOnly, (isTableOnly) => {
     if (isTableOnly) activeViewMode.value = 'table';
 }, { immediate: true });
@@ -112,23 +118,23 @@ const selectedPoint = ref(null);
 // Referensi komponen EChart untuk unduh berkas gambar PNG
 const echartRef = ref(null);
 
-// Mengaktifkan mode grafik jika perlu lalu mengunduh visualisasi aktif sebagai gambar PNG.
+// Mengaktifkan mode grafik jika perlu lalu mengunduh visualisasi aktif sebagai gambar PNG melalui ref AnalyticsEChart.
 const handleDownloadChart = () => {
     if (activeViewMode.value !== 'chart') {
-        activeViewMode.value = 'chart';
+        activeViewMode.value = 'chart'; // Pastikan kanvas grafik ter-render terlebih dahulu sebelum diekspor.
     }
     setTimeout(() => {
         const rawTitle = currentView.value.title || currentView.value.tabLabel || 'grafik-analitik';
-        const safeTitle = String(rawTitle).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-        echartRef.value?.downloadPng(safeTitle);
+        const safeTitle = String(rawTitle).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); // Buat nama file aman.
+        echartRef.value?.downloadPng(safeTitle); // Panggil method eksposur downloadPng pada AnalyticsEChart.vue.
     }, 120);
 };
 
-// Mengumpulkan gambar grafik, ringkasan narasi, dan tabel data untuk diekspor menjadi PDF.
+// Mengumpulkan gambar grafik base64, ringkasan narasi, dan tabel data untuk diekspor menjadi berkas PDF.
 const handleDownloadPdf = () => {
-    const chartBase64 = echartRef.value?.getImageDataUrl ? echartRef.value.getImageDataUrl() : null;
+    const chartBase64 = echartRef.value?.getImageDataUrl ? echartRef.value.getImageDataUrl() : null; // Ambil snapshot PNG grafik.
 
-    const headers = (activeColumns.value || []).map((col) => col.label || col.key);
+    const headers = (activeColumns.value || []).map((col) => col.label || col.key); // Susun header kolom tabel PDF.
     const rows = (activeRows.value || []).map((row) => {
         return (activeColumns.value || []).map((col) => {
             const val = row[col.key];
@@ -137,6 +143,7 @@ const handleDownloadPdf = () => {
         });
     });
 
+    // Gabungkan judul, lead, dan detail dari analisis naratif otomatis menjadi teks ringkasan PDF.
     const summaryNarrative = [
         computedAnalysis.value?.title ? `${computedAnalysis.value.title}:` : '',
         computedAnalysis.value?.lead || '',
@@ -146,6 +153,7 @@ const handleDownloadPdf = () => {
     const rawTitle = currentView.value.title || currentView.value.tabLabel || 'Laporan Analisis Indikator';
     const cleanFileName = `Laporan_${String(rawTitle).replace(/[^a-zA-Z0-9_-]+/g, '_')}`;
 
+    // Panggil utility generateAnalyticsPdf untuk merakit dan mengunduh PDF.
     generateAnalyticsPdf({
         title: rawTitle,
         subtitle: currentView.value.description || '',
@@ -225,15 +233,16 @@ const hoveredPoint = ref(null);
 const handleChartHover = (params) => {
     const rawData = params?.data && typeof params.data === 'object' && !Array.isArray(params.data)
         ? params.data
-        : {};
-    const prodi = cleanChartLabel(rawData.prodi || '');
-    const category = cleanChartLabel(rawData.category || rawData.target || '');
-    const seriesName = cleanChartLabel(params?.seriesName || '');
+        : {}; // Ambil payload objek data dari ECharts jika tersedia.
+    const prodi = cleanChartLabel(rawData.prodi || ''); // Bersihkan nama prodi jika ada.
+    const category = cleanChartLabel(rawData.category || rawData.target || ''); // Bersihkan nama kategori.
+    const seriesName = cleanChartLabel(params?.seriesName || ''); // Bersihkan nama seri grafik.
     const rawLabel = rawData.category || rawData.target || rawData.prodi || rawData.name || params?.name || params?.seriesName || '';
-    const label = cleanChartLabel(rawLabel);
+    const label = cleanChartLabel(rawLabel); // Label utama elemen yang di-hover.
 
-    if (!label) return;
+    if (!label) return; // Abaikan jika elemen tidak memiliki label.
 
+    // Simpan info titik hover untuk dipakai computedAnalysis menampilkan narasi dinamis.
     hoveredPoint.value = {
         label,
         prodi,
@@ -243,13 +252,13 @@ const handleChartHover = (params) => {
         percentage: rawData.percentage ?? null,
         data: rawData,
     };
-    emit('hover', hoveredPoint.value);
+    emit('hover', hoveredPoint.value); // Pancarkan event hover ke komponen induk.
 };
 
-// Mengosongkan state hover ketika kursor keluar dari elemen grafik.
+// Mengosongkan state hover ketika kursor keluar dari elemen grafik dan memancarkan hover-out.
 const handleChartHoverOut = () => {
-    hoveredPoint.value = null;
-    emit('hover-out');
+    hoveredPoint.value = null; // Reset state hover lokal.
+    emit('hover-out');         // Beri tahu induk bahwa kursor sudah keluar dari grafik.
 };
 
 // State filter kata kunci untuk visualisasi Word Cloud
@@ -290,39 +299,42 @@ watch(() => props.selectedLabel, (newVal) => {
     }
 });
 
-// Reset seleksi grafik untuk kembali ke analisis keseluruhan ("All")
+// Reset seleksi grafik dan seluruh filter drill-down lokal untuk kembali ke analisis keseluruhan ("All").
 const resetSelection = () => {
-    selectedPoint.value = null;
-    globalQualFilter.value = 'all';
-    globalCareerFilter.value = 'all';
-    drillDownSearch.value = '';
-    detailSearch.value = '';
-    emit('reset');
+    selectedPoint.value = null;          // Hapus titik/kategori grafik yang diklik.
+    globalQualFilter.value = 'all';      // Reset filter kelayakan IKU ke semua.
+    globalCareerFilter.value = 'all';    // Reset filter kategori karier ke semua.
+    drillDownSearch.value = '';          // Kosongkan pencarian tabel drill-down.
+    detailSearch.value = '';             // Kosongkan pencarian tabel rincian individu.
+    emit('reset');                       // Pancarkan event reset ke komponen kategori/GrafikUniv.vue.
 };
 
-// Penanganan klik pada elemen grafik EChart
+// Penanganan klik pada elemen grafik EChart (klik ulang elemen yang sama akan membatalkan filter/toggle off).
 const handleChartClick = (params) => {
     const rawData = params?.data && typeof params.data === 'object' && !Array.isArray(params.data)
         ? params.data
-        : {};
+        : {}; // Ambil objek data asli dari ECharts jika tersedia.
     const prodi = cleanChartLabel(rawData.prodi || '');
     const category = cleanChartLabel(rawData.category || rawData.target || '');
     const seriesName = cleanChartLabel(params?.seriesName || '');
     const rawLabel = rawData.category || rawData.target || rawData.prodi || rawData.name || params?.name || params?.seriesName || '';
     const label = cleanChartLabel(rawLabel);
 
-    if (!label) return;
+    if (!label) return; // Abaikan klik pada area kosong tanpa label.
 
+    // Cek apakah pengguna mengklik ulang elemen yang persis sama dengan seleksi aktif saat ini.
     const sameSelection = cleanChartLabel(selectedPoint.value?.label) === label
         && cleanChartLabel(selectedPoint.value?.prodi) === prodi
         && cleanChartLabel(selectedPoint.value?.category) === category
         && cleanChartLabel(selectedPoint.value?.seriesName) === seriesName;
 
+    // Jika diklik ulang saat sudah terseleksi, reset seleksi agar kembali ke tampilan semua data.
     if (sameSelection && props.selectedLabel) {
         resetSelection();
         return;
     }
 
+    // Simpan detail titik yang diklik ke state lokal.
     selectedPoint.value = {
         label,
         prodi,
@@ -332,6 +344,7 @@ const handleChartClick = (params) => {
         data: rawData,
     };
 
+    // Pancarkan event 'select' ke komponen induk dengan payload yang sudah dinormalisasi.
     emit('select', {
         ...rawData,
         name: label,
@@ -1682,6 +1695,7 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                 <!-- Slot Kontrol Tambahan Sebelum Grafik (misal: Selector Dimensi Gap Analitik) -->
                 <slot name="before-chart" :view="currentView"></slot>
 
+                <!-- Wrapper ECharts: memancarkan @select (klik), @hover (sorot), dan @hover-out (keluar) -->
                 <AnalyticsEChart
                     ref="echartRef"
                     :option="currentView.option"

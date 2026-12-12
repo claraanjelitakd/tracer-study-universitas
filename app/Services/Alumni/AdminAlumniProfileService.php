@@ -35,20 +35,26 @@ use Illuminate\Validation\ValidationException;
 class AdminAlumniProfileService
 {
     /**
-     * Susun array formData lengkap untuk dikirim ke frontend Vue.
+     * Susun array formData lengkap untuk dikirim ke frontend Vue (`FormPribadi`, `FormKarier`, `FormAkademik`, `AlumniDetailShared`).
      *
-     * Diutamakan membaca dari Database View `v_alumni_profile_summary` (AlumniProfileSummary)
-     * dengan fallback berjenjang ke relasi Eloquent.
+     * Sumber data:
+     * - Utama: Database View `v_alumni_profile_summary` (via `AlumniProfileSummary`)
+     * - Fallback: tabel `biodata`, `data_akademik`, `yudisium`, `atasan`, `perusahaan`, `ref_prodi`, `fakultas`.
      *
      * @param  Biodata  $alumni  Model biodata alumni.
-     * @return array<string, mixed> Array flat key-value siap dikirim ke Inertia.
+     * @return array<string, mixed> Array flat key-value siap diikat oleh `useForm(props.formData)` di Vue.
      */
     public static function buildFormData(Biodata $alumni): array
     {
+        // Ambil ringkasan profil dari Database View `v_alumni_profile_summary`.
         $summary = $alumni->profileSummary ?? AlumniProfileSummary::where('biodata_id', $alumni->id)->first();
+        // Relasi ke tabel `data_akademik` (data induk akademik resmi).
         $dataAkademik = $alumni->dataAkademik;
+        // Relasi ke tabel `yudisium` (judul TA dan status kelulusan).
         $yudisium = $alumni->yudisium ?? $dataAkademik?->yudisium;
+        // Relasi ke tabel `atasan` (kontak pengguna lulusan).
         $atasan = $alumni->atasan;
+        // Relasi ke tabel `perusahaan` (master perusahaan tempat bekerja).
         $perusahaan = $alumni->perusahaan;
 
         return [

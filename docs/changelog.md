@@ -2,6 +2,26 @@
 
 > Arsip perubahan historis. Keterangan fitur/angka pengujian berlaku pada waktu pencatatan, bukan jaminan kondisi terkini. Rujukan revisi 21 Oktober 2026: [DFD](dfd.md) dan [user flow](user-flow.md).
 
+## 12 Desember 2026
+
+- **Pembaruan Filter Cascading, Statistik Kartu Terhubung, & Perbaikan Audit UI:**
+  - **Direktori Mahasiswa & Alumni (`AlumniDirectoryQueryService`, `AlumniDirectoryShared.vue`):**
+    - Menjadikan dropdown `Head Office`, `Skills`, `Bidang`, dan `Unit / Divisi` bersifat *cascading* mengikuti seluruh filter aktif (termasuk wilayah dan `Status Karier (F8)`) berbasis `v_alumni_audit_rekap`.
+    - Menambahkan filter `Status Karier (F8)` (`bekerja`, `wiraswasta`, `melanjutkan`, `mencari_kerja`, `belum_memungkinkan`).
+    - Memperbaiki perhitungan kartu `Tersinkron LinkedIn` agar mengikuti seluruh filter aktif (mencegah rasio > 100%) serta memperbaiki `careerSummary()` dan tampilan multi-baris kolom `Experience / Aktivitas`.
+  - **Audit Detail & Kelengkapan Profil (`KelengkapanTracerService`, `TabEvaluasiAtasan.vue`):**
+    - Mengecualikan atribut detail master perusahaan yang terkunci (`disabled`) di form (`Alamat Perusahaan`, `Skala`, `Provinsi`, `Kabupaten`, `Kode Pos`) dari penalti kelengkapan profil apabila alumni sudah memilih perusahaan dari master (`perusahaan_id` terisi).
+    - Memperbaiki tampilan judul aspek pada `TabEvaluasiAtasan.vue` dengan fallback `teks_pertanyaan` dan `label_pertanyaan` dari tabel terpadu `kuesioner_pertanyaan`.
+  - **Master Data Atasan (`AtasanDirectoryQueryService`, `Shared/DataAtasan/Index.vue`):**
+    - Menambahkan filter *cascading* `Negara`, `Provinsi`, `Kabupaten / Kota`, `Perusahaan (Head Office)`, `Skala Perusahaan`, `Status Karier (F8)`, `Bidang`, `Unit / Divisi`, dan `Status Kuesioner Atasan` (`sudah` / `belum`), serta memperbaiki binding filter `Program Studi` (`kode_prodi`).
+  - **Master Data Perusahaan (`PerusahaanDirectoryQueryService`, `PerusahaanVerificationService`, 3 controller verifikasi, `SuperAdmin/Perusahaan/Index.vue`):**
+    - Menyinkronkan 4 kartu statistik (`Total Perusahaan`, `Menunggu Peninjauan`, `Master Terverifikasi`, `Usulan Ditolak`) dengan seluruh filter aktif (kecuali `status`).
+    - Menerapkan *Lingkup Keterkaitan* dinamis (berfungsi baik saat `Program Studi` dipilih maupun `Semua Program Studi`), menambahkan filter *cascading* `Skala`, `Status Karier (F8)`, `Bidang`, `Unit / Divisi`, serta opsi pengurutan `Urutkan` (`Alumni Terbanyak - Paling Sedikit` berdasarkan `biodata_count`).
+    - Memperbaiki pencocokan akronim Level 3B pada `PerusahaanVerificationService` agar awalan entitas/sekolah generik (`sma`, `smk`, `smp`, `sd`, `tk`, `paud`, `yayasan`, `rsud`, `rsu`) tidak salah cocok sebagai akronim perusahaan lain (contoh kasus: `SMA Bopkri 1 Yogyakarta` tidak lagi merekomendasikan `Studio Mandiri Alumni`).
+  - **Dokumentasi & Komentar Pembelajaran Kode:**
+    - Menambahkan komentar detail sumber tabel/view, controller/service, kontrak `props`, dan alur rute pada modul Direktori, Profil, Evaluasi Atasan, `routes/web.php`, `resources/views/**/*.blade.php`, serta memperbarui [user-flow.md](user-flow.md) mencakup seluruh 6 peran dan tamu/token.
+    - Menambahkan komentar pembelajaran per baris (*line-by-line*) pada 20 komponen kategori grafik (`01_ResponseRate.vue` s.d. `21_IkuS1UmpWeighted.vue`), `analyticsChartOptions.js`, wrapper grafik (`GrafikUniv.vue`, `GrafikProdi.vue`, `AnalyticsChartsPanel.vue`, `AnalyticsTabbedContainer.vue`, `AnalyticsEChart.vue`), serta backend analitik (`TracerAnalyticsController.php`, `ProdiAnalyticsController.php`, `ProdiAnalyticsService.php`, `TracerAnalyticsService.php`).
+
 ## 19 November 2026
 
 - **Audit Kritis: Fix Data Loss Verifikasi Perusahaan**: Admin Prodi dan Admin Fakultas kini memvalidasi 4 field tambahan (`bentuk_perusahaan`, `jumlah_pegawai`, `homepage`, `no_telp_fax`) pada `updateAndVerify()`, mencegah kehilangan data saat edit perusahaan.

@@ -18,19 +18,20 @@ import { computed } from 'vue';
 
 /**
  * Definisi properti komponen tab evaluasi atasan.
+ * Dikirim oleh `AlumniDetailShared.vue` (asal data `UnifiedDetailAlumniService::getPertanyaanEvaluasiAtasan()` dan `EvaluasiAtasan`).
  */
 const props = defineProps({
-    /** Objek data alumni */
+    /** Objek model `Biodata` alumni beserta relasi `perusahaan` dan `atasan`. */
     alumni: {
         type: Object,
         required: true,
     },
-    /** Data survei evaluasi atasan terkait */
+    /** Record `evaluasi_atasan` terakhir beserta array `respons` (jawaban kuesioner dari tabel `kuesioner_jawaban`). */
     evaluasiAtasan: {
         type: Object,
         default: null,
     },
-    /** Daftar 13 butir pertanyaan evaluasi pengguna lulusan */
+    /** Daftar butir pertanyaan instrumen evaluasi pengguna lulusan (target `'atasan'` dari `kuesioner_pertanyaan`). */
     pertanyaanEvaluasiAtasan: {
         type: Array,
         default: () => [],
@@ -194,7 +195,7 @@ const allQuestionsWithAnswers = computed(() => {
         return {
             ...q,
             kode_pertanyaan: q.kode || q.kode_pertanyaan || '-',
-            aspek_penilaian: q.aspek || q.aspek_penilaian || '-',
+            aspek_penilaian: q.aspek || q.aspek_penilaian || q.teks_pertanyaan || q.label_pertanyaan || '-',
             keterangan: q.deskripsi || q.keterangan || '',
             nilai: rawNilai,
             skorObj: parseSkorLikert(rawNilai),

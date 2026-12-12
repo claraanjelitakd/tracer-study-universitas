@@ -16,18 +16,26 @@ import ProfilPertanyaanInput from '@/Components/AlumniProfil/ProfilPertanyaanInp
 
 /**
  * ====================================================================
- * MENERIMA DATA (PROPS) DARI PARENT (Index.vue)
+ * MENERIMA DATA (PROPS) DARI PARENT (Profil/Index.vue atau TabProfil.vue)
+ * Sumber backend: `ProfilController::index()` atau `AdminAlumniProfileService::buildFormData()`
  * ====================================================================
  */
 const props = defineProps({
+    // Objek form Inertia (`useForm(props.formData)`) yang menyimpan seluruh field `biodata` & `data_akademik`.
     form: Object,
+    // Daftar seluruh provinsi dari tabel `propinsi` (`kode_provinsi`, `nama_provinsi`).
     provinces: Array,
+    // Daftar kabupaten/kota dari tabel `kabupaten` (`kode_kabupaten`, `kode_provinsi`, `nama_kabupaten`).
     kabupatens: Array,
+    // Daftar negara dari tabel `ref_negara` (`kode_negara`, `nama_negara`).
     negaras: Array,
+    // Peta konfigurasi pertanyaan profil per kode (`F2B`, `F2C`, `F2D`, `BIO_PROVINSI`, dll.) dari
+    // `AdminAlumniProfileService::getProfileQuestionConfigs()` (tabel `kuesioner_pertanyaan` & `kuesioner_section_pertanyaan`).
     profileQuestionConfigs: {
         type: Object,
         default: () => ({}),
     },
+    // Daftar pertanyaan dinamis tambahan untuk modul profil dari `KuesionerSyncService::getDynamicProfileQuestions()`.
     profileQuestions: {
         type: Array,
         default: () => [],

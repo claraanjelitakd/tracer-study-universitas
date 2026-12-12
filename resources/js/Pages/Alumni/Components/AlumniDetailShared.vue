@@ -19,52 +19,66 @@ import TabEvaluasiAtasan from '@/components/AlumniAudit/TabEvaluasiAtasan.vue';
 import TabLinkedin from '@/components/AlumniAudit/TabLinkedin.vue';
 
 // Properti data alumni, hasil evaluasi, referensi wilayah, serta data LinkedIn dari server.
+// Dikirim oleh controller detail alumni (`DetailAlumniSuperAdminController`, `DetailAlumniFakultasController`,
+// `DaftarAlumniProdiController`, atau `DetailAlumniController`) via `UnifiedDetailAlumniService` & `AdminAlumniProfileService`.
 const props = defineProps({
+    // Data pengguna admin yang sedang login (dari Auth session).
     user: {
         type: Object,
         default: null,
     },
+    // Kode peran admin (`superadmin`, `admin_fakultas`, `admin_prodi`, `admin_biro3`).
     role: {
         type: String,
         default: 'superadmin',
     },
+    // Judul peran yang tampil di header/title halaman.
     roleTitle: {
         type: String,
         default: 'Super Administrator',
     },
+    // Prefix URL rute sesuai peran (`superadmin`, `fakultas`, `prodi`, `biro3`) untuk kembali ke direktori atau aksi edit.
     prefix: {
         type: String,
         default: 'superadmin',
     },
-    // Menandai detail yang dibuka dari analitik lintas fakultas tanpa hak perubahan.
+    // Menandai detail yang dibuka dari analitik lintas fakultas tanpa hak perubahan (mode baca-saja).
     readonly: {
         type: Boolean,
         default: false,
     },
+    // Data program studi aktif (bila role `admin_prodi`).
     prodi: {
         type: Object,
         default: null,
     },
+    // Data fakultas aktif (bila role `admin_fakultas`).
     fakultas: {
         type: Object,
         default: null,
     },
+    // Model `Biodata` alumni beserta relasi `dataAkademik`, `prodi`, `perusahaan`, `atasan`.
     alumni: {
         type: Object,
         required: true,
     },
+    // Ringkasan audit kelengkapan tracer study dari `KelengkapanTracerService`:
+    // `{ profile: { is_complete, percentage, filled_count, total_fields, missing_fields }, questionnaire: { ... } }`.
     evaluasi: {
         type: Object,
         required: true,
     },
+    // Struktur section & pertanyaan Kuesioner Universitas (target `'univ'`) beserta jawaban alumni.
     sections: {
         type: Array,
         default: () => [],
     },
+    // Struktur section & pertanyaan Kuesioner Khusus Program Studi (target `'prodi'`).
     prodiSections: {
         type: Array,
         default: () => [],
     },
+    // Ringkasan kelengkapan Kuesioner Program Studi (`is_complete`, `percentage`, `answered_count`, `total_questions`).
     prodiEvaluasi: {
         type: Object,
         default: () => ({
@@ -74,50 +88,62 @@ const props = defineProps({
             total_questions: 0,
         }),
     },
+    // Payload flat seluruh field profil dari `AdminAlumniProfileService::buildFormData()` (sumber `v_alumni_profile_summary`).
     formData: {
         type: Object,
         default: () => ({}),
     },
+    // Daftar seluruh provinsi dari tabel `propinsi` untuk dropdown alamat & perusahaan.
     provinces: {
         type: Array,
         default: () => [],
     },
+    // Daftar kabupaten/kota dari tabel `kabupaten`.
     kabupatens: {
         type: Array,
         default: () => [],
     },
+    // Daftar master perusahaan terverifikasi dari tabel `perusahaan`.
     companies: {
         type: Array,
         default: () => [],
     },
+    // Daftar master negara dari tabel `ref_negara`.
     negaras: {
         type: Array,
         default: () => [],
     },
+    // Opsi dropdown referensi (`jenis_perusahaan`, `skala`, `posisi_jabatan`, dll.) dari `AdminAlumniProfileService::getRefOptions()`.
     refOptions: {
         type: Object,
         default: () => ({}),
     },
+    // Daftar pertanyaan dinamis profil dari `KuesionerSyncService::getDynamicProfileQuestions()`.
     profileQuestions: {
         type: Array,
         default: () => [],
     },
+    // Hasil scraping LinkedIn terbaru dari tabel `linkedin_sync_results`.
     linkedinSyncResult: {
         type: Object,
         default: null,
     },
+    // Pemetaan perbandingan field LinkedIn vs profil database dari `LinkedinTraceHelper`.
     linkedinTraceMapping: {
         type: Array,
         default: () => [],
     },
+    // Riwayat seluruh penarikan & review LinkedIn alumni dari tabel `linkedin_sync_results`.
     linkedinHistory: {
         type: Array,
         default: () => [],
     },
+    // Data evaluasi atasan terakhir dari tabel `evaluasi_atasan` beserta relasi `respons`.
     evaluasiAtasan: {
         type: Object,
         default: null,
     },
+    // Daftar butir pertanyaan evaluasi pengguna lulusan dari `UnifiedDetailAlumniService::getPertanyaanEvaluasiAtasan()` (tabel `kuesioner_pertanyaan`).
     pertanyaanEvaluasiAtasan: {
         type: Array,
         default: () => [],
