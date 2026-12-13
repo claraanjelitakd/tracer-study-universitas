@@ -25,10 +25,12 @@ class UbahKataSandiController extends Controller
         /** @var User $pengguna */
         $pengguna = Auth::user();
 
+        // Jika bukan alumni atau tidak wajib ganti password, langsung arahkan ke dashboard perannya.
         if ($pengguna->role !== 'alumni' || ! $pengguna->must_change_password) {
             return LoginController::arahkanBerdasarkanPeran($pengguna->role);
         }
 
+        // Tampilkan form penetapan kata sandi pribadi baru.
         return Inertia::render('Otentikasi/UbahKataSandi');
     }
 
@@ -39,14 +41,17 @@ class UbahKataSandiController extends Controller
     {
         $pengguna = Auth::user();
 
+        // Cegah akses jika sudah tidak berstatus must_change_password.
         if ($pengguna->role !== 'alumni' || ! $pengguna->must_change_password) {
             return LoginController::arahkanBerdasarkanPeran($pengguna->role);
         }
 
+        // Validasi password baru minimal 12 karakter dan harus cocok dengan konfirmasi.
         $request->validate([
             'password' => ['required', 'string', 'min:12', 'confirmed'],
         ]);
 
+        // Simpan hash password baru dan matikan flag must_change_password agar user bisa masuk dashboard.
         $pengguna->update([
             'password' => Hash::make($request->password),
             'must_change_password' => false,

@@ -174,3 +174,17 @@ Klasifikasi batang AEE (`tepat waktu`, `terlambat`, dan `belum teridentifikasi`)
 merupakan agregat pada `IkuS1AnalyticsService` dari kolom view yang sudah ada:
 `status_mahasiswa`, `is_excluded`, dan `is_lulus_tepat_waktu`. Tidak ada tabel,
 kolom, foreign key, atau relasi ERD tambahan untuk klasifikasi tersebut.
+
+## Peta Lokasi Perhitungan Persentase & Cara Edit
+
+Tabel ringkas berikut memudahkan penelusuran sumber SQL view, file PHP service, serta tempat mengubah aturan/rumus persentase:
+
+| Persentase / Metrik | SQL View / Tabel Sumber | File Service / Migration Pembuat View | Cara Edit Rumus / Kriteria Wajib |
+|---|---|---|---|
+| **Response Rate Univ (Dashboard & Direktori)** | `v_alumni_audit_rekap` (`is_complete_univ`) | `RoleDashboardDataService::build()`, `AlumniDirectoryQueryService`, view di `database/migrations/*_create_v_alumni_audit_rekap_view.php` | Ubah definisi `is_complete_univ` di view `v_alumni_tracer_univ_status` / `v_alumni_audit_rekap` atau ubah status wajib butir di Admin Kuesioner (`kuesioner_section_pertanyaan.wajib`). |
+| **Response Rate Grafik Universitas** | `v_analytics_population`, `v_analytics_response_rate` | `TracerAnalyticsService::responseRate()`, view di `database/migrations/*_create_v_analytics_response_rate_view.php` | Ubah logika jawaban wajib di `v_analytics_response_rate` atau target response rate di tabel `kuesioner.target_response_rate`. |
+| **Detail Profil (%) (Profil Alumni & Detail Mahasiswa)** | `v_alumni_profile_summary` + `kuesioner_section_pertanyaan.wajib` | `KelengkapanTracerService::evaluasiProfil()` (`app/Services/Kuesioner/KelengkapanTracerService.php`) | Tambah/kurangi field pada `$fields` & `$configurableFields`, atau ubah `wajib` (`1/0`) di `kuesioner_section_pertanyaan` melalui menu pengaturan profil. |
+| **Profil Lengkap/Belum (Dashboard & Direktori)** | `v_alumni_audit_rekap` (`is_profile_complete`) | `database/migrations/*_create_v_alumni_audit_rekap_view.php` | Ubah kondisi `CASE WHEN` kolom `is_profile_complete` pada migration view `v_alumni_audit_rekap`. |
+| **Response Rate Kuesioner Prodi (%)** | `kuesioner_jawaban` + `biodata` + `data_akademik` | `ProdiAnalyticsService::buildProdiChart()` (`app/Services/Analytics/ProdiAnalyticsService.php`) | Ubah pembilang di `getResponses()` dan penyebut di `getPopulationCount()`. |
+| **Response Rate & Skor Evaluasi Atasan (%)** | `evaluasi_atasan` + `kuesioner_jawaban` + `kuesioner_opsi.nilai_skor` | `AtasanAnalyticsService::build()` (`app/Services/Analytics/AtasanAnalyticsService.php`) | Ubah rumus `response_rate`, `average_score`, atau filter kohort pada `evaluations()`. |
+| **IKU S1 (AEE, Outcomes, UMP Weighted)** | `v_iku_s1_aee`, `v_iku_s1_lulusan` (diselaraskan dengan `biodata`) | `IkuS1AnalyticsService` (`app/Services/Analytics/IkuS1AnalyticsService.php`) | Ubah `config/iku.php` (`aee_ideal`), ambang 1,2x UMP di `v_iku_s1_lulusan` / `classifiedOutcomes()`, atau bobot di `IkuS1AnalyticsService`. |

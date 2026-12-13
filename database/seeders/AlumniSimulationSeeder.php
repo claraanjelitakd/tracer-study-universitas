@@ -1095,7 +1095,7 @@ class AlumniSimulationSeeder extends Seeder
                 'experience' => 'Karier Profesional',
                 'perusahaan_id' => $perusahaan?->id,
                 'atasan_id' => null,
-                'kategori_pekerjaan' => 'Bekerja (Full Time)',
+                'kategori_pekerjaan' => 'Pekerja',
                 'posisi_jabatan' => 'Junior Associate',
                 'bidang_pekerjaan' => $this->resolveBidangDanDivisi($prodi->kode_prodi)['bidang'],
                 'divisi' => $this->resolveBidangDanDivisi($prodi->kode_prodi)['divisi'],

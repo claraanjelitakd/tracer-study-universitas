@@ -1,3 +1,4 @@
+{{-- Master Layout Email Tracer Study UKDW: dipakai oleh seluruh template email di `resources/views/emails/` --}}
 <!DOCTYPE html>
 <html lang="id">
 <head>

@@ -80,6 +80,10 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    profileQuestionConfigs: {
+        type: Object,
+        default: () => ({}),
+    },
 });
 
 /** Form state reactive Inertia */
@@ -252,6 +256,7 @@ const scrollToBottom = () => {
                     :kabupatens="kabupatens"
                     :negaras="negaras"
                     :profileQuestions="profileQuestions"
+                    :profileQuestionConfigs="profileQuestionConfigs"
                 />
             </fieldset>
 
@@ -270,6 +275,7 @@ const scrollToBottom = () => {
                     :alumniData="alumni"
                     :refOptions="refOptions"
                     :profileQuestions="profileQuestions"
+                    :profileQuestionConfigs="profileQuestionConfigs"
                     :evaluasiAtasan="evaluasiAtasan"
                     :readonly="readonly"
                 />

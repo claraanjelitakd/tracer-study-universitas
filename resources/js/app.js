@@ -28,6 +28,7 @@ router.on('start', (event) => {
         }
     }, 180);
 });
+// Menghentikan timer & menyembunyikan PigoLoader saat navigasi selesai, dibatalkan, atau error.
 const resetNavigation = () => {
     window.clearTimeout(navigationTimer);
     navigationSequence += 1;

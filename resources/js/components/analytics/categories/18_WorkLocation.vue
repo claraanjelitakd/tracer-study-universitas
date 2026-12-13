@@ -1,4 +1,5 @@
 <!-- (belum digunakan) -->
+<!-- Komponen Indikator 18: Sebaran Wilayah Kerja Alumni. -->
 <script setup>
 /**
  * Komponen Indikator 18: Sebaran Wilayah Kerja Alumni.
@@ -9,90 +10,109 @@
  * 3. Heatmap: Pola Antarprogram Studi
  * 4. Peta Interaktif MapLibre: Sebaran Geografis Provinsi
  */
+// Mengimpor computed dan defineAsyncComponent agar komponen peta dimuat hanya saat dibutuhkan.
 import { computed, defineAsyncComponent } from 'vue';
+// Mengimpor kontainer tab terpadu untuk grafik, tabel, dan filter klik.
 import AnalyticsTabbedContainer from '../AnalyticsTabbedContainer.vue';
+// Mengimpor factory opsi ECharts (heatmap, horizontalBar, treemap) dari analyticsChartOptions.js.
 import {
     heatmap,
     horizontalBar,
     treemap,
 } from '../analyticsChartOptions';
 
-// Peta wilayah kerja dimuat secara asynchronous.
+// Memuat komponen peta MapLibre secara lazy/asynchronous agar bundle awal halaman analitik tetap ringan.
 const AnalyticsMap = defineAsyncComponent(() => import('../AnalyticsMap.vue'));
 
-// Kontrak properti data indikator, filter aktif, dan status pemuatan data.
+// Mendefinisikan props yang diterima dari komponen induk analitik.
 const props = defineProps({
+    // Payload data indikator wilayah kerja dari backend (berisi series, records, regions, dan summary).
     chart: { type: Object, default: () => ({}) },
+    // Label provinsi/kategori yang sedang dipilih user untuk cross-filter antar grafik.
     selectedLabel: { type: String, default: '' },
+    // Mode tampilan nilai sel pada heatmap: 'count' atau 'percentage'.
     heatmapMode: { type: String, default: 'count' },
+    // Status loading untuk menampilkan skeleton saat data sedang diambil.
     loading: { type: Boolean, default: false },
 });
 
-// Event seleksi data dan klik provinsi di peta.
+// Mendefinisikan event klik: 'select' untuk klik grafik/tabel, 'reset' untuk hapus filter, 'select-province' untuk klik peta.
 const emit = defineEmits(['select', 'reset', 'select-province']);
 
-// Ekstraksi data seri dan catatan responden.
+// Mengambil array series jumlah alumni per provinsi dari props.chart.
 const series = computed(() => props.chart?.series || []);
-// Data baris detail responden untuk tabel dan filter wilayah kerja.
+// Mengambil array records data individu alumni untuk heatmap dan tabel drill-down.
 const records = computed(() => props.chart?.records || []);
-// Jumlah responden valid yang memiliki data wilayah kerja.
+// Mengambil jumlah responden valid dari summary backend, atau panjang records sebagai cadangan.
 const validResponses = computed(() => props.chart?.summary?.answered_count || props.chart?.summary?.response_count || records.value.length);
 
 // -----------------------------------------------------------------------------
 // 1. HORIZONTAL BAR: Distribusi Provinsi Tempat Bekerja
 // -----------------------------------------------------------------------------
+// Memanggil factory horizontalBar() di analyticsChartOptions.js; ganti '#0D542B' di baris 54 jika ingin ubah warna batang.
 const barChart = computed(() => horizontalBar(
-    series.value,
-    props.chart?.type,
-    props.selectedLabel,
-    validResponses.value,
-    'Jumlah Alumni',
-    '#0D542B',
+    series.value, // Data jumlah alumni per provinsi dari backend.
+    props.chart?.type, // Tipe indikator agar seriesMetric() tahu field nilai yang dibaca.
+    props.selectedLabel, // Provinsi terpilih agar batang lain diredupkan (opacity 0.22).
+    validResponses.value, // Total responden valid untuk tooltip dan label N valid.
+    'Jumlah Alumni', // Judul sumbu X dan kolom nilai pada tabel.
+    '#0D542B', // Warna solid batang (hijau UKDW); ubah kode hex ini untuk mengganti warna batang distribusi provinsi.
 ));
-// Opsi konfigurasi grafik batang horizontal distribusi provinsi.
+// Mengambil objek opsi ECharts batang horizontal.
 const barOption = computed(() => barChart.value.option);
-// Data tabel distribusi jumlah alumni per provinsi tempat bekerja.
+// Mengambil data tabel distribusi provinsi.
 const barTable = computed(() => barChart.value.tableData);
 
 // -----------------------------------------------------------------------------
 // 2. TREEMAP: Komposisi Wilayah Karir Alumni
 // -----------------------------------------------------------------------------
+// Memanggil factory treemap() di analyticsChartOptions.js; warna blok dan label treemap diatur di fungsi treemap().
 const treemapChart = computed(() => treemap(
-    series.value,
-    props.selectedLabel,
-    validResponses.value,
+    series.value, // Data wilayah kerja per provinsi.
+    props.selectedLabel, // Wilayah aktif untuk sorotan blok treemap.
+    validResponses.value, // Total responden valid untuk hitung persentase di tooltip dan tabel.
 ));
-// Opsi konfigurasi grafik treemap komposisi wilayah karier alumni.
+// Mengambil objek opsi ECharts treemap.
 const treemapOption = computed(() => treemapChart.value.option);
-// Data tabel komposisi wilayah kerja dari grafik treemap.
+// Mengambil data tabel komposisi treemap.
 const treemapTable = computed(() => treemapChart.value.tableData);
 
 // -----------------------------------------------------------------------------
 // 3. HEATMAP: Pola Antarprogram Studi
 // -----------------------------------------------------------------------------
+// Memanggil factory heatmap() di analyticsChartOptions.js; warna sel dan sumbu diatur di fungsi heatmap().
 const heatmapChart = computed(() => heatmap(
-    records.value,
-    props.selectedLabel,
-    props.heatmapMode,
+    records.value, // Data individu alumni untuk matriks program studi x provinsi kerja.
+    props.selectedLabel, // Provinsi terpilih untuk sorotan kolom heatmap.
+    props.heatmapMode, // Mode nilai sel ('count' atau 'percentage').
 ));
-// Opsi konfigurasi grafik heatmap sebaran wilayah kerja antarprodi.
+// Mengambil objek opsi ECharts heatmap.
 const heatmapOption = computed(() => heatmapChart.value.option);
-// Data tabel matriks heatmap wilayah kerja per program studi.
+// Mengambil data tabel matriks heatmap.
 const heatmapTable = computed(() => heatmapChart.value.tableData);
-// Jumlah program studi unik dalam daftar responden.
+// Menghitung jumlah program studi unik untuk menentukan tinggi dinamis grafik heatmap.
 const prodisCount = computed(() => new Set(records.value.map((r) => r.nama_prodi)).size);
 
-// Konfigurasi views untuk kontainer terpadu
+// Menyusun daftar 4 tab visualisasi untuk AnalyticsTabbedContainer.
 const views = computed(() => [
     {
+        // Kunci unik tab batang horizontal distribusi provinsi.
         key: 'distribution',
+        // Penanda tipe grafik batang horizontal.
         chartType: 'horizontal_bar',
+        // Teks tombol tab.
         tabLabel: 'Distribusi Provinsi',
+        // Judul grafik.
         title: 'Distribusi provinsi tempat bekerja alumni',
+        // Deskripsi singkat grafik.
         description: 'Daftar provinsi tempat perusahaan atau kantor alumni beroperasi.',
+        // Opsi ECharts dari barOption.
         option: barOption.value,
+        // Data tabel dari barTable.
         tableData: barTable.value,
+        // Tinggi grafik dinamis: minimal 340px, maksimal 640px, bertambah 38px per provinsi; ubah angka ini untuk atur tinggi.
         height: Math.max(340, Math.min(series.value.length * 38 + 90, 640)),
+        // Kartu narasi ringkas (Kilas) berdasarkan provinsi peringkat teratas di series[0].
         analysis: {
             title: 'Kilas Provinsi Pusat Kerja',
             statusBadge: 'Provinsi Utama',
@@ -102,14 +122,23 @@ const views = computed(() => [
         },
     },
     {
+        // Kunci unik tab treemap.
         key: 'treemap',
+        // Penanda tipe grafik treemap.
         chartType: 'treemap',
+        // Teks tombol tab.
         tabLabel: 'Komposisi Bidang',
+        // Judul grafik treemap.
         title: 'Komposisi wilayah karir alumni',
+        // Deskripsi singkat treemap.
         description: 'Luas blok merefleksikan konsentrasi serapan alumni pada masing-masing daerah.',
+        // Opsi ECharts dari treemapOption.
         option: treemapOption.value,
+        // Data tabel dari treemapTable.
         tableData: treemapTable.value,
+        // Tinggi tetap kanvas treemap dalam piksel; ubah 380 jika ingin lebih tinggi/pendek.
         height: 380,
+        // Kartu narasi ringkas untuk treemap.
         analysis: {
             title: 'Kilas Kerapatan Regional',
             statusBadge: 'Peta Kerapatan',
@@ -119,16 +148,25 @@ const views = computed(() => [
         },
     },
     {
+        // Kunci unik tab heatmap antarprodi.
         key: 'heatmap',
+        // Penanda tipe grafik heatmap.
         chartType: 'heatmap',
+        // Teks tombol tab.
         tabLabel: 'Antar Prodi',
+        // Judul grafik heatmap.
         title: 'Pola sebaran geografis antarprogram studi',
+        // Deskripsi dinamis mengikuti mode jumlah atau persentase.
         description: props.heatmapMode === 'percentage'
             ? 'Intensitas dan angka sel menunjukkan persentase kategori dalam setiap program studi.'
             : 'Intensitas dan angka sel menunjukkan jumlah record pada setiap kategori dan program studi.',
+        // Opsi ECharts dari heatmapOption.
         option: heatmapOption.value,
+        // Data tabel dari heatmapTable.
         tableData: heatmapTable.value,
+        // Tinggi dinamis heatmap: minimal 360px, maksimal 580px, bertambah 34px per prodi.
         height: Math.max(360, Math.min(prodisCount.value * 34 + 140, 580)),
+        // Kartu narasi ringkas untuk heatmap.
         analysis: {
             title: 'Kilas Mobilitas Antarjurusan',
             statusBadge: 'Matriks Geografis',
@@ -138,12 +176,19 @@ const views = computed(() => [
         },
     },
     {
+        // Kunci unik tab peta geografis.
         key: 'map',
+        // Penanda tipe peta interaktif.
         chartType: 'map',
+        // Teks tombol tab.
         tabLabel: 'Peta Wilayah',
+        // Judul tab peta.
         title: 'Peta sebaran wilayah kerja alumni',
+        // Deskripsi tab peta.
         description: 'Sebaran provinsi perusahaan tempat alumni berkarir. Klik wilayah untuk menelusuri data.',
+        // Menandakan tab ini merender slot #map (AnalyticsMap), bukan kanvas ECharts standar.
         isMap: true,
+        // Kartu narasi ringkas untuk peta spasial.
         analysis: {
             title: 'Kilas Peta Spasial Indonesia',
             statusBadge: 'Peta Geospasial',
@@ -156,6 +201,7 @@ const views = computed(() => [
 </script>
 
 <template>
+    <!-- Kontainer tab terpadu yang menangani event klik grafik (@select) dan reset filter (@reset). -->
     <AnalyticsTabbedContainer
         :views="views"
         :rows="records"
@@ -165,7 +211,9 @@ const views = computed(() => [
         @select="emit('select', $event)"
         @reset="emit('reset')"
     >
+        <!-- Slot khusus untuk merender peta interaktif saat tab 'Peta Wilayah' aktif. -->
         <template #map>
+            <!-- Komponen peta MapLibre; menerima data regions dari backend dan memancarkan 'select-province' saat wilayah diklik. -->
             <AnalyticsMap
                 :regions="chart.regions || []"
                 metric-label="alumni"

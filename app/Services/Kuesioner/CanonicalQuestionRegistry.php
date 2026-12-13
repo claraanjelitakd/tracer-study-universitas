@@ -148,11 +148,13 @@ class CanonicalQuestionRegistry
      */
     public static function isCanonicalCode(?string $code): bool
     {
+        // Normalisasi kode ke huruf besar tanpa spasi; kembalikan false jika kosong.
         $normalized = strtoupper(trim((string) $code));
         if ($normalized === '') {
             return false;
         }
 
+        // Periksa apakah kode terdaftar di salah satu registri kanonik (Profil, Analitik, atau Evaluasi Atasan).
         return isset(self::PROFILE_CODE_DESCRIPTIONS[$normalized])
             || isset(self::ANALYTICS_CODE_DESCRIPTIONS[$normalized])
             || isset(self::EVALUATION_CODE_DESCRIPTIONS[$normalized]);
@@ -168,6 +170,7 @@ class CanonicalQuestionRegistry
     {
         $normalized = strtoupper(trim((string) $code));
 
+        // Cari arti kode dari registri Profil -> Analitik -> Evaluasi Atasan secara berurutan.
         return self::PROFILE_CODE_DESCRIPTIONS[$normalized]
             ?? self::ANALYTICS_CODE_DESCRIPTIONS[$normalized]
             ?? self::EVALUATION_CODE_DESCRIPTIONS[$normalized]

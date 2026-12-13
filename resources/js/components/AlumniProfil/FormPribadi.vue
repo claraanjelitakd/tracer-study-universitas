@@ -16,18 +16,26 @@ import ProfilPertanyaanInput from '@/Components/AlumniProfil/ProfilPertanyaanInp
 
 /**
  * ====================================================================
- * MENERIMA DATA (PROPS) DARI PARENT (Index.vue)
+ * MENERIMA DATA (PROPS) DARI PARENT (Profil/Index.vue atau TabProfil.vue)
+ * Sumber backend: `ProfilController::index()` atau `AdminAlumniProfileService::buildFormData()`
  * ====================================================================
  */
 const props = defineProps({
+    // Objek form Inertia (`useForm(props.formData)`) yang menyimpan seluruh field `biodata` & `data_akademik`.
     form: Object,
+    // Daftar seluruh provinsi dari tabel `propinsi` (`kode_provinsi`, `nama_provinsi`).
     provinces: Array,
+    // Daftar kabupaten/kota dari tabel `kabupaten` (`kode_kabupaten`, `kode_provinsi`, `nama_kabupaten`).
     kabupatens: Array,
+    // Daftar negara dari tabel `ref_negara` (`kode_negara`, `nama_negara`).
     negaras: Array,
+    // Peta konfigurasi pertanyaan profil per kode (`F2B`, `F2C`, `F2D`, `BIO_PROVINSI`, dll.) dari
+    // `AdminAlumniProfileService::getProfileQuestionConfigs()` (tabel `kuesioner_pertanyaan` & `kuesioner_section_pertanyaan`).
     profileQuestionConfigs: {
         type: Object,
         default: () => ({}),
     },
+    // Daftar pertanyaan dinamis tambahan untuk modul profil dari `KuesionerSyncService::getDynamicProfileQuestions()`.
     profileQuestions: {
         type: Array,
         default: () => [],
@@ -193,7 +201,8 @@ const lockedInputClass = "block w-full border border-gray-200 bg-gray-100 text-g
                         />
                         <div v-else class="flex flex-col items-center justify-center text-[#0D542B] px-2 text-center">
                             <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
-                            <span class="text-[10px] font-extrabold text-[#0D542B] mt-1 leading-tight">Wajib Diisi</span>
+                            <span v-if="isQuestionRequired('BIO_FOTO', false)" class="text-[10px] font-extrabold text-[#0D542B] mt-1 leading-tight">Wajib Diisi</span>
+                            <span v-else class="text-[10px] font-bold text-slate-400 mt-1 leading-tight">Opsional</span>
                         </div>
                     </div>
                 </div>
@@ -201,7 +210,7 @@ const lockedInputClass = "block w-full border border-gray-200 bg-gray-100 text-g
                 <div class="flex-1 text-center sm:text-left space-y-2">
                     <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                         <h3 class="text-sm font-bold text-gray-900">
-                            Foto Profil Mahasiswa / Alumni <span class="text-rose-500 font-bold">*</span>
+                            Foto Profil Mahasiswa / Alumni <span v-if="isQuestionRequired('BIO_FOTO', false)" class="text-rose-500 font-bold">*</span>
                         </h3>
                         <span v-if="form.foto && typeof form.foto === 'string' && form.foto.includes('uploads/profile')" class="px-2 py-0.5 bg-emerald-100 text-[#0D542B] text-[10px] font-bold rounded-md">
                             Tersinkron LinkedIn / Terverifikasi

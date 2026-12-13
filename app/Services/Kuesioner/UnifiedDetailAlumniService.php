@@ -23,6 +23,7 @@ class UnifiedDetailAlumniService
      */
     public static function getUnivSectionsWithAnswers(Biodata $alumni): array
     {
+        // Ambil semua section kuesioner universitas yang aktif beserta pertanyaan & opsinya.
         $sections = KuesionerSection::where('target', 'univ')
             ->where('is_active', true)
             ->with(['pertanyaan' => function ($query) {
@@ -33,6 +34,7 @@ class UnifiedDetailAlumniService
             ->orderBy('order', 'asc')
             ->get();
 
+        // Ambil seluruh jawaban yang sudah disimpan alumni, diindeks berdasarkan pertanyaan_id.
         $savedResponses = KuesionerJawaban::where('biodata_id', $alumni->id)
             ->get()
             ->keyBy('pertanyaan_id');
@@ -47,7 +49,7 @@ class UnifiedDetailAlumniService
                 $codeUpper = strtoupper(trim((string) $pertanyaan->kode_pertanyaan));
                 $pivotTampilDi = strtolower(trim((string) ($pertanyaan->pivot->tampil_di ?? '')));
 
-                // Saring pertanyaan yang dikelola di modul profil
+                // Saring pertanyaan yang dikelola di modul profil agar tidak duplikat di tab Kuesioner Univ.
                 if (in_array($codeUpper, $profileCodesUpper, true) || in_array($pivotTampilDi, ['profil', 'profile'], true)) {
                     continue;
                 }
@@ -56,6 +58,7 @@ class UnifiedDetailAlumniService
                 $isMandatory = (bool) ($pertanyaan->pivot->wajib ?? true);
                 $isHeader = in_array($pertanyaan->tipe, ['header', 'section_header'], true);
 
+                // Tentukan status terisi & teks jawaban untuk ditampilkan pada audit detail alumni.
                 $hasAnswer = false;
                 $displayAnswer = null;
 
@@ -89,10 +92,12 @@ class UnifiedDetailAlumniService
                 ];
             }
 
+            // Lewati section jika setelah penyaringan profil tidak ada pertanyaan tersisa.
             if (empty($subpertanyaansList)) {
                 continue;
             }
 
+            // Hitung ringkasan progres per section (wajib belum diisi, opsional belum diisi, dan terjawab).
             $unansweredMandatoryCount = count(array_filter($subpertanyaansList, fn ($item) => $item['is_mandatory'] && ! $item['is_answered'] && ! $item['is_header']));
             $unansweredOptionalCount = count(array_filter($subpertanyaansList, fn ($item) => ! $item['is_mandatory'] && ! $item['is_answered'] && ! $item['is_header']));
             $answeredCount = count(array_filter($subpertanyaansList, fn ($item) => $item['is_answered'] && ! $item['is_header']));
@@ -131,10 +136,12 @@ class UnifiedDetailAlumniService
             ],
         ];
 
+        // Jika alumni tidak memiliki kode prodi, kembalikan struktur kosong default.
         if (! $alumni->kode_prodi) {
             return $defaultResult;
         }
 
+        // Ambil seluruh section kuesioner khusus prodi alumni yang sedang aktif.
         $prodiSections = KuesionerSection::where('target', 'prodi')
             ->where('kode_prodi', $alumni->kode_prodi)
             ->where('is_active', true)
@@ -146,11 +153,13 @@ class UnifiedDetailAlumniService
             ->orderBy('order', 'asc')
             ->get();
 
+        // Ambil jawaban tersimpan milik alumni, diindeks berdasarkan pertanyaan_id.
         $savedResponses = KuesionerJawaban::where('biodata_id', $alumni->id)
             ->get()
             ->keyBy('pertanyaan_id');
 
         $prodiSectionsWithAnswers = [];
+        // Melacak ID pertanyaan unik (jika satu pertanyaan muncul di >1 section, tetap dihitung sekali).
         $distinctQuestionIds = [];
         $distinctAnsweredIds = [];
 

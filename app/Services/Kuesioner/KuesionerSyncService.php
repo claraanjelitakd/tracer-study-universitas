@@ -25,11 +25,13 @@ class KuesionerSyncService
      */
     public static function getDynamicProfileQuestions(): Collection
     {
+        // Daftar kode kanonik yang sudah punya input hardcode di form Profil agar tidak tampil ganda.
         $profileCodes = array_merge(
             array_map('strtoupper', KelengkapanTracerService::PROFILE_MANAGED_CODES),
             ['BIO_BIDANG_DIVISI', 'F8']
         );
 
+        // Ambil pertanyaan tambahan yang ditandai tampil di halaman profil (`profil`/`profile`/`both`).
         return KuesionerPertanyaan::query()
             ->join('kuesioner_section_pertanyaan as sp', 'sp.pertanyaan_id', '=', 'kuesioner_pertanyaan.id')
             ->whereIn('sp.tampil_di', ['profil', 'profile', 'both'])
@@ -318,12 +320,14 @@ class KuesionerSyncService
 
             $existing = $existingAnswers->get($question->id);
 
+        // Jika nilai jawaban kosong, hapus jawaban lama (bila kode dikelola profil) agar tidak ada data usang.
             if ($val === null || trim((string) $val) === '') {
                 if (in_array($codeUpper, $profileCodesUpper) && $existing) {
                     $existing->delete();
                     $existingAnswers->forget($question->id);
                 }
             } else {
+                // Format khusus F505 (gaji) menjadi JSON terstruktur, dan F8 (status kerja) dicocokkan ke opsi resmi.
                 $answerJson = null;
                 $answerString = (string) $val;
                 if ($codeUpper === 'F505') {

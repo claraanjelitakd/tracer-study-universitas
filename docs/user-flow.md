@@ -547,3 +547,109 @@ Revisi 21 Oktober 2026 mengikuti `routes/web.php`, middleware role, controller t
 Token evaluasi tidak mempunyai aturan kedaluwarsa otomatis pada controller yang dibaca. `is_submitted` dicatat dan dikirim ke antarmuka, tetapi handler POST belum menolak pengiriman ulang berdasarkan flag tersebut. Dokumen tidak mengklaim penguncian server yang belum ada.
 
 Lihat [DFD dan berkas draw.io](dfd.md) untuk perpindahan data; urutan klik di dokumen ini bukan DFD.
+
+---
+
+## Peta Alur Interaksi Teknis (Halaman → Aksi/Klik → Fungsi/State → Rute → Backend → Output)
+
+Bagian ini merangkum alur teknis per peran (seluruh 6 peran + tamu/token) dan per halaman (*end-to-end*) untuk memudahkan pemahaman saat demo dan pendadaran: halaman apa memanggil fungsi apa, variabel/props apa yang dipakai, rute mana yang ditembak, service/tabel mana yang memproses, serta apa hasil yang kembali ke layar.
+
+### Peta Ringkas Alur Teknis Seluruh 6 Peran (+ Tamu/Token)
+
+1. **Publik / Tamu & Otentikasi (Tanpa Login):**
+   - **Landing Page (`/`):** `BerandaController::tampilkanBeranda()` → merender `Tamu/Beranda.vue` (statistika ringkas publik).
+   - **Login (`/login`):** `LoginController::tampilkanHalamanLogin()` → submit `POST /login` (`LoginController::prosesLogin`) → cek `users.username` & `password`. Jika `must_change_password = true`, redirect ke `/change-password` (`UbahKataSandiController`); jika tidak, redirect ke dashboard masing-masing role.
+   - **Lupa & Reset Sandi (`/forgot-password`, `/reset-password/{token}`):** `LupaKataSandiController` → mengirim email ber-token via `resources/views/emails/reset_password.blade.php` (berlaku 60 menit).
+
+2. **Role 1 — Alumni / Lulusan (`role:alumni`, prefix `/alumni/*`):**
+   - **Dashboard (`/alumni/dashboard`):** `DashboardController::tampilkanDashboard()` → menghitung progres profil (`KelengkapanTracerService::evaluasiProfil()`), kuesioner univ (`evaluasiKuesionerWajib()`), dan kuesioner prodi → menampilkan 3 kartu status & tombol navigasi cepat.
+   - **Profil & Riwayat Kerja (`/alumni/profile`):** `ProfilController::tampilkanHalamanProfil()` mengirim `formData` (`AdminAlumniProfileService::buildFormData()`), `provinces`, `kabupatens`, `companies`, `negaras`, `profileQuestionConfigs`.
+     - Klik **Simpan Profil** → `POST /alumni/profile` (`SimpanProfilController::simpanPerubahanProfil()`) → `AdminAlumniProfileService::updateProfile()` menyimpan ke `biodata`, `perusahaan`, `atasan`, dan menyinkronkan ke `kuesioner_jawaban` (`KuesionerSyncService::syncProfileResponses()`).
+     - Klik **Tambah Perusahaan Baru** → `POST /alumni/company` (`SimpanProfilController::tambahPerusahaanBaru()`) → membuat record `perusahaan` berstatus `'Menunggu Verifikasi'`.
+     - Klik **Kirim Undangan Evaluasi Atasan** → `POST /alumni/kirim-email-atasan` (`SimpanProfilController::kirimEmailAtasan()`) → membuat token di `evaluasi_atasan` dan mengirim email `UndanganEvaluasiAtasanMail` (`undangan_evaluasi_atasan.blade.php`).
+   - **Kuesioner Universitas (`/alumni/kuesioner`):** `KuesionerController::tampilkanKuesioner()` → saat klik **Simpan Jawaban**, kirim `POST /alumni/kuesioner` (`SimpanJawabanController::simpanJawabanKuesioner()`) ke tabel `kuesioner_jawaban` (mendukung percabangan *Jump To* dinamis).
+   - **Kuesioner Prodi (`/alumni/kuesioner-prodi`):** `KuesionerProdiController::tampilkanKuesionerProdi()` → submit ke `POST /alumni/kuesioner-prodi` (`KuesionerProdiController::simpanJawaban()`).
+
+3. **Role 2 — Atasan Langsung / Pengguna Lulusan (Tanpa Login, Token Unik `/evaluasi-atasan/{token}`):**
+   - **Buka Tautan Undangan:** `GET /evaluasi-atasan/{token}` (`EvaluasiAtasanController::show()`, rate limit 30/menit) → validasi token di tabel `evaluasi_atasan`, muat daftar soal target `'atasan'` dari `kuesioner_pertanyaan` + `kuesioner_opsi`.
+   - **Submit Penilaian:** `POST /evaluasi-atasan/{token}` (`EvaluasiAtasanController::store()`, rate limit 10/menit) → simpan skor & jawaban ke `kuesioner_jawaban`, set `evaluasi_atasan.is_submitted = 1` & `submitted_at`, lalu kirim email konfirmasi `KonfirmasiEvaluasiAtasanTerkirimMail` (`konfirmasi_evaluasi_atasan.blade.php`).
+
+4. **Role 3 — Admin Program Studi (`role:admin_prodi`, prefix `/prodi/*`):**
+   - **Dashboard (`/prodi/dashboard`):** KPI & progres tracer khusus `kode_prodi` milik admin.
+   - **Direktori Alumni (`/prodi/alumni` & `/prodi/alumni/{id}`):** `DaftarAlumniProdiController` → `AlumniDirectoryQueryService` (terbatas prodi sendiri), kirim email pengingat (`POST /prodi/alumni/blast-email`), ekspor Excel, dan tinjau LinkedIn (`/prodi/linkedin-sync`).
+   - **Kelola Kuesioner Prodi (`/prodi/kuesioner` & `/prodi/sections`):** `KelolaKuesionerProdiController` & `KelolaSectionProdiController` → CRUD section, pertanyaan, opsi, urutan (*reorder*), serta mengambil soal dari Bank Soal (`/prodi/kuesioner/bank/attach`).
+   - **Master Perusahaan (`/prodi/perusahaan`) & Data Atasan (`/prodi/atasan`):** terfilter otomatis ke alumni/pengusul prodi sendiri (`VerifikasiPerusahaanProdiController`, `DaftarAtasanController`).
+   - **Grafik Prodi (`/prodi/grafik-prodi`) & Grafik Atasan (`/prodi/analitik-atasan`):** `ProdiAnalyticsController` & `AtasanAnalyticsController`.
+
+5. **Role 4 — Admin Fakultas (`role:admin_fakultas`, prefix `/fakultas/*`):**
+   - **Cakupan Data:** seluruh `kode_prodi` di bawah `kode_fakultas` admin.
+   - **Fitur Utama:** Dashboard (`/fakultas/dashboard`), Direktori & Detail Alumni (`/fakultas/alumni`), Master Perusahaan Fakultas (`/fakultas/perusahaan` via `VerifikasiPerusahaanFakultasController`), Master Data Atasan (`/fakultas/atasan` via `DaftarAtasanController`), Sinkronisasi LinkedIn (`/fakultas/linkedin-sync`), serta Grafik Prodi & Evaluasi Atasan lintas prodi dalam fakultas.
+
+6. **Role 5 — Admin Biro III (`role:admin_biro3`, prefix `/biro3/*`):**
+   - **Cakupan Data:** lintas universitas, **bersifat Read-Only** untuk audit & pelaporan.
+   - **Fitur Utama:** Dashboard KPI Universitas (`/biro3/dashboard`), Direktori & Detail Alumni (`/biro3/alumni`, `/biro3/alumni/{id}` dengan `readonly = true`), Ekspor Excel & ZIP (`/biro3/alumni/export-excel-prodi`, `/biro3/alumni/export-zip`), serta Analitik Tracer Universitas & Atasan (`/biro3/analitik`, `/biro3/analitik-atasan`). Tidak memiliki akses ubah kuesioner, verifikasi perusahaan, atau manajemen akun.
+
+7. **Role 6 — Superadmin (`role:superadmin`, prefix `/superadmin/*`):**
+   - **Cakupan Data:** otoritas penuh lintas seluruh program studi dan fakultas.
+   - **Fitur Utama:** seluruh modul direktori (`/superadmin/alumni`, `/superadmin/atasan`, `/superadmin/perusahaan`), seluruh grafik analitik (`/superadmin/analitik`, `/superadmin/grafik-prodi`, `/superadmin/analitik-atasan`), sinkronisasi LinkedIn (`/superadmin/linkedin-sync`), CRUD Kuesioner Universitas/Prodi/Evaluasi Atasan (`KelolaKuesionerController`, `KelolaEvaluasiAtasanController`), Manajemen Akun (`ManajemenAkunController`), Master Wilayah (`MasterWilayahController`), serta Audit Trail (`LogAktivitasController`).
+
+---
+
+### 1. Direktori Mahasiswa & Alumni (`AlumniDirectoryShared.vue`)
+- **Kontroler & Service:** `DaftarAlumniSuperAdminController` / `DaftarAlumniFakultasController` / `DaftarAlumniProdiController` / `DaftarAlumniController` → `AlumniDirectoryQueryService::getDirectoryData()`
+- **Sumber DB:** View `v_alumni_audit_rekap`, tabel `linkedin_sync_results`, tabel `evaluasi_atasan`.
+- **Props utama dari server:** `alumnis` (baris tabel), `pagination`, `filters`, `filterOptions` (`wilayah.negara`, `wilayah.provinsi`, `wilayah.kabupaten`, `head_office`, `skills`, `bidang`, `unit`), `stats` (`total_alumni`, `total_selesai`, `total_belum_selesai`, `persentase_selesai`, `total_linkedin_synced`, `persentase_linkedin`).
+- **Alur Interaksi Klik:**
+  1. **Ubah Filter (Tahun / Prodi / Negara / Provinsi / Kabupaten / Head Office / Skills / Bidang / Unit / Status Karier F8 / Pencarian):**
+     - Memanggil `applyFilters(1)` (atau `handleSearch()` dengan debounce untuk input teks).
+     - Mengirim `router.get('/{prefix}/alumni', { search, tahun, semester, target, status, status_karier, kode_prodi, linkedin_status, kode_negara, kode_provinsi, kode_kabupaten, head_office, skills, bidang, unit, page, per_page })`.
+     - Backend menjalankan `applyBaseDirectoryFilters()` pada query utama **dan** query `filterOptions` (*cascading*), serta menghitung ulang `stats` (`total_linkedin_synced` dihitung dari `(clone $query)` aktif agar rasio tetap 0–100%).
+     - UI otomatis memperbarui tabel, 5 kartu statistik, dan mengerucutkan opsi dropdown *Head Office*, *Skills*, *Bidang*, *Unit*.
+  2. **Klik Nama / Tombol Detail Alumni:**
+     - `<Link :href="'/' + prefix + '/alumni/' + item.id">` → menuju `DetailAlumni*Controller::show()` → merender `AlumniDetailShared.vue`.
+  3. **Klik Download Data Alumni / Kirim Pengingat (Blast):**
+     - Download mengarah ke rute ekspor Excel dengan query filter aktif; Blast mengirim `POST` ke rute blast email untuk alumni berstatus belum selesai menggunakan template `resources/views/emails/pengingat_kuesioner_alumni.blade.php`.
+
+### 2. Detail & Audit Alumni (`AlumniDetailShared.vue` & Sub-Tab)
+- **Kontroler & Service:** `DetailAlumni*Controller::show()` → `AdminAlumniProfileService::buildFormData()`, `KelengkapanTracerService::evaluasiProfil()`, `UnifiedDetailAlumniService::getPertanyaanEvaluasiAtasan()`.
+- **Sumber DB:** View `v_alumni_profile_summary`, tabel `biodata`, `data_akademik`, `perusahaan`, `atasan`, `evaluasi_atasan`, `kuesioner_pertanyaan`, `kuesioner_jawaban`, `linkedin_sync_results`.
+- **Alur Interaksi Klik:**
+  1. **Klik Stepper / Tab (`profil`, `kuesioner`, `kuesioner_prodi`, `evaluasi_atasan`, `linkedin`):**
+     - Mengubah state `activeMainTab`, lalu `watch(activeMainTab)` memperbarui query string `?tab=...` via `window.history.replaceState` tanpa reload halaman.
+  2. **Kelengkapan Profil (`evaluasi.profile.percentage`):**
+     - Dihitung di `KelengkapanTracerService::evaluasiProfil()` berdasarkan field wajib di DB (`kuesioner_section_pertanyaan.wajib`).
+     - Untuk alumni bekerja yang sudah memilih perusahaan dari master (`perusahaan_id` terisi), detail master perusahaan yang terkunci (`disabled` di `FormKarier.vue`, seperti `Alamat Perusahaan` / `F2F`) tidak menurunkan persentase profil bila kolom tersebut di tabel `perusahaan` masih `null`.
+  3. **Tab Evaluasi Atasan (`TabEvaluasiAtasan.vue`):**
+     - Memetakan `props.pertanyaanEvaluasiAtasan` (`kuesioner_pertanyaan` target `'atasan'`) dengan `props.evaluasiAtasan.respons` berdasarkan `pertanyaan_id`, menampilkan judul aspek dari `teks_pertanyaan` / `label_pertanyaan` beserta skor Likert 1–5.
+
+### 3. Master Data Atasan (`Shared/DataAtasan/Index.vue`)
+- **Kontroler & Service:** `DaftarAtasanController::index()` → `AtasanDirectoryQueryService::getDirectoryData()`
+- **Sumber DB:** Tabel `biodata` (baris dengan `atasan_id` terisi), `atasan`, `perusahaan`, `data_akademik`, `ref_prodi`, `propinsi`, `kabupaten`, `ref_negara`, `evaluasi_atasan`.
+- **Props utama dari server:** `atasans` (paginator), `prodis`, `provinces`, `filterOptions` (`perusahaan`, `negara`, `provinsi`, `kabupaten`, `skala`, `bidang`, `unit`), `filters`, `stats` (`total_data_atasan`, `alumni_terhubung`, `atasan_unik`, `perusahaan_terhubung`, `evaluasi_selesai`), `masterOptions`.
+- **Alur Interaksi Klik:**
+  1. **Ubah Filter (Negara / Provinsi / Kabupaten / Head Office / Skala / F8 / Bidang / Unit / Status Evaluasi / Prodi):**
+     - Memanggil `applyFilters()` (atau `handleNegaraChange()` / `handleProvinsiChange()` untuk mereset wilayah di bawahnya).
+     - Mengirim `router.get('/{prefix}/atasan', { ... })` ke `DaftarAtasanController::index()`.
+     - Backend menyaring `Biodata`, menghitung ulang `stats` dan `filterOptions` secara *cascading* (`buildCascadingFilterOptions()`), sehingga daftar **Perusahaan (Head Office)** otomatis hanya menampilkan perusahaan yang relevan dengan filter aktif.
+  2. **Klik Download Data Atasan:**
+     - Mengakses `exportUrl` (`GET /{prefix}/atasan/export-excel?...`) dengan meneruskan seluruh parameter filter aktif ke `EvaluasiAtasanExcelExporter`.
+
+### 4. Master Data Perusahaan (`SuperAdmin/Perusahaan/Index.vue`)
+- **Kontroler & Service:** `VerifikasiPerusahaanSuperAdminController::index()` / `VerifikasiPerusahaanFakultasController::index()` / `VerifikasiPerusahaanProdiController::index()` → `PerusahaanDirectoryQueryService::getDirectoryData()`
+- **Sumber DB:** Tabel `perusahaan`, `propinsi`, `kabupaten`, `ref_negara`, `users`, `ref_prodi`, `perusahaan_verification_logs`, `biodata`.
+- **Props utama dari server:** `companies` (paginator + relasi `biodata` & `linkedin_reference`), `filters`, `filterOptions` (`negara`, `provinsi`, `kabupaten`, `skala`, `bidang`, `unit`), `stats` (`total_all`, `total_pending_all`, `total_verified`, `total_rejected`).
+- **Alur Interaksi Klik:**
+  1. **Klik 4 Kartu Statistik di Atas (`filterByStatus(newStatus)`):**
+     - Mengisi `statusFilter` (`all`, `Menunggu Verifikasi`, `Terverifikasi`, `Ditolak`) lalu memanggil `applyFilters()`.
+     - 4 kartu statistik dihitung dari query yang menerapkan **seluruh filter aktif kecuali `status`**, sehingga angka breakdown tetap sinkron saat filter wilayah/prodi/skala/F8/bidang/unit berubah.
+  2. **Ubah Filter & Urutkan (`applyFilters()`):**
+     - Mengirim `router.get(props.basePath, { search, kode_prodi, scope, status, kode_negara, kode_provinsi, kode_kabupaten, skala, status_karier, bidang, unit, sort, per_page })`.
+     - Dropdown **Lingkup Keterkaitan (`scopeOptions`)** menyesuaikan dinamis: saat Prodi dipilih (*Semua Keterkaitan*, *Hanya Pengusul*, *Hanya Alumni Bekerja*, *Usulan Prodi Belum Ada Alumni*) dan saat Semua Prodi (*Semua Perusahaan*, *Memiliki Alumni Bekerja*, *Belum Ada Alumni Bekerja*, *Diusulkan Alumni/Prodi*).
+     - Dropdown **Urutkan (`selectedSort`)** mendukung `Alumni Terbanyak - Paling Sedikit` (`biodata_count DESC`) untuk mengidentifikasi prioritas mitra industri/MoU.
+
+### 5. Grafik Analitik (Universitas, Prodi, Evaluasi Atasan)
+- **Grafik Universitas & Prodi (`GrafikUniv.vue` / `GrafikProdi.vue`):**
+  - Saat indikator atau filter Tahun/Prodi diubah → `fetch` JSON ke endpoint analitik (`/superadmin/analitik/data`, dll.) → `TracerAnalyticsService` / `ProdiAnalyticsService` membaca view analitik (`v_analytics_*`) → merender `AnalyticsEChart.vue` atau `AnalyticsWordCloud.vue`.
+  - Klik segmen grafik → memanggil *cross-filter* inline pada tabel responden di bawah grafik tanpa berpindah halaman.
+- **Grafik Evaluasi Atasan (`GrafikAtasan.vue`):**
+  - Saat Tahun atau Prodi diubah → `scheduleLoad()` (debounce 250ms) mengirim `fetch` ke `/{prefix}/analitik-atasan/data` → `AtasanAnalyticsService::build()` membaca `evaluasi_atasan` + `kuesioner_jawaban` + `kuesioner_pertanyaan` (target `'atasan'`) → memperbarui `currentAnalytics`, grafik Likert 1–5 (`AnalyticsEChart`), serta tabel drill-down responden.

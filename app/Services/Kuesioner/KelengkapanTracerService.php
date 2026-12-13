@@ -46,8 +46,10 @@ class KelengkapanTracerService
      */
     public static function getMandatoryQuestionCodes(): array
     {
+        // Ubah seluruh kode yang dikelola di halaman Profil menjadi huruf besar untuk pengecualian query.
         $profileCodesUpper = array_map('strtoupper', self::PROFILE_MANAGED_CODES);
 
+        // Ambil kode pertanyaan aktif, wajib, non-header, target 'univ', dan bukan field yang tampil di Profil.
         return DB::table('kuesioner_section_pertanyaan as sp')
             ->join('kuesioner_section as s', 's.id', '=', 'sp.section_id')
             ->join('kuesioner_pertanyaan as q', 'q.id', '=', 'sp.pertanyaan_id')
@@ -72,6 +74,7 @@ class KelengkapanTracerService
      */
     public static function isMandatoryQuestion(string $code): bool
     {
+        // Cek keberadaan pertanyaan aktif dengan status wajib = true pada section target 'univ'.
         return DB::table('kuesioner_section_pertanyaan as sp')
             ->join('kuesioner_section as s', 's.id', '=', 'sp.section_id')
             ->join('kuesioner_pertanyaan as q', 'q.id', '=', 'sp.pertanyaan_id')
@@ -85,22 +88,45 @@ class KelengkapanTracerService
     }
 
     /**
-     * Evaluasi kelengkapan profil biodata alumni.
+     * Evaluasi kelengkapan profil biodata alumni (menghasilkan persentase `Detail Profil` di UI).
      *
-     * @return array Shape: ['is_complete' => bool, 'percentage' => int, 'filled_count' => int, 'total_fields' => int, 'missing_fields' => array]
+     * Dipanggil oleh:
+     * - `UnifiedDetailAlumniService` / controller detail alumni (`DetailAlumniSuperAdminController`, dll.)
+     * - `ProfilController` (halaman self-service alumni `/alumni/profile`)
+     *
+     * Sumber data:
+     * - Database View `v_alumni_profile_summary` (`AlumniProfileSummary`), dengan fallback ke tabel `biodata`,
+     *   `data_akademik`, `perusahaan`, `atasan`, dan `ref_prodi`.
+     * - Konfigurasi status wajib/opsional (`wajib = 1/0`) dari `AdminAlumniProfileService::getProfileQuestionConfigs()`
+     *   yang bersumber dari tabel `kuesioner_pertanyaan` + `kuesioner_section_pertanyaan`.
+     * - Pertanyaan profil dinamis dari `KuesionerSyncService::getDynamicProfileQuestions()` dan jawaban di `kuesioner_jawaban`.
+     *
+     * @param  Biodata  $biodata  Model biodata alumni yang akan diaudit.
+     * @return array{is_complete: bool, percentage: int, filled_count: int, total_fields: int, missing_fields: array<int, string>}
      */
     public static function evaluasiProfil(Biodata $biodata): array
     {
+        // Segarkan model dan muat relasi akademik, perusahaan, atasan, user, dan prodi untuk fallback.
         $biodata->refresh();
         $biodata->load(['dataAkademik', 'perusahaan.propinsi', 'perusahaan.kabupaten', 'atasan', 'user', 'prodi']);
 
-        // Utamakan pembacaan dari Database View `v_alumni_profile_summary`
+        // Catatan lokasi persentase:
+        // - Persentase `Detail Profil` di halaman Profil Alumni & Detail Mahasiswa dihitung oleh method ini (`filled_count / total_fields * 100`),
+        //   dengan sumber field dari `v_alumni_profile_summary` (`biodata`, `data_akademik`, `perusahaan`, `atasan`) dan status wajib dari `kuesioner_section_pertanyaan.wajib`.
+        // - Status ringkas `Profil: Lengkap/Belum` di Dashboard & Direktori Alumni berasal dari SQL view `v_alumni_audit_rekap.is_profile_complete`.
+        // Utamakan pembacaan dari Database View `v_alumni_profile_summary` agar konsisten dengan direktori.
         $summary = $biodata->profileSummary ?? AlumniProfileSummary::where('biodata_id', $biodata->id)->first();
+        // Relasi ke tabel `data_akademik` (induk akademik terkunci).
         $dataAkademik = $biodata->dataAkademik;
+        // Relasi ke tabel `perusahaan` (master perusahaan tempat bekerja).
         $perusahaan = $biodata->perusahaan;
+        // Relasi ke tabel `atasan` (kontak atasan / pengguna lulusan).
         $atasan = $biodata->atasan;
+        // Ambil konfigurasi wajib/opsional tiap field profil dari tabel `kuesioner_pertanyaan` & `kuesioner_section_pertanyaan`.
         $profileQuestionConfigs = AdminAlumniProfileService::getProfileQuestionConfigs();
+        // Penanda apakah konfigurasi database tersedia (bila kosong, gunakan nilai fallback default).
         $hasProfileQuestionConfigs = $profileQuestionConfigs !== [];
+        // Closure pengecek apakah suatu kode pertanyaan profil (`F2B`, `F2F`, dll.) berstatus wajib di DB.
         $isProfileFieldRequired = static function (string $code, bool $fallback = true) use ($profileQuestionConfigs, $hasProfileQuestionConfigs): bool {
             if (! $hasProfileQuestionConfigs) {
                 return $fallback;
@@ -109,6 +135,7 @@ class KelengkapanTracerService
             return (bool) ($profileQuestionConfigs[strtoupper($code)]['wajib'] ?? false);
         };
 
+        // Peta seluruh field profil yang dievaluasi kelengkapannya.
         $fields = [
             // Data Pribadi & Kontak
             'Nama Lengkap' => $summary?->nama ?? ($dataAkademik?->nama ?? $biodata->user?->name),
@@ -172,12 +199,14 @@ class KelengkapanTracerService
             'Kode Pos Perusahaan (Zipcode)' => 'BIO_INST_KODEPOS',
         ];
 
+        // Hapus field dari evaluasi jika statusnya di konfigurasi profil diset opsional (tidak wajib).
         foreach ($configurableFields as $label => $code) {
             if (! $isProfileFieldRequired($code)) {
                 unset($fields[$label]);
             }
         }
 
+        // Jika alumni berstatus tidak bekerja / mencari kerja / studi lanjut, bebaskan dari kewajiban mengisi data perusahaan & atasan.
         $isNonWorking = in_array($biodata->kategori_pekerjaan, ['Mencari Kerja', 'Belum Memungkinkan Bekerja', 'Tidak Bekerja', 'Melanjutkan Pendidikan'], true);
         if ($isNonWorking) {
             unset(
@@ -192,8 +221,21 @@ class KelengkapanTracerService
                 $fields['Posisi Jabatan'],
                 $fields['Kode Pos Perusahaan (Zipcode)']
             );
+        } else {
+            // Jika alumni sudah memilih perusahaan dari master (`perusahaan_id` terisi),
+            // detail master yang terkunci (read-only) di form tidak boleh menurunkan skor profil
+            // hanya karena data master di tabel `perusahaan` belum diisi lengkap oleh admin.
+            $hasMasterCompany = $perusahaan !== null && trim((string) ($perusahaan->nama_perusahaan ?? '')) !== '';
+            if ($hasMasterCompany) {
+                foreach (['Alamat Perusahaan', 'Skala Perusahaan', 'Provinsi Perusahaan', 'Kabupaten Perusahaan', 'Kode Pos Perusahaan (Zipcode)'] as $masterCompanyField) {
+                    if (array_key_exists($masterCompanyField, $fields) && ($fields[$masterCompanyField] === null || trim((string) $fields[$masterCompanyField]) === '')) {
+                        unset($fields[$masterCompanyField]);
+                    }
+                }
+            }
         }
 
+        // Tambahkan pertanyaan dinamis yang ditempatkan di modul Profil dan berstatus wajib.
         $dynamicProfileQuestions = KuesionerSyncService::getDynamicProfileQuestions()
             ->filter(fn ($question): bool => (bool) ($question->pivot_wajib ?? $question->wajib ?? false));
 
@@ -209,11 +251,13 @@ class KelengkapanTracerService
             }
         }
 
+        // Khusus Prodi Teologi / Filsafat Keilahian (kode '31'), wajibkan field Jenis Pekerjaan Gerejawi.
         $isTeologi = ($biodata->prodi?->kode_prodi === '31' || substr((string) $biodata->nim, 0, 2) === '31');
         if ($isTeologi) {
             $fields['Jenis Pekerjaan (Gerejawi)'] = $biodata->jenis_pekerjaan;
         }
 
+        // Kumpulkan field wajib yang masih kosong/null.
         $missing = [];
         foreach ($fields as $label => $val) {
             if ($val === null || trim((string) $val) === '') {
@@ -221,6 +265,7 @@ class KelengkapanTracerService
             }
         }
 
+        // Hitung total field wajib, jumlah terisi, dan persentase kelengkapan profil.
         $totalFields = count($fields);
         $filledFields = $totalFields - count($missing);
         $percentage = (int) round(($filledFields / $totalFields) * 100);
@@ -542,11 +587,13 @@ class KelengkapanTracerService
      */
     public static function evaluasiKelengkapanTotal(Biodata $biodata): array
     {
+        // Gabungkan hasil evaluasi Profil dan Kuesioner Wajib untuk menentukan status akhir alumni.
         $evalProfil = self::evaluasiProfil($biodata);
         $evalKuesioner = self::evaluasiKuesionerWajib($biodata);
 
         $isComplete = $evalProfil['is_complete'] && $evalKuesioner['is_complete'];
 
+        // Bedakan status 'Selesai Sempurna' (semua wajib + opsional terisi) vs 'Selesai (Wajib Dikti)'.
         $statusText = 'Belum Selesai';
         if ($isComplete) {
             $statusText = $evalKuesioner['is_fully_complete'] ? 'Selesai Sempurna' : 'Selesai (Wajib Dikti)';

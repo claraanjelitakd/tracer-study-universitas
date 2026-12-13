@@ -23,9 +23,12 @@ import {
 } from '@/components/analytics/analyticsChartOptions';
 import { generateAnalyticsPdf } from '@/utils/analyticsPdfExporter';
 
-// Props awal berisi payload evaluasi atasan dari controller.
+// Props awal berisi payload evaluasi atasan dari `AtasanAnalyticsController` via `AtasanAnalyticsService::build()`.
 const props = defineProps({
+    // Data admin yang sedang login (dari Auth session, menentukan `analyticsBaseUrl` prefix role).
     user: { type: Object, default: () => ({}) },
+    // Payload analitik evaluasi pengguna lulusan:
+    // `{ filters: { selected_year, selected_kode_prodi, available_years, prodis }, summary: { population, submitted, pending, response_rate, average_score }, question_stats: [], readiness: {}, prodi_metrics: [], records: [], has_data: boolean }`.
     analytics: { type: Object, default: () => ({ filters: {}, summary: {}, question_stats: [], records: [] }) },
 });
 
@@ -38,8 +41,10 @@ const loadError = ref('');
 // Menahan request agar perubahan filter berurutan tidak membuat banyak query.
 let filterTimer = null;
 
-// Filter tahun lulusan dan program studi yang aktif.
+// Filter tahun lulusan, angkatan masuk, dan program studi yang aktif.
 const selectedYear = ref(String(props.analytics?.filters?.selected_year || 'ALL'));
+// State untuk menyimpan filter angkatan masuk alumni yang dipilih.
+const selectedAngkatan = ref(String(props.analytics?.filters?.selected_angkatan || 'ALL'));
 // State untuk menyimpan filter program studi yang dipilih.
 const selectedProdiId = ref(String(props.analytics?.filters?.selected_kode_prodi || ''));
 
@@ -169,11 +174,11 @@ const readinessHighlights = computed(() => {
 // Urutan array 1 -> 5 agar tumpukan batang horizontal dimulai dari kiri (Level 1).
 // -----------------------------------------------------------------------------
 const likertScaleLevels = [
-    { level: 1, label: 'Sangat Kurang', color: '#B91C1C', textColor: '#FFFFFF' },
-    { level: 2, label: 'Kurang', color: '#EA580C', textColor: '#FFFFFF' },
-    { level: 3, label: 'Cukup', color: '#FACC15', textColor: '#1E293B' },
-    { level: 4, label: 'Baik', color: '#2F7D4A', textColor: '#FFFFFF' },
-    { level: 5, label: 'Sangat Baik', color: '#0D542B', textColor: '#FFFFFF' },
+    { level: 1, label: 'Sangat Kurang', color: '#B91C1C', textColor: '#FFFFFF' }, // Merah tegas, teks putih.
+    { level: 2, label: 'Kurang', color: '#EA580C', textColor: '#FFFFFF' },        // Oranye gelap, teks putih.
+    { level: 3, label: 'Cukup', color: '#FACC15', textColor: '#1E293B' },         // Kuning cerah, teks slate gelap.
+    { level: 4, label: 'Baik', color: '#2F7D4A', textColor: '#FFFFFF' },          // Hijau sedang, teks putih.
+    { level: 5, label: 'Sangat Baik', color: '#0D542B', textColor: '#FFFFFF' },   // Hijau primer UKDW, teks putih.
 ];
 
 // Mengonversi label teks jawaban menjadi angka tingkat skala Likert 1 sampai 5.
@@ -394,11 +399,12 @@ const kinerjaSummaryTable = computed(() => {
 // 2. GRAFIK INDIKATOR 02: KESIAPAN KERJA ALUMNI (HORIZONTAL BAR DENGAN PERSENTASE)
 // Sumbu Y = Kategori Kesiapan, Sumbu X = Jumlah Jawaban Atasan, Label = Persentase (%)
 // -----------------------------------------------------------------------------
+// Kamus warna semantik untuk 4 tingkat kesiapan kerja alumni.
 const readinessColors = {
-    'sangat siap': '#0D542B',
-    'cukup siap': '#2F7D4A',
-    'kurang siap': '#EA580C',
-    'tidak siap': '#B91C1C',
+    'sangat siap': '#0D542B', // Hijau institusi UKDW: Sangat siap.
+    'cukup siap': '#2F7D4A',  // Hijau sedang: Cukup siap.
+    'kurang siap': '#EA580C', // Oranye: Kurang siap.
+    'tidak siap': '#B91C1C',  // Merah: Tidak siap.
 };
 
 // Menyusun konfigurasi grafik batang horizontal distribusi tingkat kesiapan kerja alumni.
@@ -408,6 +414,7 @@ const readinessOption = computed(() => {
     const labels = distribution.map((item) => item.label);
     const counts = distribution.map((item) => item.count);
 
+    // Susun data batang per kategori kesiapan beserta warna dan status sorotan klik.
     const seriesData = distribution.map((item) => {
         const count = Number(item.count || 0);
         const pct = total > 0 ? Number(((count / total) * 100).toFixed(1)) : 0;
@@ -422,9 +429,9 @@ const readinessOption = computed(() => {
             percentage: pct,
             total,
             itemStyle: {
-                color: barColor,
-                opacity: isSelected ? 1 : 0.25,
-                borderRadius: [0, 4, 4, 0],
+                color: barColor, // Warna batang mengikuti readinessColors.
+                opacity: isSelected ? 1 : 0.25, // Redupkan kategori lain jika ada yang sedang diklik.
+                borderRadius: [0, 4, 4, 0], // Sudut kanan batang dibulatkan 4px.
             },
         };
     });
@@ -432,6 +439,7 @@ const readinessOption = computed(() => {
     return {
         ...baseOption(total),
         grid: { left: 24, right: 60, top: 20, bottom: 36, containLabel: true },
+        // Sumbu X: jumlah alumni yang dinilai atasan (bilangan bulat).
         xAxis: {
             type: 'value',
             minInterval: 1,
@@ -441,6 +449,7 @@ const readinessOption = computed(() => {
             axisLabel: { color: '#64748B', fontSize: 11 },
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
+        // Sumbu Y: daftar kategori tingkat kesiapan kerja.
         yAxis: {
             type: 'category',
             inverse: true,
@@ -449,6 +458,7 @@ const readinessOption = computed(() => {
             axisLine: { lineStyle: { color: '#CBD5E1' } },
             axisLabel: { color: '#1E293B', fontSize: 12, fontWeight: 600 },
         },
+        // Tooltip HTML menampilkan jumlah respon, proporsi %, dan petunjuk klik filter.
         tooltip: {
             trigger: 'item',
             formatter: ({ data }) => {
@@ -465,6 +475,7 @@ const readinessOption = computed(() => {
                 `;
             },
         },
+        // Seri batang horizontal tunggal dengan label persentase di sebelah kanan batang.
         series: [{
             name: 'Kesiapan Kerja',
             type: 'bar',
@@ -570,22 +581,25 @@ const getRecordAnswer = (record, kode) => {
         || '';
 };
 
-// Menyaring records berdasarkan filter grafik aktif (cross-filtering).
+// Menyaring records berdasarkan filter grafik aktif (cross-filtering saat batang kinerja/kesiapan diklik).
 const selectedRecords = computed(() => {
-    const list = records.value;
-    const sel = selectedItem.value;
-    if (!sel) return list;
+    const list = records.value; // Daftar seluruh responden evaluasi atasan.
+    const sel = selectedItem.value; // Objek item grafik yang sedang dipilih user.
+    if (!sel) return list; // Jika belum ada yang diklik, kembalikan semua data.
 
+    // Kasus 1: Jika user mengklik segmen skor Likert pada grafik Kinerja Lulusan.
     if (sel.type === 'aspek_opsi') {
         return list.filter((r) => {
             const rawAns = getRecordAnswer(r, sel.kode);
             if (!rawAns) return false;
 
+            // Cocokkan berdasarkan level skala (1-5) atau label teks pilihannya.
             return getLikertLevelFromLabel(rawAns) === Number(sel.level)
                 || String(rawAns).trim().toLowerCase() === String(sel.opsi).trim().toLowerCase();
         });
     }
 
+    // Kasus 2: Jika user mengklik batang kategori pada grafik Kesiapan Kerja.
     if (sel.type === 'kesiapan') {
         return list.filter((r) => {
             const rawAns = getRecordAnswer(r, 'tingkat_kesiapan_kerja');
@@ -596,7 +610,7 @@ const selectedRecords = computed(() => {
     return list;
 });
 
-// Menyaring tabel data responden berdasarkan kata kunci pencarian.
+// Menyaring tabel data responden berdasarkan kata kunci pencarian (nama, NIM, prodi, perusahaan, atau nama atasan).
 const filteredRecords = computed(() => {
     const list = selectedRecords.value;
     const query = tableSearch.value.trim().toLowerCase();
@@ -606,7 +620,7 @@ const filteredRecords = computed(() => {
         .some((val) => String(val || '').toLowerCase().includes(query)));
 });
 
-// Paginasi tabel responden lokal.
+// Menghitung jumlah total halaman paginasi tabel responden (minimal 1).
 const totalPages = computed(() => Math.max(1, Math.ceil(filteredRecords.value.length / rowsPerPage.value)));
 // Mengambil potongan data responden sesuai halaman aktif dan batas baris per halaman.
 const paginatedRecords = computed(() => {
@@ -614,7 +628,7 @@ const paginatedRecords = computed(() => {
     return filteredRecords.value.slice(start, start + rowsPerPage.value);
 });
 
-// Reset halaman paginasi jika pencarian atau jumlah per halaman berubah.
+// Reset halaman paginasi ke halaman 1 jika kata kunci pencarian atau jumlah baris per halaman berubah.
 watch([tableSearch, rowsPerPage], () => {
     currentPage.value = 1;
 });
@@ -623,7 +637,7 @@ watch(totalPages, () => {
     if (currentPage.value > totalPages.value) currentPage.value = totalPages.value;
 });
 
-// Prefix dasar rute analitik yang menyesuaikan role pengguna aktif
+// Menentukan prefix URL dasar rute analitik (/prodi, /fakultas, /biro3, atau /superadmin) dari URL browser aktif.
 const analyticsBaseUrl = computed(() => {
     if (typeof window !== 'undefined') {
         const path = window.location.pathname;
@@ -634,7 +648,7 @@ const analyticsBaseUrl = computed(() => {
     return '/superadmin';
 });
 
-// Mengarahkan detail alumni ke endpoint detail.
+// Membentuk URL halaman detail profil & kuesioner alumni sesuai peran admin yang sedang login.
 const detailUrl = (record) => {
     const detailBaseUrl = analyticsBaseUrl.value === '/fakultas'
         ? '/fakultas/analitik'
@@ -645,7 +659,7 @@ const detailUrl = (record) => {
     return `${detailBaseUrl}/alumni/${record.biodata_id}`;
 };
 
-// Menampilkan tautan profil LinkedIn hanya untuk URL profil yang valid.
+// Memvalidasi URL LinkedIn agar hanya tautan HTTP/HTTPS ke domain `linkedin.com` yang boleh diklik.
 const isValidLinkedInProfileUrl = (value) => {
     if (!value) return false;
     try {
@@ -656,50 +670,59 @@ const isValidLinkedInProfileUrl = (value) => {
     }
 };
 
-// Memuat payload baru ketika filter tahun atau prodi berubah.
+// Memuat payload JSON baru secara asinkron (dengan jeda debounce 250ms) saat filter tahun atau prodi berubah.
 const scheduleLoad = () => {
-    clearTimeout(filterTimer);
+    clearTimeout(filterTimer); // Batalkan timer sebelumnya agar tidak mengirim banyak request bertumpuk.
     filterTimer = setTimeout(async () => {
-        isLoading.value = true;
-        loadError.value = '';
-        selectedItem.value = null;
-        const params = new URLSearchParams({ tahun: selectedYear.value, kode_prodi: selectedProdiId.value });
+        isLoading.value = true; // Tampilkan status loading di UI.
+        loadError.value = '';   // Bersihkan pesan error sebelumnya.
+        selectedItem.value = null; // Reset filter klik grafik sebelumnya.
+        const params = new URLSearchParams({
+            tahun: selectedYear.value,
+            angkatan: selectedAngkatan.value,
+            kode_prodi: selectedProdiId.value,
+        });
 
         try {
+            // Ambil JSON data evaluasi atasan dari endpoint `/analitik-atasan/data`.
             const response = await fetch(`${analyticsBaseUrl.value}/analitik-atasan/data?${params.toString()}`, {
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             });
             if (!response.ok) {
                 throw new Error('analytics-request-failed');
             }
-            currentAnalytics.value = await response.json();
-            currentPage.value = 1;
+            currentAnalytics.value = await response.json(); // Perbarui state data halaman.
+            selectedAngkatan.value = String(currentAnalytics.value?.filters?.selected_angkatan || 'ALL');
+            currentPage.value = 1; // Kembalikan paginasi ke halaman 1.
         } catch (error) {
             console.error('Gagal memuat grafik evaluasi atasan:', error);
             loadError.value = 'Gagal memuat data grafik evaluasi atasan.';
         } finally {
-            isLoading.value = false;
+            isLoading.value = false; // Matikan status loading.
         }
     }, 250);
 };
 
-// Mengembalikan filter ke seluruh tahun dan seluruh program studi.
+// Mengembalikan filter ke seluruh tahun ('ALL'), semua angkatan ('ALL'), dan program studi default, lalu memuat ulang data.
 const resetFilters = () => {
     selectedYear.value = 'ALL';
-    selectedProdiId.value = '';
+    selectedAngkatan.value = 'ALL';
+    selectedProdiId.value = props.user?.role === 'admin_prodi' && props.user?.kode_prodi ? String(props.user.kode_prodi) : '';
     selectedItem.value = null;
     tableSearch.value = '';
     currentPage.value = 1;
     scheduleLoad();
 };
 
-// Mengunduh berkas laporan PDF analisis lengkap kategori atasan beserta grafik dan tabel data utuh
+// Mengunduh berkas laporan PDF analisis lengkap evaluasi atasan beserta gambar grafik dan tabel ringkasan.
 const printCategoryReport = () => {
+    // Ambil gambar PNG base64 dari komponen AnalyticsEChart lewat ref.
     const chartBase64 = echartRef.value?.getImageDataUrl ? echartRef.value.getImageDataUrl() : null;
 
     let headers = [];
     let rows = [];
 
+    // Susun header & baris tabel PDF sesuai indikator aktif ('kinerja' vs 'kesiapan').
     if (selectedIndicatorKey.value === 'kinerja') {
         headers = (kinerjaSummaryTable.value?.columns || []).map((c) => c.label);
         rows = (kinerjaSummaryTable.value?.rows || []).map((r) => [
@@ -730,6 +753,7 @@ const printCategoryReport = () => {
         ? ((filters.value.prodis || []).find((p) => String(p.id) === String(selectedProdiId.value))?.nama_prodi || 'Program Studi Terpilih')
         : 'Semua Program Studi';
 
+    // Panggil utility PDF exporter untuk membuat dan mengunduh file PDF.
     generateAnalyticsPdf({
         title: titleText,
         subtitle: 'Laporan Evaluasi Kepuasan Pengguna Lulusan UKDW',
@@ -743,12 +767,12 @@ const printCategoryReport = () => {
     });
 };
 
-// Referensi komponen EChart untuk unduh berkas gambar PNG
+// Referensi komponen EChart untuk memanggil downloadPng() dan getImageDataUrl().
 const echartRef = ref(null);
 
 // Mengunduh visualisasi grafik evaluasi atasan yang sedang aktif sebagai gambar PNG.
 const handleDownloadChart = () => {
-    if (activeViewMode.value !== 'chart') activeViewMode.value = 'chart';
+    if (activeViewMode.value !== 'chart') activeViewMode.value = 'chart'; // Pastikan mode grafik aktif sebelum ekspor.
     setTimeout(() => {
         const safeTitle = `grafik-evaluasi-atasan-${currentIndicator.value?.code || 'chart'}`.toLowerCase();
         echartRef.value?.downloadPng(safeTitle);
@@ -759,9 +783,11 @@ const handleDownloadChart = () => {
 watch(() => props.analytics, (value) => {
     currentAnalytics.value = value;
     selectedYear.value = String(value?.filters?.selected_year || 'ALL');
+    selectedAngkatan.value = String(value?.filters?.selected_angkatan || 'ALL');
     selectedProdiId.value = String(value?.filters?.selected_kode_prodi || '');
 }, { deep: true });
 
+// Bersihkan timer debounce saat komponen dihancurkan agar tidak terjadi memory leak.
 onBeforeUnmount(() => {
     clearTimeout(filterTimer);
 });
@@ -795,8 +821,8 @@ onBeforeUnmount(() => {
             <div class="mt-5 space-y-5 px-5 pb-8 sm:px-8 w-full">
                 <!-- Filter Bar Standar dengan Pemilih Indikator Terpadu -->
                 <section class="bg-white p-5 shadow-lg shadow-slate-900/5 rounded-xl border border-slate-200">
-                    <div class="grid gap-4 xl:grid-cols-[minmax(18rem,2fr)_minmax(14rem,1.2fr)_minmax(12rem,1fr)_auto] xl:items-end">
-                        <!-- Pemilih Indikator Utama (One Focused Indicator) -->
+                    <div class="grid gap-4 xl:grid-cols-[minmax(16rem,1.8fr)_minmax(13rem,1.2fr)_10rem_11rem_auto] xl:items-end">
+                        <!-- Dropdown 1: Pemilih Indikator Evaluasi Atasan ('kinerja' atau 'kesiapan') -->
                         <label class="block min-w-0 text-xs font-bold uppercase tracking-wide text-slate-500">
                             Pilih Indikator
                             <select
@@ -809,7 +835,7 @@ onBeforeUnmount(() => {
                             </select>
                         </label>
 
-                        <!-- Filter Program Studi -->
+                        <!-- Dropdown 2: Filter Program Studi (memicu scheduleLoad untuk ambil ulang JSON dari backend) -->
                         <label class="block min-w-0 text-xs font-bold uppercase tracking-wide text-slate-500">
                             Program Studi
                             <select
@@ -834,6 +860,20 @@ onBeforeUnmount(() => {
                             >
                                 <option v-for="year in filters.available_years || ['ALL']" :key="year" :value="String(year)">
                                     {{ year === 'ALL' ? 'Semua Tahun' : year }}
+                                </option>
+                            </select>
+                        </label>
+
+                        <!-- Filter Angkatan Masuk -->
+                        <label class="block text-xs font-bold uppercase tracking-wide text-slate-500">
+                            Angkatan Masuk
+                            <select
+                                v-model="selectedAngkatan"
+                                class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]"
+                                @change="scheduleLoad"
+                            >
+                                <option v-for="angkatan in filters.available_angkatan || ['ALL']" :key="angkatan" :value="String(angkatan)">
+                                    {{ angkatan === 'ALL' ? 'Semua Angkatan' : `Angkatan ${angkatan}` }}
                                 </option>
                             </select>
                         </label>

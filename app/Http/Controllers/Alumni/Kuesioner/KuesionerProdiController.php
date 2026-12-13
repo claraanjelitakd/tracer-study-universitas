@@ -27,9 +27,11 @@ class KuesionerProdiController extends Controller
      */
     public function tampilkanKuesionerProdi(): InertiaResponse
     {
+        // Ambil akun user dan relasi biodata alumni.
         $user = Auth::user();
         $biodata = $user->biodata;
 
+        // Jika biodata belum terhubung ke program studi, tampilkan halaman dengan pesan informasi.
         if (! $biodata || ! $biodata->kode_prodi) {
             return Inertia::render('Alumni/KuesionerProdi', [
                 'prodi' => null,
@@ -58,6 +60,7 @@ class KuesionerProdiController extends Controller
             ->orderBy('order', 'asc')
             ->get();
 
+        // Format setiap section dan pertanyaan prodi ke bentuk yang siap dirender oleh KuesionerProdi.vue.
         $sectionsFormatted = [];
         $questionsList = [];
 

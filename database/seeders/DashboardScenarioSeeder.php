@@ -266,7 +266,7 @@ class DashboardScenarioSeeder extends Seeder
                     'experience' => $hasCareer ? 'Pengalaman profesional pada '.$companyName : null,
                     'perusahaan_id' => $hasCareer ? $company?->id : null,
                     'atasan_id' => $hasCareer ? $atasan?->id : null,
-                    'kategori_pekerjaan' => $statusKarier,
+                    'kategori_pekerjaan' => $statusKarier === 'Bekerja (full time/part time)' ? 'Pekerja' : $statusKarier,
                     'posisi_jabatan' => $hasCareer ? $this->resolveJobTitle($prodiCode, $statusKarier, $idx) : null,
                     'bidang_pekerjaan' => $hasCareer ? $this->resolveJobField($prodiCode) : null,
                     'posisi_wiraswasta' => $statusKarier === 'Wiraswasta' ? $this->resolveEntrepreneurRole($idx) : null,

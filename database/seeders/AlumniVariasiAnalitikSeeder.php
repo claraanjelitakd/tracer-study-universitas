@@ -397,7 +397,7 @@ class AlumniVariasiAnalitikSeeder extends Seeder
                     'kode_kabupaten' => $kabSleman?->kode_kabupaten ?: '34.04',
                     'kode_provinsi' => $propinsiDiy?->kode_provinsi ?: '34',
                     'kode_pos' => '55283',
-                    'kategori_pekerjaan' => $profileCareerStatus,
+                    'kategori_pekerjaan' => $profileCareerStatus === 'Bekerja (full time/part time)' ? 'Pekerja' : $profileCareerStatus,
                     'perusahaan_id' => $comp?->id,
                     'atasan_id' => $atasanId,
                     'posisi_jabatan' => $statusKarier === 'Karyawan' ? $item['posisi'] : null,

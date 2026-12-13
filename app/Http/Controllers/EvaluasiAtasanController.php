@@ -51,6 +51,7 @@ class EvaluasiAtasanController extends Controller
      */
     public function show(string $token): Response
     {
+        // Cari record undangan evaluasi berdasarkan token unik beserta relasi alumni, perusahaan, atasan, dan jawabannya.
         $evaluasi = EvaluasiAtasan::where('token', $token)
             ->with([
                 'biodata.prodi.fakultas',
@@ -63,6 +64,7 @@ class EvaluasiAtasanController extends Controller
             ])
             ->first();
 
+        // Jika token tidak ditemukan di database, tampilkan halaman 'Tautan Tidak Valid'.
         if (! $evaluasi) {
             return Inertia::render('Public/EvaluasiAtasanNotFound', [
                 'status' => 'not_found',
@@ -71,6 +73,7 @@ class EvaluasiAtasanController extends Controller
             ]);
         }
 
+        // Jika evaluasi sudah pernah disubmit sebelumnya, tampilkan halaman ucapan terima kasih (cegah isi ulang).
         if ($evaluasi->is_submitted) {
             $biodata = $evaluasi->biodata;
             $atasan = $evaluasi->atasan;
@@ -179,6 +182,7 @@ class EvaluasiAtasanController extends Controller
             }
         }
 
+        // Susun daftar section stepper form evaluasi atasan (Langkah 1: Instansi, 2: Karakteristik, 3: Penilaian).
         $sections = KuesionerSection::where('target', 'atasan')
             ->orderBy('order')
             ->get()
@@ -201,6 +205,7 @@ class EvaluasiAtasanController extends Controller
                 ];
             })->all();
 
+        // Ambil opsi referensi wilayah & jenis perusahaan untuk dropdown form publik atasan.
         $refOptions = AdminAlumniProfileService::getRefOptions();
 
         // Lepas relasi biodata dari $evaluasi agar field sensitif (gaji, telepon, alamat, email pribadi)

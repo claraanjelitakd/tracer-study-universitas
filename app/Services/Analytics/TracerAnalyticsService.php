@@ -1,11 +1,18 @@
 <?php
 
+// Mendefinisikan namespace service analitik agar terstruktur di bawah App\Services\Analytics.
+
 namespace App\Services\Analytics;
 
+// Mengimpor model Kuesioner untuk membaca target response rate dari tabel `kuesioner`.
 use App\Models\Kuesioner;
+// Mengimpor model Prodi untuk mengambil daftar master program studi dari tabel `prodi`.
 use App\Models\Prodi;
+// Mengimpor parser khusus F3 untuk menormalisasi jawaban waktu mulai mencari kerja.
 use App\Services\Kuesioner\F3AnswerParser;
+// Mengimpor Collection Laravel untuk manipulasi data array/koleksi secara fungsional.
 use Illuminate\Support\Collection;
+// Mengimpor Facade DB untuk menjalankan query langsung ke tabel dan SQL view analitik.
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,24 +26,32 @@ class TracerAnalyticsService
 {
     /**
      * Dependensi formula IKU S1 yang membaca read-model akademik dan tracer.
+     * Injeksi dilakukan otomatis oleh Laravel Service Container (dependency injection).
      */
     public function __construct(
+        // Service khusus untuk menghitung indikator IKU S1 (AEE, Outcome Berbobot, Audit UMP).
         private IkuS1AnalyticsService $ikuS1Analytics,
+        // Parser untuk memecah teks/JSON jawaban F3 menjadi fase dan bulan tunggu.
         private F3AnswerParser $f3AnswerParser,
     ) {}
 
     /** Sentinel filter value that includes every available graduation year. */
+    // Nilai konstanta 'ALL' dipakai sebagai penanda filter "semua tahun / semua angkatan".
     private const ALL_YEARS = 'ALL';
 
     /**
      * Kode pertanyaan yang dipakai untuk indikator analitik tahap pertama.
+     * Digunakan oleh responsesByAlumni() untuk membatasi query ke tabel `kuesioner_jawaban`.
      *
      * @var array<int, string>
      */
     private const ANALYTICS_QUESTION_CODES = [
+        // F3: waktu mulai cari kerja, F4: cara cari kerja, F6/F7/F7A: lamaran/respons/wawancara, F8: status kerja, F10-F16: aktivitas/instansi/studi/keselarasan.
         'F3', 'F4', 'F6', 'F7', 'F7A', 'F8', 'F10', 'F11', 'F12',
         'F14', 'F15', 'F16', 'F502', 'F504', 'F506', 'F21', 'F22',
+        // F23-F27: metode pembelajaran, F18b-F18d: detail studi lanjut.
         'F23', 'F24', 'F25', 'F26', 'F27', 'F18b', 'F18c', 'F18d',
+        // F17a1-F17b7: pasangan kompetensi saat lulus (a) dan kebutuhan kerja (b) untuk 7 aspek.
         'F17a1', 'F17b1', 'F17a2', 'F17b2', 'F17a3', 'F17b3', 'F17a4',
         'F17b4', 'F17a5', 'F17b5', 'F17a6', 'F17b6', 'F17a7', 'F17b7',
     ];
@@ -169,12 +184,14 @@ class TracerAnalyticsService
         ],
     ];
 
+    // Pengali standar nasional untuk ambang gaji layak: 1,2 kali Upah Minimum Provinsi (UMP).
     private const SALARY_UMP_MULTIPLIER = 1.2;
 
+    // Toleransi selisih (epsilon) dalam bulan untuk menganggap waktu tunggu alumni "sama dengan median".
     private const WAIT_TIME_MEDIAN_EPSILON = 0.01;
 
     /**
-     * Kode pertanyaan yang dibaca dari satu view jawaban tracer kanonik.
+     * Kode pertanyaan yang dibaca dari satu view jawaban tracer kanonik (`v_analytics_tracer_answers`).
      *
      * View filter-tipis lama tetap dapat ada pada database lama, tetapi service
      * tidak lagi bergantung padanya agar sumber query indikator lebih mudah diaudit.
@@ -182,6 +199,7 @@ class TracerAnalyticsService
      * @var array<string, array<int, string>>
      */
     private const QUESTION_CHART_CODES = [
+        // Pemetaan key grafik -> daftar kode pertanyaan di tabel `kuesioner_pertanyaan`.
         'learning_methods' => ['F21', 'F22', 'F23', 'F24', 'F25', 'F26', 'F27'],
         'job_search_start' => ['F3'],
         'job_search_methods' => ['F4'],
@@ -191,6 +209,7 @@ class TracerAnalyticsService
         'further_study' => ['F12', 'F18b', 'F18c', 'F18d'],
         'mismatch_reasons' => ['F16'],
         'competency_gap' => [
+            // Pasangan F17a (saat lulus) dan F17b (kebutuhan kerja) untuk 7 dimensi kompetensi.
             'F17a1', 'F17b1', 'F17a2', 'F17b2', 'F17a3', 'F17b3',
             'F17a4', 'F17b4', 'F17a5', 'F17b5', 'F17a6', 'F17b6',
             'F17a7', 'F17b7',
@@ -204,43 +223,53 @@ class TracerAnalyticsService
      */
     public function build(?string $requestedYear = null, ?int $requestedUmpYear = null, ?string $prodiId = null): array
     {
+        // Mengambil daftar tahun kelulusan yang tersedia di data akademik.
         $availableYears = $this->availableYears();
+        // Menentukan tahun kelulusan aktif dari permintaan user atau default tahun terbaru.
         $selectedYear = $this->resolveYear($requestedYear, $availableYears);
+        // Mengambil daftar tahun UMP yang tersedia di tabel master UMP.
         $availableUmpYears = $this->availableUmpYears();
+        // Menentukan tahun UMP aktif yang cocok dengan filter tahun atau tahun terbaru.
         $selectedUmpYear = $this->resolveUmpYear($requestedUmpYear, $selectedYear, $availableUmpYears);
 
+        // Mengambil baris data alumni beserta profil karier dan perusahaan sesuai filter tahun & prodi.
         $rows = $this->alumniRows($selectedYear, $prodiId);
+        // Mengambil seluruh jawaban kuesioner dari alumni-alumni tersebut, dikelompokkan per biodata_id.
         $responses = $this->responsesByAlumni($rows->pluck('biodata_id')->map(fn (mixed $id): int => (int) $id)->all());
+        // Mengambil data besaran UMP per provinsi untuk tahun UMP aktif (kosong jika tahun UMP null).
         $umpRows = $selectedUmpYear === null
             ? collect()
             : DB::table('ump')->where('tahun', $selectedUmpYear)->get(['kode_provinsi', 'besaran']);
+        // Menghitung statistik perbandingan gaji alumni terhadap ambang 1,2x UMP provinsi.
         $salary = $this->salaryVsUmp($rows, $umpRows);
 
+        // Mengembalikan bundel lengkap ringkasan eksekutif & seluruh indikator lama (kompatibilitas).
         return [
+            // Objek `filters` berisi opsi dropdown dan nilai filter yang sedang terpilih.
             'filters' => [
-                'available_years' => $availableYears,
-                'selected_year' => $selectedYear,
-                'available_ump_years' => $availableUmpYears,
-                'selected_ump_year' => $selectedUmpYear,
-                'selected_kode_prodi' => $prodiId,
-                'prodis' => Prodi::query()
-                    ->orderBy('kode_prodi')
-                    ->get(['kode_prodi', 'nama_prodi'])
-                    ->map(fn (Prodi $prodi): array => [
-                        'id' => $prodi->kode_prodi,
-                        'kode' => $prodi->kode_prodi,
-                        'nama' => $prodi->nama_prodi,
+                'available_years' => $availableYears, // Opsi tahun kelulusan untuk dropdown filter.
+                'selected_year' => $selectedYear, // Tahun kelulusan yang sedang aktif.
+                'available_ump_years' => $availableUmpYears, // Opsi tahun UMP untuk dropdown filter.
+                'selected_ump_year' => $selectedUmpYear, // Tahun UMP yang sedang aktif.
+                'selected_kode_prodi' => $prodiId, // Kode prodi yang sedang aktif (null = semua prodi).
+                'prodis' => Prodi::query() // Daftar seluruh program studi urut kode prodi.
+                    ->orderBy('kode_prodi') // Urutkan ascending berdasarkan kode_prodi.
+                    ->get(['kode_prodi', 'nama_prodi']) // Ambil hanya kolom kode dan nama prodi.
+                    ->map(fn (Prodi $prodi): array => [ // Bentuk ulang menjadi format {id, kode, nama} untuk UI.
+                        'id' => $prodi->kode_prodi, // ID prodi memakai kode_prodi.
+                        'kode' => $prodi->kode_prodi, // Kode prodi untuk value filter.
+                        'nama' => $prodi->nama_prodi, // Nama prodi untuk label dropdown.
                     ])
-                    ->values()
-                    ->all(),
+                    ->values() // Reset indeks array agar menjadi JSON list berurutan.
+                    ->all(), // Konversi Collection ke array PHP standar.
             ],
-            'summary' => $this->summary($rows, $responses, $salary),
-            'response_by_prodi' => $this->responseByProdi($rows, $this->resolveTargetResponseRate($selectedYear)),
-            'wait_time' => $this->waitTime($rows, $responses),
-            'salary_vs_ump' => $salary,
-            'work_location' => $this->workLocation($rows),
-            'employment_status' => $this->employmentStatus($rows, $responses),
-            'definitions' => $this->definitions(),
+            'summary' => $this->summary($rows, $responses, $salary), // KPI ringkasan populasi & partisipasi.
+            'response_by_prodi' => $this->responseByProdi($rows, $this->resolveTargetResponseRate($selectedYear)), // Response rate per prodi.
+            'wait_time' => $this->waitTime($rows, $responses), // Statistik masa tunggu kerja.
+            'salary_vs_ump' => $salary, // Statistik gaji vs UMP.
+            'work_location' => $this->workLocation($rows), // Statistik sebaran lokasi kerja.
+            'employment_status' => $this->employmentStatus($rows, $responses), // Statistik status pekerjaan.
+            'definitions' => $this->definitions(), // Daftar definisi operasional & rumus.
         ];
     }
 
@@ -259,74 +288,85 @@ class TracerAnalyticsService
         ?string $prodiId = null,
         ?string $requestedAngkatan = null,
     ): array {
-        $chartKey = $this->resolveChartKey($requestedChart);
-        $availableYears = $this->availableYears();
-        $selectedYear = $this->resolveYear($requestedYear, $availableYears);
-        $availableUmpYears = $this->availableUmpYears();
-        $selectedUmpYear = $this->resolveUmpYear($requestedUmpYear, $selectedYear, $availableUmpYears);
-        $availableAngkatan = $this->availableAngkatan();
-        $selectedAngkatan = $this->resolveAngkatan($requestedAngkatan, $availableAngkatan);
+        $chartKey = $this->resolveChartKey($requestedChart); // Validasi key grafik (default ke 'response_rate' jika tidak valid).
+        $availableYears = $this->availableYears(); // Daftar tahun lulus yang tersedia di database (`data_akademik`).
+        $selectedYear = $this->resolveYear($requestedYear, $availableYears); // Tahun lulus aktif setelah divalidasi.
+        $availableUmpYears = $this->availableUmpYears(); // Daftar tahun UMP yang tersedia di tabel `ump`.
+        $selectedUmpYear = $this->resolveUmpYear($requestedUmpYear, $selectedYear, $availableUmpYears); // Tahun UMP aktif yang paling sesuai.
+        $availableAngkatan = $this->availableAngkatan(); // Daftar angkatan masuk mahasiswa yang tersedia di `data_akademik`.
+        $selectedAngkatan = $this->resolveAngkatan($requestedAngkatan, $availableAngkatan); // Angkatan aktif (default 'ALL').
 
+        // Jika key termasuk paket IKU S1 (`iku_s1_aee`, `iku_s1_outcomes`, `iku_s1_ump_weighted`), delegasikan ke IkuS1AnalyticsService.
         if ($this->ikuS1Analytics->supports($chartKey)) {
+            // Kembalikan payload khusus IKU S1 yang dibungkus kontrak standar GrafikUniv.vue.
             return $this->buildIkuChartPayload($chartKey, $selectedYear, $selectedUmpYear, $prodiId, $availableYears, $availableUmpYears, $availableAngkatan, $selectedAngkatan);
         }
 
+        // Ambil baris data alumni/jawaban dari SQL view kanonik (`v_analytics_*`) sesuai filter indikator, tahun, prodi, dan angkatan.
         $rows = $this->analyticsRows($chartKey, $selectedYear, $selectedUmpYear, $prodiId, $selectedAngkatan);
+        // Khusus `employment_status`, ambil detail jawaban tambahan (F18 studi lanjut, F11, F5B/F5C jabatan) dari `kuesioner_jawaban`.
         $responses = $chartKey === 'employment_status'
             ? $this->responsesByAlumni($rows->pluck('biodata_id')->all(), ['F8', 'F18a', 'F18b', 'F18c', 'F18d', 'F11', 'F5B', 'F5C', 'F2E', 'F2G'])
             : [];
+        // Koleksi UMP kosong karena view `v_analytics_salary_ump` sudah melakukan join ke tabel `ump` di database.
         $umpRows = collect();
 
+        // Arahkan perhitungan agregasi & pembentukan payload ke builder indikator masing-masing berdasarkan $chartKey.
         $chart = match ($chartKey) {
-            'wait_time' => $this->waitTimeChart($rows, $responses),
-            'salary_vs_ump' => $this->salaryChart($rows, $umpRows),
-            'work_location' => $this->workLocationChart($rows),
-            'employment_status' => $this->employmentStatusChart($rows, $responses),
-            'field_alignment' => $this->alignmentChart($rows, $responses, 'F14', 'Hubungan bidang studi dengan pekerjaan'),
+            'wait_time' => $this->waitTimeChart($rows, $responses), // Grafik masa tunggu kerja (F502/F506) & kuartil prodi.
+            'salary_vs_ump' => $this->salaryChart($rows, $umpRows), // Grafik perbandingan gaji vs 1,2x UMP provinsi.
+            'work_location' => $this->workLocationChart($rows), // Grafik sebaran provinsi perusahaan tempat kerja.
+            'employment_status' => $this->employmentStatusChart($rows, $responses), // Grafik distribusi status F8 & IKU 1 awal.
+            'field_alignment' => $this->alignmentChart($rows, $responses, 'F14', 'Hubungan bidang studi dengan pekerjaan'), // Keselarasan horizontal (F14).
             'education_alignment' => $this->alignmentChart(
                 $rows,
                 $responses,
                 'F15',
-                'Keselarasan tingkat pendidikan per program studi',
+                'Keselarasan tingkat pendidikan per program studi', // Keselarasan vertikal tingkat pendidikan (F15).
             ),
-            'response_rate' => $this->responseRateChart($rows, $this->resolveTargetResponseRate($selectedYear)),
-            'profile_completion' => $this->profileCompletionChart($rows),
+            'response_rate' => $this->responseRateChart($rows, $this->resolveTargetResponseRate($selectedYear)), // Partisipasi pengisian & batas Slovin.
+            'profile_completion' => $this->profileCompletionChart($rows), // Audit kelengkapan kontak biodata alumni.
             'learning_methods', 'job_search_start', 'job_search_methods', 'application_pipeline',
-            'job_search_activity', 'workplace_type', 'further_study', 'mismatch_reasons', 'competency_gap' => $this->questionChart($rows, $chartKey),
-            default => throw new \LogicException('Grafik analitik tidak tersedia.'),
+            'job_search_activity', 'workplace_type', 'further_study', 'mismatch_reasons', 'competency_gap' => $this->questionChart($rows, $chartKey), // Indikator berbasis `v_analytics_tracer_answers`.
+            default => throw new \LogicException('Grafik analitik tidak tersedia.'), // Pengaman jika ada key yang lolos validasi.
         };
-        $populationCount = $this->populationCount($selectedYear, $prodiId, $selectedAngkatan);
+        $populationCount = $this->populationCount($selectedYear, $prodiId, $selectedAngkatan); // Total populasi kohort (`biodata` JOIN `data_akademik`).
+        // Gabungkan metadata rumus matematika, denominator, dan sumber tabel SQL untuk akordeon Metodologi di UI.
         $chart['methodology'] = array_merge(
             $chart['methodology'] ?? [],
             $this->chartMethodology($chartKey, $this->resolveTargetResponseRate($selectedYear), $selectedUmpYear),
         );
+        // Tentukan status ketersediaan data ('available', 'no_population', 'not_applicable_or_unanswered', atau 'no_valid_answers').
         $chart['data_availability'] = $this->dataAvailability($chartKey, $chart, $populationCount);
+        // Hitung jumlah responden unik (berdasarkan `biodata_id`) yang tercatat pada `records`.
         $validRespondentCount = collect($chart['records'] ?? [])
             ->pluck('biodata_id')
             ->filter()
             ->unique()
             ->count();
+        // Lengkapi blok metadata audit yang dikirim ke GrafikUniv.vue.
         $chart['metadata'] = [
-            'generated_at' => now()->toIso8601String(),
-            'population_count' => $populationCount,
-            'valid_respondent_count' => $validRespondentCount,
-            'missing_count' => max($populationCount - $validRespondentCount, 0),
-            'data_type' => $this->analyticsDataType($chartKey),
-            'percentage_basis' => in_array($chartKey, ['job_search_methods', 'mismatch_reasons'], true)
+            'generated_at' => now()->toIso8601String(), // Timestamp ISO-8601 saat payload dibentuk.
+            'population_count' => $populationCount, // Total populasi alumni pada filter aktif (N).
+            'valid_respondent_count' => $validRespondentCount, // Jumlah responden unik yang datanya valid (n).
+            'missing_count' => max($populationCount - $validRespondentCount, 0), // Selisih populasi yang belum memiliki data valid (N - n).
+            'data_type' => $this->analyticsDataType($chartKey), // Tipe data statistik indikator (numerik, Likert, kategorikal, dll).
+            'percentage_basis' => in_array($chartKey, ['job_search_methods', 'mismatch_reasons'], true) // Keterangan basis persentase untuk UI.
                 ? 'Persentase responden dapat berjumlah lebih dari 100% karena pertanyaan menerima lebih dari satu pilihan.'
                 : 'Setiap alumni dihitung satu kali pada kategori yang berlaku, kecuali jika metodologi menyatakan lain.',
         ];
 
+        // Kembalikan struktur payload Inertia/JSON lengkap yang diterima oleh komponen `GrafikUniv.vue`.
         return [
             'filters' => [
-                'available_years' => $availableYears,
-                'selected_year' => $selectedYear,
-                'available_ump_years' => $availableUmpYears,
-                'selected_ump_year' => $selectedUmpYear,
-                'available_angkatan' => $availableAngkatan,
-                'selected_angkatan' => $selectedAngkatan,
-                'selected_kode_prodi' => $prodiId,
-                'prodis' => Prodi::query()
+                'available_years' => $availableYears, // Opsi filter tahun lulus.
+                'selected_year' => $selectedYear, // Tahun lulus aktif.
+                'available_ump_years' => $availableUmpYears, // Opsi filter tahun UMP.
+                'selected_ump_year' => $selectedUmpYear, // Tahun UMP aktif.
+                'available_angkatan' => $availableAngkatan, // Opsi filter angkatan masuk.
+                'selected_angkatan' => $selectedAngkatan, // Angkatan masuk aktif.
+                'selected_kode_prodi' => $prodiId, // Kode prodi aktif (null = semua prodi).
+                'prodis' => Prodi::query() // Daftar prodi urut kode_prodi untuk dropdown filter.
                     ->orderBy('kode_prodi')
                     ->get(['kode_prodi', 'nama_prodi'])
                     ->map(fn (Prodi $prodi): array => [
@@ -337,9 +377,9 @@ class TracerAnalyticsService
                     ->values()
                     ->all(),
             ],
-            'chart_options' => $this->universityChartOptions(),
-            'selected_chart' => $chartKey,
-            'chart' => $chart,
+            'chart_options' => $this->universityChartOptions(), // Daftar menu tab grafik yang aktif (visible != false).
+            'selected_chart' => $chartKey, // Key grafik yang sedang aktif.
+            'chart' => $chart, // Payload utama grafik (summary, series, prodi_series, records, methodology, metadata).
         ];
     }
 
@@ -350,6 +390,7 @@ class TracerAnalyticsService
      */
     public function universityChartOptions(): array
     {
+        // Mengambil daftar konstanta UNIVERSITY_CHARTS dan menyaring keluar grafik yang ditandai visible = false.
         return collect(self::UNIVERSITY_CHARTS)
             ->reject(fn (array $chart): bool => ($chart['visible'] ?? true) === false)
             ->values()
@@ -377,16 +418,21 @@ class TracerAnalyticsService
         array $availableAngkatan = [self::ALL_YEARS],
         string $selectedAngkatan = self::ALL_YEARS,
     ): array {
+        // Mendelegasikan perhitungan ke IkuS1AnalyticsService sesuai kunci grafik IKU yang diminta.
         $chart = match ($chartKey) {
-            'iku_s1_aee' => $this->ikuS1Analytics->buildAeeChart($selectedYear, $prodiId, $selectedAngkatan),
-            'iku_s1_ump_weighted' => $this->ikuS1Analytics->buildUmpWeightedChart($selectedUmpYear, $selectedYear, $prodiId, $selectedAngkatan),
-            default => $this->ikuS1Analytics->buildOutcomeChart($selectedUmpYear, $selectedYear, $prodiId, $selectedAngkatan),
+            'iku_s1_aee' => $this->ikuS1Analytics->buildAeeChart($selectedYear, $prodiId, $selectedAngkatan), // IKU AEE.
+            'iku_s1_ump_weighted' => $this->ikuS1Analytics->buildUmpWeightedChart($selectedUmpYear, $selectedYear, $prodiId, $selectedAngkatan), // Audit UMP & masa tunggu.
+            default => $this->ikuS1Analytics->buildOutcomeChart($selectedUmpYear, $selectedYear, $prodiId, $selectedAngkatan), // IKU 1.1 Outcome Berbobot.
         };
+        // Mengambil total populasi S1 dari summary hasil perhitungan IKU.
         $populationCount = (int) ($chart['summary']['population'] ?? 0);
+        // Menentukan jumlah responden valid (untuk IKU 1.1/UMP pakai valid_respondents, untuk AEE pakai eligible_count).
         $validRespondentCount = in_array($chartKey, ['iku_s1_outcomes', 'iku_s1_ump_weighted'], true)
-            ? (int) ($chart['summary']['valid_respondents'] ?? 0)
-            : (int) ($chart['summary']['eligible_count'] ?? 0);
+            ? (int) ($chart['summary']['valid_respondents'] ?? 0) // Responden S1 dengan kategori outcome valid.
+            : (int) ($chart['summary']['eligible_count'] ?? 0); // Lulusan S1 tepat waktu (AEE <= 4 tahun).
+        // Menghitung jumlah baris record individu yang tersedia untuk tabel detail.
         $recordCount = count($chart['records'] ?? []);
+        // Menyiapkan pesan status ketersediaan data yang ramah pengguna sesuai jenis indikator IKU.
         $availabilityMessage = $recordCount > 0
             ? ($chartKey === 'iku_s1_aee'
                 ? 'Data akademik lulusan S1 tersedia untuk perhitungan AEE.'
@@ -394,33 +440,36 @@ class TracerAnalyticsService
             : ($chartKey === 'iku_s1_aee'
                 ? 'Belum ada data akademik lulusan S1 yang dapat dihitung.'
                 : 'Belum ada data akademik atau jawaban tracer S1 yang dapat dihitung.');
+        // Menyisipkan blok status ketersediaan data ke payload chart.
         $chart['data_availability'] = [
-            'status' => $recordCount > 0 ? 'available' : 'no_population',
-            'population_count' => $populationCount,
-            'record_count' => $recordCount,
-            'message' => $availabilityMessage,
+            'status' => $recordCount > 0 ? 'available' : 'no_population', // Status ketersediaan untuk empty-state UI.
+            'population_count' => $populationCount, // Total populasi S1.
+            'record_count' => $recordCount, // Jumlah baris detail alumni.
+            'message' => $availabilityMessage, // Pesan informatif untuk pengguna.
         ];
+        // Menyisipkan metadata audit waktu generasi & jenis data ke payload chart.
         $chart['metadata'] = [
-            'generated_at' => now()->toIso8601String(),
-            'population_count' => $populationCount,
-            'valid_respondent_count' => $validRespondentCount,
-            'missing_count' => max($populationCount - $validRespondentCount, 0),
-            'data_type' => $chartKey === 'iku_s1_aee'
+            'generated_at' => now()->toIso8601String(), // Waktu generasi payload.
+            'population_count' => $populationCount, // Populasi total S1.
+            'valid_respondent_count' => $validRespondentCount, // Jumlah responden/lulusan valid.
+            'missing_count' => max($populationCount - $validRespondentCount, 0), // Sisa populasi yang tidak masuk hitungan valid.
+            'data_type' => $chartKey === 'iku_s1_aee' // Deskripsi tipe data statistik.
                 ? 'Populasi akademik dan status kelulusan'
                 : ($chartKey === 'iku_s1_ump_weighted' ? 'Perbandingan UMP dan bobot per role karier' : 'Numerik berbobot berdasarkan kategori karier'),
             'percentage_basis' => 'Formula dihitung di service backend berdasarkan read-model IKU; Vue hanya menyajikan hasil.',
         ];
 
+        // Mengembalikan kontrak payload standar halaman GrafikUniv.vue.
         return [
             'filters' => [
-                'available_years' => $availableYears,
-                'selected_year' => $selectedYear,
-                'available_ump_years' => $availableUmpYears,
-                'selected_ump_year' => $selectedUmpYear,
-                'available_angkatan' => $availableAngkatan,
-                'selected_angkatan' => $selectedAngkatan,
-                'selected_kode_prodi' => $prodiId,
-                'prodis' => Prodi::query()
+                'available_years' => $availableYears, // Opsi tahun lulus.
+                'selected_year' => $selectedYear, // Tahun lulus terpilih.
+                'available_ump_years' => $availableUmpYears, // Opsi tahun UMP.
+                'selected_ump_year' => $selectedUmpYear, // Tahun UMP terpilih.
+                'available_angkatan' => $availableAngkatan, // Opsi angkatan masuk.
+                'selected_angkatan' => $selectedAngkatan, // Angkatan masuk terpilih.
+                'selected_kode_prodi' => $prodiId, // Kode prodi terpilih.
+                'prodis' => Prodi::query() // Daftar prodi untuk filter dropdown.
                     ->orderBy('kode_prodi')
                     ->get(['kode_prodi', 'nama_prodi'])
                     ->map(fn (Prodi $prodi): array => [
@@ -431,9 +480,9 @@ class TracerAnalyticsService
                     ->values()
                     ->all(),
             ],
-            'chart_options' => $this->universityChartOptions(),
-            'selected_chart' => $chartKey,
-            'chart' => $chart,
+            'chart_options' => $this->universityChartOptions(), // Daftar tab grafik yang aktif.
+            'selected_chart' => $chartKey, // Key grafik IKU yang sedang aktif.
+            'chart' => $chart, // Payload grafik dari IkuS1AnalyticsService.
         ];
     }
 
@@ -446,7 +495,9 @@ class TracerAnalyticsService
      */
     private function dataAvailability(string $chartKey, array $chart, int $populationCount): array
     {
+        // Hitung jumlah record valid yang berhasil dibentuk untuk indikator ini.
         $recordCount = count($chart['records'] ?? []);
+        // Jika ada minimal 1 record, tandai data tersedia ('available').
         if ($recordCount > 0) {
             return [
                 'status' => 'available',
@@ -456,6 +507,7 @@ class TracerAnalyticsService
             ];
         }
 
+        // Jika populasi alumni pada filter aktif memang 0, tandai 'no_population'.
         if ($populationCount === 0) {
             return [
                 'status' => 'no_population',
@@ -465,11 +517,13 @@ class TracerAnalyticsService
             ];
         }
 
+        // Daftar indikator yang hanya muncul jika alumni melewati percabangan status tertentu (misal bekerja/studi lanjut).
         $branchDependent = in_array($chartKey, [
             'wait_time', 'job_search_start', 'job_search_methods', 'application_pipeline',
             'job_search_activity', 'workplace_type', 'further_study', 'mismatch_reasons',
         ], true);
 
+        // Bedakan pesan antara indikator percabangan vs indikator umum yang belum dijawab.
         return [
             'status' => $branchDependent ? 'not_applicable_or_unanswered' : 'no_valid_answers',
             'population_count' => $populationCount,
@@ -485,6 +539,7 @@ class TracerAnalyticsService
      */
     private function analyticsDataType(string $chartKey): string
     {
+        // Mengembalikan deskripsi jenis data statistik untuk ditampilkan di tab Metodologi.
         $dataType = match ($chartKey) {
             'wait_time', 'salary_vs_ump', 'application_pipeline' => 'Numerik kontinu atau diskrit',
             'iku_s1_aee' => 'Populasi akademik dengan status dan periode kelulusan',
@@ -510,16 +565,18 @@ class TracerAnalyticsService
      */
     private function availableYears(): array
     {
+        // Mengambil seluruh tahun_lulus unik yang ada di tabel `data_akademik`, diurutkan dari terbaru ke terlama.
         $years = DB::table('data_akademik')
-            ->whereNotNull('tahun_lulus')
-            ->pluck('tahun_lulus')
-            ->filter()
-            ->map(fn (mixed $year): string => (string) $year)
-            ->unique()
-            ->sortDesc()
-            ->values()
-            ->all();
+            ->whereNotNull('tahun_lulus') // Abaikan baris yang tahun lulusnya masih NULL.
+            ->pluck('tahun_lulus') // Ambil kolom `tahun_lulus` saja.
+            ->filter() // Buang nilai kosong/falsy.
+            ->map(fn (mixed $year): string => (string) $year) // Konversi ke string agar seragam dengan konstanta 'ALL'.
+            ->unique() // Hilangkan duplikasi tahun lulus.
+            ->sortDesc() // Urutkan dari tahun terbaru ke terlama.
+            ->values() // Reset indeks koleksi.
+            ->all(); // Konversi ke array PHP.
 
+        // Menambahkan opsi 'ALL' di urutan paling awal sebagai pilihan semua tahun.
         return [self::ALL_YEARS, ...$years];
     }
 
@@ -530,16 +587,18 @@ class TracerAnalyticsService
      */
     private function availableAngkatan(): array
     {
+        // Mengambil seluruh angkatan_masuk unik dari `data_akademik`, diurutkan dari terbaru ke terlama.
         $angkatan = DB::table('data_akademik')
-            ->whereNotNull('angkatan_masuk')
-            ->pluck('angkatan_masuk')
-            ->filter()
-            ->map(fn (mixed $year): string => (string) $year)
-            ->unique()
-            ->sortDesc()
-            ->values()
-            ->all();
+            ->whereNotNull('angkatan_masuk') // Abaikan baris tanpa tahun masuk.
+            ->pluck('angkatan_masuk') // Ambil kolom `angkatan_masuk`.
+            ->filter() // Buang nilai kosong.
+            ->map(fn (mixed $year): string => (string) $year) // Ubah ke string untuk filter dropdown.
+            ->unique() // Ambil nilai unik saja.
+            ->sortDesc() // Urutkan dari angkatan termuda ke tertua.
+            ->values() // Reset key array.
+            ->all(); // Konversi ke array biasa.
 
+        // Menambahkan opsi 'ALL' di urutan paling awal.
         return [self::ALL_YEARS, ...$angkatan];
     }
 
@@ -550,8 +609,10 @@ class TracerAnalyticsService
      */
     private function resolveAngkatan(?string $requestedAngkatan, array $availableAngkatan): string
     {
+        // Rapikan input angkatan dari request (default 'ALL' jika kosong).
         $angkatan = trim((string) ($requestedAngkatan ?: self::ALL_YEARS));
 
+        // Kembalikan angkatan jika valid ada di daftar; jika tidak, fallback ke 'ALL'.
         return in_array($angkatan, $availableAngkatan, true)
             ? $angkatan
             : self::ALL_YEARS;
@@ -565,12 +626,13 @@ class TracerAnalyticsService
      */
     private function populationCount(string $selectedYear, ?string $prodiId, string $selectedAngkatan = self::ALL_YEARS): int
     {
+        // Menghitung total populasi alumni (N) dengan menggabungkan `biodata` dan `data_akademik` sesuai filter.
         return DB::table('biodata')
-            ->join('data_akademik', 'data_akademik.nim', '=', 'biodata.nim')
-            ->when($selectedYear !== self::ALL_YEARS, fn ($query) => $query->where('data_akademik.tahun_lulus', $selectedYear))
-            ->when($prodiId, fn ($query) => $query->where('biodata.kode_prodi', $prodiId))
-            ->when($selectedAngkatan !== self::ALL_YEARS, fn ($query) => $query->where('data_akademik.angkatan_masuk', (int) $selectedAngkatan))
-            ->count();
+            ->join('data_akademik', 'data_akademik.nim', '=', 'biodata.nim') // Relasi 1-1 berdasarkan NIM mahasiswa/alumni.
+            ->when($selectedYear !== self::ALL_YEARS, fn ($query) => $query->where('data_akademik.tahun_lulus', $selectedYear)) // Filter tahun lulus jika bukan 'ALL'.
+            ->when($prodiId, fn ($query) => $query->where('biodata.kode_prodi', $prodiId)) // Filter kode program studi jika dipilih.
+            ->when($selectedAngkatan !== self::ALL_YEARS, fn ($query) => $query->where('data_akademik.angkatan_masuk', (int) $selectedAngkatan)) // Filter angkatan masuk jika bukan 'ALL'.
+            ->count(); // Kembalikan jumlah baris populasi.
     }
 
     /**
@@ -580,14 +642,15 @@ class TracerAnalyticsService
      */
     private function availableUmpYears(): array
     {
+        // Mengambil daftar tahun UMP unik dari tabel `ump`, urut terbaru ke terlama.
         return DB::table('ump')
-            ->whereNotNull('tahun')
-            ->orderByDesc('tahun')
-            ->distinct()
-            ->pluck('tahun')
-            ->map(fn (mixed $year): int => (int) $year)
-            ->values()
-            ->all();
+            ->whereNotNull('tahun') // Pastikan kolom tahun tidak NULL.
+            ->orderByDesc('tahun') // Urutkan dari tahun UMP terbaru.
+            ->distinct() // Ambil tahun yang unik saja.
+            ->pluck('tahun') // Ekstrak kolom `tahun`.
+            ->map(fn (mixed $year): int => (int) $year) // Casting ke integer.
+            ->values() // Reset indeks.
+            ->all(); // Kembalikan sebagai array integer.
     }
 
     /**
@@ -597,15 +660,19 @@ class TracerAnalyticsService
      */
     private function resolveYear(?string $requestedYear, array $availableYears): string
     {
+        // Cari tahun data terbaru (elemen pertama selain 'ALL') sebagai tahun default.
         $defaultYear = collect($availableYears)
             ->reject(fn (string $availableYear): bool => $availableYear === self::ALL_YEARS)
             ->first() ?? self::ALL_YEARS;
+        // Gunakan tahun dari request jika ada, jika tidak pakai defaultYear.
         $year = $requestedYear ?: $defaultYear;
 
+        // Pastikan tahun yang dipilih benar-benar ada di daftar tahun tersedia.
         if (in_array($year, $availableYears, true)) {
             return $year;
         }
 
+        // Fallback ke elemen pertama (biasanya 'ALL') jika tahun request tidak valid.
         return $availableYears[0] ?? self::ALL_YEARS;
     }
 
@@ -616,14 +683,17 @@ class TracerAnalyticsService
      */
     private function resolveUmpYear(?int $requestedUmpYear, string $selectedYear, array $availableUmpYears): ?int
     {
+        // Jika tabel UMP kosong, kembalikan null.
         if ($availableUmpYears === []) {
             return null;
         }
 
+        // Jika user memilih tahun UMP spesifik yang valid, pakai tahun tersebut.
         if ($requestedUmpYear !== null && in_array($requestedUmpYear, $availableUmpYears, true)) {
             return $requestedUmpYear;
         }
 
+        // Jika tahun lulus yang dipilih ada di daftar tahun UMP, samakan; jika tidak, pakai tahun UMP terbaru.
         return in_array((int) $selectedYear, $availableUmpYears, true)
             ? (int) $selectedYear
             : $availableUmpYears[0];
@@ -636,8 +706,10 @@ class TracerAnalyticsService
     {
         $requestedChart = trim((string) $requestedChart);
 
+        // Mengambil seluruh daftar key grafik resmi dari konstanta UNIVERSITY_CHARTS.
         $availableKeys = array_column(self::UNIVERSITY_CHARTS, 'key');
 
+        // Kembalikan key jika valid, atau fallback ke grafik pertama ('response_rate').
         return in_array($requestedChart, $availableKeys, true)
             ? $requestedChart
             : 'response_rate';
@@ -653,48 +725,54 @@ class TracerAnalyticsService
      */
     private function analyticsRows(string $chartKey, string $selectedYear, ?int $selectedUmpYear, ?string $prodiId, string $selectedAngkatan = self::ALL_YEARS): Collection
     {
+        // Jika filter angkatan masuk aktif (bukan 'ALL'), ambil daftar NIM dari `data_akademik` terlebih dahulu.
         $allowedNims = $selectedAngkatan !== self::ALL_YEARS
             ? DB::table('data_akademik')
                 ->where('angkatan_masuk', (int) $selectedAngkatan)
                 ->pluck('nim')
                 ->all()
-            : null;
+            : null; // Null berarti tidak ada pembatasan angkatan masuk.
 
+        // Untuk grafik response_rate, gunakan helper khusus responseRateRows lalu saring NIM jika ada filter angkatan.
         if ($chartKey === 'response_rate') {
-            $rows = $this->responseRateRows($selectedYear, $prodiId);
+            $rows = $this->responseRateRows($selectedYear, $prodiId); // Baca dari `v_analytics_response_rate`.
 
             return $allowedNims !== null
-                ? $rows->whereIn('nim', $allowedNims)->values()
+                ? $rows->whereIn('nim', $allowedNims)->values() // Filter koleksi berdasarkan NIM angkatan terpilih.
                 : $rows;
         }
 
+        // Untuk grafik berbasis kode pertanyaan tracer (F3, F4, F6, F7, F17, dll), baca dari view `v_analytics_tracer_answers`.
         if (isset(self::QUESTION_CHART_CODES[$chartKey])) {
             return DB::table('v_analytics_tracer_answers')
-                ->whereIn('kode_pertanyaan', self::QUESTION_CHART_CODES[$chartKey])
-                ->when($selectedYear !== self::ALL_YEARS, fn ($query) => $query->where('tahun_lulus', $selectedYear))
-                ->when($prodiId, fn ($query) => $query->where('kode_prodi', $prodiId))
-                ->when($allowedNims !== null, fn ($query) => $query->whereIn('nim', $allowedNims ?: ['__NONE__']))
+                ->whereIn('kode_pertanyaan', self::QUESTION_CHART_CODES[$chartKey]) // Ambil hanya kode pertanyaan milik indikator ini.
+                ->when($selectedYear !== self::ALL_YEARS, fn ($query) => $query->where('tahun_lulus', $selectedYear)) // Filter tahun lulus.
+                ->when($prodiId, fn ($query) => $query->where('kode_prodi', $prodiId)) // Filter prodi.
+                ->when($allowedNims !== null, fn ($query) => $query->whereIn('nim', $allowedNims ?: ['__NONE__'])) // Filter angkatan (pakai sentinel jika kosong).
                 ->get();
         }
 
+        // Memilih nama SQL view kanonik yang sesuai dengan indikator aktif.
         $view = match ($chartKey) {
-            'wait_time' => 'v_analytics_wait_time',
-            'salary_vs_ump' => 'v_analytics_salary_ump',
-            'work_location' => 'v_analytics_work_location',
-            'employment_status' => 'v_analytics_employment_status',
-            'field_alignment', 'education_alignment' => 'v_analytics_alignment',
-            'profile_completion' => 'v_analytics_profile_completion',
-            default => 'v_analytics_population',
+            'wait_time' => 'v_analytics_wait_time', // View masa tunggu kerja (F502/F506).
+            'salary_vs_ump' => 'v_analytics_salary_ump', // View gaji alumni vs 1,2x UMP provinsi.
+            'work_location' => 'v_analytics_work_location', // View provinsi perusahaan tempat bekerja.
+            'employment_status' => 'v_analytics_employment_status', // View status pekerjaan F8.
+            'field_alignment', 'education_alignment' => 'v_analytics_alignment', // View keselarasan F14 & F15.
+            'profile_completion' => 'v_analytics_profile_completion', // View audit kelengkapan profil.
+            default => 'v_analytics_population', // View dasar populasi alumni.
         };
 
+        // Eksekusi query ke SQL view terpilih dengan filter tahun, prodi, angkatan, tahun UMP, dan kode F14/F15.
         return DB::table($view)
-            ->when($selectedYear !== self::ALL_YEARS, fn ($query) => $query->where('tahun_lulus', $selectedYear))
-            ->when($prodiId, fn ($query) => $query->where('kode_prodi', $prodiId))
-            ->when($allowedNims !== null, fn ($query) => $query->whereIn('nim', $allowedNims ?: ['__NONE__']))
+            ->when($selectedYear !== self::ALL_YEARS, fn ($query) => $query->where('tahun_lulus', $selectedYear)) // Filter tahun kelulusan.
+            ->when($prodiId, fn ($query) => $query->where('kode_prodi', $prodiId)) // Filter program studi.
+            ->when($allowedNims !== null, fn ($query) => $query->whereIn('nim', $allowedNims ?: ['__NONE__'])) // Filter angkatan masuk.
             ->when($chartKey === 'salary_vs_ump', fn ($query) => $query->where(function ($umpQuery) use ($selectedUmpYear): void {
+                // Sertakan baris dengan tahun UMP cocok atau UMP NULL (alumni yang belum bisa dibandingkan).
                 $umpQuery->where('ump_year', $selectedUmpYear)->orWhereNull('ump_year');
             }))
-            ->when(in_array($chartKey, ['field_alignment', 'education_alignment'], true), fn ($query) => $query->where('indicator_code', $chartKey === 'field_alignment' ? 'F14' : 'F15'))
+            ->when(in_array($chartKey, ['field_alignment', 'education_alignment'], true), fn ($query) => $query->where('indicator_code', $chartKey === 'field_alignment' ? 'F14' : 'F15')) // Pisahkan F14 vs F15 di `v_analytics_alignment`.
             ->get();
     }
 
@@ -710,6 +788,7 @@ class TracerAnalyticsService
      */
     private function responseRateRows(string $selectedYear, ?string $prodiId): Collection
     {
+        // Mengambil baris status pengisian alumni dari view `v_analytics_response_rate`.
         return DB::table('v_analytics_response_rate')
             ->when($selectedYear !== self::ALL_YEARS, fn ($query) => $query->where('tahun_lulus', $selectedYear))
             ->when($prodiId, fn ($query) => $query->where('kode_prodi', $prodiId))
@@ -728,6 +807,7 @@ class TracerAnalyticsService
      */
     private function questionChart(Collection $rows, string $chartKey): array
     {
+        // Arahkan indikator yang punya struktur grafik khusus ke method pembangunnya masing-masing.
         if ($chartKey === 'job_search_start') {
             return $this->jobSearchStartChart($rows);
         }
@@ -748,6 +828,7 @@ class TracerAnalyticsService
             return $this->furtherStudyChart($rows);
         }
 
+        // Metadata judul, subjudul, tipe, dan rumus untuk grafik pilihan tunggal/jamak standar.
         $metadata = [
             'job_search_start' => [
                 'title' => 'Waktu mulai mencari pekerjaan',
@@ -780,15 +861,17 @@ class TracerAnalyticsService
                 'formula' => 'Jawaban pilihan jamak dihitung satu kali pada setiap alasan yang dipilih.',
             ],
         ][$chartKey];
+        // Mengonversi baris view jawaban menjadi record individu (memecah pilihan jamak jika ada).
         $records = $this->questionRecords($rows);
+        // Khusus grafik jenis tempat kerja (F11), perkaya record dengan detail perusahaan & lokasi geografis.
         if ($chartKey === 'workplace_type') {
-            $biodataIds = $records->pluck('biodata_id')->unique()->all();
-            $perusahaanInfo = DB::table('biodata')
-                ->leftJoin('perusahaan', 'biodata.perusahaan_id', '=', 'perusahaan.id')
-                ->leftJoin('propinsi', 'perusahaan.kode_provinsi', '=', 'propinsi.kode_provinsi')
-                ->leftJoin('kabupaten', 'perusahaan.kode_kabupaten', '=', 'kabupaten.kode_kabupaten')
-                ->leftJoin('ref_negara', 'perusahaan.kode_negara', '=', 'ref_negara.kode_negara')
-                ->whereIn('biodata.id', $biodataIds)
+            $biodataIds = $records->pluck('biodata_id')->unique()->all(); // Kumpulkan semua ID biodata unik untuk batch query.
+            $perusahaanInfo = DB::table('biodata') // Query ke tabel `biodata` untuk relasi `perusahaan_id`.
+                ->leftJoin('perusahaan', 'biodata.perusahaan_id', '=', 'perusahaan.id') // Join ke master `perusahaan`.
+                ->leftJoin('propinsi', 'perusahaan.kode_provinsi', '=', 'propinsi.kode_provinsi') // Join ke master `propinsi` lokasi perusahaan.
+                ->leftJoin('kabupaten', 'perusahaan.kode_kabupaten', '=', 'kabupaten.kode_kabupaten') // Join ke master `kabupaten` lokasi perusahaan.
+                ->leftJoin('ref_negara', 'perusahaan.kode_negara', '=', 'ref_negara.kode_negara') // Join ke master `ref_negara` untuk luar negeri.
+                ->whereIn('biodata.id', $biodataIds) // Batasi hanya pada alumni yang muncul di F11.
                 ->select(
                     'biodata.id as biodata_id',
                     'perusahaan.nama_perusahaan',
@@ -801,40 +884,42 @@ class TracerAnalyticsService
                     'kabupaten.nama_kabupaten'
                 )
                 ->get()
-                ->keyBy('biodata_id');
+                ->keyBy('biodata_id'); // Index hasil berdasarkan `biodata_id` agar lookup O(1) di loop.
 
+            // Sisipkan nama perusahaan, skala, negara, provinsi, dan kabupaten ke tiap baris record.
             $records = $records->map(function (array $rec) use ($perusahaanInfo): array {
-                $info = $perusahaanInfo->get($rec['biodata_id']);
-                $rec['nama_perusahaan'] = $info?->nama_perusahaan ?: '-';
-                $rec['jenis_perusahaan_lainnya'] = $info?->jenis_perusahaan_lainnya ?: '-';
+                $info = $perusahaanInfo->get($rec['biodata_id']); // Ambil info perusahaan milik alumni ini.
+                $rec['nama_perusahaan'] = $info?->nama_perusahaan ?: '-'; // Fallback '-' jika belum tercatat.
+                $rec['jenis_perusahaan_lainnya'] = $info?->jenis_perusahaan_lainnya ?: '-'; // Isian teks bebas jika jenis perusahaan 'Lainnya'.
 
-                // Pemecahan entitas wilayah perusahaan: Negara, Provinsi, Kabupaten/Kota
-                $isLuarNegeri = ($info?->jenis_lokasi === 'Luar Negeri');
-                $rec['jenis_lokasi'] = $info?->jenis_lokasi ?: 'Dalam Negeri';
-                $rec['kode_negara'] = $info?->kode_negara ?: 'ID';
-                $rec['nama_negara'] = $isLuarNegeri ? ($info?->nama_negara ?: 'Luar Negeri') : 'Indonesia';
-                $rec['provinsi'] = $isLuarNegeri ? '-' : ($info?->nama_provinsi ?: '-');
-                $rec['kabupaten'] = $isLuarNegeri ? '-' : ($info?->nama_kabupaten ?: '-');
+                // Pemecahan entitas wilayah perusahaan: Negara, Provinsi, Kabupaten/Kota.
+                $isLuarNegeri = ($info?->jenis_lokasi === 'Luar Negeri'); // Tandai apakah perusahaan berlokasi di luar negeri.
+                $rec['jenis_lokasi'] = $info?->jenis_lokasi ?: 'Dalam Negeri'; // Default 'Dalam Negeri' jika kosong.
+                $rec['kode_negara'] = $info?->kode_negara ?: 'ID'; // Default kode negara 'ID'.
+                $rec['nama_negara'] = $isLuarNegeri ? ($info?->nama_negara ?: 'Luar Negeri') : 'Indonesia'; // Nama negara tujuan.
+                $rec['provinsi'] = $isLuarNegeri ? '-' : ($info?->nama_provinsi ?: '-'); // Provinsi hanya relevan untuk dalam negeri.
+                $rec['kabupaten'] = $isLuarNegeri ? '-' : ($info?->nama_kabupaten ?: '-'); // Kabupaten/kota hanya relevan untuk dalam negeri.
 
-                // Tentukan nama wilayah/region operasional terpadu (backward compatibility)
+                // Tentukan nama wilayah/region operasional terpadu (backward compatibility).
                 $regionParts = [];
                 if ($isLuarNegeri) {
-                    $regionParts[] = $rec['nama_negara'];
+                    $regionParts[] = $rec['nama_negara']; // Untuk luar negeri, tampilkan nama negaranya.
                 } else {
                     if ($info?->nama_kabupaten) {
-                        $regionParts[] = $info->nama_kabupaten;
+                        $regionParts[] = $info->nama_kabupaten; // Tambahkan kabupaten jika ada.
                     }
                     if ($info?->nama_provinsi) {
-                        $regionParts[] = $info->nama_provinsi;
+                        $regionParts[] = $info->nama_provinsi; // Tambahkan provinsi jika ada.
                     }
                 }
 
-                $rec['wilayah'] = ! empty($regionParts) ? implode(', ', $regionParts) : ($info?->skala ?: '-');
-                $rec['skala'] = $info?->skala ?: '-';
+                $rec['wilayah'] = ! empty($regionParts) ? implode(', ', $regionParts) : ($info?->skala ?: '-'); // Gabungkan wilayah atau fallback ke skala.
+                $rec['skala'] = $info?->skala ?: '-'; // Skala perusahaan (Lokal/Nasional/Multinasional).
 
                 return $rec;
             });
         }
+        // Menentukan kode pertanyaan master untuk mengambil daftar opsi resmi beserta label singkatnya.
         $questionCode = match ($chartKey) {
             'job_search_methods' => 'F4',
             'mismatch_reasons' => 'F16',
@@ -843,6 +928,7 @@ class TracerAnalyticsService
             default => null,
         };
 
+        // Normalisasi teks jawaban F10 (Aktivitas mencari kerja) agar variasi instrumen lama tetap seragam.
         if ($chartKey === 'job_search_activity') {
             $records = $records->map(function (array $rec): array {
                 $raw = trim((string) ($rec['answer'] ?? ''));
@@ -867,6 +953,7 @@ class TracerAnalyticsService
             });
         }
 
+        // Menyeragamkan label 'Wiraswasta' lama menjadi 'Wiraswasta/perusahaan sendiri' pada F11.
         if ($chartKey === 'workplace_type') {
             $records = $records->map(function (array $rec): array {
                 $raw = trim((string) ($rec['answer'] ?? ''));
@@ -878,6 +965,7 @@ class TracerAnalyticsService
             });
         }
 
+        // Memisahkan jawaban 'Lainnya: detail' menjadi kategori 'Lainnya' dan kolom 'detail' untuk word cloud.
         $records = $records->map(function (array $rec): array {
             $raw = $rec['answer'] ?? '';
             if (preg_match('/^(?:lainnya|other)\s*:\s*(.+)$/i', $raw, $m)) {
@@ -891,10 +979,12 @@ class TracerAnalyticsService
             return $rec;
         });
 
+        // Kelompokkan record berdasarkan kategori jawaban.
         $grouped = $records->groupBy('category');
         $officialOptions = [];
         $shortLabelMap = [];
 
+        // Jika kode pertanyaan diketahui, ambil daftar opsi resmi & label singkat dari master kuesioner_opsi.
         if ($questionCode) {
             $optionsRows = DB::table('kuesioner_opsi as o')
                 ->join('kuesioner_pertanyaan as p', 'p.id', '=', 'o.pertanyaan_id')
@@ -912,9 +1002,10 @@ class TracerAnalyticsService
             }
         }
 
+        // Susun array seri grafik (prioritaskan opsi resmi, lalu tambahkan jawaban di luar opsi jika ada).
         $seriesCollection = collect();
         if (! empty($officialOptions)) {
-            // Masukkan seluruh opsi resmi kuesioner dengan dukungan label singkat
+            // Masukkan seluruh opsi resmi kuesioner dengan dukungan label singkat.
             foreach ($officialOptions as $optText => $optRow) {
                 $group = $grouped->get($optText);
                 $cnt = $group ? $group->count() : 0;
@@ -928,7 +1019,7 @@ class TracerAnalyticsService
                     'percentage' => $this->percentage($cnt, max($records->count(), 1)),
                 ]);
             }
-            // Tambahkan jawaban alumni di luar opsi resmi jika ada (misal teks bebas lainnya)
+            // Tambahkan jawaban alumni di luar opsi resmi jika ada (misal teks bebas lainnya).
             foreach ($grouped as $label => $group) {
                 if (! isset($officialOptions[$label])) {
                     $cnt = $group->count();
@@ -942,10 +1033,12 @@ class TracerAnalyticsService
                     ]);
                 }
             }
+            // Untuk F10 pertahankan urutan instrumen; selain itu urutkan dari jumlah pemilih terbanyak.
             $series = $chartKey === 'job_search_activity'
                 ? $seriesCollection->values()->all()
                 : $seriesCollection->sortByDesc('count')->values()->all();
         } else {
+            // Jika tidak ada master opsi resmi, bangun seri langsung dari pengelompokan jawaban.
             $series = $grouped->map(fn (Collection $group, string $label): array => [
                 'label' => $label,
                 'short_label' => $label,
@@ -955,6 +1048,7 @@ class TracerAnalyticsService
             ])->sortByDesc('count')->values()->all();
         }
 
+        // Sisipkan label singkat ke tiap record individu jika tersedia di master opsi.
         if (! empty($shortLabelMap)) {
             $records = $records->map(function (array $rec) use ($shortLabelMap): array {
                 $ans = $rec['answer'] ?? null;
@@ -964,6 +1058,7 @@ class TracerAnalyticsService
             });
         }
 
+        // Pada F16 & F11, sembunyikan kategori bernilai 0 agar grafik lebih bersih.
         if (in_array($chartKey, ['mismatch_reasons', 'workplace_type'], true)) {
             // Opsi bernilai nol tidak menjadi batang kosong agar seluruh kategori aktif tampil (total 100%).
             $series = collect($series)
@@ -971,6 +1066,7 @@ class TracerAnalyticsService
                 ->values()
                 ->all();
         }
+        // Hitung distribusi kategori per program studi untuk sub-analisis prodi.
         $prodiSeries = $records->groupBy('nama_prodi')->map(function (Collection $prodiRows, string $prodi): array {
             $total = $prodiRows->count();
 
@@ -985,25 +1081,26 @@ class TracerAnalyticsService
             ];
         })->values()->all();
 
+        // Kembalikan payload lengkap grafik pertanyaan kategorikal untuk GrafikUniv.vue.
         return [
-            'key' => $chartKey,
-            'type' => $metadata['type'],
-            'title' => $metadata['title'],
-            'subtitle' => $metadata['subtitle'],
-            'visual_plan' => $this->visualPlan($chartKey),
+            'key' => $chartKey, // Key unik indikator (misal 'job_search_methods', 'workplace_type').
+            'type' => $metadata['type'], // Tipe chart ('categorical').
+            'title' => $metadata['title'], // Judul grafik yang tampil di header.
+            'subtitle' => $metadata['subtitle'], // Subjudul penjelasan pertanyaan.
+            'visual_plan' => $this->visualPlan($chartKey), // Rencana kombinasi visualisasi untuk UI.
             'summary' => [
-                'answered_count' => $records->pluck('biodata_id')->unique()->count(),
-                'response_count' => $records->count(),
-                'leading_category' => $series[0]['label'] ?? null,
-                'leading_percentage' => $series[0]['percentage'] ?? 0,
+                'answered_count' => $records->pluck('biodata_id')->unique()->count(), // Jumlah alumni unik yang menjawab.
+                'response_count' => $records->count(), // Total pilihan jawaban (bisa > answered_count untuk pilihan jamak F4/F16).
+                'leading_category' => $series[0]['label'] ?? null, // Kategori dengan jumlah pemilih terbanyak.
+                'leading_percentage' => $series[0]['percentage'] ?? 0, // Persentase kategori teratas.
             ],
-            'series' => $series,
-            'prodi_series' => $prodiSeries,
-            'records' => $records->values()->all(),
+            'series' => $series, // Array seri utama: [{label, short_label, full_label, count, percentage}].
+            'prodi_series' => $prodiSeries, // Agregasi per program studi untuk perbandingan antar prodi.
+            'records' => $records->values()->all(), // Daftar record individu untuk tabel tab Data.
             'methodology' => [
-                'formula' => $metadata['formula'],
-                'denominator' => 'Alumni dengan jawaban valid pada indikator aktif.',
-                'source' => 'v_analytics_tracer_answers (tracer terbaru per alumni dan kode pertanyaan)',
+                'formula' => $metadata['formula'], // Rumus penghitungan indikator.
+                'denominator' => 'Alumni dengan jawaban valid pada indikator aktif.', // Penjelasan penyebut.
+                'source' => 'v_analytics_tracer_answers (tracer terbaru per alumni dan kode pertanyaan)', // Sumber SQL view.
             ],
         ];
     }
@@ -1015,25 +1112,29 @@ class TracerAnalyticsService
      */
     private function jobSearchStartChart(Collection $rows): array
     {
+        // Ubah baris F3 menjadi record, parse fase & bulan tunggu dengan F3AnswerParser, lalu buang yang 'unknown'.
         $records = $this->questionRecords($rows)
             ->map(function (array $record): array {
+                // Prioritaskan raw_answer, atau gabungkan answer + answer_input jika ada.
                 $f3Source = ($record['raw_answer'] ?? '') !== ''
                     ? $record['raw_answer']
                     : (($record['answer_input'] ?? '') !== ''
                         ? $record['answer'].': '.$record['answer_input']
                         : $record['answer']);
+                // Ekstrak {phase_key, phase, range_key, range, segment_key, label, months} lewat F3AnswerParser.
                 $parsed = $this->f3AnswerParser->parse($f3Source);
 
                 return [
-                    ...$record,
-                    ...$parsed,
-                    'answer' => $f3Source,
-                    'category' => $parsed['label'],
+                    ...$record, // Pertahankan identitas alumni (biodata_id, nim, nama, nama_prodi).
+                    ...$parsed, // Gabungkan seluruh hasil parsing F3 ke record.
+                    'answer' => $f3Source, // Simpan sumber teks F3 asli untuk audit.
+                    'category' => $parsed['label'], // Label kategori terstandar.
                 ];
             })
-            ->filter(fn (array $record): bool => $record['phase_key'] !== 'unknown')
+            ->filter(fn (array $record): bool => $record['phase_key'] !== 'unknown') // Buang jawaban F3 yang tidak dapat dikenali.
             ->values();
 
+        // Ambil nama perusahaan tempat kerja alumni dari tabel biodata + perusahaan.
         $companyNames = $records->isNotEmpty()
             ? DB::table('biodata')
                 ->leftJoin('perusahaan', 'perusahaan.id', '=', 'biodata.perusahaan_id')
@@ -1041,11 +1142,13 @@ class TracerAnalyticsService
                 ->pluck('perusahaan.nama_perusahaan', 'biodata.id')
             : collect();
 
+        // Sisipkan `nama_perusahaan` ke masing-masing record responden.
         $records = $records->map(fn (array $record): array => [
             ...$record,
             'nama_perusahaan' => $companyNames->get($record['biodata_id']),
         ]);
 
+        // Urutan baku segmen fase & rentang waktu pencarian kerja F3.
         $segmentOrder = [
             'before_graduation',
             'after_under_6',
@@ -1054,6 +1157,7 @@ class TracerAnalyticsService
             'after_unavailable',
             'not_searching',
         ];
+        // Kelompokkan record berdasarkan segment_key, lalu susun seri sesuai urutan baku.
         $grouped = $records->groupBy('segment_key');
         $series = collect($segmentOrder)
             ->map(function (string $segmentKey) use ($grouped, $records): ?array {
@@ -1081,10 +1185,12 @@ class TracerAnalyticsService
             ->filter()
             ->values()
             ->all();
+        // Hitung ringkasan jumlah alumni yang mencari kerja sebelum lulus, setelah lulus, dan tidak mencari kerja.
         $beforeCount = collect($series)->where('segment_key', 'before_graduation')->sum('count');
         $afterCount = collect($series)->whereIn('segment_key', ['after_under_6', 'after_6_to_12', 'after_over_12', 'after_unavailable'])->sum('count');
         $notSearchingCount = collect($series)->where('segment_key', 'not_searching')->sum('count');
         $totalCount = $records->count();
+        // Susun baris rentang waktu untuk grafik batang per rentang.
         $timingRangeRows = collect($series)->map(fn (array $item): array => [
             'phase' => $item['phase'],
             'range' => $item['range'],
@@ -1093,6 +1199,7 @@ class TracerAnalyticsService
             'count' => $item['count'],
             'percentage' => $this->percentage($item['count'], $totalCount),
         ])->values()->all();
+        // Susun data stacked bar berdasarkan 3 fase utama (Sebelum lulus, Setelah lulus, Tidak mencari kerja).
         $timingStackGroups = collect([
             ['phase' => 'Sebelum lulus', 'segment_keys' => ['before_graduation']],
             ['phase' => 'Setelah lulus', 'segment_keys' => ['after_under_6', 'after_6_to_12', 'after_over_12', 'after_unavailable']],
@@ -1110,6 +1217,7 @@ class TracerAnalyticsService
                 'percentages' => collect($counts)->mapWithKeys(fn (int $count, string $key): array => [$key => $this->percentage($count, array_sum($counts))])->all(),
             ];
         })->all();
+        // Susun data diverging bar (sebelum lulus bernilai negatif ke kiri, setelah lulus bernilai positif ke kanan).
         $divergingRows = collect($series)->map(fn (array $item): array => [
             'name' => $item['label'],
             'natural_label' => $item['full_label'] ?? $item['label'],
@@ -1120,6 +1228,7 @@ class TracerAnalyticsService
             'percentage' => $this->percentage($item['count'], $totalCount),
             'phase_key' => $item['phase_key'],
         ])->values()->all();
+        // Susun daftar kategori terurut dari jumlah terbanyak ke tersedikit.
         $sortedCategories = collect($series)->map(fn (array $item): array => [
             'name' => $item['label'],
             'natural_label' => $item['full_label'] ?? $item['label'],
@@ -1128,6 +1237,7 @@ class TracerAnalyticsService
             'phase_key' => $item['phase_key'],
         ])->sortByDesc('value')->values()->all();
 
+        // Kembalikan payload lengkap F3 ke frontend.
         return [
             'key' => 'job_search_start',
             'type' => 'categorical',
@@ -1166,26 +1276,28 @@ class TracerAnalyticsService
      */
     private function questionRecords(Collection $rows): Collection
     {
+        // Memecah setiap baris jawaban dari `v_analytics_tracer_answers` (termasuk pilihan jamak) menjadi satu record per nilai jawaban.
         return $rows->flatMap(function (object $row): array {
-            $decodedJson = $this->decodeJson($row->answer_json ?? null);
-            $values = $this->answerValues($row->answer ?? null, $decodedJson);
-            $rawAnswer = is_scalar($row->answer ?? null) ? trim((string) $row->answer) : '';
-            $answerInput = is_array($decodedJson) && is_scalar($decodedJson['input'] ?? null)
+            $decodedJson = $this->decodeJson($row->answer_json ?? null); // Decode kolom `jawaban_json` jika ada.
+            $values = $this->answerValues($row->answer ?? null, $decodedJson); // Ekstrak array nilai jawaban (pecah multiple-choice).
+            $rawAnswer = is_scalar($row->answer ?? null) ? trim((string) $row->answer) : ''; // Simpan teks mentah `jawaban_teks`.
+            $answerInput = is_array($decodedJson) && is_scalar($decodedJson['input'] ?? null) // Ambil teks tambahan 'Lainnya: ...' dari JSON.
                 ? trim((string) $decodedJson['input'])
                 : '';
 
+            // Petakan setiap nilai jawaban menjadi struktur record individu untuk analisis & tabel Data.
             return array_map(fn (string $value): array => [
-                'biodata_id' => (int) $row->biodata_id,
-                'nim' => $row->nim,
-                'nama' => $row->nama ?: 'Tanpa nama',
-                'nama_prodi' => $row->nama_prodi ?: 'Tanpa prodi',
-                'kode_pertanyaan' => $row->kode_pertanyaan,
-                'answer' => $value,
-                'raw_answer' => $rawAnswer,
-                'answer_input' => $answerInput,
-                'ipk' => isset($row->ipk) && $row->ipk !== null ? (float) $row->ipk : null,
+                'biodata_id' => (int) $row->biodata_id, // ID unik alumni di tabel `biodata`.
+                'nim' => $row->nim, // NIM alumni.
+                'nama' => $row->nama ?: 'Tanpa nama', // Nama lengkap alumni.
+                'nama_prodi' => $row->nama_prodi ?: 'Tanpa prodi', // Nama program studi.
+                'kode_pertanyaan' => $row->kode_pertanyaan, // Kode pertanyaan tracer (misal F3, F4, F17a1).
+                'answer' => $value, // Nilai jawaban tunggal yang sudah diekstrak.
+                'raw_answer' => $rawAnswer, // Jawaban mentah sebelum pemecahan.
+                'answer_input' => $answerInput, // Teks input tambahan (jika ada).
+                'ipk' => isset($row->ipk) && $row->ipk !== null ? (float) $row->ipk : null, // IPK dari `data_akademik.ip_kumulatif`.
             ], $values);
-        })->filter(fn (array $record): bool => $record['answer'] !== '')->values();
+        })->filter(fn (array $record): bool => $record['answer'] !== '')->values(); // Buang record dengan jawaban kosong.
     }
 
     /**
@@ -1196,13 +1308,16 @@ class TracerAnalyticsService
      */
     private function applicationPipelineChart(Collection $rows): array
     {
+        // Label tahapan pencarian kerja: F6 (Lamaran), F7 (Respons), F7A (Wawancara).
         $labels = ['F6' => 'Lamaran', 'F7' => 'Mendapat respons', 'F7A' => 'Mendapat undangan wawancara'];
+        // Konversi jawaban teks ke angka non-negatif; buang jawaban kosong atau negatif.
         $records = $this->questionRecords($rows)->map(function (array $record): array {
             $record['value'] = $this->numericValue($record['answer']);
 
             return $record;
         })->filter(fn (array $record): bool => $record['value'] !== null && $record['value'] >= 0)->values();
 
+        // Hitung jumlah responden valid, median, dan persentase partisipasi untuk tiap tahap F6/F7/F7A.
         $series = collect($labels)->map(function (string $label, string $code) use ($records): array {
             $values = $records->where('kode_pertanyaan', $code)->pluck('value')->all();
 
@@ -1243,6 +1358,7 @@ class TracerAnalyticsService
         }
         $alumniList = array_values($alumniMap);
         $alumniCollection = collect($alumniList);
+        // Hitung median F6, F7, F7a per program studi untuk perbandingan antar prodi.
         $prodiPipeline = $alumniCollection->groupBy('nama_prodi')->map(function (Collection $prodiRows, string $prodi): array {
             return [
                 'prodi' => $prodi,
@@ -1255,11 +1371,11 @@ class TracerAnalyticsService
 
         // 1. Scatter Plot 1: Lamaran vs Respons Perusahaan (F6 vs F7)
         $s1Alumni = array_values(array_filter($alumniList, fn (array $a): bool => $a['f6'] !== null && $a['f7'] !== null));
-        $x1 = array_map(fn (array $a): float => (float) $a['f6'], $s1Alumni);
-        $y1 = array_map(fn (array $a): float => (float) $a['f7'], $s1Alumni);
-        $stat1 = $this->spearmanCorrelation($x1, $y1);
-        $trend1 = $this->calculateTrendline($x1, $y1);
-        $scatter1Data = array_map(fn (array $a): array => [
+        $x1 = array_map(fn (array $a): float => (float) $a['f6'], $s1Alumni); // Sumbu X = jumlah lamaran (F6).
+        $y1 = array_map(fn (array $a): float => (float) $a['f7'], $s1Alumni); // Sumbu Y = jumlah respons (F7).
+        $stat1 = $this->spearmanCorrelation($x1, $y1); // Korelasi rank Spearman (rho & p-value).
+        $trend1 = $this->calculateTrendline($x1, $y1); // Garis regresi linear trendline.
+        $scatter1Data = array_map(fn (array $a): array => [ // Titik scatter [X, Y, IPK] untuk pewarnaan IPK.
             'value' => [(float) $a['f6'], (float) $a['f7'], $a['ipk']],
             'name' => $a['nama'],
             'nim' => $a['nim'],
@@ -1273,10 +1389,10 @@ class TracerAnalyticsService
 
         // 2. Scatter Plot 2: Respons vs Undangan Wawancara (F7 vs F7a)
         $s2Alumni = array_values(array_filter($alumniList, fn (array $a): bool => $a['f7'] !== null && $a['f7a'] !== null));
-        $x2 = array_map(fn (array $a): float => (float) $a['f7'], $s2Alumni);
-        $y2 = array_map(fn (array $a): float => (float) $a['f7a'], $s2Alumni);
-        $stat2 = $this->spearmanCorrelation($x2, $y2);
-        $trend2 = $this->calculateTrendline($x2, $y2);
+        $x2 = array_map(fn (array $a): float => (float) $a['f7'], $s2Alumni); // Sumbu X = jumlah respons (F7).
+        $y2 = array_map(fn (array $a): float => (float) $a['f7a'], $s2Alumni); // Sumbu Y = jumlah wawancara (F7a).
+        $stat2 = $this->spearmanCorrelation($x2, $y2); // Korelasi rank Spearman F7 vs F7a.
+        $trend2 = $this->calculateTrendline($x2, $y2); // Garis regresi linear F7 vs F7a.
         $scatter2Data = array_map(fn (array $a): array => [
             'value' => [(float) $a['f7'], (float) $a['f7a'], $a['ipk']],
             'name' => $a['nama'],
@@ -1290,92 +1406,96 @@ class TracerAnalyticsService
         $ipk2 = array_values(array_filter(array_map(fn (array $a) => $a['ipk'], $s2Alumni), fn ($v): bool => $v !== null));
 
         // 3. Persentase Konversi Berbobot (Weighted Conversion Rate)
-        // Tahap 1: Lamaran -> Respons (eksklusi F6 = 0)
-        $c1Alumni = array_values(array_filter($alumniList, fn (array $a): bool => $a['f6'] !== null && $a['f6'] > 0 && $a['f7'] !== null));
-        $totF6_c1 = (int) array_sum(array_map(fn (array $a) => $a['f6'], $c1Alumni));
-        $totF7_c1 = (int) array_sum(array_map(fn (array $a) => $a['f7'], $c1Alumni));
-        $rate1 = $totF6_c1 > 0 ? round(($totF7_c1 / $totF6_c1) * 100, 1) : 0.0;
+        // Tahap 1: Lamaran -> Respons (eksklusi F6 = 0 agar tidak membagi nol).
+        $c1Alumni = array_values(array_filter($alumniList, fn (array $a): bool => $a['f6'] !== null && $a['f6'] > 0 && $a['f7'] !== null)); // Alumni valid tahap 1.
+        $totF6_c1 = (int) array_sum(array_map(fn (array $a) => $a['f6'], $c1Alumni)); // Total lamaran terkirim (denominator).
+        $totF7_c1 = (int) array_sum(array_map(fn (array $a) => $a['f7'], $c1Alumni)); // Total respons diterima (numerator).
+        $rate1 = $totF6_c1 > 0 ? round(($totF7_c1 / $totF6_c1) * 100, 1) : 0.0; // Rumus konversi: (Total F7 / Total F6) * 100%.
 
-        // Tahap 2: Respons -> Wawancara (eksklusi F7 = 0)
-        $c2Alumni = array_values(array_filter($alumniList, fn (array $a): bool => $a['f7'] !== null && $a['f7'] > 0 && $a['f7a'] !== null));
-        $totF7_c2 = (int) array_sum(array_map(fn (array $a) => $a['f7'], $c2Alumni));
-        $totF7a_c2 = (int) array_sum(array_map(fn (array $a) => $a['f7a'], $c2Alumni));
-        $rate2 = $totF7_c2 > 0 ? round(($totF7a_c2 / $totF7_c2) * 100, 1) : 0.0;
+        // Tahap 2: Respons -> Wawancara (eksklusi F7 = 0 agar tidak membagi nol).
+        $c2Alumni = array_values(array_filter($alumniList, fn (array $a): bool => $a['f7'] !== null && $a['f7'] > 0 && $a['f7a'] !== null)); // Alumni valid tahap 2.
+        $totF7_c2 = (int) array_sum(array_map(fn (array $a) => $a['f7'], $c2Alumni)); // Total respons (denominator).
+        $totF7a_c2 = (int) array_sum(array_map(fn (array $a) => $a['f7a'], $c2Alumni)); // Total undangan wawancara (numerator).
+        $rate2 = $totF7_c2 > 0 ? round(($totF7a_c2 / $totF7_c2) * 100, 1) : 0.0; // Rumus konversi: (Total F7a / Total F7) * 100%.
 
-        // Tahap 3: Lamaran -> Wawancara (eksklusi F6 = 0)
-        $c3Alumni = array_values(array_filter($alumniList, fn (array $a): bool => $a['f6'] !== null && $a['f6'] > 0 && $a['f7a'] !== null));
-        $totF6_c3 = (int) array_sum(array_map(fn (array $a) => $a['f6'], $c3Alumni));
-        $totF7a_c3 = (int) array_sum(array_map(fn (array $a) => $a['f7a'], $c3Alumni));
-        $rate3 = $totF6_c3 > 0 ? round(($totF7a_c3 / $totF6_c3) * 100, 1) : 0.0;
+        // Tahap 3: Lamaran -> Wawancara (eksklusi F6 = 0 agar tidak membagi nol).
+        $c3Alumni = array_values(array_filter($alumniList, fn (array $a): bool => $a['f6'] !== null && $a['f6'] > 0 && $a['f7a'] !== null)); // Alumni valid tahap 3.
+        $totF6_c3 = (int) array_sum(array_map(fn (array $a) => $a['f6'], $c3Alumni)); // Total lamaran (denominator).
+        $totF7a_c3 = (int) array_sum(array_map(fn (array $a) => $a['f7a'], $c3Alumni)); // Total wawancara (numerator).
+        $rate3 = $totF6_c3 > 0 ? round(($totF7a_c3 / $totF6_c3) * 100, 1) : 0.0; // Rumus konversi: (Total F7a / Total F6) * 100%.
 
-        $allF6 = (int) array_sum(array_filter(array_map(fn (array $a) => $a['f6'], $alumniList), fn ($v): bool => $v !== null));
-        $allF7 = (int) array_sum(array_filter(array_map(fn (array $a) => $a['f7'], $alumniList), fn ($v): bool => $v !== null));
-        $allF7a = (int) array_sum(array_filter(array_map(fn (array $a) => $a['f7a'], $alumniList), fn ($v): bool => $v !== null));
-        $allIpk = array_values(array_filter(array_map(fn (array $a) => $a['ipk'], $alumniList), fn ($v): bool => $v !== null));
+        // Hitung total keseluruhan F6, F7, F7a dan daftar IPK valid untuk ringkasan KPI.
+        $allF6 = (int) array_sum(array_filter(array_map(fn (array $a) => $a['f6'], $alumniList), fn ($v): bool => $v !== null)); // Total lamaran seluruh alumni.
+        $allF7 = (int) array_sum(array_filter(array_map(fn (array $a) => $a['f7'], $alumniList), fn ($v): bool => $v !== null)); // Total respons seluruh alumni.
+        $allF7a = (int) array_sum(array_filter(array_map(fn (array $a) => $a['f7a'], $alumniList), fn ($v): bool => $v !== null)); // Total wawancara seluruh alumni.
+        $allIpk = array_values(array_filter(array_map(fn (array $a) => $a['ipk'], $alumniList), fn ($v): bool => $v !== null)); // Daftar nilai IPK non-null.
+        // Bangun 3 tabel hubungan dua tahap (individu & pivot prodi) untuk modal/tab Data.
         $relationTables = [
-            'applications_responses' => $this->pipelineRelationTable($alumniCollection, 'f6', 'f7', 'Lamaran (F6)', 'Respons (F7)'),
-            'responses_interviews' => $this->pipelineRelationTable($alumniCollection, 'f7', 'f7a', 'Respons (F7)', 'Wawancara (F7a)'),
-            'applications_interviews' => $this->pipelineRelationTable($alumniCollection, 'f6', 'f7a', 'Lamaran (F6)', 'Wawancara (F7a)'),
+            'applications_responses' => $this->pipelineRelationTable($alumniCollection, 'f6', 'f7', 'Lamaran (F6)', 'Respons (F7)'), // Tabel F6 -> F7.
+            'responses_interviews' => $this->pipelineRelationTable($alumniCollection, 'f7', 'f7a', 'Respons (F7)', 'Wawancara (F7a)'), // Tabel F7 -> F7a.
+            'applications_interviews' => $this->pipelineRelationTable($alumniCollection, 'f6', 'f7a', 'Lamaran (F6)', 'Wawancara (F7a)'), // Tabel F6 -> F7a.
         ];
+        // Hitung statistik konversi berdasarkan kelompok predikat IPK.
         $conversionIpkStats = $this->conversionIpkStats($alumniCollection);
 
+        // Kembalikan payload lengkap grafik Pipeline Lamaran ke GrafikUniv.vue.
         return [
-            'key' => 'application_pipeline',
-            'type' => 'application_pipeline',
-            'title' => 'Lamaran, respons, dan wawancara',
-            'subtitle' => 'Analisis proses pencarian kerja alumni serta efisiensi konversi tahapan lamaran hingga wawancara.',
-            'visual_plan' => $this->visualPlan('application_pipeline'),
+            'key' => 'application_pipeline', // Key indikator.
+            'type' => 'application_pipeline', // Tipe visualisasi khusus pipeline (scatter + bar konversi).
+            'title' => 'Lamaran, respons, dan wawancara', // Judul utama.
+            'subtitle' => 'Analisis proses pencarian kerja alumni serta efisiensi konversi tahapan lamaran hingga wawancara.', // Subjudul.
+            'visual_plan' => $this->visualPlan('application_pipeline'), // Rencana kombinasi visual.
             'summary' => [
-                'answered_count' => count($alumniList),
-                'valid_alumni_count' => count($alumniList),
-                'total_applications' => $allF6,
-                'total_responses' => $allF7,
-                'total_interviews' => $allF7a,
-                'median_applications' => $series[0]['median'] ?? null,
-                'median_responses' => $series[1]['median'] ?? null,
-                'median_interviews' => $series[2]['median'] ?? null,
-                'median_ipk' => $this->median($allIpk),
-                'mean_ipk' => count($allIpk) > 0 ? round(array_sum($allIpk) / count($allIpk), 2) : null,
+                'answered_count' => count($alumniList), // Jumlah alumni dengan minimal satu jawaban F6/F7/F7a.
+                'valid_alumni_count' => count($alumniList), // Alias jumlah alumni valid.
+                'total_applications' => $allF6, // Total lamaran (F6).
+                'total_responses' => $allF7, // Total respons (F7).
+                'total_interviews' => $allF7a, // Total wawancara (F7a).
+                'median_applications' => $series[0]['median'] ?? null, // Median lamaran per alumni.
+                'median_responses' => $series[1]['median'] ?? null, // Median respons per alumni.
+                'median_interviews' => $series[2]['median'] ?? null, // Median wawancara per alumni.
+                'median_ipk' => $this->median($allIpk), // Median IPK responden.
+                'mean_ipk' => count($allIpk) > 0 ? round(array_sum($allIpk) / count($allIpk), 2) : null, // Rata-rata IPK responden.
             ],
             'scatter_applications_responses' => [
-                'title' => 'Hubungan Jumlah Lamaran dengan Jumlah Respons Perusahaan',
-                'x_label' => 'Jumlah Perusahaan Dilamar (F6)',
-                'y_label' => 'Jumlah Perusahaan Merespons (F7)',
-                'data' => $scatter1Data,
-                'stats' => $stat1,
-                'trendline' => $trend1,
+                'title' => 'Hubungan Jumlah Lamaran dengan Jumlah Respons Perusahaan', // Judul scatter 1.
+                'x_label' => 'Jumlah Perusahaan Dilamar (F6)', // Label sumbu X.
+                'y_label' => 'Jumlah Perusahaan Merespons (F7)', // Label sumbu Y.
+                'data' => $scatter1Data, // Titik scatter [F6, F7, IPK].
+                'stats' => $stat1, // Hasil uji Spearman (rho, p_value, n).
+                'trendline' => $trend1, // Garis tren regresi OLS (slope, intercept, start, end).
                 'summary' => [
-                    'valid_n' => count($s1Alumni),
-                    'total_applications' => (int) array_sum($x1),
-                    'total_responses' => (int) array_sum($y1),
-                    'median_ipk' => $this->median($ipk1),
-                    'mean_ipk' => count($ipk1) > 0 ? round(array_sum($ipk1) / count($ipk1), 2) : null,
-                    'rho' => $stat1['rho'],
-                    'p_value' => $stat1['p_value'],
+                    'valid_n' => count($s1Alumni), // Jumlah pasangan data F6 & F7 lengkap.
+                    'total_applications' => (int) array_sum($x1), // Total F6 pada scatter 1.
+                    'total_responses' => (int) array_sum($y1), // Total F7 pada scatter 1.
+                    'median_ipk' => $this->median($ipk1), // Median IPK pada scatter 1.
+                    'mean_ipk' => count($ipk1) > 0 ? round(array_sum($ipk1) / count($ipk1), 2) : null, // Rata-rata IPK pada scatter 1.
+                    'rho' => $stat1['rho'], // Koefisien korelasi Spearman.
+                    'p_value' => $stat1['p_value'], // Signifikansi dua sisi.
                 ],
             ],
             'scatter_responses_interviews' => [
-                'title' => 'Hubungan Jumlah Respons Perusahaan dengan Undangan Wawancara',
-                'x_label' => 'Jumlah Perusahaan Merespons (F7)',
-                'y_label' => 'Jumlah Undangan Wawancara (F7a)',
-                'data' => $scatter2Data,
-                'stats' => $stat2,
-                'trendline' => $trend2,
+                'title' => 'Hubungan Jumlah Respons Perusahaan dengan Undangan Wawancara', // Judul scatter 2.
+                'x_label' => 'Jumlah Perusahaan Merespons (F7)', // Label sumbu X.
+                'y_label' => 'Jumlah Undangan Wawancara (F7a)', // Label sumbu Y.
+                'data' => $scatter2Data, // Titik scatter [F7, F7a, IPK].
+                'stats' => $stat2, // Hasil uji Spearman F7 vs F7a.
+                'trendline' => $trend2, // Garis tren regresi OLS F7 vs F7a.
                 'summary' => [
-                    'valid_n' => count($s2Alumni),
-                    'total_responses' => (int) array_sum($x2),
-                    'total_interviews' => (int) array_sum($y2),
-                    'median_ipk' => $this->median($ipk2),
-                    'mean_ipk' => count($ipk2) > 0 ? round(array_sum($ipk2) / count($ipk2), 2) : null,
-                    'rho' => $stat2['rho'],
-                    'p_value' => $stat2['p_value'],
+                    'valid_n' => count($s2Alumni), // Jumlah pasangan data F7 & F7a lengkap.
+                    'total_responses' => (int) array_sum($x2), // Total F7 pada scatter 2.
+                    'total_interviews' => (int) array_sum($y2), // Total F7a pada scatter 2.
+                    'median_ipk' => $this->median($ipk2), // Median IPK pada scatter 2.
+                    'mean_ipk' => count($ipk2) > 0 ? round(array_sum($ipk2) / count($ipk2), 2) : null, // Rata-rata IPK pada scatter 2.
+                    'rho' => $stat2['rho'], // Koefisien korelasi Spearman.
+                    'p_value' => $stat2['p_value'], // Signifikansi dua sisi.
                 ],
             ],
             'conversion_stages' => [
-                'title' => 'Persentase Konversi Lamaran hingga Wawancara',
+                'title' => 'Persentase Konversi Lamaran hingga Wawancara', // Judul chart batang konversi.
                 'stages' => [
                     [
-                        'key' => 'app_to_resp',
+                        'key' => 'app_to_resp', // Tahap 1: F6 -> F7.
                         'label' => 'Lamaran → Respons',
                         'from_label' => 'Total Lamaran (F6)',
                         'to_label' => 'Total Respons (F7)',
@@ -1386,7 +1506,7 @@ class TracerAnalyticsService
                         'denominator_note' => 'Hanya memperhitungkan alumni dengan jumlah lamaran (F6) > 0',
                     ],
                     [
-                        'key' => 'resp_to_intv',
+                        'key' => 'resp_to_intv', // Tahap 2: F7 -> F7a.
                         'label' => 'Respons → Wawancara',
                         'from_label' => 'Total Respons (F7)',
                         'to_label' => 'Total Wawancara (F7a)',
@@ -1397,7 +1517,7 @@ class TracerAnalyticsService
                         'denominator_note' => 'Hanya memperhitungkan alumni dengan jumlah respons (F7) > 0',
                     ],
                     [
-                        'key' => 'app_to_intv',
+                        'key' => 'app_to_intv', // Tahap 3: F6 -> F7a.
                         'label' => 'Lamaran → Wawancara',
                         'from_label' => 'Total Lamaran (F6)',
                         'to_label' => 'Total Wawancara (F7a)',
@@ -1414,12 +1534,12 @@ class TracerAnalyticsService
                     'total_interviews' => $allF7a,
                 ],
             ],
-            'series' => $series,
-            'records' => $records->all(),
-            'alumni_list' => $alumniList,
-            'prodi_pipeline' => $prodiPipeline,
-            'relation_tables' => $relationTables,
-            'conversion_ipk_stats' => $conversionIpkStats,
+            'series' => $series, // Ringkasan median & count tiap kode F6/F7/F7A.
+            'records' => $records->all(), // Record mentah per jawaban.
+            'alumni_list' => $alumniList, // Daftar teragregasi per alumni (1 baris per alumni).
+            'prodi_pipeline' => $prodiPipeline, // Median F6, F7, F7a per program studi.
+            'relation_tables' => $relationTables, // Tabel relasi 2 tahap untuk drill-down.
+            'conversion_ipk_stats' => $conversionIpkStats, // Perbandingan rasio konversi per kelompok IPK.
             'methodology' => [
                 'formula' => 'Korelasi Spearman (ρ) & signifikansi p-value untuk hubungan F6 vs F7 dan F7 vs F7A dengan pemetaan warna IPK kontinum. Rasio konversi berbobot: Konversi = (Total Tahap Akhir / Total Tahap Awal) × 100%.',
                 'denominator' => 'Alumni dengan jawaban numerik valid pada masing-masing tahapan (F6 > 0 untuk konversi lamaran, F7 > 0 untuk konversi respons).',
@@ -1445,6 +1565,7 @@ class TracerAnalyticsService
      */
     private function pipelineRelationTable(Collection $alumniRows, string $firstKey, string $secondKey, string $firstLabel, string $secondLabel): array
     {
+        // Saring alumni yang memiliki nilai di kedua tahap, lalu hitung rasio persentase individu.
         $detail = $alumniRows
             ->filter(fn (array $row): bool => $row[$firstKey] !== null && $row[$secondKey] !== null)
             ->map(function (array $row) use ($firstKey, $secondKey): array {
@@ -1494,6 +1615,7 @@ class TracerAnalyticsService
             'is_total' => true,
         ];
 
+        // Kembalikan konfigurasi kolom & baris tabel individu maupun tabel ringkasan pivot prodi.
         return [
             'columns' => [
                 ['key' => 'nama_alumni', 'label' => 'Nama Alumni'],
@@ -1533,40 +1655,41 @@ class TracerAnalyticsService
      */
     private function conversionIpkStats(Collection $alumniRows): array
     {
+        // Definisi 5 kelompok predikat IPK beserta warna seri dan fungsi filternya.
         $allBands = [
             [
                 'key' => 'ipk_cumlaude',
                 'label' => 'IPK ≥ 3.50 (Dengan Pujian)',
                 'short_label' => 'IPK ≥ 3.50',
-                'color' => '#0D542B',
+                'color' => '#0D542B', // Hijau institusi UKDW.
                 'filter' => fn ($ipk): bool => $ipk !== null && $ipk >= 3.50,
             ],
             [
                 'key' => 'ipk_sangat_memuaskan',
                 'label' => 'IPK 3.00 – 3.49 (Sangat Memuaskan)',
                 'short_label' => 'IPK 3.00–3.49',
-                'color' => '#2563EB',
+                'color' => '#2563EB', // Biru tegas.
                 'filter' => fn ($ipk): bool => $ipk !== null && $ipk >= 3.00 && $ipk < 3.50,
             ],
             [
                 'key' => 'ipk_memuaskan',
                 'label' => 'IPK 2.50 – 2.99 (Memuaskan)',
                 'short_label' => 'IPK 2.50–2.99',
-                'color' => '#0D9488',
+                'color' => '#0D9488', // Teal.
                 'filter' => fn ($ipk): bool => $ipk !== null && $ipk >= 2.50 && $ipk < 3.00,
             ],
             [
                 'key' => 'ipk_cukup',
                 'label' => 'IPK < 2.50 (Cukup)',
                 'short_label' => 'IPK < 2.50',
-                'color' => '#D97706',
+                'color' => '#D97706', // Amber.
                 'filter' => fn ($ipk): bool => $ipk !== null && $ipk < 2.50,
             ],
             [
                 'key' => 'ipk_unavailable',
                 'label' => 'IPK Tidak Tersedia',
                 'short_label' => 'IPK Tidak Tersedia',
-                'color' => '#64748B',
+                'color' => '#64748B', // Slate netral.
                 'filter' => fn ($ipk): bool => $ipk === null,
             ],
         ];
@@ -1580,16 +1703,19 @@ class TracerAnalyticsService
                 $activeBands[] = $band;
             }
         }
+        // Fallback minimal 2 band pertama jika seluruh band kosong agar struktur chart tidak error.
         if (empty($activeBands)) {
             $activeBands = array_slice($allBands, 0, 2);
         }
 
+        // Tiga tahapan konversi rekrutmen yang dihitung per band IPK.
         $stages = [
             ['key' => 'app_to_resp', 'label' => 'Lamaran → Respons', 'from_key' => 'f6', 'to_key' => 'f7'],
             ['key' => 'resp_to_intv', 'label' => 'Respons → Wawancara', 'from_key' => 'f7', 'to_key' => 'f7a'],
             ['key' => 'app_to_intv', 'label' => 'Lamaran → Wawancara', 'from_key' => 'f6', 'to_key' => 'f7a'],
         ];
 
+        // Hitung rasio konversi keseluruhan dan rasio per band IPK untuk tiap tahapan.
         return collect($stages)->map(function (array $stage) use ($alumniRows, $activeBands): array {
             $eligible = $alumniRows->filter(fn (array $row): bool => $row[$stage['from_key']] !== null && $row[$stage['from_key']] > 0 && $row[$stage['to_key']] !== null);
             $fromCount = (int) $eligible->sum($stage['from_key']);
@@ -1642,6 +1768,7 @@ class TracerAnalyticsService
      */
     private function learningMethodsChart(Collection $rows): array
     {
+        // Kamus 7 metode pembelajaran resmi pada instrumen tracer study F21 sampai F27.
         $labels = [
             'F21' => 'Perkuliahan',
             'F22' => 'Demonstrasi',
@@ -1652,6 +1779,7 @@ class TracerAnalyticsService
             'F27' => 'Diskusi',
         ];
 
+        // Deskripsi label resmi skala Likert 1-5 sesuai buku pedoman tracer study.
         $scaleDescriptions = [
             1 => 'Tidak Sama Sekali',
             2 => 'Kurang',
@@ -1660,31 +1788,33 @@ class TracerAnalyticsService
             5 => 'Sangat Besar',
         ];
 
+        // Ubah baris `v_analytics_tracer_answers` menjadi record dengan skor Likert bulat (1-5) dan labelnya.
         $records = $this->questionRecords($rows)->map(function (array $record) use ($labels, $scaleDescriptions): array {
-            $record['method'] = $labels[$record['kode_pertanyaan']] ?? $record['kode_pertanyaan'];
-            $score = $this->scaleValue($record['answer']);
-            $record['score'] = $score !== null ? (int) round($score) : null;
-            $record['score_label'] = $record['score'] !== null ? ($scaleDescriptions[$record['score']] ?? null) : null;
+            $record['method'] = $labels[$record['kode_pertanyaan']] ?? $record['kode_pertanyaan']; // Nama metode pembelajaran.
+            $score = $this->scaleValue($record['answer']); // Konversi teks/angka jawaban ke skala 1.0 - 5.0.
+            $record['score'] = $score !== null ? (int) round($score) : null; // Bulatkan ke integer 1-5.
+            $record['score_label'] = $record['score'] !== null ? ($scaleDescriptions[$record['score']] ?? null) : null; // Label deskriptif skala.
 
             return $record;
-        })->filter(fn (array $record): bool => $record['score'] !== null)->values();
+        })->filter(fn (array $record): bool => $record['score'] !== null)->values(); // Buang jawaban tidak valid/kosong.
 
+        // Hitung rata-rata, skor bulat (INT), dan distribusi frekuensi skala 1..5 untuk tiap metode F21-F27.
         $series = collect($labels)->map(function (string $label, string $code) use ($records, $scaleDescriptions): array {
-            $group = $records->where('kode_pertanyaan', $code);
-            $scores = $group->pluck('score')->filter();
-            $count = $scores->count();
-            $avgFloat = $count > 0 ? (float) $scores->avg() : 0.0;
-            $avgInt = $count > 0 ? (int) round($avgFloat) : 0;
+            $group = $records->where('kode_pertanyaan', $code); // Ambil semua jawaban untuk kode metode ini.
+            $scores = $group->pluck('score')->filter(); // Kumpulkan nilai skor 1-5.
+            $count = $scores->count(); // Jumlah responden pada metode ini.
+            $avgFloat = $count > 0 ? (float) $scores->avg() : 0.0; // Rerata desimal: sum(skor) / n.
+            $avgInt = $count > 0 ? (int) round($avgFloat) : 0; // Skor bulat terdekat (INT) untuk diagram radar.
 
-            // Distribusi frekuensi per skala (1 s.d. 5)
+            // Distribusi frekuensi per skala (1 s.d. 5) untuk stacked bar 100%.
             $distribution = [];
             for ($i = 1; $i <= 5; $i++) {
-                $c = $scores->filter(fn ($s) => (int) $s === $i)->count();
+                $c = $scores->filter(fn ($s) => (int) $s === $i)->count(); // Hitung pemilih skala $i.
                 $distribution[$i] = [
                     'score' => $i,
                     'label' => $scaleDescriptions[$i],
                     'count' => $c,
-                    'percentage' => $count > 0 ? (float) number_format(($c / $count) * 100, 1, '.', '') : 0.0,
+                    'percentage' => $count > 0 ? (float) number_format(($c / $count) * 100, 1, '.', '') : 0.0, // Persentase skala $i.
                 ];
             }
 
@@ -1693,22 +1823,23 @@ class TracerAnalyticsService
                 'label' => $label,
                 'count' => $count,
                 'score' => $avgInt, // INT sesuai instruksi user (rentang 1 - 5)
-                'average' => (float) number_format($avgFloat, 2, '.', ''),
-                'score_label' => $scaleDescriptions[$avgInt] ?? 'Tidak Diketahui',
-                'distribution' => array_values($distribution),
-                'percentage' => $this->percentage($count, $records->count()),
+                'average' => (float) number_format($avgFloat, 2, '.', ''), // Rata-rata 2 angka desimal.
+                'score_label' => $scaleDescriptions[$avgInt] ?? 'Tidak Diketahui', // Label dari skor bulat.
+                'distribution' => array_values($distribution), // Array distribusi 5 skala.
+                'percentage' => $this->percentage($count, $records->count()), // Proporsi terhadap total jawaban.
             ];
         })->values()->all();
 
-        // Rata-rata keseluruhan (overall)
+        // Rata-rata keseluruhan (overall) dari seluruh jawaban F21-F27.
         $allScores = $records->pluck('score')->filter();
         $overallAvg = $allScores->count() > 0 ? (float) $allScores->avg() : 0.0;
         $overallInt = $allScores->count() > 0 ? (int) round($overallAvg) : 0;
 
-        // Dalam skala ini: 5 = Sangat Besar (penekanan tertinggi), 1 = Tidak Sama Sekali (penekanan terendah)
+        // Dalam skala ini: 5 = Sangat Besar (penekanan tertinggi), 1 = Tidak Sama Sekali (penekanan terendah).
         $sortedByEmphasis = collect($series)->filter(fn ($item) => $item['count'] > 0)->sortByDesc('average')->values();
-        $leading = $sortedByEmphasis->first();
-        $least = $sortedByEmphasis->last();
+        $leading = $sortedByEmphasis->first(); // Metode dengan penekanan rata-rata tertinggi.
+        $least = $sortedByEmphasis->last(); // Metode dengan penekanan rata-rata terendah.
+        // Agregasi skor rata-rata metode pembelajaran per program studi untuk perbandingan antar prodi.
         $prodiSeries = $records->groupBy('nama_prodi')->map(function (Collection $prodiRows, string $prodi) use ($labels, $scaleDescriptions): array {
             $methods = collect($labels)->map(function (string $label, string $code) use ($prodi, $prodiRows, $scaleDescriptions): array {
                 $scores = $prodiRows->where('kode_pertanyaan', $code)->pluck('score')->filter()->all();
@@ -1728,6 +1859,7 @@ class TracerAnalyticsService
             return ['prodi' => $prodi, 'methods' => $methods];
         })->values()->all();
 
+        // Kembalikan payload lengkap metode pembelajaran F21-F27 ke frontend.
         return [
             'key' => 'learning_methods',
             'type' => 'learning_methods',
@@ -1772,12 +1904,14 @@ class TracerAnalyticsService
      */
     private function furtherStudyChart(Collection $rows): array
     {
+        // Mengambil info jenjang, perguruan tinggi, dan prodi studi lanjut dari tabel biodata.
         $biodataIds = $rows->pluck('biodata_id')->unique()->filter()->all();
         $biodataInfo = DB::table('biodata')
             ->whereIn('id', $biodataIds)
             ->get(['id', 'pendidikan_tingkat', 'perguruan_tinggi', 'pendidikan_prodi'])
             ->keyBy('id');
 
+        // Mengelompokkan jawaban kuesioner per alumni (karena satu alumni bisa punya F12, F18b, F18c).
         $groupedByAlumni = $rows->groupBy('biodata_id');
         $alumniList = collect();
 
@@ -1785,6 +1919,7 @@ class TracerAnalyticsService
             $first = $items->first();
             $bio = $biodataInfo->get($bioId);
 
+            // Ambil jawaban F12 (sumber biaya), F18b (perguruan tinggi), F18c (program studi lanjut).
             $f12Item = $items->firstWhere('kode_pertanyaan', 'F12');
             $f18bItem = $items->firstWhere('kode_pertanyaan', 'F18b');
             $f18cItem = $items->firstWhere('kode_pertanyaan', 'F18c');
@@ -1793,7 +1928,7 @@ class TracerAnalyticsService
             $f18bAnswer = $f18bItem ? $f18bItem->answer : null;
             $f18cAnswer = $f18cItem ? $f18cItem->answer : null;
 
-            // Prioritaskan jenjang pendidikan dari profil akademik/biodata atau inferensi F18c
+            // Prioritaskan jenjang pendidikan dari profil biodata; jika kosong, inferensi dari teks F18c.
             $degree = ! empty($bio?->pendidikan_tingkat) ? trim($bio->pendidikan_tingkat) : null;
             if (empty($degree) && ! empty($f18cAnswer)) {
                 $lower = strtolower($f18cAnswer);
@@ -1810,7 +1945,7 @@ class TracerAnalyticsService
                 }
             }
 
-            // Normalisasi jenjang studi lanjut ke klasifikasi kanonik pendidikan tinggi: S2, S3, Spesialis, Profesi, atau Lainnya
+            // Normalisasi jenjang studi lanjut ke klasifikasi kanonik: S2, S3, Spesialis, Profesi, atau Lainnya.
             if (! empty($degree)) {
                 $degLower = strtolower($degree);
                 if ($degree === 'S2' || str_contains($degLower, 'magister')) {
@@ -1822,19 +1957,20 @@ class TracerAnalyticsService
                 } elseif (str_contains($degLower, 'profesi')) {
                     $degree = 'Profesi';
                 } else {
-                    // Jenjang non-perguruan tinggi (misal High School Diploma) dipetakan sebagai 'Lainnya'
+                    // Jenjang non-perguruan tinggi (misal High School Diploma) dipetakan sebagai 'Lainnya'.
                     $degree = 'Lainnya';
                 }
             } else {
                 $degree = ! empty($f18cAnswer) ? 'Lainnya' : 'S2';
             }
 
-            // Perguruan tinggi studi lanjut
+            // Perguruan tinggi tujuan studi lanjut (fallback jika kode angka/kosong).
             $university = ! empty($bio?->perguruan_tinggi) ? trim($bio->perguruan_tinggi) : (! empty($f18bAnswer) ? trim($f18bAnswer) : 'Universitas Mitra');
             if ($university === '4' || is_numeric($university) || empty($university)) {
                 $university = 'Universitas Mitra / Lembaga Profesi';
             }
 
+            // Program studi tujuan (jika kosong/angka, berikan fallback relevan sesuai prodi asal alumni).
             $studyProgram = ! empty($bio?->pendidikan_prodi) ? trim($bio->pendidikan_prodi) : (! empty($f18cAnswer) ? trim($f18cAnswer) : '-');
             if ($studyProgram === '4' || is_numeric($studyProgram) || empty($studyProgram) || $studyProgram === '-') {
                 $prodiName = (string) ($first->nama_prodi ?: '');
@@ -1852,6 +1988,7 @@ class TracerAnalyticsService
                 };
             }
 
+            // Sumber pembiayaan studi lanjut dari F12 (default: Biaya Sendiri / Keluarga).
             $funding = ! empty($f12Answer) ? trim($f12Answer) : 'Biaya Sendiri / Keluarga';
 
             $alumniList->push([
@@ -1868,6 +2005,7 @@ class TracerAnalyticsService
             ]);
         }
 
+        // Hitung seri distribusi jenjang studi lanjut (buang yang 0 dan urutkan terbanyak).
         $allDegrees = ['S1', 'S2', 'S3', 'Profesi', 'Spesialis', 'Lainnya'];
         $degreeCounts = $alumniList->groupBy('degree');
         $degreeSeries = collect($allDegrees)->map(function (string $deg) use ($degreeCounts, $alumniList): array {
@@ -1890,6 +2028,7 @@ class TracerAnalyticsService
             ->unique()
             ->values()
             ->all();
+        // Hitung seri distribusi sumber pembiayaan studi lanjut.
         $fundingCounts = $alumniList->groupBy('funding_source');
         $fundingSeries = collect($allFundings)->map(function (string $fnd) use ($fundingCounts, $alumniList): array {
             $group = $fundingCounts->get($fnd, collect());
@@ -1901,6 +2040,7 @@ class TracerAnalyticsService
             ];
         })->sortByDesc('count')->values()->all();
 
+        // Susun peta perguruan tinggi tujuan dan program studi untuk drill-down per jenjang.
         $universityByDegree = [];
         $recordedDegrees = collect($allDegrees)->merge($degreeCounts->keys())->unique();
         foreach ($recordedDegrees as $deg) {
@@ -1915,6 +2055,7 @@ class TracerAnalyticsService
             ])->sortByDesc('count')->values()->all();
         }
 
+        // Kembalikan payload lengkap Studi Lanjut.
         return [
             'key' => 'further_study',
             'type' => 'further_study',
@@ -1948,7 +2089,9 @@ class TracerAnalyticsService
      */
     private function competencyGapChart(Collection $rows): array
     {
+        // Daftar 7 kompetensi inti F17a (saat lulus) & F17b (kebutuhan kerja).
         $labels = [1 => 'Etika', 2 => 'Keahlian bidang ilmu', 3 => 'Bahasa Inggris', 4 => 'Teknologi informasi', 5 => 'Komunikasi', 6 => 'Kerja sama tim', 7 => 'Pengembangan diri'];
+        // Indeks jawaban berpasangan (a = saat lulus, b = kebutuhan kerja) per alumni dan indeks kompetensi 1..7.
         $indexed = [];
         foreach ($rows as $row) {
             if (preg_match('/^F17([ab])(\d)$/i', (string) $row->kode_pertanyaan, $matches) !== 1) {
@@ -1960,49 +2103,54 @@ class TracerAnalyticsService
                 'score' => $this->scaleValue($this->answerText($row->answer ?? null, $this->decodeJson($row->answer_json ?? null))),
             ];
         }
+        // Hanya masukkan alumni yang memiliki skor lengkap untuk F17a dan F17b pada kompetensi yang sama.
         $records = collect();
         foreach ($indexed as $biodataId => $items) {
             foreach ($items as $index => $scores) {
+                // Jika salah satu pasangan (a = saat lulus, b = kebutuhan kerja) tidak ada, lewati agar perbandingan adil (paired).
                 if (! isset($scores['a']['score'], $scores['b']['score'])) {
                     continue;
                 }
 
-                $row = $scores['a']['record'];
+                $row = $scores['a']['record']; // Ambil metadata identitas alumni dari baris F17a.
                 $records->push([
-                    'biodata_id' => (int) $biodataId,
-                    'nim' => $row->nim,
-                    'nama' => $row->nama ?: 'Tanpa nama',
-                    'nama_prodi' => $row->nama_prodi ?: 'Tanpa prodi',
-                    'competency' => $labels[$index] ?? 'Kompetensi '.$index,
-                    'graduation_score' => $scores['a']['score'],
-                    'need_score' => $scores['b']['score'],
-                    // Skor Likert dan selisih visual selalu dikirim sebagai bilangan bulat.
+                    'biodata_id' => (int) $biodataId, // ID biodata alumni.
+                    'nim' => $row->nim, // NIM alumni.
+                    'nama' => $row->nama ?: 'Tanpa nama', // Nama alumni.
+                    'nama_prodi' => $row->nama_prodi ?: 'Tanpa prodi', // Program studi alumni.
+                    'competency' => $labels[$index] ?? 'Kompetensi '.$index, // Nama dimensi kompetensi (1..7).
+                    'graduation_score' => $scores['a']['score'], // Skor penguasaan saat lulus (F17a).
+                    'need_score' => $scores['b']['score'], // Skor kebutuhan di pekerjaan (F17b).
+                    // Skor Likert dan selisih visual selalu dikirim sebagai bilangan bulat (Gap = A - B; negatif = defisit).
                     'gap' => (int) round($scores['a']['score'] - $scores['b']['score']),
                 ]);
             }
         }
+        // Hitung rata-rata skor penguasaan (A), kebutuhan kerja (B), dan gap (A - B) per kompetensi.
         $series = $records->groupBy('competency')->map(function (Collection $group, string $label): array {
-            $gradAverage = $this->average($group->pluck('graduation_score')->all());
-            $needAverage = $this->average($group->pluck('need_score')->all());
-            $gradScore = $gradAverage === null ? null : (int) round($gradAverage);
-            $needScore = $needAverage === null ? null : (int) round($needAverage);
-            // Gap dihitung dari rata-rata desimal, baru dibulatkan setelah pengurangan.
+            $gradAverage = $this->average($group->pluck('graduation_score')->all()); // Rata-rata desimal penguasaan saat lulus (A).
+            $needAverage = $this->average($group->pluck('need_score')->all()); // Rata-rata desimal kebutuhan kerja (B).
+            $gradScore = $gradAverage === null ? null : (int) round($gradAverage); // Bulatkan A ke integer untuk visual.
+            $needScore = $needAverage === null ? null : (int) round($needAverage); // Bulatkan B ke integer untuk visual.
+            // Gap dihitung dari rata-rata desimal, baru dibulatkan setelah pengurangan (Surplus jika >= 0, Defisit jika < 0).
             $gap = ($gradAverage !== null && $needAverage !== null) ? (int) round($gradAverage - $needAverage) : 0;
 
             return [
-                'label' => $label,
-                'count' => $group->count(),
-                'graduation_score' => $gradScore,
-                'need_score' => $needScore,
-                'gap' => $gap,
-                'is_deficit' => $gap < 0,
-                'is_neutral' => $gap === 0,
+                'label' => $label, // Nama dimensi kompetensi.
+                'count' => $group->count(), // Jumlah responden dengan pasangan jawaban F17a & F17b valid.
+                'graduation_score' => $gradScore, // Skor bulat saat lulus.
+                'need_score' => $needScore, // Skor bulat kebutuhan kerja.
+                'gap' => $gap, // Nilai gap bulat (A - B).
+                'is_deficit' => $gap < 0, // Penanda apakah penguasaan saat lulus masih di bawah tuntutan kerja.
+                'is_neutral' => $gap === 0, // Penanda apakah penguasaan tepat setara tuntutan kerja.
             ];
         })->values()->all();
 
+        // Cari kompetensi dengan selisih gap terbesar.
         $sortedByGap = collect($series)->sortByDesc('gap')->values();
         $largestGapItem = $sortedByGap->first();
 
+        // Kembalikan payload lengkap Gap Kompetensi.
         return [
             'key' => 'competency_gap',
             'type' => 'competency',
@@ -2032,12 +2180,14 @@ class TracerAnalyticsService
      */
     private function visualPlan(string $chartKey): string
     {
+        // Cari kunci grafik di konstanta UNIVERSITY_CHARTS untuk mengambil rencana kombinasi visualnya.
         foreach (self::UNIVERSITY_CHARTS as $chart) {
             if ($chart['key'] === $chartKey) {
                 return $chart['visual_plan'] ?? 'Distribusi utama, perbandingan, dan tabel individu.';
             }
         }
 
+        // Fallback jika tidak didefinisikan di konstanta.
         return 'Distribusi utama, perbandingan, dan tabel individu.';
     }
 
@@ -2048,6 +2198,7 @@ class TracerAnalyticsService
      */
     private function alumniRows(string $selectedYear, ?string $prodiId): Collection
     {
+        // Mengambil seluruh baris alumni dari view `v_analytics_response_rate` sesuai filter tahun & prodi.
         return DB::table('v_analytics_response_rate')
             ->when($selectedYear !== self::ALL_YEARS, fn ($query) => $query->where('tahun_lulus', $selectedYear))
             ->when($prodiId, fn ($query) => $query->where('kode_prodi', $prodiId))
@@ -2062,10 +2213,12 @@ class TracerAnalyticsService
      */
     private function responsesByAlumni(array $biodataIds, ?array $questionCodes = null): array
     {
+        // Jika daftar biodata kosong, kembalikan array kosong tanpa query ke database.
         if ($biodataIds === []) {
             return [];
         }
 
+        // Ambil jawaban terbaru (orderByDesc id) untuk daftar biodata dan kode pertanyaan analitik.
         $responses = DB::table('kuesioner_jawaban as j')
             ->join('kuesioner_pertanyaan as p', 'p.id', '=', 'j.pertanyaan_id')
             ->whereIn('j.biodata_id', $biodataIds)
@@ -2078,6 +2231,7 @@ class TracerAnalyticsService
             $biodataId = (int) $response->biodata_id;
             $code = (string) $response->kode_pertanyaan;
 
+            // Karena sudah diurutkan terbaru dulu, lewati jika kode pertanyaan ini sudah terisi untuk alumni tersebut.
             if (isset($indexed[$biodataId][$code])) {
                 continue;
             }
@@ -2099,9 +2253,12 @@ class TracerAnalyticsService
      */
     private function waitTimeChart(Collection $rows, array $responses): array
     {
+        // Ambil daftar record waktu tunggu numerik yang valid per alumni.
         $records = $this->waitTimeRecords($rows, $responses);
         $values = $records->pluck('months')->all();
+        // Hitung median waktu tunggu universitas (dalam bulan).
         $median = $this->median($values);
+        // Klasifikasikan setiap alumni apakah waktu tunggunya lebih cepat, sama, atau lebih lama dari median.
         $records = $records->map(function (array $record) use ($median): array {
             $record['comparison'] = $median === null
                 ? 'Belum dapat dibandingkan'
@@ -2111,49 +2268,52 @@ class TracerAnalyticsService
 
             return $record;
         });
+        // Hitung statistik kuartil (Q1, Median/Q2, Q3, IQR, Min, Max) per program studi untuk boxplot/tabel.
         $prodiStats = $records->groupBy('nama_prodi')->map(function (Collection $prodiRecords, string $prodi): array {
-            $prodiValues = $prodiRecords->pluck('months')->all();
-            $q1 = $this->percentile($prodiValues, 25);
-            $q2 = $this->percentile($prodiValues, 50);
-            $q3 = $this->percentile($prodiValues, 75);
+            $prodiValues = $prodiRecords->pluck('months')->all(); // Ambil daftar bulan tunggu di prodi ini.
+            $q1 = $this->percentile($prodiValues, 25); // Kuartil 1 (P25): 25% alumni tercepat.
+            $q2 = $this->percentile($prodiValues, 50); // Kuartil 2 (P50 / Median): titik tengah masa tunggu.
+            $q3 = $this->percentile($prodiValues, 75); // Kuartil 3 (P75): 75% alumni tercepat.
 
             return [
-                'prodi' => $prodi,
-                'count' => count($prodiValues),
-                'q1' => $q1,
-                'median' => $q2,
-                'q3' => $q3,
-                'iqr' => $q1 === null || $q3 === null ? null : round($q3 - $q1, 1),
-                'min' => min($prodiValues),
-                'max' => max($prodiValues),
+                'prodi' => $prodi, // Nama program studi.
+                'count' => count($prodiValues), // Jumlah alumni valid di prodi.
+                'q1' => $q1, // Kuartil bawah (bulan).
+                'median' => $q2, // Median (bulan).
+                'q3' => $q3, // Kuartil atas (bulan).
+                'iqr' => $q1 === null || $q3 === null ? null : round($q3 - $q1, 1), // Interquartile Range (Q3 - Q1) sebagai ukuran sebaran.
+                'min' => min($prodiValues), // Waktu tunggu tercepat (bulan).
+                'max' => max($prodiValues), // Waktu tunggu terlama (bulan).
             ];
-        })->sortBy(fn (array $item): array => [$item['median'] ?? 0, -$item['count']])->values()->all();
+        })->sortBy(fn (array $item): array => [$item['median'] ?? 0, -$item['count']])->values()->all(); // Urutkan dari median tercepat.
 
+        // Hitung jumlah & persentase untuk 3 kategori perbandingan terhadap median.
         $categories = ['Lebih cepat', 'Sama dengan median', 'Lebih lama'];
         $series = array_map(function (string $category) use ($records): array {
-            $count = $records->where('comparison', $category)->count();
+            $count = $records->where('comparison', $category)->count(); // Hitung alumni di kategori ini.
 
             return [
-                'label' => $category,
-                'count' => $count,
-                'percentage' => $this->percentage($count, $records->count()),
+                'label' => $category, // Nama kategori perbandingan.
+                'count' => $count, // Jumlah alumni.
+                'percentage' => $this->percentage($count, $records->count()), // Persentase dari total responden valid.
             ];
         }, $categories);
 
+        // Kembalikan payload lengkap grafik Waktu Tunggu ke GrafikUniv.vue.
         return [
-            'key' => 'wait_time',
-            'type' => 'wait_time',
-            'title' => 'Waktu memperoleh pekerjaan',
-            'subtitle' => 'Perbandingan setiap alumni terhadap median waktu memperoleh pekerjaan.',
+            'key' => 'wait_time', // Key indikator.
+            'type' => 'wait_time', // Tipe chart waktu tunggu.
+            'title' => 'Waktu memperoleh pekerjaan', // Judul grafik.
+            'subtitle' => 'Perbandingan setiap alumni terhadap median waktu memperoleh pekerjaan.', // Subjudul.
             'summary' => [
-                'median_months' => $median,
-                'response_count' => $records->count(),
-                'p25_months' => $this->percentile($values, 25),
-                'p75_months' => $this->percentile($values, 75),
+                'median_months' => $median, // Median universitas (bulan).
+                'response_count' => $records->count(), // Total responden valid.
+                'p25_months' => $this->percentile($values, 25), // Kuartil 1 universitas (P25).
+                'p75_months' => $this->percentile($values, 75), // Kuartil 3 universitas (P75).
             ],
-            'series' => $series,
-            'prodi_stats' => $prodiStats,
-            'records' => $records->sortBy('months')->values()->all(),
+            'series' => $series, // Distribusi 3 kategori vs median.
+            'prodi_stats' => $prodiStats, // Statistik kuartil per program studi.
+            'records' => $records->sortBy('months')->values()->all(), // Daftar individu terurut dari tercepat.
             'methodology' => [
                 'formula' => 'Median dihitung dari F502 atau F506 yang berlaku setelah percabangan F504.',
                 'denominator' => 'Alumni dengan jawaban waktu tunggu numerik yang valid.',
@@ -2169,6 +2329,7 @@ class TracerAnalyticsService
      */
     private function waitTimeRecords(Collection $rows, array $responses): Collection
     {
+        // Ekstrak angka bulan tunggu dari kolom view `wait_months` atau jawaban F502/F506; buang nilai null/negatif.
         return $rows->map(function (object $row) use ($responses): ?array {
             $answers = $responses[(int) $row->biodata_id] ?? [];
             $value = property_exists($row, 'wait_months')
@@ -2204,37 +2365,40 @@ class TracerAnalyticsService
      */
     private function salaryChart(Collection $rows, Collection $umpRows): array
     {
+        // Jika data berasal dari SQL view `v_analytics_salary_ump` (punya `ump_year`), gunakan formatter view; selainnya hitung manual.
         $salary = $rows->first() && property_exists($rows->first(), 'ump_year')
             ? $this->salaryFromAnalyticsView($rows)
             : $this->salaryVsUmp($rows, $umpRows);
         $records = collect($salary['records']);
+        // Saring hanya alumni yang memiliki perbandingan UMP valid (boolean true/false).
         $comparableRecords = collect($salary['comparable_records'] ?? $records->filter(fn (array $record): bool => is_bool($record['meets_ump'] ?? null)));
         $meeting = $comparableRecords->where('meets_ump', true)->count();
         $comparable = $comparableRecords->count();
 
+        // Kembalikan payload lengkap grafik Pendapatan vs 1,2x UMP ke GrafikUniv.vue.
         return [
-            'key' => 'salary_vs_ump',
-            'type' => 'salary',
-            'title' => 'Pendapatan per bulan dibandingkan 1,2× UMP',
-            'subtitle' => 'Data gaji menggunakan biodata.gaji dan dibandingkan dengan 1,2 kali UMP provinsi tempat kerja.',
+            'key' => 'salary_vs_ump', // Key indikator.
+            'type' => 'salary', // Tipe chart gaji vs UMP.
+            'title' => 'Pendapatan per bulan dibandingkan 1,2× UMP', // Judul utama.
+            'subtitle' => 'Data gaji menggunakan biodata.gaji dan dibandingkan dengan 1,2 kali UMP provinsi tempat kerja.', // Subjudul.
             'summary' => [
-                'population' => $rows->count(),
-                'comparable_count' => $comparable,
-                'meeting_count' => $meeting,
-                'below_count' => $comparable - $meeting,
-                'not_comparable_count' => max($rows->count() - $comparable, 0),
-                'meeting_percentage' => $this->percentage($meeting, $comparable),
-                'median_salary' => $this->median($records->pluck('salary')->all()),
-                'lowest_salary' => $records->min('salary'),
-                'highest_salary' => $records->max('salary'),
+                'population' => $rows->count(), // Total populasi alumni pada filter aktif.
+                'comparable_count' => $comparable, // Jumlah alumni yang punya gaji > 0 dan UMP provinsi valid.
+                'meeting_count' => $meeting, // Jumlah alumni dengan gaji >= 1,2x UMP provinsi.
+                'below_count' => $comparable - $meeting, // Jumlah alumni dengan gaji < 1,2x UMP provinsi.
+                'not_comparable_count' => max($rows->count() - $comparable, 0), // Alumni yang gaji atau UMP provinsinya belum terdata.
+                'meeting_percentage' => $this->percentage($meeting, $comparable), // Persentase pemenuhan = (meeting / comparable) * 100%.
+                'median_salary' => $this->median($records->pluck('salary')->all()), // Median gaji keseluruhan (Rp).
+                'lowest_salary' => $records->min('salary'), // Gaji terendah tercatat (Rp).
+                'highest_salary' => $records->max('salary'), // Gaji tertinggi tercatat (Rp).
             ],
-            'series' => collect($salary['by_prodi'])->values()->all(),
-            'regions' => collect($salary['by_province'])->values()->all(),
-            'ump_by_prodi' => collect($salary['by_prodi_ump'] ?? [])->values()->all(),
-            'ump_by_province' => collect($salary['by_province_ump'] ?? [])->values()->all(),
-            'records' => $records->sortByDesc('salary')->values()->all(),
-            'below_threshold' => $comparableRecords->where('meets_ump', false)->sortBy('salary')->values()->all(),
-            'top_salary' => $comparableRecords->sortByDesc('salary')->take(10)->values()->all(),
+            'series' => collect($salary['by_prodi'])->values()->all(), // Kuartil gaji (min, Q1, median, Q3, max) per prodi.
+            'regions' => collect($salary['by_province'])->values()->all(), // Kuartil gaji per provinsi tempat kerja.
+            'ump_by_prodi' => collect($salary['by_prodi_ump'] ?? [])->values()->all(), // Status pemenuhan 1,2x UMP per prodi (stacked bar).
+            'ump_by_province' => collect($salary['by_province_ump'] ?? [])->values()->all(), // Status pemenuhan 1,2x UMP per provinsi.
+            'records' => $records->sortByDesc('salary')->values()->all(), // Record individu terurut gaji tertinggi.
+            'below_threshold' => $comparableRecords->where('meets_ump', false)->sortBy('salary')->values()->all(), // Daftar alumni di bawah 1,2x UMP.
+            'top_salary' => $comparableRecords->sortByDesc('salary')->take(10)->values()->all(), // 10 alumni dengan gaji tertinggi.
             'methodology' => [
                 'formula' => 'Memenuhi jika gaji >= 1,2 × UMP provinsi tempat kerja pada tahun UMP terpilih.',
                 'denominator' => 'Alumni dengan gaji, provinsi kerja, dan UMP yang tersedia.',
@@ -2250,6 +2414,7 @@ class TracerAnalyticsService
      */
     private function salaryFromAnalyticsView(Collection $rows): array
     {
+        // Petakan setiap baris dari view `v_analytics_salary_ump` ke format standar gaji vs UMP.
         $allRows = $rows->map(function (object $row): array {
             $salary = $this->numericValue($row->gaji);
             $ump = $this->numericValue($row->ump);
@@ -2296,6 +2461,7 @@ class TracerAnalyticsService
     // (belum digunakan)
     private function workLocationChart(Collection $rows): array
     {
+        // Agregasi jumlah alumni per provinsi tempat kerja dan ambil daftar record individunya.
         $locations = $this->workLocation($rows);
         $records = $this->workLocationRecords($rows);
 
@@ -2327,6 +2493,7 @@ class TracerAnalyticsService
      */
     private function workLocationRecords(Collection $rows): Collection
     {
+        // Saring alumni yang memiliki kode provinsi perusahaan terisi, lalu petakan ke record lokasi kerja.
         return $rows
             ->filter(fn (object $row): bool => ! empty($row->workplace_kode_provinsi))
             ->map(fn (object $row): array => [
@@ -2348,13 +2515,16 @@ class TracerAnalyticsService
      */
     private function employmentStatusChart(Collection $rows, array $responses): array
     {
+        // Hitung statistik agregat status pekerjaan (F8) dan persentase IKU 1 awal.
         $status = $this->employmentStatus($rows, $responses);
+        // Ambil info pendidikan lanjut tambahan dari tabel biodata.
         $biodataIds = $rows->pluck('biodata_id')->unique()->filter()->all();
         $biodataExtra = DB::table('biodata')
             ->whereIn('id', $biodataIds)
             ->get(['id', 'pendidikan_tingkat', 'perguruan_tinggi', 'pendidikan_prodi'])
             ->keyBy('id');
 
+        // Bentuk record individu per alumni dengan menormalisasi label F8 dan melengkapi detail tempat kerja/studi.
         $records = $rows->map(function (object $row) use ($responses, $biodataExtra): ?array {
             $answer = property_exists($row, 'f8_answer')
                 ? $row->f8_answer
@@ -2396,6 +2566,7 @@ class TracerAnalyticsService
                 'tanggal_masuk_studi' => $studyTanggalMasuk,
             ];
         })->filter()->values();
+        // Agregasi distribusi status F8 per program studi.
         $prodiSeries = $records->groupBy('nama_prodi')->map(function (Collection $prodiRows, string $prodi): array {
             $total = $prodiRows->count();
             $items = $prodiRows->groupBy('status')->map(fn (Collection $group, string $label): array => [
@@ -2407,19 +2578,20 @@ class TracerAnalyticsService
             return ['prodi' => $prodi, 'total' => $total, 'items' => $items];
         })->values()->all();
 
+        // Kembalikan payload lengkap grafik Status Pekerjaan (F8) ke GrafikUniv.vue.
         return [
-            'key' => 'employment_status',
-            'type' => 'categorical',
-            'title' => 'Status pekerjaan dan IKU 1',
-            'subtitle' => 'Distribusi status alumni berdasarkan F8.',
+            'key' => 'employment_status', // Key indikator.
+            'type' => 'categorical', // Tipe chart kategorikal (donut + stacked bar + sankey).
+            'title' => 'Status pekerjaan dan IKU 1', // Judul utama.
+            'subtitle' => 'Distribusi status alumni berdasarkan F8.', // Subjudul.
             'summary' => [
-                'answered_count' => $records->count(),
-                'iku1_positive_count' => $status['iku1_positive_count'],
-                'iku1_positive_percentage' => $status['iku1_positive_percentage'],
+                'answered_count' => $records->count(), // Total alumni dengan status F8 valid.
+                'iku1_positive_count' => $status['iku1_positive_count'], // Jumlah alumni bekerja + wiraswasta + studi lanjut.
+                'iku1_positive_percentage' => $status['iku1_positive_percentage'], // Persentase capaian awal IKU 1 terhadap total responden F8.
             ],
-            'series' => $status['items'],
-            'prodi_series' => $prodiSeries,
-            'records' => $records->all(),
+            'series' => $status['items'], // Distribusi 5 kategori F8 tingkat universitas.
+            'prodi_series' => $prodiSeries, // Distribusi 5 kategori F8 per program studi.
+            'records' => $records->all(), // Record individu lengkap dengan nama perusahaan, jabatan, & studi lanjut.
             'methodology' => [
                 'formula' => 'IKU 1 awal menghitung alumni bekerja, wiraswasta, atau melanjutkan pendidikan.',
                 'denominator' => 'Alumni yang memberikan jawaban F8.',
@@ -2440,6 +2612,7 @@ class TracerAnalyticsService
         string $title,
         ?string $chartKey = null,
     ): array {
+        // Ambil jawaban F14/F15 dari view atau index jawaban, normalisasi ke label kanonik, dan buang yang tidak valid.
         $records = $rows->map(function (object $row) use ($responses, $code): ?array {
             $answer = property_exists($row, 'answer_value')
                 ? $row->answer_value
@@ -2454,11 +2627,13 @@ class TracerAnalyticsService
                 'answer' => $label,
             ];
         })->filter()->values();
+        // Hitung distribusi frekuensi tiap kategori jawaban, urutkan dari terbanyak.
         $series = $records->groupBy('answer')->map(fn (Collection $group, string $label): array => [
             'label' => $label,
             'count' => $group->count(),
             'percentage' => $this->percentage($group->count(), $records->count()),
         ])->sortByDesc('count')->values()->all();
+        // Hitung tingkat kesesuaian per prodi (untuk F14: Sangat erat + Erat; untuk F15: Tingkat yang sama).
         $prodiSeries = $records->groupBy('nama_prodi')->map(function (Collection $prodiRows, string $prodi) use ($code): array {
             $total = $prodiRows->count();
             $items = $prodiRows->groupBy('answer')->map(fn (Collection $group, string $label): array => [
@@ -2478,19 +2653,20 @@ class TracerAnalyticsService
             ];
         })->sortByDesc('match_percentage')->values()->all();
 
+        // Kembalikan payload lengkap grafik Keselarasan Bidang (F14) atau Tingkat Pendidikan (F15) ke GrafikUniv.vue.
         return [
-            'key' => $chartKey ?? ($code === 'F14' ? 'field_alignment' : 'education_alignment'),
-            'type' => 'categorical',
-            'title' => $title,
-            'subtitle' => 'Distribusi jawaban kuesioner universitas dan daftar alumni per kategori.',
+            'key' => $chartKey ?? ($code === 'F14' ? 'field_alignment' : 'education_alignment'), // Key indikator F14 / F15.
+            'type' => 'categorical', // Tipe chart kategorikal.
+            'title' => $title, // Judul grafik.
+            'subtitle' => 'Distribusi jawaban kuesioner universitas dan daftar alumni per kategori.', // Subjudul.
             'summary' => [
-                'answered_count' => $records->count(),
-                'leading_category' => $series[0]['label'] ?? null,
-                'leading_percentage' => $series[0]['percentage'] ?? 0,
+                'answered_count' => $records->count(), // Jumlah responden valid.
+                'leading_category' => $series[0]['label'] ?? null, // Kategori jawaban terbanyak.
+                'leading_percentage' => $series[0]['percentage'] ?? 0, // Persentase kategori terbanyak.
             ],
-            'series' => $series,
-            'prodi_series' => $prodiSeries,
-            'records' => $records->all(),
+            'series' => $series, // Distribusi kategori jawaban tingkat universitas.
+            'prodi_series' => $prodiSeries, // Distribusi & persentase kesesuaian (horizontal/vertical match) per prodi.
+            'records' => $records->all(), // Daftar individu responden F14/F15.
             'methodology' => [
                 'formula' => 'Setiap jawaban valid dihitung satu kali berdasarkan kategori pilihan.',
                 'denominator' => 'Alumni yang menjawab '.$code.'.',
@@ -2511,20 +2687,24 @@ class TracerAnalyticsService
      */
     public function resolveTargetResponseRate(?string $year = null): float
     {
+        // Gunakan cache per tahun agar query database tidak berulang dalam satu request.
         $cacheKey = (string) ($year ?? 'active');
         if (isset($this->targetResponseRateCache[$cacheKey])) {
             return $this->targetResponseRateCache[$cacheKey];
         }
 
+        // Cari target_response_rate dari konfigurasi kuesioner tahun yang dipilih.
         $target = null;
         if ($year !== null && is_numeric($year)) {
             $target = Kuesioner::where('year', (int) $year)->value('target_response_rate');
         }
 
+        // Jika tahun tidak spesifik atau belum punya target, ambil dari kuesioner yang sedang aktif.
         if ($target === null) {
             $target = Kuesioner::where('is_active', true)->value('target_response_rate');
         }
 
+        // Default fallback target adalah 60.0% jika belum dikonfigurasi di database.
         return $this->targetResponseRateCache[$cacheKey] = (float) ($target ?? 60.0);
     }
 
@@ -2535,75 +2715,79 @@ class TracerAnalyticsService
      */
     private function responseRateChart(Collection $rows, float $target = 60.0): array
     {
+        // Hitung capaian response rate per prodi.
         $series = $this->responseByProdi($rows, $target);
+        // Ambil detail profil kerja, domisili, dan pendidikan untuk tabel drill-down alumni.
         $profileDetails = $this->responseRateProfileDetails($rows);
-        $population = $rows->count();
-        $respondents = $rows->where('answered', '>', 0)->count();
-        $unanswered = max($population - $respondents, 0);
-        $rate = $this->percentage($respondents, $population);
-        $unansweredRate = $this->percentage($unanswered, $population);
+        $population = $rows->count(); // Total populasi alumni pada filter aktif (N).
+        $respondents = $rows->where('answered', '>', 0)->count(); // Total alumni yang sudah mengisi (t).
+        $unanswered = max($population - $respondents, 0); // Total alumni yang belum mengisi.
+        $rate = $this->percentage($respondents, $population); // Persentase response rate keseluruhan.
+        $unansweredRate = $this->percentage($unanswered, $population); // Persentase belum mengisi.
+        // Hitung batas minimal responden berdasarkan rumus Slovin: n_min = ceil(N / (1 + N * e^2)).
         $slovinError = (float) config('iku.s1.slovin_error', 0.023);
         $minimumRespondents = $population > 0
             ? (int) ceil($population / (1 + ($population * ($slovinError ** 2))))
             : 0;
 
+        // Kembalikan payload lengkap Response Rate Universitas beserta tabel rincian alumni ke GrafikUniv.vue.
         return [
-            'key' => 'response_rate',
-            'type' => 'response_rate',
-            'title' => 'Response rate universitas',
-            'subtitle' => 'Perbandingan partisipasi alumni antarprogram studi.',
+            'key' => 'response_rate', // Key indikator.
+            'type' => 'response_rate', // Tipe chart response rate.
+            'title' => 'Response rate universitas', // Judul utama.
+            'subtitle' => 'Perbandingan partisipasi alumni antarprogram studi.', // Subjudul.
             'summary' => [
-                'population' => $population,
-                'respondents' => $respondents,
-                'unanswered' => $unanswered,
-                'response_rate' => $rate,
-                'unanswered_rate' => $unansweredRate,
-                'target' => $target,
-                'target_gap' => round($rate - $target, 1),
-                'minimum_respondents' => $minimumRespondents,
-                'slovin_error' => $slovinError,
+                'population' => $population, // Total populasi kohort (N).
+                'respondents' => $respondents, // Total alumni yang sudah mengisi kuesioner (t).
+                'unanswered' => $unanswered, // Total alumni belum mengisi (N - t).
+                'response_rate' => $rate, // Persentase response rate: (t / N) * 100%.
+                'unanswered_rate' => $unansweredRate, // Persentase belum mengisi.
+                'target' => $target, // Target response rate dinamis dari tabel `kuesioner`.
+                'target_gap' => round($rate - $target, 1), // Selisih capaian terhadap target.
+                'minimum_respondents' => $minimumRespondents, // Sampel minimal rumus Slovin: ceil(N / (1 + N * e^2)).
+                'slovin_error' => $slovinError, // Batas galat Slovin (default 0.023 = 2.3%).
             ],
-            'series' => $series,
+            'series' => $series, // Data capaian response rate per program studi.
             'records' => $rows->map(function (object $row) use ($profileDetails): array {
-                $profile = $profileDetails->get((int) $row->biodata_id);
+                $profile = $profileDetails->get((int) $row->biodata_id); // Ambil detail profil kerja/domisili/studi hasil batch query.
 
                 return [
-                    'biodata_id' => (int) $row->biodata_id,
-                    'user_id' => (int) $row->user_id,
-                    'nim' => $row->nim,
-                    'nama' => $row->nama ?: 'Tanpa nama',
-                    'kode_prodi' => $row->kode_prodi,
-                    'nama_prodi' => $row->nama_prodi ?: 'Tanpa prodi',
-                    'tahun_lulus' => (string) ($row->tahun_lulus ?? ''),
-                    'status' => (int) $row->answered > 0 ? 'Sudah Mengisi' : 'Belum Mengisi',
-                    'answered' => (int) $row->answered > 0,
-                    'nomor_telepon' => $row->nomor_telepon ?? null,
-                    'linkedin_url' => $row->linkedin_url ?? null,
-                    'email' => $row->email ?? null,
-                    'nama_perusahaan' => $profile?->nama_perusahaan,
-                    'head_office_alamat' => $profile?->head_office_alamat,
+                    'biodata_id' => (int) $row->biodata_id, // ID biodata.
+                    'user_id' => (int) $row->user_id, // ID user akun alumni.
+                    'nim' => $row->nim, // NIM alumni.
+                    'nama' => $row->nama ?: 'Tanpa nama', // Nama alumni.
+                    'kode_prodi' => $row->kode_prodi, // Kode prodi.
+                    'nama_prodi' => $row->nama_prodi ?: 'Tanpa prodi', // Nama prodi.
+                    'tahun_lulus' => (string) ($row->tahun_lulus ?? ''), // Tahun kelulusan.
+                    'status' => (int) $row->answered > 0 ? 'Sudah Mengisi' : 'Belum Mengisi', // Label status pengisian.
+                    'answered' => (int) $row->answered > 0, // Boolean sudah mengisi atau belum.
+                    'nomor_telepon' => $row->nomor_telepon ?? null, // Kontak telepon untuk follow-up.
+                    'linkedin_url' => $row->linkedin_url ?? null, // Tautan profil LinkedIn.
+                    'email' => $row->email ?? null, // Alamat email alumni.
+                    'nama_perusahaan' => $profile?->nama_perusahaan, // Nama perusahaan tempat kerja.
+                    'head_office_alamat' => $profile?->head_office_alamat, // Alamat kantor pusat perusahaan.
                     'head_office_lokasi' => $this->locationLabel(
                         $profile?->head_office_city,
                         $profile?->head_office_province,
                         $profile?->head_office_country,
-                    ),
-                    'head_office_kode_pos' => $profile?->head_office_kode_pos,
-                    'domisili_alamat' => $profile?->domisili_alamat,
+                    ), // Label ringkas lokasi perusahaan (Kota, Provinsi, Negara).
+                    'head_office_kode_pos' => $profile?->head_office_kode_pos, // Kode pos perusahaan.
+                    'domisili_alamat' => $profile?->domisili_alamat, // Alamat domisili aktif alumni.
                     'domisili_saat_ini' => $this->locationLabel(
                         $profile?->domisili_city,
                         $profile?->domisili_province,
-                    ),
-                    'domisili_kode_pos' => $profile?->domisili_kode_pos,
-                    'bidang_pekerjaan' => $profile?->bidang_pekerjaan,
-                    'divisi' => $profile?->divisi,
-                    'posisi_jabatan' => $profile?->posisi_jabatan ?: $profile?->posisi_wiraswasta,
-                    'skills' => $profile?->skills,
-                    'experience' => $profile?->experience,
-                    'kategori_pekerjaan' => $profile?->kategori_pekerjaan,
-                    'pendidikan_tingkat' => $profile?->pendidikan_tingkat,
-                    'perguruan_tinggi' => $profile?->perguruan_tinggi,
-                    'pendidikan_prodi' => $profile?->pendidikan_prodi,
-                    'last_response_at' => $row->last_response_at ? date('d-m-Y H:i', strtotime($row->last_response_at)) : null,
+                    ), // Label ringkas kota & provinsi domisili alumni.
+                    'domisili_kode_pos' => $profile?->domisili_kode_pos, // Kode pos domisili.
+                    'bidang_pekerjaan' => $profile?->bidang_pekerjaan, // Bidang pekerjaan alumni.
+                    'divisi' => $profile?->divisi, // Divisi/departemen kerja.
+                    'posisi_jabatan' => $profile?->posisi_jabatan ?: $profile?->posisi_wiraswasta, // Jabatan kerja atau posisi wiraswasta.
+                    'skills' => $profile?->skills, // Daftar keahlian dari profil/LinkedIn.
+                    'experience' => $profile?->experience, // Pengalaman kerja.
+                    'kategori_pekerjaan' => $profile?->kategori_pekerjaan, // Kategori pekerjaan.
+                    'pendidikan_tingkat' => $profile?->pendidikan_tingkat, // Jenjang studi lanjut.
+                    'perguruan_tinggi' => $profile?->perguruan_tinggi, // Kampus studi lanjut.
+                    'pendidikan_prodi' => $profile?->pendidikan_prodi, // Prodi studi lanjut.
+                    'last_response_at' => $row->last_response_at ? date('d-m-Y H:i', strtotime($row->last_response_at)) : null, // Waktu pengisian terakhir.
                 ];
             })->values()->all(),
             'methodology' => [
@@ -2626,12 +2810,14 @@ class TracerAnalyticsService
      */
     private function responseRateProfileDetails(Collection $rows): Collection
     {
+        // Kumpulkan semua biodata_id unik dari baris response rate.
         $biodataIds = $rows->pluck('biodata_id')->filter()->unique()->values();
 
         if ($biodataIds->isEmpty()) {
             return collect();
         }
 
+        // Ambil profil lengkap (pekerjaan, perusahaan, domisili, pendidikan) dalam satu batch query.
         return DB::table('biodata')
             ->leftJoin('perusahaan as company', 'biodata.perusahaan_id', '=', 'company.id')
             ->leftJoin('propinsi as office_province', 'company.kode_provinsi', '=', 'office_province.kode_provinsi')
@@ -2671,6 +2857,7 @@ class TracerAnalyticsService
      */
     private function locationLabel(?string $city, ?string $province, ?string $country = null): ?string
     {
+        // Gabungkan bagian lokasi yang tidak kosong dengan koma (Kota, Provinsi, Negara).
         $parts = array_values(array_filter([$city, $province, $country], fn (?string $value): bool => filled($value)));
 
         return $parts === [] ? null : implode(', ', $parts);
@@ -2684,6 +2871,7 @@ class TracerAnalyticsService
     // (belum digunakan)
     private function profileCompletionChart(Collection $rows): array
     {
+        // Hitung jumlah alumni dengan profil lengkap vs belum lengkap.
         $complete = $rows->where('is_profile_complete', 1)->count();
         $incomplete = max($rows->count() - $complete, 0);
 
@@ -2725,6 +2913,7 @@ class TracerAnalyticsService
      */
     private function summary(Collection $rows, array $responses, array $salary): array
     {
+        // Ringkasan KPI utama dari populasi, responden wajib univ, median masa tunggu, dan gaji vs UMP.
         $population = $rows->count();
         $respondents = $rows->where('answered_mandatory_univ', '>', 0)->count();
         $waitValues = $this->waitValues($rows, $responses);
@@ -2750,14 +2939,15 @@ class TracerAnalyticsService
     private function responseByProdi(Collection $rows, float $target = 60.0): array
     {
         return $rows->groupBy('kode_prodi')->map(function (Collection $prodiRows) use ($target): array {
-            $population = $prodiRows->count();
-            $respondents = $prodiRows->where('answered', '>', 0)->count();
-            $unanswered = max($population - $respondents, 0);
-            $rate = $this->percentage($respondents, $population);
-            $unansweredRate = $this->percentage($unanswered, $population);
-            $gap = round($rate - $target, 1);
+            $population = $prodiRows->count(); // Total populasi alumni di prodi ini.
+            $respondents = $prodiRows->where('answered', '>', 0)->count(); // Jumlah alumni yang sudah mengisi kuesioner.
+            $unanswered = max($population - $respondents, 0); // Jumlah alumni yang belum mengisi.
+            $rate = $this->percentage($respondents, $population); // Rumus: (respondents / population) * 100%.
+            $unansweredRate = $this->percentage($unanswered, $population); // Persentase belum mengisi.
+            $gap = round($rate - $target, 1); // Selisih capaian terhadap target standar (positif = melampaui target).
             $targetLabel = $this->formatPercentLabel($target);
             $warningFloor = min(30.0, $target);
+            // Tentukan status capaian & warna batang: Hijau (>= target), Kuning (30%-<target), Merah (<30%).
             $status = $rate >= $target
                 ? ['key' => 'met', 'label' => 'Capaian Baik', 'meaning' => "{$targetLabel} atau lebih", 'color' => '#0D542B']
                 : ($rate >= $warningFloor
@@ -2787,6 +2977,7 @@ class TracerAnalyticsService
      */
     private function formatPercentLabel(float $value): string
     {
+        // Format angka desimal dengan koma (1 angka belakang koma) dan hapus nol berlebih di akhir.
         return rtrim(rtrim(number_format($value, 1, ',', ''), '0'), ',').'%';
     }
 
@@ -2798,7 +2989,9 @@ class TracerAnalyticsService
      */
     private function waitTime(Collection $rows, array $responses): array
     {
+        // Kumpulkan seluruh nilai bulan tunggu valid (F502 atau F506).
         $values = $this->waitValues($rows, $responses);
+        // Kelompok rentang bulan masa tunggu untuk distribusi ringkas.
         $distribution = [
             ['label' => '0–3 bulan', 'min' => 0, 'max' => 3],
             ['label' => '4–6 bulan', 'min' => 4, 'max' => 6],
@@ -2806,6 +2999,7 @@ class TracerAnalyticsService
             ['label' => '>12 bulan', 'min' => 13, 'max' => null],
         ];
 
+        // Hitung jumlah dan persentase alumni pada tiap bucket rentang masa tunggu.
         $buckets = array_map(function (array $bucket) use ($values): array {
             $count = count(array_filter($values, function (float $value) use ($bucket): bool {
                 return $value >= $bucket['min'] && ($bucket['max'] === null || $value <= $bucket['max']);
@@ -2818,6 +3012,7 @@ class TracerAnalyticsService
             ];
         }, $distribution);
 
+        // Hitung median masa tunggu per program studi, diurutkan dari median terbesar.
         $byProdi = $rows->groupBy('kode_prodi')->map(function (Collection $prodiRows) use ($responses): array {
             $prodiValues = $this->waitValues($prodiRows, $responses);
 
@@ -2847,6 +3042,7 @@ class TracerAnalyticsService
      */
     private function waitValues(Collection $rows, array $responses): array
     {
+        // Ambil nilai numerik dari F502 (sebelum/sesudah lulus) atau fallback ke F506 jika F502 kosong.
         $values = [];
         foreach ($rows as $row) {
             $answers = $responses[(int) $row->biodata_id] ?? [];
@@ -2868,13 +3064,14 @@ class TracerAnalyticsService
      */
     private function salaryVsUmp(Collection $rows, Collection $umpRows): array
     {
-        $umpByProvince = $umpRows->keyBy('kode_provinsi');
+        $umpByProvince = $umpRows->keyBy('kode_provinsi'); // Peta besaran UMP berdasarkan kode provinsi tempat bekerja.
         $allRows = $rows->map(function (object $row) use ($umpByProvince): array {
-            $salary = $this->numericValue($row->gaji);
+            $salary = $this->numericValue($row->gaji); // Gaji bulanan alumni dalam Rupiah.
             $ump = $row->workplace_kode_provinsi ? $umpByProvince->get($row->workplace_kode_provinsi) : null;
-            $umpValue = $ump ? (float) $ump->besaran : null;
+            $umpValue = $ump ? (float) $ump->besaran : null; // Nominal UMP provinsi tempat kerja.
+            // Rumus ambang kelayakan gaji: 1,2 x UMP provinsi tempat kerja.
             $threshold = $umpValue !== null ? round($umpValue * self::SALARY_UMP_MULTIPLIER, 2) : null;
-            $isComparable = $salary !== null && $salary > 0 && $threshold !== null;
+            $isComparable = $salary !== null && $salary > 0 && $threshold !== null; // Dapat dibandingkan jika gaji & UMP sama-sama valid.
 
             return [
                 'kode_prodi' => $row->kode_prodi,
@@ -2889,7 +3086,7 @@ class TracerAnalyticsService
                 'salary' => $salary,
                 'ump' => $umpValue,
                 'threshold' => $threshold,
-                'meets_ump' => $isComparable ? $salary >= $threshold : null,
+                'meets_ump' => $isComparable ? $salary >= $threshold : null, // True jika gaji >= 1,2x UMP, false jika di bawah, null jika tidak bisa dibandingkan.
             ];
         })->values();
         $comparableRows = $allRows->filter(fn (array $row): bool => is_bool($row['meets_ump']))->values();
@@ -2912,6 +3109,7 @@ class TracerAnalyticsService
      */
     private function salarySummary(Collection $rows, int $population): array
     {
+        // Hitung jumlah alumni yang memenuhi >= 1,2x UMP dari total yang bisa dibandingkan.
         $meeting = $rows->where('meets_ump', true)->count();
         $comparable = $rows->count();
 
@@ -2932,24 +3130,25 @@ class TracerAnalyticsService
      */
     private function aggregateSalary(Collection $rows, string $groupKey, string $labelKey): array
     {
+        // Kelompokkan data gaji per prodi atau per provinsi, hitung min/Q1/median/Q3/max untuk boxplot & tabel.
         return $rows->groupBy($groupKey)->map(function (Collection $group) use ($groupKey, $labelKey): array {
-            $comparable = $group->count();
-            $meeting = $group->where('meets_ump', true)->count();
-            $first = $group->first();
+            $comparable = $group->count(); // Jumlah alumni comparable pada kelompok ini.
+            $meeting = $group->where('meets_ump', true)->count(); // Jumlah yang gajinya >= 1,2x UMP.
+            $first = $group->first(); // Baris contoh untuk mengambil key & label kelompok.
 
             return [
-                'key' => (string) data_get($first, $groupKey, ''),
-                'label' => data_get($first, $labelKey, 'Tanpa label'),
-                'count' => $comparable,
-                'meeting_count' => $meeting,
-                'below_count' => $comparable - $meeting,
-                'meeting_percentage' => $this->percentage($meeting, $comparable),
-                'median_salary' => $this->median($group->pluck('salary')->all()),
-                'min_salary' => min($group->pluck('salary')->all()),
-                'q1_salary' => $this->percentile($group->pluck('salary')->all(), 25),
-                'q3_salary' => $this->percentile($group->pluck('salary')->all(), 75),
-                'max_salary' => max($group->pluck('salary')->all()),
-                'ump' => $this->median($group->pluck('ump')->all()),
+                'key' => (string) data_get($first, $groupKey, ''), // Kode prodi atau kode provinsi.
+                'label' => data_get($first, $labelKey, 'Tanpa label'), // Nama prodi atau nama provinsi.
+                'count' => $comparable, // Jumlah responden comparable.
+                'meeting_count' => $meeting, // Jumlah memenuhi ambang UMP.
+                'below_count' => $comparable - $meeting, // Jumlah di bawah ambang UMP.
+                'meeting_percentage' => $this->percentage($meeting, $comparable), // Persentase memenuhi 1,2x UMP.
+                'median_salary' => $this->median($group->pluck('salary')->all()), // Median gaji (Q2).
+                'min_salary' => min($group->pluck('salary')->all()), // Gaji minimum.
+                'q1_salary' => $this->percentile($group->pluck('salary')->all(), 25), // Kuartil bawah gaji (P25).
+                'q3_salary' => $this->percentile($group->pluck('salary')->all(), 75), // Kuartil atas gaji (P75).
+                'max_salary' => max($group->pluck('salary')->all()), // Gaji maksimum.
+                'ump' => $this->median($group->pluck('ump')->all()), // Nilai median UMP referensi di kelompok ini.
             ];
         })->sortByDesc('count')->values()->all();
     }
@@ -2961,6 +3160,7 @@ class TracerAnalyticsService
      */
     private function aggregateUmpStatus(Collection $rows, string $groupKey, string $labelKey): array
     {
+        // Agregasi 3 status UMP (Memenuhi, Di Bawah, Belum Dapat Dibandingkan) per prodi atau per provinsi.
         return $rows->groupBy($groupKey)->map(function (Collection $group) use ($groupKey, $labelKey): array {
             $total = $group->count();
             $meets = $group->whereStrict('meets_ump', true)->count();
@@ -2990,6 +3190,7 @@ class TracerAnalyticsService
      */
     private function umpStatusLabel(int $meetingCount, int $total): string
     {
+        // Klasifikasi label status UMP: >=80% Memenuhi Mayoritas, >=50% Sebagian Memenuhi, <50% Perlu Perhatian.
         $percentage = $this->percentage($meetingCount, $total);
 
         return $percentage >= 80 ? 'Memenuhi Mayoritas' : ($percentage >= 50 ? 'Sebagian Memenuhi' : 'Perlu Perhatian');
@@ -3002,6 +3203,7 @@ class TracerAnalyticsService
      */
     private function workLocation(Collection $rows): array
     {
+        // Kelompokkan alumni berdasarkan kode provinsi tempat bekerja, urutkan dari jumlah terbanyak.
         return $rows
             ->filter(fn (object $row): bool => ! empty($row->workplace_kode_provinsi))
             ->groupBy('workplace_kode_provinsi')
@@ -3027,6 +3229,7 @@ class TracerAnalyticsService
      */
     private function employmentStatus(Collection $rows, array $responses): array
     {
+        // Lima kategori baku status pekerjaan F8.
         $labels = [
             'Bekerja',
             'Belum memungkinkan bekerja',
@@ -3036,6 +3239,7 @@ class TracerAnalyticsService
         ];
         $counts = array_fill_keys($labels, 0);
 
+        // Hitung jumlah alumni pada masing-masing kategori status F8.
         foreach ($rows as $row) {
             $answer = property_exists($row, 'f8_answer')
                 ? $row->f8_answer
@@ -3047,6 +3251,7 @@ class TracerAnalyticsService
         }
 
         $answered = array_sum($counts);
+        // Hitung capaian positif awal IKU 1: Bekerja + Wiraswasta + Melanjutkan pendidikan.
         $positive = $counts['Bekerja'] + $counts['Wiraswasta'] + $counts['Melanjutkan pendidikan'];
 
         return [
@@ -3610,6 +3815,7 @@ class TracerAnalyticsService
      */
     private function answerText(mixed $answer, mixed $json): string
     {
+        // Jika format JSON valid berbentuk array, ambil kunci pilihan utama ('selected'/'pilihan'/'value') dan gabungkan dengan input tambahan jika ada.
         if (is_array($json)) {
             $selected = $json['selected'] ?? $json['pilihan'] ?? $json['value'] ?? null;
             $input = $json['input'] ?? $json['text'] ?? null;
@@ -3619,6 +3825,7 @@ class TracerAnalyticsService
             }
         }
 
+        // Fallback ke kolom teks biasa jika JSON tidak berisi pilihan skalar.
         return is_scalar($answer) ? trim((string) $answer) : '';
     }
 
@@ -3630,6 +3837,7 @@ class TracerAnalyticsService
     private function answerValues(mixed $answer, mixed $json): array
     {
         $values = [];
+        // Fungsi rekursif untuk meratakan array bersarang menjadi daftar string ter-trim.
         $collect = function (mixed $value) use (&$collect, &$values): void {
             if (is_array($value)) {
                 foreach ($value as $nestedValue) {
@@ -3644,6 +3852,7 @@ class TracerAnalyticsService
             }
         };
 
+        // Ekstrak nilai dari JSON jika berbentuk list atau objek dengan kunci pilihan standar.
         if (is_array($json)) {
             if (array_is_list($json)) {
                 $collect($json);
@@ -3656,6 +3865,7 @@ class TracerAnalyticsService
             }
         }
 
+        // Jika hasil ekstraksi JSON kosong, parsing dari teks biasa dengan menjaga frase resmi yang mengandung koma/titik-koma.
         if ($values === [] && is_scalar($answer)) {
             $answerText = trim((string) $answer);
 
@@ -3673,6 +3883,7 @@ class TracerAnalyticsService
                 'Ya, tapi saya belum pasti akan bekerja dalam 2 minggu ke depan',
             ];
 
+            // Cek kecocokan persis satu frase utuh terlebih dahulu.
             $matched = false;
             foreach ($knownPhrasesWithCommas as $phrase) {
                 if ($answerText === $phrase) {
@@ -3682,6 +3893,7 @@ class TracerAnalyticsService
                 }
             }
 
+            // Jika berisi gabungan beberapa pilihan, ekstrak frase utuh dulu baru pecah sisa teks berdasarkan koma/titik-koma/pipa.
             if (! $matched) {
                 $remainingText = $answerText;
                 $extracted = [];
@@ -3704,6 +3916,7 @@ class TracerAnalyticsService
             }
         }
 
+        // Kembalikan nilai unik yang tidak kosong.
         return array_values(array_unique(array_filter($values, fn (string $value): bool => $value !== '')));
     }
 
@@ -3712,11 +3925,13 @@ class TracerAnalyticsService
      */
     private function scaleValue(mixed $value): ?float
     {
+        // Jika sudah berupa angka 1-5 langsung kembalikan.
         $numeric = $this->numericValue($value);
         if ($numeric !== null && $numeric >= 1 && $numeric <= 5) {
             return $numeric;
         }
 
+        // Peta label teks skala Likert ke angka 1.0 - 5.0.
         $normalized = mb_strtolower(trim((string) $value));
         $labels = [
             'sangat rendah' => 1.0,
@@ -3736,6 +3951,7 @@ class TracerAnalyticsService
             'sangat setuju' => 5.0,
         ];
 
+        // Cek kecocokan persis, lalu fallback ke pencocokan substring.
         if (isset($labels[$normalized])) {
             return $labels[$normalized];
         }
@@ -3754,6 +3970,7 @@ class TracerAnalyticsService
      */
     private function decodeJson(mixed $value): mixed
     {
+        // Jika bukan string atau kosong kembalikan apa adanya; jika string JSON valid decode ke array asosiatif.
         if (! is_string($value) || trim($value) === '') {
             return $value;
         }
@@ -3768,6 +3985,7 @@ class TracerAnalyticsService
      */
     private function numericValue(mixed $value): ?float
     {
+        // Kembalikan null jika kosong; langsung cast float jika numerik; atau ekstrak angka pertama via regex.
         if ($value === null || $value === '') {
             return null;
         }
@@ -3793,6 +4011,7 @@ class TracerAnalyticsService
             return null;
         }
 
+        // Peta kode angka ke label standar untuk F14 (keeratan bidang) dan F15 (tingkat pendidikan).
         if ($code === 'F14') {
             $labels = [
                 '1' => 'Sangat erat',
@@ -3814,6 +4033,7 @@ class TracerAnalyticsService
             return $labels[$normalized];
         }
 
+        // Urutkan dari label terpanjang agar 'Sangat erat' dicek sebelum 'Erat'.
         $orderedLabels = collect($labels)->sortByDesc(fn (string $label): int => mb_strlen($label));
         foreach ($orderedLabels as $label) {
             if (mb_strtolower($label) === $normalized || str_contains($normalized, mb_strtolower($label))) {
@@ -3834,7 +4054,8 @@ class TracerAnalyticsService
             return null;
         }
 
-        if (in_array($normalized, ['1', 'bekerja'], true) || str_contains($normalized, 'bekerja')) {
+        // Cocokkan kode 1-5 atau kata kunci untuk 5 status utama F8.
+        if (in_array($normalized, ['1', 'bekerja', 'pekerja'], true) || str_contains($normalized, 'bekerja')) {
             if (! str_contains($normalized, 'belum memungkinkan')) {
                 return 'Bekerja';
             }
@@ -3870,6 +4091,7 @@ class TracerAnalyticsService
      */
     private function numericValues(array $values): array
     {
+        // Saring hanya elemen numerik valid dan finite (bukan NaN/INF), lalu ubah ke float.
         return array_values(array_filter(
             array_map('floatval', array_filter($values, fn (mixed $value): bool => is_numeric($value))),
             fn (float $value): bool => is_finite($value),
@@ -3888,6 +4110,7 @@ class TracerAnalyticsService
             return null;
         }
 
+        // Urutkan nilai; jika jumlah genap ambil rata-rata dua titik tengah, jika ganjil ambil titik tengah.
         sort($values);
         $middle = intdiv(count($values), 2);
         $median = count($values) % 2 === 0
@@ -3909,6 +4132,7 @@ class TracerAnalyticsService
             return null;
         }
 
+        // Hitung mean aritmetika dibulatkan 2 angka desimal.
         return round(array_sum($values) / count($values), 2);
     }
 
@@ -3938,22 +4162,28 @@ class TracerAnalyticsService
      */
     private function percentile(array $values, int $percentile): ?float
     {
+        // Saring hanya nilai numerik yang valid (buang null/teks kosong agar tidak jadi 0).
         $values = $this->numericValues($values);
         if ($values === []) {
             return null;
         }
 
+        // Urutkan data secara ascending sebelum menghitung posisi persentil.
         sort($values);
+        // Rumus posisi indeks berbasis 0: pos = (p / 100) * (n - 1).
         $position = (($percentile / 100) * (count($values) - 1));
-        $lower = (int) floor($position);
-        $upper = (int) ceil($position);
+        $lower = (int) floor($position); // Indeks batas bawah (pembulatan ke bawah).
+        $upper = (int) ceil($position); // Indeks batas atas (pembulatan ke atas).
 
+        // Jika posisi tepat berada di indeks bilangan bulat, langsung kembalikan nilainya.
         if ($lower === $upper) {
             return round($values[$lower], 2);
         }
 
+        // Interpolasi linear antara batas bawah dan batas atas sesuai bobot desimalnya.
         $weight = $position - $lower;
 
+        // Rumus interpolasi: val[lower] + (val[upper] - val[lower]) * weight.
         return round($values[$lower] + (($values[$upper] - $values[$lower]) * $weight), 2);
     }
 
@@ -3962,6 +4192,7 @@ class TracerAnalyticsService
      */
     private function percentage(int $numerator, int $denominator): float
     {
+        // Hindari division by zero jika penyebut <= 0.
         return $denominator > 0 ? round(($numerator / $denominator) * 100, 1) : 0.0;
     }
 
@@ -3974,12 +4205,14 @@ class TracerAnalyticsService
     private function rankData(array $values): array
     {
         $n = count($values);
+        // Simpan pasangan nilai dan indeks aslinya sebelum diurutkan.
         $indexed = [];
         foreach ($values as $i => $v) {
             $indexed[] = ['val' => (float) $v, 'orig' => $i];
         }
         usort($indexed, fn (array $a, array $b): int => $a['val'] <=> $b['val']);
 
+        // Berikan rank 1..N; jika ada nilai kembar (tie), gunakan rata-rata rank kelompoknya.
         $ranks = array_fill(0, $n, 0.0);
         $i = 0;
         while ($i < $n) {
@@ -4003,6 +4236,7 @@ class TracerAnalyticsService
      */
     private function normalCdf(float $x): float
     {
+        // Aproksimasi polinomial standar untuk mencari probabilitas ekor distribusi normal dari skor z/t.
         $t = 1.0 / (1.0 + 0.2316419 * abs($x));
         $d = 0.3989422804014327; // 1 / sqrt(2 * pi)
         $prob = $d * exp(-$x * $x / 2.0) * ($t * (0.319381530 + $t * (-0.356563782 + $t * (1.781477937 + $t * (-1.821255978 + $t * 1.330274429)))));
@@ -4020,52 +4254,60 @@ class TracerAnalyticsService
     private function spearmanCorrelation(array $x, array $y): array
     {
         $n = count($x);
+        // Minimal butuh 3 pasang data agar korelasi & uji t bermakna.
         if ($n < 3 || count($y) !== $n) {
             return ['rho' => null, 'p_value' => null, 'n' => $n];
         }
 
+        // Jika salah satu variabel konstan (tidak bervariasi), korelasi = 0 dan p = 1.
         if (count(array_unique($x)) <= 1 || count(array_unique($y)) <= 1) {
             return ['rho' => 0.0, 'p_value' => 1.0, 'n' => $n];
         }
 
-        $rx = $this->rankData($x);
-        $ry = $this->rankData($y);
+        // Ubah data mentah X dan Y menjadi peringkat (rank) dengan tie-handling.
+        $rx = $this->rankData($x); // Vektor peringkat X.
+        $ry = $this->rankData($y); // Vektor peringkat Y.
 
-        $meanRx = array_sum($rx) / $n;
-        $meanRy = array_sum($ry) / $n;
+        // Hitung rata-rata rank X dan Y.
+        $meanRx = array_sum($rx) / $n; // Rata-rata rank X.
+        $meanRy = array_sum($ry) / $n; // Rata-rata rank Y.
 
-        $num = 0.0;
-        $denX = 0.0;
-        $denY = 0.0;
+        // Hitung kovariansi rank (pembilang) dan variasi rank masing-masing (penyebut).
+        $num = 0.0; // Sum((rx_i - meanRx) * (ry_i - meanRy)).
+        $denX = 0.0; // Sum((rx_i - meanRx)^2).
+        $denY = 0.0; // Sum((ry_i - meanRy)^2).
         for ($i = 0; $i < $n; $i++) {
-            $dx = $rx[$i] - $meanRx;
-            $dy = $ry[$i] - $meanRy;
-            $num += $dx * $dy;
-            $denX += $dx * $dx;
-            $denY += $dy * $dy;
+            $dx = $rx[$i] - $meanRx; // Deviasi rank X.
+            $dy = $ry[$i] - $meanRy; // Deviasi rank Y.
+            $num += $dx * $dy; // Akumulasi hasil kali deviasi.
+            $denX += $dx * $dx; // Akumulasi kuadrat deviasi X.
+            $denY += $dy * $dy; // Akumulasi kuadrat deviasi Y.
         }
 
+        // Pengaman jika salah satu varians rank bernilai 0.
         if ($denX <= 0.0 || $denY <= 0.0) {
             return ['rho' => 0.0, 'p_value' => 1.0, 'n' => $n];
         }
 
+        // Hitung koefisien korelasi Spearman (rho) = kovariansi / akar(varX * varY), dijepit di rentang [-1, 1].
         $rho = $num / sqrt($denX * $denY);
         $rho = max(-1.0, min(1.0, $rho));
 
+        // Hitung signifikansi dua sisi (p-value) menggunakan statistik uji t dengan derajat bebas df = n - 2.
         $df = $n - 2;
         if (abs($rho) >= 0.999999) {
-            $p = 0.0001;
+            $p = 0.0001; // Hindari pembagian nol pada (1 - rho^2) jika korelasi sempurna.
         } else {
-            $t = $rho * sqrt($df / (1.0 - $rho * $rho));
-            $tail = 1.0 - $this->normalCdf(abs($t));
-            $p = 2.0 * $tail;
-            $p = max(0.0001, min(1.0, $p));
+            $t = $rho * sqrt($df / (1.0 - $rho * $rho)); // Rumus t-statistik korelasi.
+            $tail = 1.0 - $this->normalCdf(abs($t)); // Peluang satu ekor dari distribusi normal standar.
+            $p = 2.0 * $tail; // Peluang dua sisi (two-tailed p-value).
+            $p = max(0.0001, min(1.0, $p)); // Batasi p-value pada rentang [0.0001, 1.0].
         }
 
         return [
-            'rho' => round($rho, 4),
-            'p_value' => round($p, 4),
-            'n' => $n,
+            'rho' => round($rho, 4), // Koefisien korelasi Spearman dibulatkan 4 desimal.
+            'p_value' => round($p, 4), // Nilai signifikansi p-value dibulatkan 4 desimal.
+            'n' => $n, // Jumlah pasangan data yang diuji.
         ];
     }
 
@@ -4083,9 +4325,11 @@ class TracerAnalyticsService
             return null;
         }
 
+        // Hitung rata-rata X dan Y untuk rumus regresi linier sederhana (OLS).
         $meanX = array_sum($x) / $n;
         $meanY = array_sum($y) / $n;
 
+        // Hitung gradien (slope) = sum((xi - meanX)(yi - meanY)) / sum((xi - meanX)^2).
         $num = 0.0;
         $den = 0.0;
         for ($i = 0; $i < $n; $i++) {
@@ -4098,12 +4342,14 @@ class TracerAnalyticsService
             return null;
         }
 
+        // Hitung slope dan titik potong Y (intercept): y = slope * x + intercept.
         $slope = $num / $den;
         $intercept = $meanY - $slope * $meanX;
 
         $minX = min($x);
         $maxX = max($x);
 
+        // Kembalikan titik awal dan akhir garis trendline dari nilai X terkecil sampai X terbesar.
         return [
             'slope' => round($slope, 4),
             'intercept' => round($intercept, 4),

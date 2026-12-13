@@ -30,11 +30,14 @@ const errorMessage = ref('');
 const showChoropleth = ref(true);
 // Toggle untuk menampilkan atau menyembunyikan layer titik cluster lokasi kerja.
 const showClusters = ref(true);
+// Instance peta aktif MapLibre GL JS.
 let map = null;
+// Cache data GeoJSON poligon 38 provinsi Indonesia agar tidak perlu diunduh ulang saat filter berubah.
 let provinceGeoJson = null;
+// Instance popup tooltip melayang saat kursor diarahkan ke provinsi/cluster.
 let hoverPopup = null;
 
-// Nama provinsi dinormalisasi agar master wilayah cocok dengan GeoJSON lokal.
+// Nama provinsi dinormalisasi agar nama dari database master wilayah cocok dengan properti di file GeoJSON lokal.
 const normalizeProvinceName = (name) => {
     const normalized = String(name || '').toLowerCase().trim();
     if (normalized.includes('yogyakarta')) return 'daerah istimewa yogyakarta';
@@ -46,33 +49,34 @@ const normalizeProvinceName = (name) => {
     return normalized;
 };
 
-// Lookup agregat provinsi mencegah pencarian berulang pada setiap feature peta.
+// Lookup Map agregat provinsi untuk mempercepat pencocokan data ke poligon GeoJSON (kompleksitas O(1)).
 const regionLookup = () => new Map(props.regions.map((region) => [
     normalizeProvinceName(region.province_name || region.label),
     region,
 ]));
 
-// Mengambil nama provinsi dari variasi properti file GeoJSON Indonesia.
+// Mengambil nama provinsi dari variasi nama field yang ada di file GeoJSON Indonesia.
 const featureProvinceName = (feature) => feature?.properties?.PROVINSI
     || feature?.properties?.WADMPR
     || feature?.properties?.NAME_1
     || feature?.properties?.name
     || 'Wilayah';
 
-// Centroid sederhana dipakai sebagai titik cluster provinsi tanpa mengarang lokasi perusahaan.
+// Menghitung titik tengah (centroid) poligon provinsi sebagai posisi marker cluster.
 const geometryCentroid = (geometry) => {
     const points = [];
     const collect = (coordinates) => {
         if (!Array.isArray(coordinates)) return;
         if (typeof coordinates[0] === 'number' && typeof coordinates[1] === 'number') {
-            points.push(coordinates);
+            points.push(coordinates); // Simpan pasangan koordinat [longitude, latitude].
             return;
         }
-        coordinates.forEach(collect);
+        coordinates.forEach(collect); // Telusuri array koordinat bersarang secara rekursif.
     };
     collect(geometry?.coordinates);
-    if (!points.length) return [118.02, -2.55];
+    if (!points.length) return [118.02, -2.55]; // Fallback titik tengah Indonesia jika geometri kosong.
 
+    // Kembalikan rata-rata longitude dan latitude seluruh titik pembentuk poligon.
     return [
         points.reduce((sum, point) => sum + point[0], 0) / points.length,
         points.reduce((sum, point) => sum + point[1], 0) / points.length,
@@ -139,20 +143,23 @@ const selectFeature = (properties) => {
     });
 };
 
-// Layer choropleth dan cluster ditambahkan setelah style dasar siap.
+// Layer choropleth (warna gradasi provinsi) dan marker cluster ditambahkan setelah peta dasar siap.
 const addAnalyticsLayers = () => {
     map.addSource('province-source', { type: 'geojson', data: enrichedGeoJson() });
+    // Layer pengisi warna tiap provinsi berdasarkan jumlah alumni (0=abu-abu, 1=hijau muda, 25=hijau sedang, >=75=hijau UKDW).
     map.addLayer({
         id: 'province-fill',
         type: 'fill',
         source: 'province-source',
         paint: {
             'fill-color': ['interpolate', ['linear'], ['get', 'analytics_count'], 0, '#E2E8F0', 1, '#B7E4C7', 25, '#52B788', 75, '#0D542B'],
-            'fill-opacity': 0.78,
+            'fill-opacity': 0.78, // Transparansi warna isi provinsi 78% agar label peta dasar tetap terlihat.
         },
     });
+    // Garis batas antar provinsi berwarna putih (#FFFFFF).
     map.addLayer({ id: 'province-border', type: 'line', source: 'province-source', paint: { 'line-color': '#FFFFFF', 'line-width': 1.2 } });
 
+    // Sumber data titik cluster lokasi kerja (menggabungkan titik berdekatan saat zoom out).
     map.addSource('work-clusters', {
         type: 'geojson',
         data: clusterGeoJson(),
@@ -161,18 +168,20 @@ const addAnalyticsLayers = () => {
         clusterMaxZoom: 7,
         clusterProperties: { total: ['+', ['get', 'count']] },
     });
+    // Lingkaran cluster (gabungan banyak wilayah): isi kuning emas (#FDC700) dengan tepi hijau UKDW (#0D542B).
     map.addLayer({
         id: 'work-cluster-circles',
         type: 'circle',
         source: 'work-clusters',
         filter: ['has', 'point_count'],
         paint: {
-            'circle-color': '#FDC700',
-            'circle-radius': ['step', ['get', 'total'], 18, 50, 24, 150, 31],
-            'circle-stroke-color': '#0D542B',
+            'circle-color': '#FDC700', // Warna isi lingkaran cluster: Kuning emas.
+            'circle-radius': ['step', ['get', 'total'], 18, 50, 24, 150, 31], // Radius membesar sesuai total alumni (18px, 24px, 31px).
+            'circle-stroke-color': '#0D542B', // Warna garis tepi lingkaran: Hijau UKDW.
             'circle-stroke-width': 2,
         },
     });
+    // Label angka total alumni di tengah lingkaran cluster (teks hijau UKDW).
     map.addLayer({
         id: 'work-cluster-label',
         type: 'symbol',
@@ -181,6 +190,7 @@ const addAnalyticsLayers = () => {
         layout: { 'text-field': ['to-string', ['get', 'total']], 'text-size': 12 },
         paint: { 'text-color': '#0D542B' },
     });
+    // Titik tunggal provinsi (tidak tergabung dalam cluster): isi kuning emas (#FDC700), tepi hijau UKDW (#0D542B).
     map.addLayer({
         id: 'work-points',
         type: 'circle',
@@ -188,6 +198,7 @@ const addAnalyticsLayers = () => {
         filter: ['!', ['has', 'point_count']],
         paint: { 'circle-color': '#FDC700', 'circle-radius': 9, 'circle-stroke-color': '#0D542B', 'circle-stroke-width': 2 },
     });
+    // Label angka jumlah alumni di dalam titik tunggal provinsi (teks hijau UKDW).
     map.addLayer({
         id: 'work-point-label',
         type: 'symbol',

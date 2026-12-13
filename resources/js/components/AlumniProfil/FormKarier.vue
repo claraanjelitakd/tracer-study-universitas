@@ -15,26 +15,37 @@ import Swal from 'sweetalert2';
 import ProfilPertanyaanInput from '@/Components/AlumniProfil/ProfilPertanyaanInput.vue';
 
 // ============================================================================
-// 1. PROPS DARI PARENT (Index.vue)
+// 1. PROPS DARI PARENT (`Profil/Index.vue` atau `TabProfil.vue`)
+// Sumber backend: `ProfilController::index()` / `AdminAlumniProfileService::buildFormData()`
 // ============================================================================
 const props = defineProps({
+    // Objek form Inertia (`useForm(props.formData)`) untuk menyimpan kategori pekerjaan, perusahaan, atasan, gaji, skills, dan studi lanjut.
     form: Object,
+    // Daftar provinsi dari tabel `propinsi` untuk filter wilayah perusahaan.
     provinces: Array,
+    // Daftar kabupaten/kota dari tabel `kabupaten`.
     kabupatens: Array,
+    // Daftar negara dari tabel `ref_negara` untuk lokasi kantor luar negeri.
     negaras: Array,
+    // Daftar master perusahaan dari tabel `perusahaan` (autocomplete & head office).
     companies: Array,
+    // Data mentah `Biodata` alumni dari controller untuk fallback tampilan detail.
     alumniData: Object,
+    // Opsi referensi standar (`jenis_perusahaan`, `skala`, `posisi_jabatan`, `bidang`, dll.) dari `AdminAlumniProfileService::getRefOptions()`.
     refOptions: Object,
+    // Pertanyaan dinamis modul profil dari `KuesionerSyncService::getDynamicProfileQuestions()`.
     profileQuestions: {
         type: Array,
         default: () => [],
     },
+    // Konfigurasi label & status wajib (`wajib`) per kode (`F2E`, `F2F`, `F2G`, `F505`, dll.) dari tabel `kuesioner_pertanyaan` + `kuesioner_section_pertanyaan`.
     profileQuestionConfigs: {
         type: Object,
         default: () => ({}),
     },
+    // Record `evaluasi_atasan` terakhir (menentukan apakah form atasan terkunci karena sudah dinilai).
     evaluasiAtasan: Object,
-    /** Mode baca-saja untuk detail alumni di luar lingkup admin. */
+    /** Mode baca-saja untuk detail alumni di luar lingkup admin (mis. Biro 3 atau analitik lintas fakultas). */
     readonly: {
         type: Boolean,
         default: false,
@@ -1891,7 +1902,7 @@ onUnmounted(() => {
                         Nominal gaji/pendapatan tidak dapat disimpan di bawah Rp 1.000 (minimal ribuan). Silakan lengkapi nominal.
                     </p>
                     <p v-else class="text-[11px] text-gray-400 mt-1">
-                        Format titik ribuan otomatis. Wajib diisi (minimal Rp 1.000).
+                        Format titik ribuan otomatis. <template v-if="isQuestionRequired('F505')">Wajib diisi (minimal Rp 1.000).</template><template v-else>Opsional (jika diisi minimal Rp 1.000).</template>
                     </p>
                 </div>
 
@@ -1968,7 +1979,7 @@ onUnmounted(() => {
                 <div class="relative" ref="companyContainerRef">
                     <div class="flex items-center justify-between mb-1.5">
                         <label class="block text-xs sm:text-sm font-bold text-gray-700">
-                            Nama {{ form.kategori_pekerjaan === 'Wiraswasta' ? 'Usaha / Perusahaan' : 'Perusahaan / Instansi' }} (Master Head Office) <span class="text-rose-500 font-bold">*</span>
+                            Nama {{ form.kategori_pekerjaan === 'Wiraswasta' ? 'Usaha / Perusahaan' : 'Perusahaan / Instansi' }} (Master Head Office) <span v-if="isQuestionRequired('F2E')" class="text-rose-500 font-bold">*</span>
                         </label>
                         <span v-if="form.nama_perusahaan" class="text-xs font-semibold text-[#0D542B]">
                             Perusahaan Terpilih

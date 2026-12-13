@@ -85,29 +85,32 @@ class SimpanJawabanController extends Controller
             return redirect()->back()->with('error', 'Tidak ada data jawaban yang dikirim.');
         }
 
-        // 3. Filter key numerik (ID butir pertanyaan)
+        // 3. Filter key numerik (ID butir pertanyaan), abaikan key suffix '_custom'.
         $kumpulanIdPertanyaan = array_filter(array_keys($jawabanMasuk), 'is_numeric');
 
+        // Muat metadata seluruh pertanyaan yang dikirim beserta opsi dan relasi sectionnya dalam satu query.
         $pertanyaanModels = KuesionerPertanyaan::whereIn('id', $kumpulanIdPertanyaan)
             ->with(['opsi', 'sections'])
             ->get()
             ->keyBy('id');
 
+        // Ambil section default universitas dan ID kuesioner aktif sebagai fallback penyimpanan.
         $defaultUnivSection = KuesionerSection::where('target', 'univ')->first();
         $activeKuesionerId = Kuesioner::where('is_active', true)->value('id') ?? Kuesioner::value('id');
 
-        // Ambil riwayat respon kuesioner yang sudah tersimpan untuk mencegah N+1 query updateOrCreate
+        // Ambil riwayat respon kuesioner yang sudah tersimpan untuk mencegah N+1 query updateOrCreate.
         $existingAnswers = KuesionerJawaban::where('biodata_id', $biodata->id)
             ->where('responden_type', 'alumni')
             ->whereIn('pertanyaan_id', $kumpulanIdPertanyaan)
             ->get()
             ->keyBy('pertanyaan_id');
 
-        // Validasi konsistensi pipeline rekrutmen: Wawancara (F7A) <= Respons (F7) <= Dilamar (F6)
+        // Validasi konsistensi pipeline rekrutmen: Wawancara (F7A) <= Respons (F7) <= Dilamar (F6).
         $pertanyaanF6 = $pertanyaanModels->first(fn ($p) => strtoupper((string) $p->kode_pertanyaan) === 'F6');
         $pertanyaanF7 = $pertanyaanModels->first(fn ($p) => strtoupper((string) $p->kode_pertanyaan) === 'F7');
         $pertanyaanF7a = $pertanyaanModels->first(fn ($p) => strtoupper((string) $p->kode_pertanyaan) === 'F7A');
 
+        // Tolak penyimpanan jika jumlah perusahaan yang merespons (F7) melebihi jumlah yang dilamar (F6).
         if ($pertanyaanF6 && $pertanyaanF7 && isset($jawabanMasuk[$pertanyaanF6->id], $jawabanMasuk[$pertanyaanF7->id])) {
             $f6Val = is_numeric($jawabanMasuk[$pertanyaanF6->id]) ? (float) $jawabanMasuk[$pertanyaanF6->id] : null;
             $f7Val = is_numeric($jawabanMasuk[$pertanyaanF7->id]) ? (float) $jawabanMasuk[$pertanyaanF7->id] : null;
@@ -118,6 +121,7 @@ class SimpanJawabanController extends Controller
             }
         }
 
+        // Tolak penyimpanan jika jumlah panggilan wawancara (F7a) melebihi jumlah perusahaan yang merespons (F7).
         if ($pertanyaanF7 && $pertanyaanF7a && isset($jawabanMasuk[$pertanyaanF7->id], $jawabanMasuk[$pertanyaanF7a->id])) {
             $f7Val = is_numeric($jawabanMasuk[$pertanyaanF7->id]) ? (float) $jawabanMasuk[$pertanyaanF7->id] : null;
             $f7aVal = is_numeric($jawabanMasuk[$pertanyaanF7a->id]) ? (float) $jawabanMasuk[$pertanyaanF7a->id] : null;
