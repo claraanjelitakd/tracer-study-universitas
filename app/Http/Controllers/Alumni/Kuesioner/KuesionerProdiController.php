@@ -136,12 +136,13 @@ class KuesionerProdiController extends Controller
                 $ansText = $resp->jawaban_teks ?? '';
                 $ansJson = is_array($resp->jawaban_json) ? $resp->jawaban_json : [];
 
-                if ($q['type'] === 'multiple_choice' || $q['type'] === 'checkbox') {
-                    if (isset($ansJson['selected'])) {
-                        $initialAnswers[$qId] = (array) $ansJson['selected'];
+                if ($q['type'] === 'multiple_choice' || $q['type'] === 'checkbox' || $q['type'] === 'multiple_choice_text') {
+                    $selectedItems = $ansJson['selected'] ?? $ansJson['pilihan'] ?? null;
+                    if (is_array($selectedItems)) {
+                        $initialAnswers[$qId] = array_values($selectedItems);
                         $initialAnswers[$qId.'_custom'] = (string) ($ansJson['custom'] ?? '');
                     } else {
-                        $initialAnswers[$qId] = $ansJson ?: (array) $ansText;
+                        $initialAnswers[$qId] = $ansJson ?: ($ansText !== '' ? array_map('trim', explode(',', $ansText)) : []);
                     }
                 } elseif ($q['type'] === 'radio_input' || $q['type'] === 'radio_text') {
                     $initialAnswers[$qId] = [
@@ -273,8 +274,15 @@ class KuesionerProdiController extends Controller
             $answerJson = null;
 
             if (is_array($jawaban)) {
-                if ($q->tipe === 'multiple_choice' || $q->tipe === 'checkbox') {
-                    $cleaned = array_values(array_filter($jawaban));
+                if ($q->tipe === 'multiple_choice' || $q->tipe === 'checkbox' || $q->tipe === 'multiple_choice_text') {
+                    $rawItems = $jawaban['selected'] ?? $jawaban['pilihan'] ?? $jawaban;
+                    if ($customText === '' && isset($jawaban['custom'])) {
+                        $customText = trim((string) $jawaban['custom']);
+                    }
+                    $cleaned = array_values(array_filter(
+                        is_array($rawItems) ? $rawItems : [],
+                        fn ($item): bool => is_scalar($item) && trim((string) $item) !== ''
+                    ));
                     if (! empty($cleaned)) {
                         $answerJson = $customText !== ''
                             ? ['selected' => $cleaned, 'custom' => $customText]
