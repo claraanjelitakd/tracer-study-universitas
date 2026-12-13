@@ -163,19 +163,24 @@ class AtasanAnalyticsService
     }
 
     /**
-     * Menentukan tahun aktif tanpa mengunci fallback pada tahun tertentu.
+     * Menentukan tahun aktif dengan default tahun lulusan terakhir jika belum dipilih.
      *
      * @param  list<string>  $availableYears
      */
     private function resolveYear(?string $requestedYear, array $availableYears): string
     {
-        // Jika parameter tahun kosong atau 'ALL', tampilkan semua tahun.
-        if ($requestedYear === 'ALL' || $requestedYear === null || $requestedYear === '') {
+        $latestYear = collect($availableYears)->first(static fn (string $year): bool => $year !== 'ALL') ?? 'ALL';
+
+        if ($requestedYear === null || $requestedYear === '') {
+            return $latestYear;
+        }
+
+        if ($requestedYear === 'ALL') {
             return 'ALL';
         }
 
-        // Jika tahun yang diminta valid ada di daftar $availableYears, pakai tahun tersebut; jika tidak, fallback ke 'ALL'.
-        return in_array($requestedYear, $availableYears, true) ? $requestedYear : 'ALL';
+        // Jika tahun yang diminta valid ada di daftar $availableYears, pakai tahun tersebut; jika tidak, fallback ke tahun terakhir.
+        return in_array($requestedYear, $availableYears, true) ? $requestedYear : $latestYear;
     }
 
     /**

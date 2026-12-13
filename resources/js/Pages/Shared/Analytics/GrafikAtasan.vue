@@ -11,7 +11,7 @@
  *      menyaring alumni, atasan langsung, dan perusahaan pembentuk data tersebut secara instan.
  * 3. Bebas Emotikon/Emoji dan Mengikuti Palet Institusional UKDW (#0D542B).
  */
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import Sidebar from '../Components/Sidebar.vue';
 import AnalyticsEChart from '@/components/analytics/AnalyticsEChart.vue';
@@ -110,6 +110,39 @@ const indicatorOptions = computed(() => [
 const selectedIndicatorKey = ref('kinerja');
 // Mengambil metadata indikator evaluasi atasan yang sedang dipilih.
 const currentIndicator = computed(() => indicatorOptions.value?.find((i) => i.key === selectedIndicatorKey.value) || indicatorOptions.value?.[0] || {});
+
+// State buka/tutup dropdown kustom Pilih Indikator.
+const indicatorDropdownOpen = ref(false);
+const indicatorDropdownRef = ref(null);
+
+// Memilih indikator dari dropdown kustom dan menutup menu.
+const selectIndicatorOption = (key) => {
+    selectedIndicatorKey.value = key;
+    indicatorDropdownOpen.value = false;
+};
+
+// Menutup dropdown kustom saat user klik di luar area pemilih indikator atau menekan Escape.
+const handleIndicatorDropdownOutside = (event) => {
+    if (indicatorDropdownOpen.value && indicatorDropdownRef.value && !indicatorDropdownRef.value.contains(event.target)) {
+        indicatorDropdownOpen.value = false;
+    }
+};
+
+const handleIndicatorDropdownEscape = (event) => {
+    if (event.key === 'Escape' && indicatorDropdownOpen.value) {
+        indicatorDropdownOpen.value = false;
+    }
+};
+
+onMounted(() => {
+    document.addEventListener('click', handleIndicatorDropdownOutside);
+    document.addEventListener('keydown', handleIndicatorDropdownEscape);
+});
+
+onBeforeUnmount(() => {
+    document.removeEventListener('click', handleIndicatorDropdownOutside);
+    document.removeEventListener('keydown', handleIndicatorDropdownEscape);
+});
 
 // Mode visualisasi dalam indikator aktif: 'chart' (Visualisasi) atau 'table' (Data Ringkasan Tabulasi).
 const activeViewMode = ref('chart');
@@ -703,9 +736,10 @@ const scheduleLoad = () => {
     }, 250);
 };
 
-// Mengembalikan filter ke seluruh tahun ('ALL'), semua angkatan ('ALL'), dan program studi default, lalu memuat ulang data.
+// Mengembalikan filter ke tahun lulusan terakhir, semua angkatan ('ALL'), dan program studi default, lalu memuat ulang data.
 const resetFilters = () => {
-    selectedYear.value = 'ALL';
+    const latestYear = (filters.value.available_years || []).find((year) => year !== 'ALL') || 'ALL';
+    selectedYear.value = String(latestYear);
     selectedAngkatan.value = 'ALL';
     selectedProdiId.value = props.user?.role === 'admin_prodi' && props.user?.kode_prodi ? String(props.user.kode_prodi) : '';
     selectedItem.value = null;
@@ -822,18 +856,46 @@ onBeforeUnmount(() => {
                 <!-- Filter Bar Standar dengan Pemilih Indikator Terpadu -->
                 <section class="bg-white p-5 shadow-lg shadow-slate-900/5 rounded-xl border border-slate-200">
                     <div class="grid gap-4 xl:grid-cols-[minmax(16rem,1.8fr)_minmax(13rem,1.2fr)_10rem_11rem_auto] xl:items-end">
-                        <!-- Dropdown 1: Pemilih Indikator Evaluasi Atasan ('kinerja' atau 'kesiapan') -->
-                        <label class="block min-w-0 text-xs font-bold uppercase tracking-wide text-slate-500">
-                            Pilih Indikator
-                            <select
-                                v-model="selectedIndicatorKey"
-                                class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]"
+                        <!-- Dropdown 1: Pemilih Indikator Evaluasi Atasan (kustom agar indikator aktif ditandai highlight abu-abu) -->
+                        <div ref="indicatorDropdownRef" class="relative block min-w-0">
+                            <span class="block text-xs font-bold uppercase tracking-wide text-slate-500">
+                                Pilih Indikator
+                            </span>
+                            <button
+                                id="select-atasan-indicator"
+                                type="button"
+                                class="mt-2 flex w-full items-center justify-between gap-2 rounded bg-slate-100 px-3 py-3 text-left text-sm font-bold text-slate-900 outline-none transition-colors hover:bg-slate-200/70 focus:bg-white focus:ring-2 focus:ring-[#0D542B] cursor-pointer"
+                                :aria-expanded="indicatorDropdownOpen"
+                                @click="indicatorDropdownOpen = !indicatorDropdownOpen"
                             >
-                                <option v-for="opt in indicatorOptions" :key="opt.key" :value="opt.key">
-                                    {{ opt.code }}: {{ opt.title }}
-                                </option>
-                            </select>
-                        </label>
+                                <span class="truncate">{{ currentIndicator.code }}: {{ currentIndicator.title }}</span>
+                                <svg class="h-4 w-4 shrink-0 text-slate-500 transition-transform" :class="{ 'rotate-180': indicatorDropdownOpen }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+
+                            <!-- Panel Daftar Indikator: item aktif ditandai highlight abu-abu + garis kiri hijau UKDW -->
+                            <div
+                                v-if="indicatorDropdownOpen"
+                                class="absolute left-0 z-50 mt-1.5 min-w-full w-max max-w-[min(92vw,34rem)] max-h-80 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1.5 shadow-xl"
+                            >
+                                <div class="px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-100">
+                                    {{ indicatorOptions.length }} indikator evaluasi atasan
+                                </div>
+                                <button
+                                    v-for="opt in indicatorOptions"
+                                    :key="opt.key"
+                                    type="button"
+                                    class="flex w-full items-center px-3 py-2 text-left text-sm leading-snug transition-colors cursor-pointer"
+                                    :class="opt.key === selectedIndicatorKey
+                                        ? 'bg-slate-200/80 font-extrabold text-slate-900 border-l-4 border-[#0D542B]'
+                                        : 'text-slate-700 hover:bg-slate-100 font-medium'"
+                                    @click="selectIndicatorOption(opt.key)"
+                                >
+                                    <span class="whitespace-normal">{{ opt.code }}: {{ opt.title }}</span>
+                                </button>
+                            </div>
+                        </div>
 
                         <!-- Dropdown 2: Filter Program Studi (memicu scheduleLoad untuk ambil ulang JSON dari backend) -->
                         <label class="block min-w-0 text-xs font-bold uppercase tracking-wide text-slate-500">
