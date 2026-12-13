@@ -68,7 +68,16 @@ export const buildLikertOption = (items) => {
             const total = item.stat?.valid_count > 0 ? item.stat.valid_count : 0;
             const percentage = total > 0 ? Number(((count / total) * 100).toFixed(1)) : 0;
 
-            return {
+            const validCounts = (items || [])
+        .map((item) => Number(item?.stat?.valid_count || 0))
+        .filter((n) => n > 0);
+    const validLabel = validCounts.length > 0
+        ? (Math.min(...validCounts) === Math.max(...validCounts)
+            ? `N valid: ${Math.max(...validCounts)}`
+            : `N valid: ${Math.min(...validCounts)}–${Math.max(...validCounts)}`)
+        : '';
+
+    return {
                 value: count,
                 count,
                 total,
@@ -86,7 +95,16 @@ export const buildLikertOption = (items) => {
             };
         });
 
-        return {
+        const validCounts = (items || [])
+        .map((item) => Number(item?.stat?.valid_count || 0))
+        .filter((n) => n > 0);
+    const validLabel = validCounts.length > 0
+        ? (Math.min(...validCounts) === Math.max(...validCounts)
+            ? `N valid: ${Math.max(...validCounts)}`
+            : `N valid: ${Math.min(...validCounts)}–${Math.max(...validCounts)}`)
+        : '';
+
+    return {
             // Nama seri di legenda (contoh: "5 - Sangat Setuju").
             name: `${scale.level} - ${scale.label}`,
             // Tipe grafik batang horizontal bertumpuk (stacked bar).
@@ -117,6 +135,15 @@ export const buildLikertOption = (items) => {
         };
     });
 
+    const validCounts = (items || [])
+        .map((item) => Number(item?.stat?.valid_count || 0))
+        .filter((n) => n > 0);
+    const validLabel = validCounts.length > 0
+        ? (Math.min(...validCounts) === Math.max(...validCounts)
+            ? `N valid: ${Math.max(...validCounts)}`
+            : `N valid: ${Math.min(...validCounts)}–${Math.max(...validCounts)}`)
+        : '';
+
     return {
         // Pengaturan legenda skala Likert di bagian atas grafik (5 -> 1).
         legend: {
@@ -138,8 +165,8 @@ export const buildLikertOption = (items) => {
             ],
             textStyle: { color: '#334155', fontSize: 11, fontWeight: 600 }, // Warna teks legenda: Slate gelap.
         },
-        // Margin area grafik di dalam kanvas ECharts (top 38px memberi ruang untuk legenda).
-        grid: { left: 20, right: 32, top: 38, bottom: 16, containLabel: true },
+        // Margin area grafik di dalam kanvas ECharts (top 38px untuk legenda, bottom 28px untuk N valid).
+        grid: { left: 20, right: 32, top: 38, bottom: 28, containLabel: true },
         // Sumbu X (nilai jumlah responden): garis dan angka disembunyikan karena angka sudah tampil di batang.
         xAxis: {
             type: 'value',
@@ -195,63 +222,99 @@ export const buildLikertOption = (items) => {
                 `;
             },
         },
+        graphic: validLabel ? [{
+            type: 'text',
+            right: 12,
+            bottom: 0,
+            silent: true,
+            style: { text: validLabel, fill: '#475569', fontSize: 11 },
+        }] : [],
         series: seriesList,
     };
 };
 
 // ALUR 10: fungsi ini mengubah categories dan values dari satu item menjadi
 // konfigurasi ECharts batang horizontal. ECharts kemudian menggambar batang berdasarkan data itu.
-export const buildChoiceOption = (item) => ({
-    // Tooltip saat kursor diarahkan ke batang pilihan jawaban.
-    tooltip: {
-        trigger: 'axis',
-        axisPointer: { type: 'shadow' }, // Efek bayangan sorotan pada baris yang dipilih.
-        backgroundColor: '#FFFFFF',      // Latar tooltip putih.
-        borderColor: '#CBD5E1',          // Garis tepi tooltip slate.
-        textStyle: { color: '#0F172A', fontSize: 12 },
-        formatter: (params) => {
-            const point = params?.[0];
-            const category = item?.stat?.categories?.[point?.dataIndex] || {};
+export const buildChoiceOption = (item) => {
+    const statCategories = item?.stat?.categories || [];
+    const validCount = Number(item?.stat?.valid_count || 0);
 
-            return `<strong>${point?.name || ''}</strong><br/>Jumlah: <b>${category.count ?? point?.value ?? 0}</b><br/>Proporsi: <b>${category.percentage ?? 0}%</b>`;
+    return {
+        // Tooltip saat kursor diarahkan ke batang pilihan jawaban.
+        tooltip: {
+            trigger: 'axis',
+            axisPointer: { type: 'shadow' }, // Efek bayangan sorotan pada baris yang dipilih.
+            backgroundColor: '#FFFFFF',      // Latar tooltip putih.
+            borderColor: '#CBD5E1',          // Garis tepi tooltip slate.
+            textStyle: { color: '#0F172A', fontSize: 12 },
+            formatter: (params) => {
+                const point = params?.[0];
+                const category = statCategories[point?.dataIndex] || {};
+
+                return `<strong>${point?.name || ''}</strong><br/>Jumlah: <b>${category.count ?? point?.value ?? 0}</b><br/>Proporsi: <b>${category.percentage ?? point?.data?.percentage ?? 0}%</b>`;
+            },
         },
-    },
-    // Margin area grafik di dalam kanvas ECharts.
-    grid: { left: 24, right: 56, top: 20, bottom: 24, containLabel: true },
-    // Sumbu X (nilai jumlah pemilih).
-    xAxis: {
-        type: 'value',
-        min: 0,
-        axisLabel: { show: false },
-        axisTick: { show: false },
-        axisLine: { show: false },
-        splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } }, // Garis bantu putus-putus abu-abu lembut.
-    },
-    // Sumbu Y (daftar label opsi pilihan jawaban).
-    yAxis: {
-        type: 'category',
-        inverse: true, // Opsi teratas di indeks 0 tampil di paling atas.
-        data: item?.categories || [],
-        axisLabel: { color: '#334155', fontSize: 11, width: 240, overflow: 'break' }, // Label opsi berwarna slate gelap.
-        axisLine: { lineStyle: { color: '#CBD5E1' } },
-    },
-    // Seri tunggal batang horizontal berwarna hijau institusi UKDW.
-    series: [{
-        name: 'Jumlah alumni', // Label seri data.
-        type: 'bar',
-        barMaxWidth: 30,
-        data: (item?.values || []).map((value) => Number(value) || 0),
-        itemStyle: { color: '#0D542B', borderRadius: [0, 4, 4, 0] }, // Warna batang: Hijau UKDW #0D542B, sudut kanan membulat 4px.
-        label: {
-            show: true,
-            position: 'right',  // Angka jumlah diletakkan di ujung kanan batang.
-            color: '#334155',   // Warna angka label: Slate gelap.
-            fontWeight: 'bold',
-            // Grafik menampilkan jumlah absolut; persentase tetap tersedia saat hover.
-            formatter: (params) => `${params.value}`,
+        // Margin area grafik di dalam kanvas ECharts (right 120px untuk label "n alumni (%)", bottom 32px untuk N valid).
+        grid: { left: 24, right: 120, top: 20, bottom: 32, containLabel: true },
+        // Sumbu X (nilai jumlah pemilih).
+        xAxis: {
+            type: 'value',
+            min: 0,
+            axisLabel: { show: false },
+            axisTick: { show: false },
+            axisLine: { show: false },
+            splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } }, // Garis bantu putus-putus abu-abu lembut.
         },
-    }],
-});
+        // Sumbu Y (daftar label opsi pilihan jawaban).
+        yAxis: {
+            type: 'category',
+            inverse: true, // Opsi teratas di indeks 0 tampil di paling atas.
+            data: item?.categories || [],
+            axisLabel: { color: '#334155', fontSize: 11, width: 240, overflow: 'break' }, // Label opsi berwarna slate gelap.
+            axisLine: { lineStyle: { color: '#CBD5E1' } },
+        },
+        // Teks N valid di pojok kanan bawah agar jumlah responden aktif langsung terbaca.
+        graphic: validCount > 0 ? [{
+            type: 'text',
+            right: 12,
+            bottom: 0,
+            silent: true,
+            style: { text: `N valid: ${validCount}`, fill: '#475569', fontSize: 11 },
+        }] : [],
+        // Seri tunggal batang horizontal berwarna hijau institusi UKDW.
+        series: [{
+            name: 'Jumlah alumni', // Label seri data.
+            type: 'bar',
+            barMaxWidth: 30,
+            data: (item?.values || []).map((value, idx) => {
+                const count = Number(value) || 0;
+                const category = statCategories[idx] || {};
+                const pct = category.percentage !== undefined
+                    ? Number(category.percentage)
+                    : (validCount > 0 ? Number(((count / validCount) * 100).toFixed(1)) : 0);
+
+                return {
+                    value: count,
+                    percentage: pct,
+                };
+            }),
+            itemStyle: { color: '#0D542B', borderRadius: [0, 4, 4, 0] }, // Warna batang: Hijau UKDW #0D542B, sudut kanan membulat 4px.
+            label: {
+                show: true,
+                position: 'right',  // Angka jumlah & persentase diletakkan di ujung kanan batang.
+                color: '#334155',   // Warna angka label: Slate gelap.
+                fontWeight: 'bold',
+                formatter: (params) => {
+                    const cnt = Number(params.value ?? 0);
+                    const pct = Number(params.data?.percentage ?? 0);
+                    const pctText = Number.isInteger(pct) ? `${pct}%` : `${String(pct).replace('.', ',')}%`;
+
+                    return `${cnt} alumni (${pctText})`;
+                },
+            },
+        }],
+    };
+};
 
 // Menyusun ringkasan analisis pilihan dominan dan terendah dari frekuensi aktual tanpa hardcode.
 export const choiceAnalysis = (item) => {
@@ -273,6 +336,15 @@ export const choiceAnalysis = (item) => {
     const labels = leadingCategories.map((category) => `"${category.label}"`).join(', ');
 
     // Kembalikan teks lead (kalimat utama) dan detail (kalimat penjelas) untuk kotak analisis di bawah grafik.
+    const validCounts = (items || [])
+        .map((item) => Number(item?.stat?.valid_count || 0))
+        .filter((n) => n > 0);
+    const validLabel = validCounts.length > 0
+        ? (Math.min(...validCounts) === Math.max(...validCounts)
+            ? `N valid: ${Math.max(...validCounts)}`
+            : `N valid: ${Math.min(...validCounts)}–${Math.max(...validCounts)}`)
+        : '';
+
     return {
         lead: leadingCategories.length > 1
             ? `Belum ada satu pilihan dominan: ${labels} masing-masing dipilih ${highestCount} alumni.`
