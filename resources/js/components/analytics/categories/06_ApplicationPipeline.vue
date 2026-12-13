@@ -893,10 +893,16 @@ const stagesBarOption = computed(() => {
     return {
         // Mewarisi opsi dasar ECharts dengan jumlah responden valid.
         ...baseOption(validResponses.value),
-        // Margin area plot grafik; ubah left/right/top/bottom jika label terpotong.
-        grid: { left: 24, right: 48, top: 20, bottom: 30, containLabel: true },
-        // Sumbu X (horizontal): skala median jumlah perusahaan dengan garis bantu putus-putus.
-        xAxis: { type: 'value', name: 'Median Jumlah Perusahaan', splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } } },
+        // Margin area plot grafik; right: 130 memberi ruang cukup untuk label "10 perusahaan" di kanan batang terpanjang.
+        grid: { left: 24, right: 130, top: 20, bottom: 44, containLabel: true },
+        // Sumbu X (horizontal): skala median jumlah perusahaan dengan judul terpusat di bawah agar tidak terpotong di tepi kanan.
+        xAxis: {
+            type: 'value',
+            name: 'Median Jumlah Perusahaan',
+            nameLocation: 'middle',
+            nameGap: 28,
+            splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
+        },
         // Sumbu Y (vertikal): daftar nama tahapan lamaran dari atas ke bawah.
         yAxis: {
             type: 'category',
