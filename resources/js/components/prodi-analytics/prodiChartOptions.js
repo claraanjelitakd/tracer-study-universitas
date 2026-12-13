@@ -68,16 +68,7 @@ export const buildLikertOption = (items) => {
             const total = item.stat?.valid_count > 0 ? item.stat.valid_count : 0;
             const percentage = total > 0 ? Number(((count / total) * 100).toFixed(1)) : 0;
 
-            const validCounts = (items || [])
-        .map((item) => Number(item?.stat?.valid_count || 0))
-        .filter((n) => n > 0);
-    const validLabel = validCounts.length > 0
-        ? (Math.min(...validCounts) === Math.max(...validCounts)
-            ? `N valid: ${Math.max(...validCounts)}`
-            : `N valid: ${Math.min(...validCounts)}–${Math.max(...validCounts)}`)
-        : '';
-
-    return {
+            return {
                 value: count,
                 count,
                 total,
@@ -95,16 +86,7 @@ export const buildLikertOption = (items) => {
             };
         });
 
-        const validCounts = (items || [])
-        .map((item) => Number(item?.stat?.valid_count || 0))
-        .filter((n) => n > 0);
-    const validLabel = validCounts.length > 0
-        ? (Math.min(...validCounts) === Math.max(...validCounts)
-            ? `N valid: ${Math.max(...validCounts)}`
-            : `N valid: ${Math.min(...validCounts)}–${Math.max(...validCounts)}`)
-        : '';
-
-    return {
+        return {
             // Nama seri di legenda (contoh: "5 - Sangat Setuju").
             name: `${scale.level} - ${scale.label}`,
             // Tipe grafik batang horizontal bertumpuk (stacked bar).
