@@ -318,15 +318,6 @@ export const choiceAnalysis = (item) => {
     const labels = leadingCategories.map((category) => `"${category.label}"`).join(', ');
 
     // Kembalikan teks lead (kalimat utama) dan detail (kalimat penjelas) untuk kotak analisis di bawah grafik.
-    const validCounts = (items || [])
-        .map((item) => Number(item?.stat?.valid_count || 0))
-        .filter((n) => n > 0);
-    const validLabel = validCounts.length > 0
-        ? (Math.min(...validCounts) === Math.max(...validCounts)
-            ? `N valid: ${Math.max(...validCounts)}`
-            : `N valid: ${Math.min(...validCounts)}–${Math.max(...validCounts)}`)
-        : '';
-
     return {
         lead: leadingCategories.length > 1
             ? `Belum ada satu pilihan dominan: ${labels} masing-masing dipilih ${highestCount} alumni.`
