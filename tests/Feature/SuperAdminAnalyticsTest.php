@@ -320,7 +320,7 @@ class SuperAdminAnalyticsTest extends TestCase
 
             if ($chartKey === 'competency_gap') {
                 $this->assertSame(
-                    'Skor A dan skor B ditampilkan sebagai ROUND ke bilangan bulat terdekat; gap dihitung dari selisih rata-rata desimal A - B, lalu dibulatkan ke bilangan bulat terdekat.',
+                    'Skor A, skor B, dan selisih gap (A - B) dihitung dan ditampilkan dengan pembulatan 2 angka desimal agar selisih visual selalu konsisten.',
                     $result['chart']['methodology']['rounding'],
                 );
             }
@@ -1152,10 +1152,10 @@ class SuperAdminAnalyticsTest extends TestCase
             ->buildUniversityChart('competency_gap', (string) $year)['chart']['series'])
             ->firstWhere('label', 'Komunikasi');
 
-        // Rata-rata A = 4,33 dan B = 3,67: gap desimal 0,67 dibulatkan menjadi 1, bukan 4 - 4 = 0.
-        $this->assertSame(4, $series['graduation_score']);
-        $this->assertSame(4, $series['need_score']);
-        $this->assertSame(1, $series['gap']);
+        // Rata-rata A = 4,33 dan B = 3,67: gap 2 desimal = 4,33 - 3,67 = 0,66.
+        $this->assertSame(4.33, $series['graduation_score']);
+        $this->assertSame(3.67, $series['need_score']);
+        $this->assertSame(0.66, $series['gap']);
         $this->assertFalse($series['is_neutral']);
     }
 }
