@@ -734,8 +734,13 @@ class IkuS1AnalyticsService
             return 'Freelancer';
         }
 
-        // Deteksi kategori Founder / Co-Founder berdasarkan kata kunci posisi.
-        if (str_contains($position, 'founder') || str_contains($position, 'co-founder')) {
+        // Deteksi kategori Founder / Co-Founder berdasarkan kata kunci posisi (termasuk Owner / Pemilik usaha).
+        if (
+            str_contains($position, 'founder')
+            || str_contains($position, 'co-founder')
+            || str_contains($position, 'owner')
+            || str_contains($position, 'pemilik')
+        ) {
             return 'Founder / Co-Founder';
         }
 
