@@ -13,7 +13,7 @@
 <script setup>
 // Halaman profil alumni: form menerima data ter-normalisasi dari controller dan mengirim perubahan melalui Inertia.
 import { Head, router, useForm, usePage, Link } from '@inertiajs/vue3';
-import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue';
+import { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import Swal from 'sweetalert2';
 
 import FormPribadi from '@/components/AlumniProfil/FormPribadi.vue';
@@ -102,6 +102,13 @@ const form = useForm(JSON.parse(JSON.stringify(props.formData || {}))).transform
     const { foto, ...dataWithoutExistingPhoto } = data;
 
     return dataWithoutExistingPhoto;
+});
+
+// Mengunci baseline default form setelah render awal agar normalisasi anak komponen tidak memicu isDirty palsu.
+onMounted(() => {
+    nextTick(() => {
+        form.defaults();
+    });
 });
 
 // Mengecek apakah pilihan jawaban merujuk pada opsi isian tambahan seperti 'Lainnya'.
