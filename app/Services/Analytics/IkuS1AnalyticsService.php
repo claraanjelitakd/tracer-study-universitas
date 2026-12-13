@@ -734,12 +734,14 @@ class IkuS1AnalyticsService
             return 'Freelancer';
         }
 
-        // Deteksi kategori Founder / Co-Founder berdasarkan kata kunci posisi (termasuk Owner / Pemilik usaha).
+        // Deteksi kategori Founder / Co-Founder berdasarkan seluruh posisi pendiri/pengelola usaha pada dropdown wiraswasta.
         if (
             str_contains($position, 'founder')
             || str_contains($position, 'co-founder')
             || str_contains($position, 'owner')
             || str_contains($position, 'pemilik')
+            || str_contains($position, 'direktur utama')
+            || str_contains($position, 'pengelola usaha')
         ) {
             return 'Founder / Co-Founder';
         }
