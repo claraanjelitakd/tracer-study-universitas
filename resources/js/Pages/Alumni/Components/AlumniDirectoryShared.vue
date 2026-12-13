@@ -1769,7 +1769,7 @@ const formatTanggal = (dateStr) => {
                             <span>Geser ke samping untuk melihat kolom lengkap.</span>
                             <span class="hidden shrink-0 text-slate-400 sm:inline">Aksi tetap terlihat di sisi kanan.</span>
                         </div>
-                        <table class="directory-table min-w-[1800px] w-full text-left text-xs border-collapse">
+                        <table class="directory-table min-w-[1620px] w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-200/80 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                                     <th class="py-3 px-4 min-w-[200px]">Mahasiswa / Alumni</th>
@@ -1780,8 +1780,7 @@ const formatTanggal = (dateStr) => {
                                     <th class="py-3 px-4 min-w-[210px]">Experience / Aktivitas</th>
                                     <th class="py-3 px-4 min-w-[130px]">Target Kelulusan</th>
                                     <th class="py-3 px-4 min-w-[150px]">Sinkronisasi LinkedIn</th>
-                                    <th class="py-3 px-4 min-w-[200px]">Status Kelengkapan</th>
-                                    <th class="sticky right-0 z-20 w-40 min-w-[160px] border-l border-slate-200 bg-slate-100 py-3 px-4 text-center shadow-[-8px_0_12px_-12px_rgba(15,23,42,0.45)]">Aksi</th>
+                                    <th class="sticky right-0 z-20 w-48 min-w-[192px] border-l border-slate-200 bg-slate-100 py-3 px-4 text-center shadow-[-8px_0_12px_-12px_rgba(15,23,42,0.45)]">Status &amp; Aksi</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
@@ -1992,9 +1991,9 @@ const formatTanggal = (dateStr) => {
                                         </div>
                                     </td>
 
-                                    <!-- Status Kelengkapan -->
-                                    <td class="min-w-[200px] py-3.5 px-4">
-                                        <div class="flex items-center gap-1.5 whitespace-nowrap">
+                                    <!-- Status Kelengkapan & Aksi digabung di sisi kanan agar tabel lebih ringkas -->
+                                    <td class="sticky right-0 z-10 w-48 min-w-[192px] border-l border-slate-200 bg-slate-100 py-3.5 px-3 text-center shadow-[-8px_0_12px_-12px_rgba(15,23,42,0.45)] group-hover:bg-slate-200">
+                                        <div class="flex items-center justify-center gap-1.5 whitespace-nowrap">
                                             <span
                                                 class="rounded-md px-2 py-0.5 text-[10px] font-bold"
                                                 :class="(item.univ_percentage ?? item.progress?.questionnaire?.percentage ?? 0) >= 100 ? 'border border-emerald-200 bg-emerald-50 text-emerald-800' : 'bg-slate-200 text-slate-700'"
@@ -2009,16 +2008,12 @@ const formatTanggal = (dateStr) => {
                                                 Prodi: {{ (item.total_prodi_questions ?? item.progress?.prodi?.total_questions ?? 0) > 0 ? `${item.prodi_percentage ?? item.progress?.prodi?.percentage ?? 0}%` : '-' }}
                                             </span>
                                         </div>
-                                        <div class="mt-1 flex items-center gap-2 whitespace-nowrap text-[10px] text-slate-600">
+                                        <div class="mt-1 flex items-center justify-center gap-1.5 whitespace-nowrap text-[10px] text-slate-600">
                                             <span>Profil: <b :class="(item.is_profile_complete ?? item.progress?.profile?.is_complete) ? 'text-emerald-700' : 'text-slate-600'">{{ (item.is_profile_complete ?? item.progress?.profile?.is_complete) ? 'Lengkap' : 'Belum' }}</b></span>
                                             <span>&bull;</span>
                                             <span>Atasan: <b :class="(item.evaluasi_atasan_status || item.evaluasi_atasan?.status) === 'submitted' ? 'text-emerald-700' : 'text-slate-600'">{{ (item.evaluasi_atasan_status || item.evaluasi_atasan?.status) === 'submitted' ? 'Diisi' : 'Belum Ada' }}</b></span>
                                         </div>
-                                    </td>
-
-                                    <!-- Aksi tetap terlihat di sisi kanan tanpa menutupi kolom lain terlalu lebar. -->
-                                    <td class="sticky right-0 z-10 w-40 min-w-[160px] border-l border-slate-200 bg-slate-100 py-3.5 px-4 text-center shadow-[-8px_0_12px_-12px_rgba(15,23,42,0.45)] group-hover:bg-slate-200">
-                                        <div class="flex items-center justify-center gap-1.5">
+                                        <div class="mt-2 flex items-center justify-center gap-1.5 border-t border-slate-200/80 pt-2">
                                             <!-- Detail Button -->
                                             <Link 
                                                 :href="`/${prefix}/alumni/${item.id}`"
@@ -2070,7 +2065,7 @@ const formatTanggal = (dateStr) => {
 
                                 <!-- Empty State -->
                                 <tr v-if="paginatedAlumnis.length === 0">
-                                    <td :colspan="prefix === 'prodi' ? 10 : 11" class="py-12 text-center text-slate-600">
+                                    <td colspan="9" class="py-12 text-center text-slate-600">
                                         <p class="font-bold text-sm text-slate-700">Tidak ada data mahasiswa atau alumni</p>
                                         <p class="text-xs text-slate-600 mt-1">Coba sesuaikan kata kunci pencarian atau parameter filter tahun kelulusan.</p>
                                         <div v-if="hasActiveSecondaryFilters" class="mt-3">
