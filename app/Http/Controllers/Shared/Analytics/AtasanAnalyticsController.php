@@ -32,6 +32,7 @@ class AtasanAnalyticsController extends Controller
             'analytics' => $analyticsService->build(
                 $request->string('tahun')->toString() ?: null, // Ambil filter tahun lulusan (null = default backend).
                 $prodiId,
+                $request->string('angkatan')->toString() ?: null, // Ambil filter angkatan masuk (null = 'ALL').
             ),
         ]);
     }
@@ -52,6 +53,7 @@ class AtasanAnalyticsController extends Controller
         return response()->json($analyticsService->build(
             $request->string('tahun')->toString() ?: null,
             $prodiId,
+            $request->string('angkatan')->toString() ?: null,
         ));
     }
 }

@@ -91,7 +91,7 @@ const props = defineProps({
     // `{ negara: [], provinsi: [], kabupaten: [], skala: [], bidang: [], unit: [] }`.
     filterOptions: {
         type: Object,
-        default: () => ({ negara: [], provinsi: [], kabupaten: [], skala: [], bidang: [], unit: [] }),
+        default: () => ({ negara: [], provinsi: [], kabupaten: [], skala: [], jenis_perusahaan: [], bidang: [], unit: [] }),
     },
     // Statistik 4 kartu ringkasan dari `PerusahaanDirectoryQueryService::buildStats()` sesuai filter aktif (kecuali filter `status`).
     stats: {
@@ -139,7 +139,7 @@ const search = ref(props.filters.search || '');
 // State untuk menyimpan kode program studi yang dipilih pada filter.
 const selectedProdiId = ref(props.filters.kode_prodi || '');
 // State untuk menyimpan filter lingkup keterkaitan alumni dengan perusahaan.
-const scope = ref(props.filters.scope || 'all');
+const scope = ref(props.filters.scope === 'prodi' ? 'all' : (props.filters.scope || 'all'));
 // State untuk menyimpan filter status verifikasi perusahaan yang aktif.
 const statusFilter = ref(props.filters.status || 'all');
 // State untuk menyimpan kode negara yang dipilih pada filter wilayah.
@@ -150,8 +150,8 @@ const selectedPropinsiId = ref(props.filters.kode_provinsi || '');
 const selectedKabupatenId = ref(props.filters.kode_kabupaten || '');
 // State untuk menyimpan filter skala perusahaan.
 const selectedSkala = ref(props.filters.skala || '');
-// State untuk menyimpan filter status karier F8 alumni yang terhubung.
-const selectedStatusKarier = ref(props.filters.status_karier || '');
+// State untuk menyimpan filter jenis perusahaan (`perusahaan.jenis_perusahaan`).
+const selectedJenisPerusahaan = ref(props.filters.jenis_perusahaan || '');
 // State untuk menyimpan filter bidang pekerjaan alumni yang terhubung.
 const selectedBidang = ref(props.filters.bidang || '');
 // State untuk menyimpan filter unit/divisi pekerjaan alumni yang terhubung.
@@ -179,13 +179,13 @@ watch(() => props.filters, (newFilters) => {
     if (!newFilters) return;
     search.value = newFilters.search || '';
     selectedProdiId.value = newFilters.kode_prodi || '';
-    scope.value = newFilters.scope || 'all';
+    scope.value = newFilters.scope === 'prodi' ? 'all' : (newFilters.scope || 'all');
     statusFilter.value = newFilters.status || 'all';
     selectedKodeNegara.value = newFilters.kode_negara || '';
     selectedPropinsiId.value = newFilters.kode_provinsi || '';
     selectedKabupatenId.value = newFilters.kode_kabupaten || '';
     selectedSkala.value = newFilters.skala || '';
-    selectedStatusKarier.value = newFilters.status_karier || '';
+    selectedJenisPerusahaan.value = newFilters.jenis_perusahaan || '';
     selectedBidang.value = newFilters.bidang || '';
     selectedUnit.value = newFilters.unit || '';
     selectedSort.value = newFilters.sort || 'latest';
@@ -234,7 +234,7 @@ const hasActiveFilters = computed(() => {
         selectedPropinsiId.value ||
         selectedKabupatenId.value ||
         selectedSkala.value ||
-        selectedStatusKarier.value ||
+        selectedJenisPerusahaan.value ||
         selectedBidang.value ||
         selectedUnit.value ||
         selectedSort.value !== 'latest' ||
@@ -289,7 +289,7 @@ const applyFilters = () => {
         kode_provinsi: selectedPropinsiId.value || undefined,
         kode_kabupaten: selectedKabupatenId.value || undefined,
         skala: selectedSkala.value || undefined,
-        status_karier: selectedStatusKarier.value || undefined,
+        jenis_perusahaan: selectedJenisPerusahaan.value || undefined,
         bidang: selectedBidang.value || undefined,
         unit: selectedUnit.value || undefined,
         sort: selectedSort.value !== 'latest' ? selectedSort.value : undefined,
@@ -313,7 +313,7 @@ const resetFilters = () => {
     selectedPropinsiId.value = '';
     selectedKabupatenId.value = '';
     selectedSkala.value = '';
-    selectedStatusKarier.value = '';
+    selectedJenisPerusahaan.value = '';
     selectedBidang.value = '';
     selectedUnit.value = '';
     selectedSort.value = 'latest';
@@ -1511,20 +1511,18 @@ const handleVerificationAction = (company, event) => {
                             </select>
                         </div>
 
-                        <!-- Filter Status Karier (F8) Alumni Terhubung -->
+                        <!-- Filter Jenis Perusahaan -->
                         <div>
-                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Status Karier (F8)</label>
+                            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Jenis Perusahaan</label>
                             <select
-                                v-model="selectedStatusKarier"
+                                v-model="selectedJenisPerusahaan"
                                 @change="applyFilters"
                                 class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B] font-medium cursor-pointer"
                             >
-                                <option value="">Semua Status Karier</option>
-                                <option value="bekerja">Bekerja</option>
-                                <option value="wiraswasta">Wiraswasta</option>
-                                <option value="melanjutkan">Melanjutkan Pendidikan</option>
-                                <option value="mencari_kerja">Sedang Mencari Kerja</option>
-                                <option value="belum_memungkinkan">Belum Memungkinkan Bekerja</option>
+                                <option value="">Semua Jenis</option>
+                                <option v-for="jenisOpt in (filterOptions?.jenis_perusahaan || [])" :key="jenisOpt" :value="jenisOpt">
+                                    {{ jenisOpt }}
+                                </option>
                             </select>
                         </div>
 

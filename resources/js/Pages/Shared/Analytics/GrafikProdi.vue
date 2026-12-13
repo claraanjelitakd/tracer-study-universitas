@@ -57,6 +57,8 @@ const selectedProdiId = ref(String(props.analytics?.filters?.selected_kode_prodi
 const selectedSectionId = ref(String(props.analytics?.filters?.selected_section_id || ''));
 // Tahun lulusan aktif yang dikirim ke endpoint JSON.
 const selectedYear = ref(String(props.analytics?.filters?.selected_year || 'ALL'));
+// Angkatan masuk aktif yang dikirim ke endpoint JSON.
+const selectedAngkatan = ref(String(props.analytics?.filters?.selected_angkatan || 'ALL'));
 
 // Kunci penyimpanan tab analitik agar pilihan Grafik/Data konsisten lintas indikator.
 const ANALYTICS_PANEL_STORAGE_KEY = 'tracer.analytics.active-panel';
@@ -230,6 +232,7 @@ const scheduleLoad = () => {
             kode_prodi: selectedProdiId.value,   // Kode program studi yang dipilih.
             section_id: selectedSectionId.value, // ID bagian/dimensi pertanyaan kuesioner prodi.
             tahun: selectedYear.value,           // Filter tahun lulusan ('ALL' atau tahun spesifik).
+            angkatan: selectedAngkatan.value,    // Filter angkatan masuk ('ALL' atau tahun masuk spesifik).
         });
 
         try {
@@ -242,6 +245,7 @@ const scheduleLoad = () => {
             }
             currentAnalytics.value = await response.json(); // Perbarui payload analitik aktif dari respons server.
             selectedSectionId.value = String(currentAnalytics.value.filters?.selected_section_id || ''); // Sinkronkan ID bagian terpilih dari server.
+            selectedAngkatan.value = String(currentAnalytics.value.filters?.selected_angkatan || 'ALL'); // Sinkronkan angkatan masuk dari server.
             currentPage.value = 1; // Kembalikan paginasi tabel Data ke halaman 1.
             tableSearch.value = ''; // Kosongkan kotak pencarian tabel Data.
         } catch (error) {
@@ -257,6 +261,7 @@ const scheduleLoad = () => {
 const handleProdiChange = () => {
     selectedSectionId.value = ''; // Kosongkan agar server memilih section pertama milik prodi baru.
     selectedYear.value = String(new Date().getFullYear()); // Reset ke tahun berjalan.
+    selectedAngkatan.value = 'ALL'; // Kembalikan filter angkatan ke semua angkatan.
     scheduleLoad(); // Panggil fetch data JSON.
 };
 
@@ -268,6 +273,7 @@ const resetFilters = () => {
         : defaultProdiId(currentAnalytics.value);
     selectedSectionId.value = '';     // Kosongkan agar server memilih section pertama prodi.
     selectedYear.value = defaultYear(); // Kembalikan ke tahun berjalan (atau ALL).
+    selectedAngkatan.value = 'ALL';   // Kembalikan angkatan masuk ke semua angkatan.
     selectedItem.value = null;        // Hapus filter elemen grafik yang diklik.
     activeQuestionContext.value = null; // Reset konteks pertanyaan aktif.
     tableSearch.value = '';           // Kosongkan pencarian tabel Data.
@@ -607,6 +613,7 @@ watch(() => props.analytics, (newAnalytics) => {
     selectedProdiId.value = String(newAnalytics?.filters?.selected_kode_prodi || defaultProdiId(newAnalytics)); // Sinkronkan prodi.
     selectedSectionId.value = String(newAnalytics?.filters?.selected_section_id || ''); // Sinkronkan bagian pertanyaan.
     selectedYear.value = String(newAnalytics?.filters?.selected_year || 'ALL'); // Sinkronkan tahun lulusan.
+    selectedAngkatan.value = String(newAnalytics?.filters?.selected_angkatan || 'ALL'); // Sinkronkan angkatan masuk.
 }, { deep: true });
 </script>
 
@@ -637,9 +644,9 @@ watch(() => props.analytics, (newAnalytics) => {
             </header>
 
             <div class="mt-5 space-y-5 px-5 pb-8 sm:px-8 w-full">
-                <!-- Filter utama: Program Studi, Dimensi/Topik Pertanyaan, Tahun Lulusan, dan Reset Filter. -->
+                <!-- Filter utama: Program Studi, Dimensi/Topik Pertanyaan, Tahun Lulusan, Angkatan Masuk, dan Reset Filter. -->
                 <section class="bg-white p-5 shadow-lg shadow-slate-900/5">
-                    <div class="grid gap-4 xl:grid-cols-[minmax(18rem,2fr)_minmax(18rem,2fr)_10rem_auto] xl:items-end">
+                    <div class="grid gap-4 xl:grid-cols-[minmax(16rem,1.6fr)_minmax(18rem,2fr)_10rem_11rem_auto] xl:items-end">
                         <!-- Dropdown 1: Pemilih Program Studi (dikunci otomatis jika login sebagai admin_prodi) -->
                         <label class="block min-w-0 text-xs font-bold uppercase tracking-wide text-slate-500">
                             Program studi
@@ -670,6 +677,13 @@ watch(() => props.analytics, (newAnalytics) => {
                             Tahun lulusan
                             <select v-model="selectedYear" class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="scheduleLoad">
                                 <option v-for="year in filters.available_years || ['ALL']" :key="year" :value="String(year)">{{ year === 'ALL' ? 'Semua Tahun' : year }}</option>
+                            </select>
+                        </label>
+                        <!-- Dropdown 4: Filter Angkatan Masuk -->
+                        <label class="block text-xs font-bold uppercase tracking-wide text-slate-500">
+                            Angkatan masuk
+                            <select v-model="selectedAngkatan" class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="scheduleLoad">
+                                <option v-for="angkatan in filters.available_angkatan || ['ALL']" :key="angkatan" :value="String(angkatan)">{{ angkatan === 'ALL' ? 'Semua Angkatan' : `Angkatan ${angkatan}` }}</option>
                             </select>
                         </label>
                         <!-- Tombol Reset Filter -->

@@ -79,7 +79,8 @@ class DaftarAlumniProdiController extends Controller
             abort(403, 'Akun Anda belum dikaitkan dengan Program Studi.');
         }
 
-        $isReadOnly = $request->routeIs('prodi.analytics.alumni.show');
+        // Tandai apakah halaman dibuka dari drill-down Grafik Universitas (rute analitik lintas prodi).
+        $isAnalyticsRoute = $request->routeIs('prodi.analytics.alumni.show');
 
         $alumniQuery = Biodata::with([
             'dataAkademik.yudisium',
@@ -92,11 +93,14 @@ class DaftarAlumniProdiController extends Controller
             'latestLinkedinSyncResult.reviewer',
         ]);
 
-        if (! $isReadOnly) {
+        if (! $isAnalyticsRoute) {
             $alumniQuery->where('kode_prodi', $prodiId);
         }
 
         $alumni = $alumniQuery->findOrFail($id);
+
+        // Mode baca-saja hanya berlaku jika alumni berasal dari luar program studi admin yang login.
+        $isReadOnly = $isAnalyticsRoute && ((string) $alumni->kode_prodi !== (string) $prodiId);
 
         if (! $isReadOnly) {
             KuesionerSyncService::syncProfileResponses($alumni);
@@ -156,6 +160,7 @@ class DaftarAlumniProdiController extends Controller
             'negaras' => $negaras,
             'refOptions' => $refOptions,
             'profileQuestions' => $profileQuestions,
+            'profileQuestionConfigs' => AdminAlumniProfileService::getProfileQuestionConfigs(),
             'perusahaans' => $perusahaans,
             'companies' => $perusahaans,
             'linkedinSyncResult' => $latestSync,

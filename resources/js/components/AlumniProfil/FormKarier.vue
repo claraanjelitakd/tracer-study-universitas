@@ -1902,7 +1902,7 @@ onUnmounted(() => {
                         Nominal gaji/pendapatan tidak dapat disimpan di bawah Rp 1.000 (minimal ribuan). Silakan lengkapi nominal.
                     </p>
                     <p v-else class="text-[11px] text-gray-400 mt-1">
-                        Format titik ribuan otomatis. Wajib diisi (minimal Rp 1.000).
+                        Format titik ribuan otomatis. <template v-if="isQuestionRequired('F505')">Wajib diisi (minimal Rp 1.000).</template><template v-else>Opsional (jika diisi minimal Rp 1.000).</template>
                     </p>
                 </div>
 
@@ -1979,7 +1979,7 @@ onUnmounted(() => {
                 <div class="relative" ref="companyContainerRef">
                     <div class="flex items-center justify-between mb-1.5">
                         <label class="block text-xs sm:text-sm font-bold text-gray-700">
-                            Nama {{ form.kategori_pekerjaan === 'Wiraswasta' ? 'Usaha / Perusahaan' : 'Perusahaan / Instansi' }} (Master Head Office) <span class="text-rose-500 font-bold">*</span>
+                            Nama {{ form.kategori_pekerjaan === 'Wiraswasta' ? 'Usaha / Perusahaan' : 'Perusahaan / Instansi' }} (Master Head Office) <span v-if="isQuestionRequired('F2E')" class="text-rose-500 font-bold">*</span>
                         </label>
                         <span v-if="form.nama_perusahaan" class="text-xs font-semibold text-[#0D542B]">
                             Perusahaan Terpilih

@@ -98,6 +98,7 @@ class DetailAlumniSuperAdminController extends Controller
             'negaras' => $negaras,
             'refOptions' => $refOptions,
             'profileQuestions' => $profileQuestions,
+            'profileQuestionConfigs' => AdminAlumniProfileService::getProfileQuestionConfigs(),
             'perusahaans' => $perusahaans,
             'companies' => $perusahaans,
             'linkedinSyncResult' => $latestSync,

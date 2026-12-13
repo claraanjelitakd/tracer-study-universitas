@@ -64,13 +64,15 @@ class ProdiAnalyticsController extends Controller
         $sectionId = $request->input('section_id') ?: null;
         // Membaca parameter `tahun` (filter tahun kelulusan atau 'ALL'); null berarti pakai default tahun.
         $year = $request->string('tahun')->toString() ?: null;
+        // Membaca parameter `angkatan` (filter angkatan masuk atau 'ALL').
+        $angkatan = $request->string('angkatan')->toString() ?: null;
 
         // Merender komponen Inertia `Shared/Analytics/GrafikProdi` (`GrafikProdi.vue`) dengan props awal.
         return Inertia::render('Shared/Analytics/GrafikProdi', [
             // Mengirim objek user aktif ke frontend Vue.
             'user' => $user,
             // Memanggil ProdiAnalyticsService untuk menyusun seluruh payload grafik dan tabel prodi.
-            'analytics' => $analyticsService->buildProdiChart($prodiId, $sectionId, $year, $user),
+            'analytics' => $analyticsService->buildProdiChart($prodiId, $sectionId, $year, $user, $angkatan),
         ]);
     }
 
@@ -97,10 +99,12 @@ class ProdiAnalyticsController extends Controller
         $sectionId = $request->input('section_id') ?: null;
         // Membaca filter tahun lulusan yang diminta.
         $year = $request->string('tahun')->toString() ?: null;
+        // Membaca filter angkatan masuk yang diminta.
+        $angkatan = $request->string('angkatan')->toString() ?: null;
 
         // Mengembalikan hasil `buildProdiChart()` dalam format JSON untuk pembaruan grafik secara asinkron.
         return response()->json(
-            $analyticsService->buildProdiChart($prodiId, $sectionId, $year, $user)
+            $analyticsService->buildProdiChart($prodiId, $sectionId, $year, $user, $angkatan)
         );
     }
 }

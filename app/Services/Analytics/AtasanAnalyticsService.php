@@ -35,11 +35,15 @@ class AtasanAnalyticsService
      *                              - `prodi_metrics`: agregasi skor rata-rata per program studi
      *                              - `records`: daftar responden alumni-atasan-perusahaan untuk tabel drill-down
      */
-    public function build(?string $requestedYear = null, ?string $prodiId = null): array
+    public function build(?string $requestedYear = null, ?string $prodiId = null, ?string $requestedAngkatan = null): array
     {
+        // Sumber data langsung dari model `EvaluasiAtasan` (tabel `evaluasi_atasan`) + `kuesioner_jawaban` + `biodata.dataAkademik`.
+        // Rumus persentase: `response_rate = (submitted / population) * 100`; skor rata-rata dari `kuesioner_opsi.nilai_skor` skala 1-5.
         $availableYears = $this->availableYears(); // Ambil daftar tahun lulusan yang punya data evaluasi atasan.
         $selectedYear = $this->resolveYear($requestedYear, $availableYears); // Validasi tahun terpilih (fallback ke 'ALL').
-        $evaluations = $this->evaluations($selectedYear, $prodiId); // Ambil seluruh record evaluasi sesuai filter tahun & prodi.
+        $availableAngkatan = $this->availableAngkatan(); // Ambil daftar angkatan masuk alumni yang punya data evaluasi atasan.
+        $selectedAngkatan = $this->resolveAngkatan($requestedAngkatan, $availableAngkatan); // Validasi angkatan terpilih (fallback ke 'ALL').
+        $evaluations = $this->evaluations($selectedYear, $prodiId, $selectedAngkatan); // Ambil seluruh record evaluasi sesuai filter tahun, prodi, & angkatan.
         $submitted = $evaluations->where('is_submitted', true)->values(); // Saring hanya evaluasi yang sudah benar-benar dikirim atasan.
 
         // Ambil master pertanyaan evaluasi atasan dari bank soal terpadu (`kuesioner_section.target = 'atasan'`).
@@ -96,8 +100,10 @@ class AtasanAnalyticsService
             // Data dropdown filter untuk halaman GrafikAtasan.vue.
             'filters' => [
                 'selected_year' => $selectedYear,
+                'selected_angkatan' => $selectedAngkatan,
                 'selected_kode_prodi' => $prodiId ?? '',
                 'available_years' => $availableYears,
+                'available_angkatan' => $availableAngkatan,
                 'prodis' => Prodi::query()->orderBy('nama_prodi')->get(['kode_prodi', 'nama_prodi'])->map(static fn (Prodi $prodi): array => [
                     'id' => $prodi->kode_prodi,
                     'kode_prodi' => $prodi->kode_prodi,
@@ -173,11 +179,47 @@ class AtasanAnalyticsService
     }
 
     /**
+     * Mengambil daftar angkatan masuk unik alumni yang memiliki data evaluasi atasan.
+     *
+     * @return list<string>
+     */
+    private function availableAngkatan(): array
+    {
+        return DB::table('evaluasi_atasan')
+            ->join('biodata', 'evaluasi_atasan.biodata_id', '=', 'biodata.id')
+            ->join('data_akademik', 'biodata.nim', '=', 'data_akademik.nim')
+            ->whereNotNull('data_akademik.angkatan_masuk')
+            ->distinct()
+            ->orderByDesc('data_akademik.angkatan_masuk')
+            ->pluck('data_akademik.angkatan_masuk')
+            ->map(static fn (mixed $angkatan): string => (string) $angkatan)
+            ->values()
+            ->prepend('ALL')
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Menentukan angkatan masuk aktif dengan default 'ALL'.
+     *
+     * @param  list<string>  $availableAngkatan
+     */
+    private function resolveAngkatan(?string $requestedAngkatan, array $availableAngkatan): string
+    {
+        if ($requestedAngkatan === 'ALL' || $requestedAngkatan === null || $requestedAngkatan === '') {
+            return 'ALL';
+        }
+
+        return in_array($requestedAngkatan, $availableAngkatan, true) ? $requestedAngkatan : 'ALL';
+    }
+
+    /**
      * Mengambil evaluasi beserta relasi yang diperlukan dalam satu payload.
      *
      * @return Collection<int, EvaluasiAtasan>
      */
-    private function evaluations(string $year, ?string $prodiId): Collection
+    private function evaluations(string $year, ?string $prodiId, string $angkatan = 'ALL'): Collection
     {
         return EvaluasiAtasan::query()
             ->with([
@@ -189,6 +231,8 @@ class AtasanAnalyticsService
             ])
             // Saring tahun lulus hanya jika filter bukan 'ALL'.
             ->when($year !== 'ALL', static fn ($query) => $query->whereHas('biodata.dataAkademik', static fn ($academic) => $academic->where('tahun_lulus', (int) $year)))
+            // Saring angkatan masuk hanya jika filter bukan 'ALL'.
+            ->when($angkatan !== 'ALL', static fn ($query) => $query->whereHas('biodata.dataAkademik', static fn ($academic) => $academic->where('angkatan_masuk', (int) $angkatan)))
             // Saring program studi jika filter $prodiId diisi.
             ->when($prodiId, static fn ($query) => $query->whereHas('biodata', static fn ($biodata) => $biodata->where('kode_prodi', $prodiId)))
             ->latest('updated_at') // Urutkan dari evaluasi yang paling baru diperbarui.

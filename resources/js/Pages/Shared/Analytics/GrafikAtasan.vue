@@ -41,8 +41,10 @@ const loadError = ref('');
 // Menahan request agar perubahan filter berurutan tidak membuat banyak query.
 let filterTimer = null;
 
-// Filter tahun lulusan dan program studi yang aktif.
+// Filter tahun lulusan, angkatan masuk, dan program studi yang aktif.
 const selectedYear = ref(String(props.analytics?.filters?.selected_year || 'ALL'));
+// State untuk menyimpan filter angkatan masuk alumni yang dipilih.
+const selectedAngkatan = ref(String(props.analytics?.filters?.selected_angkatan || 'ALL'));
 // State untuk menyimpan filter program studi yang dipilih.
 const selectedProdiId = ref(String(props.analytics?.filters?.selected_kode_prodi || ''));
 
@@ -675,7 +677,11 @@ const scheduleLoad = () => {
         isLoading.value = true; // Tampilkan status loading di UI.
         loadError.value = '';   // Bersihkan pesan error sebelumnya.
         selectedItem.value = null; // Reset filter klik grafik sebelumnya.
-        const params = new URLSearchParams({ tahun: selectedYear.value, kode_prodi: selectedProdiId.value });
+        const params = new URLSearchParams({
+            tahun: selectedYear.value,
+            angkatan: selectedAngkatan.value,
+            kode_prodi: selectedProdiId.value,
+        });
 
         try {
             // Ambil JSON data evaluasi atasan dari endpoint `/analitik-atasan/data`.
@@ -686,6 +692,7 @@ const scheduleLoad = () => {
                 throw new Error('analytics-request-failed');
             }
             currentAnalytics.value = await response.json(); // Perbarui state data halaman.
+            selectedAngkatan.value = String(currentAnalytics.value?.filters?.selected_angkatan || 'ALL');
             currentPage.value = 1; // Kembalikan paginasi ke halaman 1.
         } catch (error) {
             console.error('Gagal memuat grafik evaluasi atasan:', error);
@@ -696,10 +703,11 @@ const scheduleLoad = () => {
     }, 250);
 };
 
-// Mengembalikan filter ke seluruh tahun ('ALL') dan seluruh program studi (''), lalu memuat ulang data.
+// Mengembalikan filter ke seluruh tahun ('ALL'), semua angkatan ('ALL'), dan program studi default, lalu memuat ulang data.
 const resetFilters = () => {
     selectedYear.value = 'ALL';
-    selectedProdiId.value = '';
+    selectedAngkatan.value = 'ALL';
+    selectedProdiId.value = props.user?.role === 'admin_prodi' && props.user?.kode_prodi ? String(props.user.kode_prodi) : '';
     selectedItem.value = null;
     tableSearch.value = '';
     currentPage.value = 1;
@@ -775,6 +783,7 @@ const handleDownloadChart = () => {
 watch(() => props.analytics, (value) => {
     currentAnalytics.value = value;
     selectedYear.value = String(value?.filters?.selected_year || 'ALL');
+    selectedAngkatan.value = String(value?.filters?.selected_angkatan || 'ALL');
     selectedProdiId.value = String(value?.filters?.selected_kode_prodi || '');
 }, { deep: true });
 
@@ -812,7 +821,7 @@ onBeforeUnmount(() => {
             <div class="mt-5 space-y-5 px-5 pb-8 sm:px-8 w-full">
                 <!-- Filter Bar Standar dengan Pemilih Indikator Terpadu -->
                 <section class="bg-white p-5 shadow-lg shadow-slate-900/5 rounded-xl border border-slate-200">
-                    <div class="grid gap-4 xl:grid-cols-[minmax(18rem,2fr)_minmax(14rem,1.2fr)_minmax(12rem,1fr)_auto] xl:items-end">
+                    <div class="grid gap-4 xl:grid-cols-[minmax(16rem,1.8fr)_minmax(13rem,1.2fr)_10rem_11rem_auto] xl:items-end">
                         <!-- Dropdown 1: Pemilih Indikator Evaluasi Atasan ('kinerja' atau 'kesiapan') -->
                         <label class="block min-w-0 text-xs font-bold uppercase tracking-wide text-slate-500">
                             Pilih Indikator
@@ -851,6 +860,20 @@ onBeforeUnmount(() => {
                             >
                                 <option v-for="year in filters.available_years || ['ALL']" :key="year" :value="String(year)">
                                     {{ year === 'ALL' ? 'Semua Tahun' : year }}
+                                </option>
+                            </select>
+                        </label>
+
+                        <!-- Filter Angkatan Masuk -->
+                        <label class="block text-xs font-bold uppercase tracking-wide text-slate-500">
+                            Angkatan Masuk
+                            <select
+                                v-model="selectedAngkatan"
+                                class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]"
+                                @change="scheduleLoad"
+                            >
+                                <option v-for="angkatan in filters.available_angkatan || ['ALL']" :key="angkatan" :value="String(angkatan)">
+                                    {{ angkatan === 'ALL' ? 'Semua Angkatan' : `Angkatan ${angkatan}` }}
                                 </option>
                             </select>
                         </label>

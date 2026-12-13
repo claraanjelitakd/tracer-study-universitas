@@ -123,6 +123,11 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    // Peta konfigurasi status wajib/opsional tiap field profil dari `AdminAlumniProfileService::getProfileQuestionConfigs()`.
+    profileQuestionConfigs: {
+        type: Object,
+        default: () => ({}),
+    },
     // Hasil scraping LinkedIn terbaru dari tabel `linkedin_sync_results`.
     linkedinSyncResult: {
         type: Object,
@@ -341,6 +346,7 @@ const isSuperAdminRole = computed(() => {
                     :companies="companies"
                     :ref-options="refOptions"
                     :profile-questions="profileQuestions"
+                    :profile-question-configs="profileQuestionConfigs"
                     :evaluasi-atasan="evaluasiAtasan"
                     :update-route="`/${prefix}/alumni/${alumni.id}/profile`"
                     :readonly="readonly"

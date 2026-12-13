@@ -21,6 +21,7 @@ defineProps({
     negaras: Array,
     refOptions: Object,
     profileQuestions: Array,
+    profileQuestionConfigs: Object,
     linkedinSyncResult: Object,
     linkedinTraceMapping: Array,
     linkedinHistory: Array,

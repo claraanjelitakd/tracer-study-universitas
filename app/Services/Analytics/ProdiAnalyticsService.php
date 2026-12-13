@@ -125,15 +125,38 @@ class ProdiAnalyticsService
     }
 
     /**
+     * Mengambil daftar angkatan masuk unik dari populasi alumni prodi terpilih.
+     *
+     * @return array<int, string>
+     */
+    public function getAvailableAngkatan(string $prodiId): array
+    {
+        $angkatan = DB::table('biodata')
+            ->leftJoin('data_akademik', 'data_akademik.nim', '=', 'biodata.nim')
+            ->where('biodata.kode_prodi', $prodiId)
+            ->whereNotNull('data_akademik.angkatan_masuk')
+            ->distinct()
+            ->orderByDesc('data_akademik.angkatan_masuk')
+            ->pluck('data_akademik.angkatan_masuk')
+            ->map(static fn ($val): string => (string) $val)
+            ->filter()
+            ->values()
+            ->all();
+
+        return array_values(array_unique(array_merge([self::ALL_YEARS], $angkatan)));
+    }
+
+    /**
      * Menyusun payload lengkap untuk halaman analitik program studi.
      *
      * @param  string|null  $prodiId  ID program studi yang dipilih.
      * @param  int|string|null  $sectionKey  ID bagian pertanyaan yang dipilih.
      * @param  string|null  $year  Filter tahun kelulusan atau ALL.
      * @param  User|null  $user  Pengguna yang sedang terautentikasi untuk scoping akses.
+     * @param  string|null  $requestedAngkatan  Filter angkatan masuk atau ALL.
      * @return array<string, mixed>
      */
-    public function buildProdiChart(?string $prodiId = null, $sectionKey = null, ?string $year = null, ?User $user = null): array
+    public function buildProdiChart(?string $prodiId = null, $sectionKey = null, ?string $year = null, ?User $user = null, ?string $requestedAngkatan = null): array
     {
         // Kunci kode_prodi ke prodi milik user jika akun yang login adalah `admin_prodi`.
         if ($user && $user->role === 'admin_prodi' && $user->kode_prodi) {
@@ -157,6 +180,12 @@ class ProdiAnalyticsService
         $selectedYear = $year && in_array($year, $availableYears, true)
             ? $year
             : $this->defaultYear($availableYears);
+        // Mengambil daftar angkatan masuk yang tersedia pada prodi terpilih.
+        $availableAngkatan = $this->getAvailableAngkatan($selectedProdi->kode_prodi);
+        // Gunakan angkatan dari filter jika valid ada di $availableAngkatan; jika tidak, fallback ke 'ALL'.
+        $selectedAngkatan = $requestedAngkatan && in_array($requestedAngkatan, $availableAngkatan, true)
+            ? $requestedAngkatan
+            : self::ALL_YEARS;
         // Sumber tabel: `kuesioner_section` dengan hitung relasi `kuesioner_section_pertanyaan` + `kuesioner_pertanyaan`.
         // Mengambil semua section kuesioner aktif milik prodi ini beserta jumlah pertanyaan aktif di dalamnya.
         $sections = KuesionerSection::query()
@@ -182,7 +211,7 @@ class ProdiAnalyticsService
 
         // Jika prodi ini belum memiliki section kuesioner aktif, kembalikan payload kosong beserta filternya.
         if ($sections->isEmpty()) {
-            return $this->emptyPayload($availableProdis, $selectedProdi, $selectedYear, $availableYears);
+            return $this->emptyPayload($availableProdis, $selectedProdi, $selectedYear, $availableYears, $selectedAngkatan, $availableAngkatan);
         }
 
         // ALUR 1: filter section memilih satu bagian kuesioner berdasarkan ID.
@@ -228,11 +257,11 @@ class ProdiAnalyticsService
         }
 
         // Mengambil seluruh baris jawaban alumni untuk pertanyaan-pertanyaan pada section aktif.
-        $responses = $this->getResponses($selectedProdi->kode_prodi, $questions, $selectedYear);
+        $responses = $this->getResponses($selectedProdi->kode_prodi, $questions, $selectedYear, $selectedAngkatan);
         // Menghitung jumlah responden unik (berdasarkan biodata_id) yang menjawab section ini.
         $totalRespondents = $responses->pluck('biodata_id')->unique()->count();
-        // Menghitung total populasi alumni prodi pada tahun filter aktif (untuk menghitung response rate).
-        $totalPopulation = $this->getPopulationCount($selectedProdi->kode_prodi, $selectedYear);
+        // Menghitung total populasi alumni prodi pada tahun dan angkatan filter aktif (untuk menghitung response rate).
+        $totalPopulation = $this->getPopulationCount($selectedProdi->kode_prodi, $selectedYear, $selectedAngkatan);
 
         // Mengembalikan payload lengkap analitik prodi ke Inertia/API untuk dirender di `GrafikProdi.vue`.
         return [
@@ -243,6 +272,8 @@ class ProdiAnalyticsService
                 'selected_kode_prodi' => $selectedProdi->kode_prodi, // Kode prodi yang sedang aktif.
                 'available_years' => $availableYears, // Opsi dropdown tahun lulus.
                 'selected_year' => $selectedYear, // Tahun lulus yang sedang aktif.
+                'available_angkatan' => $availableAngkatan, // Opsi dropdown angkatan masuk.
+                'selected_angkatan' => $selectedAngkatan, // Angkatan masuk yang sedang aktif.
                 'sections' => $sections->map(static fn ($section): array => [ // Daftar tab/dropdown section kuesioner.
                     'id' => (int) $section->id, // ID unik section.
                     'title' => $section->title, // Judul section untuk label tab.
@@ -302,7 +333,7 @@ class ProdiAnalyticsService
      * @param  Collection<int, object>  $questions
      * @return Collection<int, object>
      */
-    private function getResponses(string $prodiId, Collection $questions, string $year): Collection
+    private function getResponses(string $prodiId, Collection $questions, string $year, string $angkatan = self::ALL_YEARS): Collection
     {
         // Jika daftar pertanyaan section kosong, langsung kembalikan koleksi kosong tanpa query database.
         if ($questions->isEmpty()) {
@@ -346,14 +377,19 @@ class ProdiAnalyticsService
             $query->where('data_akademik.tahun_lulus', $year);
         }
 
+        // Terapkan filter angkatan masuk jika pengguna tidak memilih 'ALL'.
+        if ($angkatan !== self::ALL_YEARS) {
+            $query->where('data_akademik.angkatan_masuk', (int) $angkatan);
+        }
+
         // Eksekusi query dan kembalikan hasilnya sebagai Collection.
         return $query->get();
     }
 
     /**
-     * Menghitung populasi alumni pada program studi dan tahun yang dipilih.
+     * Menghitung populasi alumni pada program studi, tahun lulus, dan angkatan masuk yang dipilih.
      */
-    private function getPopulationCount(string $prodiId, string $year): int
+    private function getPopulationCount(string $prodiId, string $year, string $angkatan = self::ALL_YEARS): int
     {
         // Sumber tabel: `biodata` LEFT JOIN `data_akademik` (via `nim`).
         // Hitung seluruh baris biodata yang terdaftar pada prodi terpilih sebagai penyebut response rate.
@@ -367,6 +403,11 @@ class ProdiAnalyticsService
         if ($year !== self::ALL_YEARS) {
             // Cocokkan tahun lulus di tabel data_akademik.
             $query->where('data_akademik.tahun_lulus', $year);
+        }
+
+        // Jika filter angkatan masuk spesifik dipilih, batasi populasi hanya pada angkatan tersebut.
+        if ($angkatan !== self::ALL_YEARS) {
+            $query->where('data_akademik.angkatan_masuk', (int) $angkatan);
         }
 
         // Eksekusi agregasi COUNT dan kembalikan jumlah populasi dalam bentuk integer.
@@ -1159,6 +1200,8 @@ class ProdiAnalyticsService
         ?Prodi $prodi = null,
         string $selectedYear = self::ALL_YEARS,
         array $availableYears = [self::ALL_YEARS],
+        string $selectedAngkatan = self::ALL_YEARS,
+        array $availableAngkatan = [self::ALL_YEARS],
     ): array {
         // Payload aman saat prodi belum memiliki instrumen aktif agar frontend (`GrafikProdi.vue`) tidak error.
         return [
@@ -1170,6 +1213,8 @@ class ProdiAnalyticsService
                 'selected_kode_prodi' => $prodi?->kode_prodi, // Kode prodi terpilih saat ini.
                 'available_years' => $availableYears, // Opsi dropdown tahun lulus.
                 'selected_year' => $selectedYear, // Tahun lulus terpilih saat ini.
+                'available_angkatan' => $availableAngkatan, // Opsi dropdown angkatan masuk.
+                'selected_angkatan' => $selectedAngkatan, // Angkatan masuk terpilih saat ini.
                 'sections' => [], // Daftar section kosong.
                 'selected_section_id' => null, // Tidak ada section yang aktif.
             ],

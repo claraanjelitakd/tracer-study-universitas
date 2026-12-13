@@ -4055,7 +4055,7 @@ class TracerAnalyticsService
         }
 
         // Cocokkan kode 1-5 atau kata kunci untuk 5 status utama F8.
-        if (in_array($normalized, ['1', 'bekerja'], true) || str_contains($normalized, 'bekerja')) {
+        if (in_array($normalized, ['1', 'bekerja', 'pekerja'], true) || str_contains($normalized, 'bekerja')) {
             if (! str_contains($normalized, 'belum memungkinkan')) {
                 return 'Bekerja';
             }

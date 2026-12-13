@@ -222,7 +222,7 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
                     <div class="mt-5 flex flex-wrap items-center gap-2">
                         <label for="role-dashboard-year" class="text-xs font-bold text-white">Tahun lulusan</label>
                         <select id="role-dashboard-year" v-model="selectedYear" @change="applyYearFilter" class="cursor-pointer appearance-none rounded-lg bg-[#FDC700] px-3 py-2 text-xs font-extrabold text-[#0D542B] outline-none">
-                            <option v-for="year in availableYears" :key="year" :value="year">{{ year }}</option>
+                            <option v-for="year in availableYears" :key="year" :value="year">{{ year === 'ALL' ? 'Semua Tahun' : year }}</option>
                         </select>
                     </div>
                 </div>
@@ -247,7 +247,7 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
                     <button type="button" @click="focusPanel('population')" class="flex min-h-[176px] min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-shadow hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D542B] sm:col-span-2 xl:col-span-1">
                         <div class="flex min-h-8 items-start justify-between gap-2"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Populasi lulusan</p><span class="shrink-0 rounded bg-[#0D542B] px-1.5 py-0.5 text-[9px] font-bold text-white">{{ role === 'admin_prodi' ? 'Prodi' : role === 'admin_fakultas' ? 'Fakultas' : 'Universitas' }}</span></div>
                         <div class="mt-3 flex items-end gap-2"><p class="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{{ dashboardStats.total_alumni || 0 }}</p><p class="pb-1 text-xs text-slate-500">alumni terdata</p></div>
-                        <p class="mt-auto pt-4 text-xs text-slate-500">Tahun lulusan {{ selectedYear }} pada {{ dashboardStats.total_prodi || 0 }} program studi.</p>
+                        <p class="mt-auto pt-4 text-xs text-slate-500">{{ selectedYear === 'ALL' ? 'Semua tahun lulusan' : `Tahun lulusan ${selectedYear}` }} pada {{ dashboardStats.total_prodi || 0 }} program studi.</p>
                     </button>
                     <button type="button" @click="focusPanel('alumni')" class="flex min-h-[176px] min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-shadow hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D542B] sm:col-span-2 xl:col-span-1">
                         <div class="flex min-h-8 items-start justify-between gap-2"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Perusahaan utama</p><span class="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-600">{{ companySummary.total_companies || 0 }} terpetakan</span></div>

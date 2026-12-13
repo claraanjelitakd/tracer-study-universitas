@@ -49,7 +49,8 @@ class DetailAlumniFakultasController extends Controller
         $user = Auth::user();
         $user->load('fakultas');
         $fakultasId = $user->kode_fakultas;
-        $isReadOnly = $request->routeIs('fakultas.analytics.alumni.show');
+        // Tandai apakah halaman dibuka dari drill-down Grafik Universitas (rute analitik lintas fakultas).
+        $isAnalyticsRoute = $request->routeIs('fakultas.analytics.alumni.show');
 
         abort_unless($fakultasId, 403, 'Akun Admin Fakultas belum memiliki lingkup fakultas.');
 
@@ -68,13 +69,18 @@ class DetailAlumniFakultasController extends Controller
             'latestLinkedinSyncResult.reviewer',
         ]);
 
-        if (! $isReadOnly) {
+        if (! $isAnalyticsRoute) {
             $alumniQuery->whereIn('kode_prodi', $prodiIdsFakultas);
         }
 
         $alumni = $alumniQuery->findOrFail($id);
 
-        KuesionerSyncService::syncProfileResponses($alumni);
+        // Mode baca-saja hanya berlaku jika alumni berasal dari luar fakultas admin yang login.
+        $isReadOnly = $isAnalyticsRoute && ! in_array((string) $alumni->kode_prodi, array_map('strval', $prodiIdsFakultas), true);
+
+        if (! $isReadOnly) {
+            KuesionerSyncService::syncProfileResponses($alumni);
+        }
 
         $evaluasi = KelengkapanTracerService::evaluasiKelengkapanTotal($alumni);
 
@@ -130,6 +136,7 @@ class DetailAlumniFakultasController extends Controller
             'negaras' => $negaras,
             'refOptions' => $refOptions,
             'profileQuestions' => $profileQuestions,
+            'profileQuestionConfigs' => AdminAlumniProfileService::getProfileQuestionConfigs(),
             'perusahaans' => $perusahaans,
             'companies' => $perusahaans,
             'linkedinSyncResult' => $latestSync,

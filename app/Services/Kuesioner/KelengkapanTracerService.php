@@ -110,6 +110,10 @@ class KelengkapanTracerService
         $biodata->refresh();
         $biodata->load(['dataAkademik', 'perusahaan.propinsi', 'perusahaan.kabupaten', 'atasan', 'user', 'prodi']);
 
+        // Catatan lokasi persentase:
+        // - Persentase `Detail Profil` di halaman Profil Alumni & Detail Mahasiswa dihitung oleh method ini (`filled_count / total_fields * 100`),
+        //   dengan sumber field dari `v_alumni_profile_summary` (`biodata`, `data_akademik`, `perusahaan`, `atasan`) dan status wajib dari `kuesioner_section_pertanyaan.wajib`.
+        // - Status ringkas `Profil: Lengkap/Belum` di Dashboard & Direktori Alumni berasal dari SQL view `v_alumni_audit_rekap.is_profile_complete`.
         // Utamakan pembacaan dari Database View `v_alumni_profile_summary` agar konsisten dengan direktori.
         $summary = $biodata->profileSummary ?? AlumniProfileSummary::where('biodata_id', $biodata->id)->first();
         // Relasi ke tabel `data_akademik` (induk akademik terkunci).

@@ -59,8 +59,16 @@ class IkuS1AnalyticsService
      */
     public function buildAeeChart(?string $selectedYear = null, ?string $prodiId = null, ?string $selectedAngkatan = null): array
     {
-        // Ambil data dari SQL view `v_iku_s1_aee`, khusus mahasiswa yang berstatus akademik 'Lulus'.
-        $query = DB::table('v_iku_s1_aee')->where('status_mahasiswa', 'Lulus');
+        // Sumber SQL view: `v_iku_s1_aee` (migration `create_v_iku_s1_aee_view.php`), disaring `status_mahasiswa = 'Lulus'`
+        // dan wajib terdaftar di `biodata` (`whereExists` pada `biodata.nim`) agar populasinya selaras dengan Response Rate & Direktori Alumni.
+        // Cara ubah rumus/batas masa studi: cek `config('iku.s1.aee_ideal')` dan definisi kolom `is_lulus_tepat_waktu` pada view `v_iku_s1_aee`.
+        $query = DB::table('v_iku_s1_aee')
+            ->where('status_mahasiswa', 'Lulus')
+            ->whereExists(function ($sub) {
+                $sub->selectRaw('1')
+                    ->from('biodata')
+                    ->whereColumn('biodata.nim', 'v_iku_s1_aee.nim');
+            });
         $this->applyFilters($query, $selectedYear, $prodiId, null, $selectedAngkatan); // Terapkan filter tahun lulus, prodi, dan angkatan.
         $records = $query->orderBy('nama_prodi')->orderBy('nim')->get();
 
@@ -411,7 +419,7 @@ class IkuS1AnalyticsService
         // Query view lulusan S1 digabung dengan data akademik, biodata, tempat kerja, atasan, dan wilayah kerja.
         $query = DB::table('v_iku_s1_lulusan as graduate')
             ->leftJoin('data_akademik as academic', 'academic.nim', '=', 'graduate.nim') // Ambil angkatan masuk.
-            ->leftJoin('biodata', 'biodata.id', '=', 'graduate.biodata_id') // Ambil profil karier & jabatan alumni.
+            ->join('biodata', 'biodata.id', '=', 'graduate.biodata_id') // Selaraskan populasi dengan alumni yang terdaftar di `biodata`.
             ->leftJoin('perusahaan as workplace', 'workplace.id', '=', 'biodata.perusahaan_id') // Ambil info perusahaan tempat kerja.
             ->leftJoin('atasan as supervisor', 'supervisor.id', '=', 'biodata.atasan_id') // Ambil kontak atasan untuk audit.
             ->leftJoin('propinsi as workplace_province', 'workplace_province.kode_provinsi', '=', 'workplace.kode_provinsi') // Nama provinsi kantor.

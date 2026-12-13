@@ -56,7 +56,10 @@ class AlumniDirectoryQueryService
         $kodeNegaraTerpilih = $request->input('kode_negara');
         $kodeProvinsiTerpilih = $request->input('kode_provinsi');
         $kodeKabupatenTerpilih = $request->input('kode_kabupaten');
+        $kodeProvinsiPerusahaanTerpilih = $request->input('kode_provinsi_perusahaan');
+        $kodeKabupatenPerusahaanTerpilih = $request->input('kode_kabupaten_perusahaan');
         $headOfficeTerpilih = $request->input('head_office');
+        $jenisPerusahaanTerpilih = $request->input('jenis_perusahaan');
         $skillsTerpilih = $request->input('skills');
         $bidangTerpilih = $request->input('bidang');
         $unitTerpilih = $request->input('unit');
@@ -145,6 +148,8 @@ class AlumniDirectoryQueryService
             'kodeNegaraTerpilih' => $kodeNegaraTerpilih,
             'kodeProvinsiTerpilih' => $kodeProvinsiTerpilih,
             'kodeKabupatenTerpilih' => $kodeKabupatenTerpilih,
+            'kodeProvinsiPerusahaanTerpilih' => $kodeProvinsiPerusahaanTerpilih,
+            'kodeKabupatenPerusahaanTerpilih' => $kodeKabupatenPerusahaanTerpilih,
             'linkedinStatusTerpilih' => $serverPagination ? $linkedinStatusTerpilih : 'all',
         ];
 
@@ -154,7 +159,9 @@ class AlumniDirectoryQueryService
                 'kode_kabupaten',
                 'nama_provinsi',
                 'nama_kabupaten',
+                'perusahaan_id',
                 'nama_perusahaan',
+                'jenis_perusahaan',
                 'bidang_pekerjaan',
                 'divisi',
                 'skills',
@@ -174,6 +181,7 @@ class AlumniDirectoryQueryService
             ->all();
 
         $availableHeadOffice = $optionValues('nama_perusahaan');
+        $availableJenisPerusahaan = $optionValues('jenis_perusahaan');
         $availableSkills = $directoryFilterRows
             ->flatMap(fn (object $row): array => $this->normalizeSkills($row->skills))
             ->unique()
@@ -186,6 +194,9 @@ class AlumniDirectoryQueryService
         // Otomatis reset parameter filter sekunder jika tidak lagi valid pada kohort tahun/prodi terpilih
         if ($headOfficeTerpilih && $headOfficeTerpilih !== 'all' && ! in_array($headOfficeTerpilih, $availableHeadOffice, true)) {
             $headOfficeTerpilih = null;
+        }
+        if ($jenisPerusahaanTerpilih && $jenisPerusahaanTerpilih !== 'all' && ! in_array($jenisPerusahaanTerpilih, $availableJenisPerusahaan, true)) {
+            $jenisPerusahaanTerpilih = null;
         }
         if ($skillsTerpilih && $skillsTerpilih !== 'all' && ! in_array($skillsTerpilih, $availableSkills, true)) {
             $skillsTerpilih = null;
@@ -233,6 +244,41 @@ class AlumniDirectoryQueryService
             ])
             ->all();
 
+        // Susun opsi wilayah Head Office (Provinsi & Kabupaten) secara cascading dari perusahaan pada data terfilter.
+        $matchedPerusahaanIds = $directoryFilterRows->pluck('perusahaan_id')->filter()->unique()->values()->all();
+        $headOfficeProvinsiOptions = [];
+        $headOfficeKabupatenOptions = [];
+        if ($matchedPerusahaanIds !== []) {
+            $headOfficeProvinsiOptions = DB::table('perusahaan as c')
+                ->join('propinsi as pr', 'pr.kode_provinsi', '=', 'c.kode_provinsi')
+                ->whereIn('c.id', $matchedPerusahaanIds)
+                ->whereNotNull('c.kode_provinsi')
+                ->select(['pr.kode_provinsi', 'pr.nama_provinsi'])
+                ->distinct()
+                ->orderBy('pr.nama_provinsi')
+                ->get()
+                ->map(fn (object $row): array => [
+                    'value' => (string) $row->kode_provinsi,
+                    'label' => (string) $row->nama_provinsi,
+                ])
+                ->all();
+
+            $headOfficeKabupatenOptions = DB::table('perusahaan as c')
+                ->join('kabupaten as kb', 'kb.kode_kabupaten', '=', 'c.kode_kabupaten')
+                ->whereIn('c.id', $matchedPerusahaanIds)
+                ->whereNotNull('c.kode_kabupaten')
+                ->select(['kb.kode_kabupaten', 'kb.kode_provinsi', 'kb.nama_kabupaten'])
+                ->distinct()
+                ->orderBy('kb.nama_kabupaten')
+                ->get()
+                ->map(fn (object $row): array => [
+                    'value' => (string) $row->kode_kabupaten,
+                    'label' => (string) $row->nama_kabupaten,
+                    'provinsi' => (string) $row->kode_provinsi,
+                ])
+                ->all();
+        }
+
         // 5. Bangun kueri utama dari database view v_alumni_audit_rekap
         $query = DB::table('v_alumni_audit_rekap');
         $this->applyScope($query, $scopedProdiId, $scopedFakultasId, $scopedProdiIds);
@@ -240,6 +286,10 @@ class AlumniDirectoryQueryService
 
         if ($headOfficeTerpilih && $headOfficeTerpilih !== 'all') {
             $query->where('nama_perusahaan', $headOfficeTerpilih);
+        }
+
+        if ($jenisPerusahaanTerpilih && $jenisPerusahaanTerpilih !== 'all') {
+            $query->where('jenis_perusahaan', $jenisPerusahaanTerpilih);
         }
 
         if ($skillsTerpilih && $skillsTerpilih !== 'all') {
@@ -565,7 +615,10 @@ class AlumniDirectoryQueryService
                 'kode_negara' => $kodeNegaraTerpilih ?? 'all',
                 'kode_provinsi' => $kodeProvinsiTerpilih ?? 'all',
                 'kode_kabupaten' => $kodeKabupatenTerpilih ?? 'all',
+                'kode_provinsi_perusahaan' => $kodeProvinsiPerusahaanTerpilih ?? 'all',
+                'kode_kabupaten_perusahaan' => $kodeKabupatenPerusahaanTerpilih ?? 'all',
                 'head_office' => $headOfficeTerpilih ?? 'all',
+                'jenis_perusahaan' => $jenisPerusahaanTerpilih ?? 'all',
                 'skills' => $skillsTerpilih ?? 'all',
                 'bidang' => $bidangTerpilih ?? 'all',
                 'unit' => $unitTerpilih ?? 'all',
@@ -575,8 +628,11 @@ class AlumniDirectoryQueryService
                     'negara' => $wilayahNegaraOptions,
                     'provinsi' => $wilayahProvinsiOptions,
                     'kabupaten' => $wilayahKabupatenOptions,
+                    'head_office_provinsi' => $headOfficeProvinsiOptions,
+                    'head_office_kabupaten' => $headOfficeKabupatenOptions,
                 ],
                 'head_office' => $availableHeadOffice,
+                'jenis_perusahaan' => $availableJenisPerusahaan,
                 'skills' => $availableSkills,
                 'bidang' => $availableBidang,
                 'unit' => $availableUnit,
@@ -666,6 +722,8 @@ class AlumniDirectoryQueryService
         $kodeNegaraTerpilih = $params['kodeNegaraTerpilih'] ?? null;
         $kodeProvinsiTerpilih = $params['kodeProvinsiTerpilih'] ?? null;
         $kodeKabupatenTerpilih = $params['kodeKabupatenTerpilih'] ?? null;
+        $kodeProvinsiPerusahaanTerpilih = $params['kodeProvinsiPerusahaanTerpilih'] ?? null;
+        $kodeKabupatenPerusahaanTerpilih = $params['kodeKabupatenPerusahaanTerpilih'] ?? null;
         $statusTerpilih = $params['statusTerpilih'] ?? null;
         $statusKarierTerpilih = $params['statusKarierTerpilih'] ?? null;
         $linkedinStatusTerpilih = $params['linkedinStatusTerpilih'] ?? 'all';
@@ -736,9 +794,26 @@ class AlumniDirectoryQueryService
             $query->where('kode_provinsi', $kodeProvinsiTerpilih);
         }
 
-        // Filter Wilayah: Kabupaten / Kota
+        // Filter Wilayah Alumni: Kabupaten / Kota (domisili/lokasi saat ini di `biodata`)
         if ($kodeKabupatenTerpilih && $kodeKabupatenTerpilih !== 'all') {
             $query->where('kode_kabupaten', $kodeKabupatenTerpilih);
+        }
+
+        // Filter Wilayah Head Office (Perusahaan): Provinsi & Kabupaten/Kota kantor pusat di tabel `perusahaan`
+        if ($kodeProvinsiPerusahaanTerpilih && $kodeProvinsiPerusahaanTerpilih !== 'all') {
+            $query->whereIn('perusahaan_id', function ($sub) use ($kodeProvinsiPerusahaanTerpilih): void {
+                $sub->select('id')
+                    ->from('perusahaan')
+                    ->where('kode_provinsi', $kodeProvinsiPerusahaanTerpilih);
+            });
+        }
+
+        if ($kodeKabupatenPerusahaanTerpilih && $kodeKabupatenPerusahaanTerpilih !== 'all') {
+            $query->whereIn('perusahaan_id', function ($sub) use ($kodeKabupatenPerusahaanTerpilih): void {
+                $sub->select('id')
+                    ->from('perusahaan')
+                    ->where('kode_kabupaten', $kodeKabupatenPerusahaanTerpilih);
+            });
         }
 
         // Filter Status Kelengkapan Kuesioner (Selesai vs Belum Selesai berdasarkan kuesioner universitas)

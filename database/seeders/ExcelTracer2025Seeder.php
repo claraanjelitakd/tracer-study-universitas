@@ -756,7 +756,7 @@ class ExcelTracer2025Seeder extends Seeder
 
         return [
             'f8_status' => $isFounder ? 'Wiraswasta' : 'Bekerja (full time/part time)',
-            'kategori_pekerjaan' => $isFounder ? 'Wiraswasta' : 'Bekerja (full time/part time)',
+            'kategori_pekerjaan' => $isFounder ? 'Wiraswasta' : 'Pekerja',
             'perusahaan_id' => $company->id,
             'atasan_id' => $atasan->id,
             'posisi_jabatan' => $isFounder ? 'Founder' : $positions[$index % count($positions)],

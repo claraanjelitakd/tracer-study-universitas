@@ -166,7 +166,7 @@ class AnalyticsDemoDistributionSeeder extends Seeder
                     $biodata->update([
                         'perusahaan_id' => null,
                         'atasan_id' => null,
-                        'kategori_pekerjaan' => $status,
+                        'kategori_pekerjaan' => $status === 'Bekerja (full time/part time)' ? 'Pekerja' : $status,
                         'posisi_jabatan' => null,
                         'bidang_pekerjaan' => null,
                         'divisi' => null,
@@ -196,7 +196,7 @@ class AnalyticsDemoDistributionSeeder extends Seeder
                     $biodata->update([
                         'perusahaan_id' => $company->id,
                         'atasan_id' => $atasan->id,
-                        'kategori_pekerjaan' => $status,
+                        'kategori_pekerjaan' => $status === 'Bekerja (full time/part time)' ? 'Pekerja' : $status,
                         'posisi_jabatan' => $status === 'Wiraswasta'
                             ? $this->resolveEntrepreneurRole($index)
                             : 'Profesional '.$biodata->nim,

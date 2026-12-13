@@ -49,8 +49,15 @@ class AtasanDirectoryQueryService
         $kodeProvinsi = trim((string) $request->input('kode_provinsi', $request->input('provinsi', '')));
         // Parameter filter kabupaten/kota domisili kerja alumni dari tabel `kabupaten`.
         $kodeKabupaten = trim((string) $request->input('kode_kabupaten', ''));
-        // Parameter filter skala perusahaan (`Lokal`, `Nasional`, `Internasional`) dari tabel `perusahaan`.
+        // Parameter filter tahun kelulusan alumni (`data_akademik.tahun_lulus`).
+        $tahun = trim((string) $request->input('tahun', ''));
+        // Parameter filter skala perusahaan (`Regional/Lokal`, `Nasional`, `Internasional`) dari tabel `perusahaan`.
         $skala = trim((string) $request->input('skala', ''));
+        // Parameter filter jenis perusahaan (`perusahaan.jenis_perusahaan`).
+        $jenisPerusahaan = trim((string) $request->input('jenis_perusahaan', ''));
+        // Parameter filter provinsi & kabupaten kantor pusat perusahaan (`perusahaan.kode_provinsi`, `perusahaan.kode_kabupaten`).
+        $kodeProvinsiPerusahaan = trim((string) $request->input('kode_provinsi_perusahaan', ''));
+        $kodeKabupatenPerusahaan = trim((string) $request->input('kode_kabupaten_perusahaan', ''));
         // Parameter filter status karier F8 (`bekerja`, `wiraswasta`, `melanjutkan`, `mencari_kerja`, `belum_memungkinkan`) dari `biodata.kategori_pekerjaan`.
         $statusKarier = trim((string) $request->input('status_karier', ''));
         // Parameter filter bidang pekerjaan dari kolom `biodata.bidang_pekerjaan`.
@@ -69,7 +76,11 @@ class AtasanDirectoryQueryService
             'kode_negara' => $kodeNegara,
             'kode_provinsi' => $kodeProvinsi,
             'kode_kabupaten' => $kodeKabupaten,
+            'kode_provinsi_perusahaan' => $kodeProvinsiPerusahaan,
+            'kode_kabupaten_perusahaan' => $kodeKabupatenPerusahaan,
+            'tahun' => $tahun,
             'skala' => $skala,
+            'jenis_perusahaan' => $jenisPerusahaan,
             'status_karier' => $statusKarier,
             'bidang' => $bidang,
             'unit' => $unit,
@@ -83,13 +94,18 @@ class AtasanDirectoryQueryService
         $matchedRecords = (clone $query)
             ->with([
                 'atasan:id,nama,email,telepon,perusahaan_id',
-                'atasan.perusahaan:id,nama_perusahaan,alamat,skala,jenis_lokasi,kode_negara,kode_provinsi,kode_kabupaten',
-                'perusahaan:id,nama_perusahaan,alamat,skala,jenis_lokasi,kode_negara,kode_provinsi,kode_kabupaten',
+                'atasan.perusahaan:id,nama_perusahaan,alamat,skala,jenis_perusahaan,jenis_lokasi,kode_negara,kode_provinsi,kode_kabupaten',
+                'atasan.perusahaan.propinsi:kode_provinsi,nama_provinsi',
+                'atasan.perusahaan.kabupaten:kode_kabupaten,kode_provinsi,nama_kabupaten',
+                'perusahaan:id,nama_perusahaan,alamat,skala,jenis_perusahaan,jenis_lokasi,kode_negara,kode_provinsi,kode_kabupaten',
+                'perusahaan.propinsi:kode_provinsi,nama_provinsi',
+                'perusahaan.kabupaten:kode_kabupaten,kode_provinsi,nama_kabupaten',
+                'dataAkademik:nim,tahun_lulus',
                 'propinsi:kode_provinsi,nama_provinsi',
                 'kabupaten:kode_kabupaten,kode_provinsi,nama_kabupaten',
                 'evaluasiAtasan',
             ])
-            ->get(['id', 'atasan_id', 'perusahaan_id', 'kode_provinsi', 'kode_kabupaten', 'kategori_pekerjaan', 'bidang_pekerjaan', 'divisi']);
+            ->get(['id', 'nim', 'atasan_id', 'perusahaan_id', 'kode_provinsi', 'kode_kabupaten', 'kategori_pekerjaan', 'bidang_pekerjaan', 'divisi']);
 
         // Batasi jumlah baris per halaman antara 10 hingga 50 agar query paginasi tetap ringan.
         $perPage = min(max((int) $request->input('per_page', 10), 10), 50);
@@ -127,7 +143,11 @@ class AtasanDirectoryQueryService
                 'kode_provinsi' => $kodeProvinsi,
                 'provinsi' => $kodeProvinsi,
                 'kode_kabupaten' => $kodeKabupaten,
+                'kode_provinsi_perusahaan' => $kodeProvinsiPerusahaan,
+                'kode_kabupaten_perusahaan' => $kodeKabupatenPerusahaan,
+                'tahun' => $tahun,
                 'skala' => $skala,
+                'jenis_perusahaan' => $jenisPerusahaan,
                 'status_karier' => $statusKarier,
                 'bidang' => $bidang,
                 'unit' => $unit,
@@ -157,7 +177,11 @@ class AtasanDirectoryQueryService
         $kodeNegara = (string) ($filters['kode_negara'] ?? '');
         $kodeProvinsi = (string) ($filters['kode_provinsi'] ?? '');
         $kodeKabupaten = (string) ($filters['kode_kabupaten'] ?? '');
+        $kodeProvinsiPerusahaan = (string) ($filters['kode_provinsi_perusahaan'] ?? '');
+        $kodeKabupatenPerusahaan = (string) ($filters['kode_kabupaten_perusahaan'] ?? '');
+        $tahun = (string) ($filters['tahun'] ?? '');
         $skala = (string) ($filters['skala'] ?? '');
+        $jenisPerusahaan = (string) ($filters['jenis_perusahaan'] ?? '');
         $statusKarier = (string) ($filters['status_karier'] ?? '');
         $bidang = (string) ($filters['bidang'] ?? '');
         $unit = (string) ($filters['unit'] ?? '');
@@ -166,6 +190,10 @@ class AtasanDirectoryQueryService
 
         if ($user->role !== 'admin_prodi' && filled($selectedProdiId) && $selectedProdiId !== 'all') {
             $query->where('kode_prodi', $selectedProdiId);
+        }
+
+        if ($tahun !== '' && $tahun !== 'all') {
+            $query->whereHas('dataAkademik', fn (Builder $da) => $da->where('tahun_lulus', $tahun));
         }
 
         if ($companySearch !== '') {
@@ -224,11 +252,33 @@ class AtasanDirectoryQueryService
             $query->where('kode_kabupaten', $kodeKabupaten);
         }
 
-        // Filter Skala Perusahaan (Lokal / Nasional / Internasional).
+        // Filter Wilayah Head Office (Provinsi & Kabupaten/Kota kantor pusat pada tabel `perusahaan`).
+        if ($kodeProvinsiPerusahaan !== '' && $kodeProvinsiPerusahaan !== 'all') {
+            $query->where(function (Builder $q) use ($kodeProvinsiPerusahaan): void {
+                $q->whereHas('perusahaan', fn (Builder $cq) => $cq->where('kode_provinsi', $kodeProvinsiPerusahaan))
+                    ->orWhereHas('atasan.perusahaan', fn (Builder $cq) => $cq->where('kode_provinsi', $kodeProvinsiPerusahaan));
+            });
+        }
+
+        if ($kodeKabupatenPerusahaan !== '' && $kodeKabupatenPerusahaan !== 'all') {
+            $query->where(function (Builder $q) use ($kodeKabupatenPerusahaan): void {
+                $q->whereHas('perusahaan', fn (Builder $cq) => $cq->where('kode_kabupaten', $kodeKabupatenPerusahaan))
+                    ->orWhereHas('atasan.perusahaan', fn (Builder $cq) => $cq->where('kode_kabupaten', $kodeKabupatenPerusahaan));
+            });
+        }
+
+        // Filter Skala & Jenis Perusahaan.
         if ($skala !== '' && $skala !== 'all') {
             $query->where(function (Builder $q) use ($skala): void {
                 $q->whereHas('perusahaan', fn (Builder $cq) => $cq->where('skala', $skala))
                     ->orWhereHas('atasan.perusahaan', fn (Builder $cq) => $cq->where('skala', $skala));
+            });
+        }
+
+        if ($jenisPerusahaan !== '' && $jenisPerusahaan !== 'all') {
+            $query->where(function (Builder $q) use ($jenisPerusahaan): void {
+                $q->whereHas('perusahaan', fn (Builder $cq) => $cq->where('jenis_perusahaan', $jenisPerusahaan))
+                    ->orWhereHas('atasan.perusahaan', fn (Builder $cq) => $cq->where('jenis_perusahaan', $jenisPerusahaan));
             });
         }
 
@@ -398,6 +448,10 @@ class AtasanDirectoryQueryService
                     ? "{$biodata->kabupaten->nama_kabupaten}, {$biodata->propinsi?->nama_provinsi}"
                     : ($biodata->propinsi?->nama_provinsi ?? (($company?->jenis_lokasi === 'Luar Negeri' || ($company?->kode_negara && $company?->kode_negara !== 'ID')) ? 'Luar Negeri' : null)),
                 'kode_provinsi' => $biodata->kode_provinsi,
+                'status_karier' => $biodata->kategori_pekerjaan ?: ($biodata->status_karier ?: null),
+                'bidang_pekerjaan' => $biodata->bidang_pekerjaan ?: null,
+                'divisi' => $biodata->divisi ?: null,
+                'posisi' => $biodata->posisi_jabatan ?: ($biodata->posisi_wiraswasta ?: null),
             ],
             'atasan' => $biodata->atasan ? [
                 'id' => $biodata->atasan->id,
@@ -468,7 +522,12 @@ class AtasanDirectoryQueryService
         $countryCodes = collect();
         $provinces = collect();
         $kabupatens = collect();
+        $headOfficeProvinces = collect();
+        $headOfficeKabupatens = collect();
+        $years = collect();
         $skalas = collect();
+        $jenisPerusahaans = collect();
+        $statusKariers = collect();
         $bidangs = collect();
         $units = collect();
 
@@ -490,8 +549,46 @@ class AtasanDirectoryQueryService
                     $countryCodes->push('ID');
                 }
 
+                if ($company->propinsi) {
+                    $headOfficeProvinces->put($company->propinsi->kode_provinsi, [
+                        'kode_provinsi' => $company->propinsi->kode_provinsi,
+                        'nama_provinsi' => $company->propinsi->nama_provinsi,
+                    ]);
+                }
+
+                if ($company->kabupaten) {
+                    $headOfficeKabupatens->put($company->kabupaten->kode_kabupaten, [
+                        'kode_kabupaten' => $company->kabupaten->kode_kabupaten,
+                        'kode_provinsi' => $company->kabupaten->kode_provinsi,
+                        'nama_kabupaten' => $company->kabupaten->nama_kabupaten,
+                    ]);
+                }
+
                 if ($company->skala) {
                     $skalas->push($company->skala);
+                }
+
+                if (filled($company->jenis_perusahaan)) {
+                    $jenisPerusahaans->push(trim((string) $company->jenis_perusahaan));
+                }
+            }
+
+            if ($record->dataAkademik?->tahun_lulus) {
+                $years->push((string) $record->dataAkademik->tahun_lulus);
+            }
+
+            $kat = strtolower(trim((string) ($record->kategori_pekerjaan ?? '')));
+            if ($kat !== '') {
+                if ((str_contains($kat, 'bekerja') && ! str_contains($kat, 'belum memungkinkan') && ! str_contains($kat, 'tidak bekerja')) || $kat === 'pekerja') {
+                    $statusKariers->put('bekerja', ['value' => 'bekerja', 'label' => 'Bekerja']);
+                } elseif (str_contains($kat, 'wiraswasta') || str_contains($kat, 'wirausaha')) {
+                    $statusKariers->put('wiraswasta', ['value' => 'wiraswasta', 'label' => 'Wiraswasta']);
+                } elseif (str_contains($kat, 'melanjutkan')) {
+                    $statusKariers->put('melanjutkan', ['value' => 'melanjutkan', 'label' => 'Melanjutkan Pendidikan']);
+                } elseif (str_contains($kat, 'mencari kerja')) {
+                    $statusKariers->put('mencari_kerja', ['value' => 'mencari_kerja', 'label' => 'Sedang Mencari Kerja']);
+                } elseif (str_contains($kat, 'belum memungkinkan') || in_array($kat, ['tidak bekerja', 'belum bekerja'], true)) {
+                    $statusKariers->put('belum_memungkinkan', ['value' => 'belum_memungkinkan', 'label' => 'Belum Memungkinkan Bekerja']);
                 }
             }
 
@@ -533,10 +630,15 @@ class AtasanDirectoryQueryService
 
         return [
             'perusahaan' => $companies->sortBy('nama_perusahaan', SORT_NATURAL | SORT_FLAG_CASE)->values()->all(),
+            'tahun' => $years->unique()->sortDesc()->values()->all(),
             'negara' => $negaraOptions,
             'provinsi' => $provinces->sortBy('nama_provinsi')->values()->all(),
             'kabupaten' => $kabupatens->sortBy('nama_kabupaten')->values()->all(),
+            'head_office_provinsi' => $headOfficeProvinces->sortBy('nama_provinsi')->values()->all(),
+            'head_office_kabupaten' => $headOfficeKabupatens->sortBy('nama_kabupaten')->values()->all(),
             'skala' => $skalas->unique()->sort()->values()->all(),
+            'jenis_perusahaan' => $jenisPerusahaans->unique()->sort()->values()->all(),
+            'status_karier' => $statusKariers->values()->all(),
             'bidang' => $bidangs->unique()->sort()->values()->all(),
             'unit' => $units->unique()->sort()->values()->all(),
         ];

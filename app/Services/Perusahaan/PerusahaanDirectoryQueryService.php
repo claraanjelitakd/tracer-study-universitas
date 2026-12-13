@@ -62,19 +62,26 @@ class PerusahaanDirectoryQueryService
         // - `per_page`: jumlah baris per halaman (10-50)
         $filters = [
             'search' => trim((string) $request->query('search', '')),
-            'scope' => (string) $request->query('scope', $role === 'admin_prodi' ? 'prodi' : 'all'),
+            'scope' => (string) $request->query('scope', 'all'),
             'kode_prodi' => (string) $request->query('kode_prodi', ''),
             'status' => (string) $request->query('status', 'all'),
             'kode_negara' => (string) $request->query('kode_negara', ''),
             'kode_provinsi' => (string) $request->query('kode_provinsi', ''),
             'kode_kabupaten' => (string) $request->query('kode_kabupaten', ''),
             'skala' => (string) $request->query('skala', ''),
-            'status_karier' => (string) $request->query('status_karier', ''),
+            'jenis_perusahaan' => (string) $request->query('jenis_perusahaan', ''),
             'bidang' => (string) $request->query('bidang', ''),
             'unit' => (string) $request->query('unit', ''),
             'sort' => (string) $request->query('sort', 'latest'),
             'per_page' => min(max((int) $request->query('per_page', 10), 10), 50),
         ];
+
+        $scopedProdiIds = $this->resolveScopedProdiIds($user, $filters['kode_prodi']);
+        $biodataScopeConstraint = static function ($b) use ($scopedProdiIds): void {
+            if ($scopedProdiIds !== null) {
+                $b->whereIn('kode_prodi', $scopedProdiIds);
+            }
+        };
 
         // Query dasar dengan seluruh filter aktif KECUALI status verifikasi (agar 4 card statistik sinkron).
         $statsBaseQuery = $this->buildFilteredQuery($user, $filters, applyStatusFilter: false);
@@ -84,13 +91,17 @@ class PerusahaanDirectoryQueryService
         $tableQuery = $this->buildFilteredQuery($user, $filters, applyStatusFilter: true);
 
         // Ambil dataset ringan untuk menyusun opsi dropdown cascading dari hasil filter aktif.
+        // Relasi `biodata` dibatasi sesuai scope prodi/fakultas agar Bidang & Unit tidak bocor dari prodi lain.
         $matchedCompanies = (clone $tableQuery)
             ->with([
                 'propinsi:kode_provinsi,nama_provinsi',
                 'kabupaten:kode_kabupaten,kode_provinsi,nama_kabupaten',
-                'biodata:id,perusahaan_id,bidang_pekerjaan,divisi',
+                'biodata' => function ($b) use ($biodataScopeConstraint): void {
+                    $b->select('id', 'perusahaan_id', 'kode_prodi', 'bidang_pekerjaan', 'divisi');
+                    $biodataScopeConstraint($b);
+                },
             ])
-            ->get(['id', 'jenis_lokasi', 'kode_negara', 'kode_provinsi', 'kode_kabupaten', 'skala']);
+            ->get(['id', 'jenis_lokasi', 'kode_negara', 'kode_provinsi', 'kode_kabupaten', 'skala', 'jenis_perusahaan']);
 
         $filterOptions = $this->buildCascadingFilterOptions($matchedCompanies);
 
@@ -103,12 +114,13 @@ class PerusahaanDirectoryQueryService
                 'creator.biodata.dataAkademik:nim,nama,tahun_lulus,angkatan_masuk',
                 'createdProdi:kode_prodi,nama_prodi',
                 'latestVerificationLog.user:id,name,role,username',
-                'biodata' => function ($q): void {
+                'biodata' => function ($q) use ($biodataScopeConstraint): void {
                     $q->select('id', 'user_id', 'nim', 'kode_prodi', 'posisi_jabatan', 'kategori_pekerjaan', 'perusahaan_id')
                         ->with(['dataAkademik:nim,nama,tahun_lulus,angkatan_masuk', 'prodi:kode_prodi,nama_prodi']);
+                    $biodataScopeConstraint($q);
                 },
             ])
-            ->withCount('biodata');
+            ->withCount(['biodata' => $biodataScopeConstraint]);
 
         // Terapkan pengurutan sesuai pilihan pengguna (terbaru, alumni terbanyak, paling sedikit, atau A-Z).
         match ($filters['sort']) {
@@ -182,29 +194,30 @@ class PerusahaanDirectoryQueryService
         // 2. Filter Program Studi & Lingkup Keterkaitan (Opsi A: berfungsi baik saat Prodi dipilih maupun Semua Prodi).
         $selectedProdi = (string) ($filters['kode_prodi'] ?? '');
         $scope = (string) ($filters['scope'] ?? 'all');
+        $effectiveProdi = $role === 'admin_prodi' ? (string) $user->kode_prodi : $selectedProdi;
 
-        if ($selectedProdi !== '') {
+        if ($effectiveProdi !== '') {
             if ($scope === 'pengusul') {
-                $query->where(function (Builder $q) use ($selectedProdi): void {
-                    $q->where('created_by_kode_prodi', $selectedProdi)
-                        ->orWhereHas('creator', fn (Builder $u) => $u->where('kode_prodi', $selectedProdi));
+                $query->where(function (Builder $q) use ($effectiveProdi): void {
+                    $q->where('created_by_kode_prodi', $effectiveProdi)
+                        ->orWhereHas('creator', fn (Builder $u) => $u->where('kode_prodi', $effectiveProdi));
                 });
             } elseif ($scope === 'pekerja') {
-                $query->whereHas('biodata', fn (Builder $b) => $b->where('kode_prodi', $selectedProdi));
+                $query->whereHas('biodata', fn (Builder $b) => $b->where('kode_prodi', $effectiveProdi));
             } elseif ($scope === 'belum_pekerja') {
-                $query->where(function (Builder $q) use ($selectedProdi): void {
-                    $q->where('created_by_kode_prodi', $selectedProdi)
-                        ->orWhereHas('creator', fn (Builder $u) => $u->where('kode_prodi', $selectedProdi));
-                })->whereDoesntHave('biodata', fn (Builder $b) => $b->where('kode_prodi', $selectedProdi));
+                $query->where(function (Builder $q) use ($effectiveProdi): void {
+                    $q->where('created_by_kode_prodi', $effectiveProdi)
+                        ->orWhereHas('creator', fn (Builder $u) => $u->where('kode_prodi', $effectiveProdi));
+                })->whereDoesntHave('biodata', fn (Builder $b) => $b->where('kode_prodi', $effectiveProdi));
             } else {
-                $query->where(function (Builder $q) use ($selectedProdi): void {
-                    $q->where('created_by_kode_prodi', $selectedProdi)
-                        ->orWhereHas('biodata', fn (Builder $b) => $b->where('kode_prodi', $selectedProdi))
-                        ->orWhereHas('creator', fn (Builder $u) => $u->where('kode_prodi', $selectedProdi));
+                $query->where(function (Builder $q) use ($effectiveProdi): void {
+                    $q->where('created_by_kode_prodi', $effectiveProdi)
+                        ->orWhereHas('biodata', fn (Builder $b) => $b->where('kode_prodi', $effectiveProdi))
+                        ->orWhereHas('creator', fn (Builder $u) => $u->where('kode_prodi', $effectiveProdi));
                 });
             }
         } else {
-            // Saat "Semua Program Studi" dipilih, lingkup tetap bermakna secara global (atau dalam fakultas/prodi).
+            // Saat "Semua Program Studi" dipilih, lingkup tetap bermakna secara global (atau dalam fakultas).
             if ($scope === 'pekerja') {
                 $query->has('biodata');
             } elseif ($scope === 'belum_pekerja') {
@@ -249,44 +262,25 @@ class PerusahaanDirectoryQueryService
             $query->where('kode_kabupaten', $filters['kode_kabupaten']);
         }
 
-        // 5. Filter Skala Perusahaan.
+        // 5. Filter Skala & Jenis Perusahaan.
         if (! empty($filters['skala']) && $filters['skala'] !== 'all') {
             $query->where('skala', $filters['skala']);
         }
 
-        // 6. Filter Alumni Pekerja Terhubung: Status Karier (F8), Bidang, Unit / Divisi.
-        $statusKarier = (string) ($filters['status_karier'] ?? '');
+        if (! empty($filters['jenis_perusahaan']) && $filters['jenis_perusahaan'] !== 'all') {
+            $query->where('jenis_perusahaan', $filters['jenis_perusahaan']);
+        }
+
+        // 6. Filter Alumni Pekerja Terhubung: Bidang dan Unit / Divisi (terbatas pada scope prodi/fakultas aktif).
         $bidang = (string) ($filters['bidang'] ?? '');
         $unit = (string) ($filters['unit'] ?? '');
 
-        if ($statusKarier !== '' || $bidang !== '' || $unit !== '') {
-            $query->whereHas('biodata', function (Builder $b) use ($statusKarier, $bidang, $unit, $selectedProdi, $role, $scopedProdiIds): void {
+        if ($bidang !== '' || $unit !== '') {
+            $query->whereHas('biodata', function (Builder $b) use ($bidang, $unit, $selectedProdi, $role, $scopedProdiIds): void {
                 if ($selectedProdi !== '') {
                     $b->where('kode_prodi', $selectedProdi);
                 } elseif ($role === 'admin_prodi' || $role === 'admin_fakultas') {
                     $b->whereIn('kode_prodi', $scopedProdiIds);
-                }
-
-                if ($statusKarier !== '' && $statusKarier !== 'all') {
-                    $b->where(function (Builder $w) use ($statusKarier): void {
-                        if ($statusKarier === 'bekerja') {
-                            $w->where(function (Builder $sub): void {
-                                $sub->whereRaw('LOWER(kategori_pekerjaan) LIKE ?', ['%bekerja%'])
-                                    ->whereRaw('LOWER(kategori_pekerjaan) NOT LIKE ?', ['%belum memungkinkan%'])
-                                    ->whereRaw('LOWER(kategori_pekerjaan) NOT LIKE ?', ['%tidak bekerja%']);
-                            })->orWhereRaw('LOWER(kategori_pekerjaan) = ?', ['pekerja']);
-                        } elseif ($statusKarier === 'wiraswasta') {
-                            $w->whereRaw('LOWER(kategori_pekerjaan) LIKE ?', ['%wiraswasta%'])
-                                ->orWhereRaw('LOWER(kategori_pekerjaan) LIKE ?', ['%wirausaha%']);
-                        } elseif ($statusKarier === 'melanjutkan') {
-                            $w->whereRaw('LOWER(kategori_pekerjaan) LIKE ?', ['%melanjutkan%']);
-                        } elseif ($statusKarier === 'mencari_kerja') {
-                            $w->whereRaw('LOWER(kategori_pekerjaan) LIKE ?', ['%mencari kerja%']);
-                        } elseif ($statusKarier === 'belum_memungkinkan') {
-                            $w->whereRaw('LOWER(kategori_pekerjaan) LIKE ?', ['%belum memungkinkan%'])
-                                ->orWhereRaw('LOWER(kategori_pekerjaan) IN (?, ?)', ['tidak bekerja', 'belum bekerja']);
-                        }
-                    });
                 }
 
                 if ($bidang !== '' && $bidang !== 'all') {
@@ -350,6 +344,7 @@ class PerusahaanDirectoryQueryService
         $provinces = collect();
         $kabupatens = collect();
         $skalas = collect();
+        $jenisPerusahaans = collect();
         $bidangs = collect();
         $units = collect();
 
@@ -381,6 +376,10 @@ class PerusahaanDirectoryQueryService
                 $skalas->push(trim((string) $company->skala));
             }
 
+            if (filled($company->jenis_perusahaan)) {
+                $jenisPerusahaans->push(trim((string) $company->jenis_perusahaan));
+            }
+
             foreach ($company->biodata as $bio) {
                 /** @var Biodata $bio */
                 if (filled($bio->bidang_pekerjaan)) {
@@ -407,8 +406,36 @@ class PerusahaanDirectoryQueryService
             'provinsi' => $provinces->sortBy('nama_provinsi')->values()->all(),
             'kabupaten' => $kabupatens->sortBy('nama_kabupaten')->values()->all(),
             'skala' => $skalas->unique()->sort()->values()->all(),
+            'jenis_perusahaan' => $jenisPerusahaans->unique()->sort()->values()->all(),
             'bidang' => $bidangs->unique()->sort()->values()->all(),
             'unit' => $units->unique()->sort()->values()->all(),
         ];
+    }
+
+    /**
+     * Menentukan daftar kode prodi yang menjadi batas scope alumni untuk filter Bidang & Unit.
+     *
+     * @param  User  $user  Pengguna admin aktif.
+     * @param  string  $selectedProdi  Kode prodi yang dipilih pada filter dropdown (opsional).
+     * @return array<int, string>|null Array kode prodi pembatas atau null jika lintas universitas.
+     */
+    private function resolveScopedProdiIds(User $user, string $selectedProdi): ?array
+    {
+        if ($user->role === 'admin_prodi') {
+            return [(string) $user->kode_prodi];
+        }
+
+        if ($selectedProdi !== '') {
+            return [$selectedProdi];
+        }
+
+        if ($user->role === 'admin_fakultas') {
+            return Prodi::query()
+                ->where('kode_fakultas', $user->kode_fakultas)
+                ->pluck('kode_prodi')
+                ->all();
+        }
+
+        return null;
     }
 }

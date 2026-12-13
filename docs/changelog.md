@@ -2,6 +2,21 @@
 
 > Arsip perubahan historis. Keterangan fitur/angka pengujian berlaku pada waktu pencatatan, bukan jaminan kondisi terkini. Rujukan revisi 21 Oktober 2026: [DFD](dfd.md) dan [user flow](user-flow.md).
 
+## 13 Desember 2026
+
+- **Penyelarasan Filter Direktori, Analitik, Dashboard, & Konsistensi Data Pra-Pendadaran:**
+  - **Filter `Jenis Perusahaan` & Pemisahan Lokasi (`AlumniDirectoryQueryService`, `PerusahaanDirectoryQueryService`, `AtasanDirectoryQueryService`, beserta Vue terkait):**
+    - Menambahkan filter *cascading* `Jenis Perusahaan` pada Direktori Alumni (`AlumniDirectoryShared.vue`), Master Data Perusahaan (`SuperAdmin/Perusahaan/Index.vue`), dan Master Data Atasan (`Shared/DataAtasan/Index.vue`).
+    - Pada Master Data Atasan, menambahkan filter `Tahun Kelulusan`, membuat opsi `Status Karier (F8)` dinamis sesuai data tersedia, memisahkan filter lokasi menjadi kelompok *Lokasi Saat Ini Alumni* (`kode_provinsi`, `kode_kabupaten`) dan *Perusahaan (Head Office)* (`kode_negara`, `kode_provinsi_perusahaan`, `kode_kabupaten_perusahaan`), serta menampilkan ringkasan karier alumni (`status_karier`, `posisi`, `bidang_pekerjaan`, `divisi`) pada modal detail atasan.
+    - Memperbaiki pemotongan teks kolom `Program Studi` & `Perusahaan & Lokasi` serta mempersempit area `sticky` kanan pada tabel `AlumniDirectoryShared.vue` agar kolom `Skills` tidak tertutup.
+  - **Filter `Angkatan Masuk` & `Semua Tahun` (`ProdiAnalyticsService`, `AtasanAnalyticsService`, `RoleDashboardDataService`):**
+    - Menambahkan filter `Angkatan Masuk` (`angkatan`) di **Grafik Prodi** (`GrafikProdi.vue`) dan **Grafik Evaluasi Atasan** (`GrafikAtasan.vue`) agar selaras dengan **Grafik Universitas**.
+    - Menambahkan opsi `Semua Tahun` (`ALL`) pada filter tahun lulusan **Dashboard Utama** (`RoleDashboard.vue` & `RoleDashboardDataService.php`).
+  - **Konsistensi Populasi IKU S1 & Status Wajib Profil (`IkuS1AnalyticsService`, `DetailAlumni*Controller`, `FormPribadi.vue`, `FormKarier.vue`, & Seeders):**
+    - Menyelaraskan populasi `IkuS1AnalyticsService` (`buildAeeChart()` dan `classifiedOutcomes()`) agar memakai alumni yang terdaftar di `biodata` sehingga populasi cocok dengan `Response Rate` dan Direktori Alumni (`156` untuk 2026; `343` untuk semua tahun).
+    - Menyeragamkan `biodata.kategori_pekerjaan` menjadi `'Pekerja'` pada 5 seeder yang sebelumnya mengisi variasi label `'Bekerja (full time/part time)'` / `'Bekerja (Full Time)'`.
+    - Meneruskan `profileQuestionConfigs` dari keempat controller Detail Alumni ke `AlumniDetailShared.vue` -> `TabProfil.vue`, menghapus tanda wajib *hardcode* pada Foto Profil (`FormPribadi.vue`) dan Nama Perusahaan / Gaji (`FormKarier.vue`), serta memetakan lokasi perhitungan persentase pada [database-views.md](database-views.md).
+
 ## 12 Desember 2026
 
 - **Pembaruan Filter Cascading, Statistik Kartu Terhubung, & Perbaikan Audit UI:**

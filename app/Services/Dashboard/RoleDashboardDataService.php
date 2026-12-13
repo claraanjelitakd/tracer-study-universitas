@@ -35,7 +35,12 @@ class RoleDashboardDataService
      */
     public function build(string $scope, ?int $scopeId = null, ?string $requestedYear = null): array
     {
-        // Muat daftar tahun lulus tersedia, tentukan tahun aktif, target response rate, dan data audit sesuai scope role.
+        // Sumber data utama: SQL view `v_alumni_audit_rekap` (dibuat di migration `create_v_alumni_audit_rekap_view.php`).
+        // Rumus persentase:
+        // - Response rate univ = (jumlah baris `is_complete_univ = 1` / total baris scope) * 100
+        // - Kelengkapan profil = (jumlah baris `is_profile_complete = 1` / total baris scope) * 100
+        // - Target response rate diambil dari `TracerAnalyticsService::resolveTargetResponseRate()` (tabel `kuesioner`).
+        // Muat daftar tahun lulus tersedia (termasuk 'ALL' untuk Semua Tahun), tentukan tahun aktif, dan data audit sesuai scope role.
         $availableYears = $this->availableYears();
         $selectedYear = $this->resolveYear($requestedYear, $availableYears);
         $targetResponseRate = $this->tracerAnalytics->resolveTargetResponseRate($selectedYear);
@@ -111,7 +116,7 @@ class RoleDashboardDataService
      */
     private function availableYears(): array
     {
-        return DB::table('data_akademik')
+        $years = DB::table('data_akademik')
             ->whereNotNull('tahun_lulus')
             ->distinct()
             ->pluck('tahun_lulus')
@@ -122,6 +127,8 @@ class RoleDashboardDataService
             ->sortDesc()
             ->values()
             ->all();
+
+        return array_values(array_unique(['ALL', ...$years]));
     }
 
     /**
@@ -143,7 +150,7 @@ class RoleDashboardDataService
     private function scopedAuditQuery(string $scope, ?int $scopeId, string $selectedYear): Builder
     {
         return DB::table('v_alumni_audit_rekap')
-            ->where('tahun_lulus', $selectedYear)
+            ->when($selectedYear !== 'ALL', fn ($query) => $query->where('tahun_lulus', $selectedYear))
             ->when($scope === 'prodi', fn ($query) => $query->where('kode_prodi', $scopeId))
             ->when($scope === 'fakultas', fn ($query) => $query->where('kode_fakultas', $scopeId));
     }
