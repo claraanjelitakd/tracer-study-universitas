@@ -1100,7 +1100,7 @@ watch(() => form.answers, (newAnswers) => {
                     @reset="resetAnswersToInitial"
                 />
 
-                <form @submit.prevent="handleNextOrSubmit" class="space-y-4 sm:space-y-6">
+                <form @submit.prevent="handleNextOrSubmit" novalidate class="space-y-4 sm:space-y-6">
                     <!-- 4. Khusus Instrumen F2: Penekanan Metode Pembelajaran Matriks -->
                     <TabelF2 
                         v-if="isF2Section"

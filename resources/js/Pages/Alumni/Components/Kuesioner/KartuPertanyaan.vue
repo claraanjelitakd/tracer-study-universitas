@@ -695,7 +695,7 @@ const stepNumberInput = (qId, delta) => {
                                     v-model="form.answers[subpertanyaan.id + '_custom']"
                                     placeholder="Tuliskan jawaban spesifik di sini..."
                                     class="w-full rounded-lg bg-white text-gray-900 placeholder-gray-400 p-2 text-xs sm:text-sm font-semibold border border-gray-300 focus:ring-1 focus:ring-[#005B3C] focus:outline-none"
-                                    required
+                                    :required="subpertanyaan.wajib && isVisible"
                                 >
                             </div>
                         </div>
@@ -822,7 +822,7 @@ const stepNumberInput = (qId, delta) => {
                                     :placeholder="subpertanyaan.type === 'radio_input' ? 'Masukkan angka...' : 'Tuliskan di sini...'"
                                     @keydown="subpertanyaan.type === 'radio_input' ? filterNumberInput($event) : null"
                                     class="w-full rounded-lg bg-white text-gray-900 placeholder-gray-400 p-2 text-xs sm:text-sm font-semibold border border-gray-300 focus:ring-1 focus:ring-[#005B3C] focus:outline-none"
-                                    required
+                                    :required="subpertanyaan.wajib && isVisible"
                                 >
                             </div>
                         </div>
