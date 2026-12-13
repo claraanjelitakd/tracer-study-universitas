@@ -992,15 +992,13 @@ const scheduleLoad = (chartKey = selectedChartKey.value, immediate = false) => {
     }
 };
 
-// State buka/tutup dropdown kustom Indikator Analisis dan daftar indikator yang pernah dibuka di sesi ini.
+// State buka/tutup dropdown kustom Indikator Analisis.
 const chartDropdownOpen = ref(false);
 const chartDropdownRef = ref(null);
-const visitedChartKeys = ref(new Set([selectedChartKey.value]));
 
-// Memilih indikator dari dropdown kustom, menandai riwayat kunjungan, menutup menu, dan memuat grafik.
+// Memilih indikator dari dropdown kustom, menutup menu, dan memuat grafik.
 const selectChartOption = (key) => {
     selectedChartKey.value = key;
-    visitedChartKeys.value = new Set([...visitedChartKeys.value, key]);
     chartDropdownOpen.value = false;
     scheduleLoad(key, true);
 };
@@ -1186,13 +1184,10 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                 <!-- Global filter bar: memilih indikator dan menyaring data secara asinkron tanpa reload halaman penuh. -->
                 <section class="bg-white p-5 shadow-lg shadow-slate-900/5">
                     <div class="grid gap-4 xl:grid-cols-[minmax(18rem,2fr)_10rem_11rem_minmax(13rem,1fr)_auto] xl:items-end">
-                        <!-- Dropdown 1: Pemilih Indikator Analisis Utama (kustom agar indikator aktif & riwayat posisi terlihat jelas) -->
+                        <!-- Dropdown 1: Pemilih Indikator Analisis Utama (kustom agar indikator aktif ditandai highlight abu-abu) -->
                         <div ref="chartDropdownRef" class="relative block min-w-0">
-                            <span class="flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wide text-slate-500">
-                                <span>Indikator analisis</span>
-                                <span v-if="mandatoryOptions.length > 0" class="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold normal-case text-[#0D542B] border border-emerald-200">
-                                    Grafik {{ String(activeChartOption.number).padStart(2, '0') }} dari {{ mandatoryOptions.length }}
-                                </span>
+                            <span class="block text-xs font-bold uppercase tracking-wide text-slate-500">
+                                Indikator analisis
                             </span>
                             <button
                                 id="select-chart-key"
@@ -1219,25 +1214,13 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                     v-for="option in mandatoryOptions"
                                     :key="option.key"
                                     type="button"
-                                    class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors cursor-pointer"
+                                    class="flex w-full items-center px-3 py-2 text-left text-sm transition-colors cursor-pointer"
                                     :class="option.key === selectedChartKey
                                         ? 'bg-slate-200/80 font-extrabold text-slate-900 border-l-4 border-[#0D542B]'
                                         : 'text-slate-700 hover:bg-slate-100 font-medium'"
                                     @click="selectChartOption(option.key)"
                                 >
                                     <span class="truncate">{{ String(option.number).padStart(2, '0') }} &middot; {{ option.label }}</span>
-                                    <span
-                                        v-if="option.key === selectedChartKey"
-                                        class="shrink-0 rounded bg-[#0D542B] px-1.5 py-0.5 text-[10px] font-bold text-white"
-                                    >
-                                        Aktif
-                                    </span>
-                                    <span
-                                        v-else-if="visitedChartKeys.has(option.key)"
-                                        class="shrink-0 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600"
-                                    >
-                                        Dibuka
-                                    </span>
                                 </button>
                             </div>
                         </div>
