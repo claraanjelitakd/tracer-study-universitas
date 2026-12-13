@@ -515,7 +515,7 @@ const views = computed(() => [
         // Judul utama grafik.
         title: 'Distribusi jenjang studi lanjut alumni UKDW',
         // Deskripsi singkat grafik.
-        description: 'Sebaran jenjang studi yang ditempuh lulusan (klik salah satu jenjang untuk melihat rincian universitas tujuan).',
+        description: 'Sebaran jenjang studi yang ditempuh lulusan, termasuk alumni yang bekerja atau berwirausaha sambil studi (klik salah satu jenjang untuk melihat rincian universitas tujuan).',
         // Mengikat konfigurasi ECharts dari degreeBarOption.
         option: degreeBarOption.value,
         // Mengikat data tabel ringkasan dari degreeTable.
