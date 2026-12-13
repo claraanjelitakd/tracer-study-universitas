@@ -293,7 +293,7 @@ class TracerAnalyticsService
         $selectedYear = $this->resolveYear($requestedYear, $availableYears); // Tahun lulus aktif setelah divalidasi.
         $availableUmpYears = $this->availableUmpYears(); // Daftar tahun UMP yang tersedia di tabel `ump`.
         $selectedUmpYear = $this->resolveUmpYear($requestedUmpYear, $selectedYear, $availableUmpYears); // Tahun UMP aktif yang paling sesuai.
-        $availableAngkatan = $this->availableAngkatan(); // Daftar angkatan masuk mahasiswa yang tersedia di `data_akademik`.
+        $availableAngkatan = $this->availableAngkatan($selectedYear, $prodiId); // Daftar angkatan masuk aktif sesuai filter tahun lulus & prodi.
         $selectedAngkatan = $this->resolveAngkatan($requestedAngkatan, $availableAngkatan); // Angkatan aktif (default 'ALL').
 
         // Jika key termasuk paket IKU S1 (`iku_s1_aee`, `iku_s1_outcomes`, `iku_s1_ump_weighted`), delegasikan ke IkuS1AnalyticsService.
@@ -585,18 +585,33 @@ class TracerAnalyticsService
      *
      * @return array<int, string>
      */
-    private function availableAngkatan(): array
+    /**
+     * Mengambil daftar angkatan masuk yang benar-benar aktif pada filter tahun lulus dan prodi terpilih.
+     */
+    private function availableAngkatan(?string $selectedYear = null, ?string $prodiId = null): array
     {
-        // Mengambil seluruh angkatan_masuk unik dari `data_akademik`, diurutkan dari terbaru ke terlama.
-        $angkatan = DB::table('data_akademik')
-            ->whereNotNull('angkatan_masuk') // Abaikan baris tanpa tahun masuk.
-            ->pluck('angkatan_masuk') // Ambil kolom `angkatan_masuk`.
-            ->filter() // Buang nilai kosong.
-            ->map(fn (mixed $year): string => (string) $year) // Ubah ke string untuk filter dropdown.
-            ->unique() // Ambil nilai unik saja.
-            ->sortDesc() // Urutkan dari angkatan termuda ke tertua.
-            ->values() // Reset key array.
-            ->all(); // Konversi ke array biasa.
+        // Mengambil angkatan_masuk unik dari alumni yang memiliki biodata aktif sesuai filter tahun lulus & prodi.
+        $query = DB::table('biodata')
+            ->join('data_akademik', 'data_akademik.nim', '=', 'biodata.nim')
+            ->whereNotNull('data_akademik.angkatan_masuk');
+
+        if ($selectedYear !== null && $selectedYear !== self::ALL_YEARS) {
+            $query->where('data_akademik.tahun_lulus', (int) $selectedYear);
+        }
+
+        if (filled($prodiId)) {
+            $query->where('biodata.kode_prodi', $prodiId);
+        }
+
+        $angkatan = $query
+            ->distinct()
+            ->orderByDesc('data_akademik.angkatan_masuk')
+            ->pluck('data_akademik.angkatan_masuk')
+            ->filter()
+            ->map(fn (mixed $year): string => (string) $year)
+            ->unique()
+            ->values()
+            ->all();
 
         // Menambahkan opsi 'ALL' di urutan paling awal.
         return [self::ALL_YEARS, ...$angkatan];

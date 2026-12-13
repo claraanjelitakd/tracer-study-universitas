@@ -129,12 +129,18 @@ class ProdiAnalyticsService
      *
      * @return array<int, string>
      */
-    public function getAvailableAngkatan(string $prodiId): array
+    public function getAvailableAngkatan(string $prodiId, ?string $selectedYear = null): array
     {
-        $angkatan = DB::table('biodata')
-            ->leftJoin('data_akademik', 'data_akademik.nim', '=', 'biodata.nim')
+        $query = DB::table('biodata')
+            ->join('data_akademik', 'data_akademik.nim', '=', 'biodata.nim')
             ->where('biodata.kode_prodi', $prodiId)
-            ->whereNotNull('data_akademik.angkatan_masuk')
+            ->whereNotNull('data_akademik.angkatan_masuk');
+
+        if ($selectedYear !== null && $selectedYear !== self::ALL_YEARS) {
+            $query->where('data_akademik.tahun_lulus', (int) $selectedYear);
+        }
+
+        $angkatan = $query
             ->distinct()
             ->orderByDesc('data_akademik.angkatan_masuk')
             ->pluck('data_akademik.angkatan_masuk')
@@ -180,8 +186,8 @@ class ProdiAnalyticsService
         $selectedYear = $year && in_array($year, $availableYears, true)
             ? $year
             : $this->defaultYear($availableYears);
-        // Mengambil daftar angkatan masuk yang tersedia pada prodi terpilih.
-        $availableAngkatan = $this->getAvailableAngkatan($selectedProdi->kode_prodi);
+        // Mengambil daftar angkatan masuk yang aktif pada prodi dan tahun lulus terpilih.
+        $availableAngkatan = $this->getAvailableAngkatan($selectedProdi->kode_prodi, $selectedYear);
         // Gunakan angkatan dari filter jika valid ada di $availableAngkatan; jika tidak, fallback ke 'ALL'.
         $selectedAngkatan = $requestedAngkatan && in_array($requestedAngkatan, $availableAngkatan, true)
             ? $requestedAngkatan

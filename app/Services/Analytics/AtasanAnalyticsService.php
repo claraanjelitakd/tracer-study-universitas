@@ -41,7 +41,7 @@ class AtasanAnalyticsService
         // Rumus persentase: `response_rate = (submitted / population) * 100`; skor rata-rata dari `kuesioner_opsi.nilai_skor` skala 1-5.
         $availableYears = $this->availableYears(); // Ambil daftar tahun lulusan yang punya data evaluasi atasan.
         $selectedYear = $this->resolveYear($requestedYear, $availableYears); // Validasi tahun terpilih (fallback ke 'ALL').
-        $availableAngkatan = $this->availableAngkatan(); // Ambil daftar angkatan masuk alumni yang punya data evaluasi atasan.
+        $availableAngkatan = $this->availableAngkatan($selectedYear, $prodiId); // Ambil daftar angkatan masuk aktif sesuai filter tahun lulus & prodi.
         $selectedAngkatan = $this->resolveAngkatan($requestedAngkatan, $availableAngkatan); // Validasi angkatan terpilih (fallback ke 'ALL').
         $evaluations = $this->evaluations($selectedYear, $prodiId, $selectedAngkatan); // Ambil seluruh record evaluasi sesuai filter tahun, prodi, & angkatan.
         $submitted = $evaluations->where('is_submitted', true)->values(); // Saring hanya evaluasi yang sudah benar-benar dikirim atasan.
@@ -183,12 +183,25 @@ class AtasanAnalyticsService
      *
      * @return list<string>
      */
-    private function availableAngkatan(): array
+    /**
+     * Mengambil daftar angkatan masuk aktif pada evaluasi atasan sesuai filter tahun lulus dan prodi.
+     */
+    private function availableAngkatan(?string $selectedYear = null, ?string $prodiId = null): array
     {
-        return DB::table('evaluasi_atasan')
+        $query = DB::table('evaluasi_atasan')
             ->join('biodata', 'evaluasi_atasan.biodata_id', '=', 'biodata.id')
             ->join('data_akademik', 'biodata.nim', '=', 'data_akademik.nim')
-            ->whereNotNull('data_akademik.angkatan_masuk')
+            ->whereNotNull('data_akademik.angkatan_masuk');
+
+        if ($selectedYear !== null && $selectedYear !== 'ALL') {
+            $query->where('data_akademik.tahun_lulus', (int) $selectedYear);
+        }
+
+        if (filled($prodiId)) {
+            $query->where('biodata.kode_prodi', $prodiId);
+        }
+
+        return $query
             ->distinct()
             ->orderByDesc('data_akademik.angkatan_masuk')
             ->pluck('data_akademik.angkatan_masuk')
