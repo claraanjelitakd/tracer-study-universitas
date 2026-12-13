@@ -38,8 +38,21 @@ SELECT
     c.jenis_perusahaan, c.jenis_lokasi AS jenis_lokasi_perusahaan, c.kode_negara AS kode_negara_perusahaan,
     rn.nama_negara AS nama_negara_perusahaan,
     a.nama AS nama_atasan, a.email AS email_atasan, a.telepon AS telepon_atasan,
-    CASE WHEN COALESCE(da.nama, u.name) IS NOT NULL AND b.nim IS NOT NULL
-        AND b.nomor_telepon IS NOT NULL AND COALESCE(b.email_pribadi, u.email) IS NOT NULL
+    CASE WHEN COALESCE(da.nama, u.name) IS NOT NULL AND TRIM(COALESCE(da.nama, u.name)) != ''
+        AND b.nim IS NOT NULL
+        AND b.nomor_telepon IS NOT NULL AND TRIM(b.nomor_telepon) != ''
+        AND COALESCE(b.email_pribadi, u.email) IS NOT NULL AND TRIM(COALESCE(b.email_pribadi, u.email)) != ''
+        AND b.alamat_saat_ini IS NOT NULL AND TRIM(b.alamat_saat_ini) != ''
+        AND b.kategori_pekerjaan IS NOT NULL AND TRIM(b.kategori_pekerjaan) != ''
+        AND (
+            b.kategori_pekerjaan NOT IN ('Pekerja', 'Wiraswasta', 'Bekerja', 'Bekerja (full time/part time)')
+            OR (
+                b.perusahaan_id IS NOT NULL
+                AND b.atasan_id IS NOT NULL
+                AND COALESCE(b.posisi_jabatan, b.posisi_wiraswasta) IS NOT NULL
+                AND TRIM(COALESCE(b.posisi_jabatan, b.posisi_wiraswasta)) != ''
+            )
+        )
         THEN 1 ELSE 0 END AS is_profile_complete
 FROM biodata b
 LEFT JOIN users u ON b.user_id = u.id

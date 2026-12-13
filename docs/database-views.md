@@ -139,7 +139,7 @@ frasa seperti `Project Management` dipertahankan utuh saat ditampilkan.
 
 ## Kelengkapan
 
-is_profile_complete memakai identitas, NIM, telepon, dan email aktif.
+is_profile_complete memakai identitas, NIM, telepon, email aktif, alamat domisili, `kategori_pekerjaan`, serta `perusahaan_id`, `atasan_id`, dan posisi jabatan khusus untuk alumni berstatus `Pekerja` / `Wiraswasta` (status non-bekerja / studi lanjut otomatis dibebaskan dari data perusahaan & atasan).
 v_alumni_tracer_univ_status menghitung butir wajib sesuai skip logic.
 Pertanyaan yang tidak berlaku tidak dihitung sebagai kekurangan. Jika prodi
 belum memiliki butir, is_complete_prodi bernilai netral dan tidak membuat
