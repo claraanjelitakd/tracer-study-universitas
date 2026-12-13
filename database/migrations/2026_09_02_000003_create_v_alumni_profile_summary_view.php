@@ -43,6 +43,8 @@ SELECT
         AND b.nomor_telepon IS NOT NULL AND TRIM(b.nomor_telepon) != ''
         AND COALESCE(b.email_pribadi, u.email) IS NOT NULL AND TRIM(COALESCE(b.email_pribadi, u.email)) != ''
         AND b.alamat_saat_ini IS NOT NULL AND TRIM(b.alamat_saat_ini) != ''
+        AND b.skills IS NOT NULL AND TRIM(b.skills) != ''
+        AND b.experience IS NOT NULL AND TRIM(b.experience) != ''
         AND b.kategori_pekerjaan IS NOT NULL AND TRIM(b.kategori_pekerjaan) != ''
         AND (
             b.kategori_pekerjaan NOT IN ('Pekerja', 'Wiraswasta', 'Bekerja', 'Bekerja (full time/part time)')
@@ -51,6 +53,8 @@ SELECT
                 AND b.atasan_id IS NOT NULL
                 AND COALESCE(b.posisi_jabatan, b.posisi_wiraswasta) IS NOT NULL
                 AND TRIM(COALESCE(b.posisi_jabatan, b.posisi_wiraswasta)) != ''
+                AND b.gaji IS NOT NULL AND b.gaji >= 1000
+                AND (b.kode_prodi != '31' OR (b.jenis_pekerjaan IS NOT NULL AND TRIM(b.jenis_pekerjaan) != ''))
             )
         )
         THEN 1 ELSE 0 END AS is_profile_complete
