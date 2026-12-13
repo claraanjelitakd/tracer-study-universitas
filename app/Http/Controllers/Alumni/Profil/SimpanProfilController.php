@@ -81,7 +81,12 @@ class SimpanProfilController extends Controller
         ]);
 
         $kategoriPekerjaan = ! empty($dataTervalidasi['kategori_pekerjaan']) ? $dataTervalidasi['kategori_pekerjaan'] : null;
-        $isNonWorkingCategory = in_array($kategoriPekerjaan, ['Tidak Bekerja', 'Mencari Kerja', 'Belum Bekerja', 'Belum Memungkinkan Bekerja'], true);
+        // Jika alumni memilih non-bekerja sekaligus mengisi studi lanjut, selaraskan status utama ke 'Melanjutkan Pendidikan'
+        if (in_array($kategoriPekerjaan, ['Tidak Bekerja', 'Belum Bekerja', 'Belum Memungkinkan Bekerja'], true)
+            && (! empty($dataTervalidasi['pendidikan_tingkat']) || ! empty($dataTervalidasi['perguruan_tinggi']) || ! empty($dataTervalidasi['pendidikan_prodi']))) {
+            $kategoriPekerjaan = 'Melanjutkan Pendidikan';
+        }
+        $isNonWorkingCategory = in_array($kategoriPekerjaan, ['Tidak Bekerja', 'Mencari Kerja', 'Belum Bekerja', 'Belum Memungkinkan Bekerja', 'Melanjutkan Pendidikan'], true);
 
         // =========================================================================================
         // 2. TANGANI PERUSAHAAN (DALAM NEGERI VS LUAR NEGERI)

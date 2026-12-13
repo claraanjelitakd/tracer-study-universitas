@@ -582,7 +582,10 @@ const selectRole = (newRole) => {
             props.form.posisi_wiraswasta = '';
         }
         autoFillAtasanOwner();
-    } else if (['Mencari Kerja', 'Belum Memungkinkan Bekerja', 'Tidak Bekerja', 'Belum Bekerja'].includes(newRole)) {
+    } else if (['Mencari Kerja', 'Belum Memungkinkan Bekerja', 'Tidak Bekerja', 'Belum Bekerja', 'Melanjutkan Pendidikan'].includes(newRole)) {
+        if (newRole === 'Melanjutkan Pendidikan') {
+            isMelanjutkanStudi.value = true;
+        }
         props.form.nama_perusahaan = '';
         props.form.company_alamat = '';
         props.form.perusahaan_alamat = '';
@@ -1594,7 +1597,7 @@ onUnmounted(() => {
                         </label>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-2">
                         <!-- Opsi 1: Bekerja (Karyawan / Pegawai) -->
                         <div
                             @click="selectRole('Pekerja')"
@@ -1650,13 +1653,27 @@ onUnmounted(() => {
                             </div>
                             <div class="text-xs text-gray-500 mt-1.5 leading-relaxed">Belum berencana bekerja (keluarga, istirahat, dsb.)</div>
                         </div>
+
+                        <!-- Opsi 5: Melanjutkan Pendidikan -->
+                        <div
+                            @click="selectRole('Melanjutkan Pendidikan')"
+                            class="p-4 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between relative group"
+                            :class="form.kategori_pekerjaan === 'Melanjutkan Pendidikan' ? 'border-[#0D542B] bg-slate-50 text-gray-900 shadow-xs ring-1 ring-[#0D542B]' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'"
+                        >
+                            <div class="flex items-center justify-between">
+                                <div class="font-bold text-sm" :class="form.kategori_pekerjaan === 'Melanjutkan Pendidikan' ? 'text-[#0D542B]' : 'text-gray-800'">
+                                    Melanjutkan Pendidikan
+                                </div>
+                            </div>
+                            <div class="text-xs text-gray-500 mt-1.5 leading-relaxed">Sedang menempuh studi lanjut (S1/S2/S3/Profesi) dan belum bekerja</div>
+                        </div>
                     </div>
 
                     <!-- Notifikasi Status Karier Non-Pekerja -->
-                    <div v-if="['Mencari Kerja', 'Belum Memungkinkan Bekerja', 'Tidak Bekerja'].includes(form.kategori_pekerjaan)" class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-slate-800">
+                    <div v-if="['Mencari Kerja', 'Belum Memungkinkan Bekerja', 'Tidak Bekerja', 'Melanjutkan Pendidikan'].includes(form.kategori_pekerjaan)" class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs text-slate-800">
                         <span class="font-bold text-[#0D542B]">Informasi Status Karier:</span>
                         <p class="mt-0.5 text-slate-600 leading-relaxed">
-                            Karena Anda memilih status <span class="font-semibold text-slate-900">{{ form.kategori_pekerjaan === 'Mencari Kerja' ? 'Sedang Mencari Kerja' : 'Belum Memungkinkan Bekerja' }}</span>, data instansi/perusahaan dan kontak atasan tidak wajib diisi. Pilihan ini akan disinkronkan langsung ke Kuesioner Universitas.
+                            Karena Anda memilih status <span class="font-semibold text-slate-900">{{ form.kategori_pekerjaan === 'Mencari Kerja' ? 'Sedang Mencari Kerja' : (form.kategori_pekerjaan === 'Melanjutkan Pendidikan' ? 'Melanjutkan Pendidikan' : 'Belum Memungkinkan Bekerja') }}</span>, data instansi/perusahaan dan kontak atasan tidak wajib diisi. Pilihan ini akan disinkronkan langsung ke Kuesioner Universitas.
                         </p>
                     </div>
                 </div>
