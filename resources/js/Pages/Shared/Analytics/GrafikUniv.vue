@@ -4,7 +4,7 @@
  * permintaan, memperbarui data melalui HTTP JSON, dan mempertahankan konteks
  * eksplorasi pada tab Analisis, Grafik, serta Data.
  */
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Head, Link, useHttp } from '@inertiajs/vue3';
 import Sidebar from '../Components/Sidebar.vue';
 
@@ -992,10 +992,45 @@ const scheduleLoad = (chartKey = selectedChartKey.value, immediate = false) => {
     }
 };
 
+// State buka/tutup dropdown kustom Indikator Analisis dan daftar indikator yang pernah dibuka di sesi ini.
+const chartDropdownOpen = ref(false);
+const chartDropdownRef = ref(null);
+const visitedChartKeys = ref(new Set([selectedChartKey.value]));
+
+// Memilih indikator dari dropdown kustom, menandai riwayat kunjungan, menutup menu, dan memuat grafik.
+const selectChartOption = (key) => {
+    selectedChartKey.value = key;
+    visitedChartKeys.value = new Set([...visitedChartKeys.value, key]);
+    chartDropdownOpen.value = false;
+    scheduleLoad(key, true);
+};
+
+// Menutup dropdown kustom saat user klik di luar area pemilih indikator atau menekan tombol Escape.
+const handleChartDropdownOutside = (event) => {
+    if (chartDropdownOpen.value && chartDropdownRef.value && !chartDropdownRef.value.contains(event.target)) {
+        chartDropdownOpen.value = false;
+    }
+};
+
+const handleChartDropdownEscape = (event) => {
+    if (event.key === 'Escape' && chartDropdownOpen.value) {
+        chartDropdownOpen.value = false;
+    }
+};
+
+onMounted(() => {
+    document.addEventListener('click', handleChartDropdownOutside);
+    document.addEventListener('keydown', handleChartDropdownEscape);
+});
+
+onBeforeUnmount(() => {
+    document.removeEventListener('click', handleChartDropdownOutside);
+    document.removeEventListener('keydown', handleChartDropdownEscape);
+});
+
 // Menangani pergantian indikator dari dropdown "Indikator analisis" di bar filter dan langsung memuat datanya.
 const changeChart = (event) => {
-    selectedChartKey.value = event.target.value; // Ambil value key indikator yang dipilih user.
-    scheduleLoad(selectedChartKey.value, true);  // Muat data indikator baru secara langsung.
+    selectChartOption(event.target.value);
 };
 
 // Menangani aksi klik pada elemen data grafik untuk menyaring data responden dan memperbarui analisis inline.
@@ -1151,21 +1186,61 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                 <!-- Global filter bar: memilih indikator dan menyaring data secara asinkron tanpa reload halaman penuh. -->
                 <section class="bg-white p-5 shadow-lg shadow-slate-900/5">
                     <div class="grid gap-4 xl:grid-cols-[minmax(18rem,2fr)_10rem_11rem_minmax(13rem,1fr)_auto] xl:items-end">
-                        <!-- Dropdown 1: Pemilih Indikator Analisis Utama (memicu changeChart -> loadAnalytics) -->
-                        <label class="block min-w-0 text-xs font-bold uppercase tracking-wide text-slate-500">
-                            <span class="flex items-center justify-between gap-2">
+                        <!-- Dropdown 1: Pemilih Indikator Analisis Utama (kustom agar indikator aktif & riwayat posisi terlihat jelas) -->
+                        <div ref="chartDropdownRef" class="relative block min-w-0">
+                            <span class="flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wide text-slate-500">
                                 <span>Indikator analisis</span>
                                 <span v-if="mandatoryOptions.length > 0" class="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold normal-case text-[#0D542B] border border-emerald-200">
-                                    Grafik {{ String(activeChartOption.number).padStart(2, '0') }} dari {{ mandatoryOptions.length }} · {{ activeChartOption.label }}
+                                    Grafik {{ String(activeChartOption.number).padStart(2, '0') }} dari {{ mandatoryOptions.length }}
                                 </span>
                             </span>
-                            <!-- Mengubah indikator aktif; daftar diambil dari mandatoryOptions (key dari TracerAnalyticsService::UNIVERSITY_CHARTS) -->
-                            <select id="select-chart-key" name="chart_key" :value="selectedChartKey" class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="changeChart">
-                                <optgroup :label="`${mandatoryOptions.length} indikator evaluasi wajib`">
-                                    <option v-for="option in mandatoryOptions" :key="option.key" :value="option.key">{{ String(option.number).padStart(2, '0') }} · {{ option.label }}</option>
-                                </optgroup>
-                            </select>
-                        </label>
+                            <button
+                                id="select-chart-key"
+                                type="button"
+                                class="mt-2 flex w-full items-center justify-between gap-2 rounded bg-slate-100 px-3 py-3 text-left text-sm font-bold text-slate-900 outline-none transition-colors hover:bg-slate-200/70 focus:bg-white focus:ring-2 focus:ring-[#0D542B] cursor-pointer"
+                                :aria-expanded="chartDropdownOpen"
+                                @click="chartDropdownOpen = !chartDropdownOpen"
+                            >
+                                <span class="truncate">{{ String(activeChartOption.number).padStart(2, '0') }} &middot; {{ activeChartOption.label }}</span>
+                                <svg class="h-4 w-4 shrink-0 text-slate-500 transition-transform" :class="{ 'rotate-180': chartDropdownOpen }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+
+                            <!-- Panel Daftar Indikator: item aktif ditandai highlight abu-abu + garis kiri hijau UKDW -->
+                            <div
+                                v-if="chartDropdownOpen"
+                                class="absolute left-0 right-0 z-50 mt-1.5 max-h-80 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1.5 shadow-xl"
+                            >
+                                <div class="px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-100">
+                                    {{ mandatoryOptions.length }} indikator evaluasi wajib
+                                </div>
+                                <button
+                                    v-for="option in mandatoryOptions"
+                                    :key="option.key"
+                                    type="button"
+                                    class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors cursor-pointer"
+                                    :class="option.key === selectedChartKey
+                                        ? 'bg-slate-200/80 font-extrabold text-slate-900 border-l-4 border-[#0D542B]'
+                                        : 'text-slate-700 hover:bg-slate-100 font-medium'"
+                                    @click="selectChartOption(option.key)"
+                                >
+                                    <span class="truncate">{{ String(option.number).padStart(2, '0') }} &middot; {{ option.label }}</span>
+                                    <span
+                                        v-if="option.key === selectedChartKey"
+                                        class="shrink-0 rounded bg-[#0D542B] px-1.5 py-0.5 text-[10px] font-bold text-white"
+                                    >
+                                        Aktif
+                                    </span>
+                                    <span
+                                        v-else-if="visitedChartKeys.has(option.key)"
+                                        class="shrink-0 rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600"
+                                    >
+                                        Dibuka
+                                    </span>
+                                </button>
+                            </div>
+                        </div>
                         <!-- Dropdown 2: Filter Tahun Lulusan (memicu scheduleLoad) -->
                         <label class="block text-xs font-bold uppercase tracking-wide text-slate-500">
                             Tahun lulusan
