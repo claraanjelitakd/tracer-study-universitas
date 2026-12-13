@@ -221,6 +221,15 @@ class SimpanJawabanController extends Controller
                         $inputVal = trim((string) ($jawaban['input'] ?? ($jawaban['text'] ?? '')));
                         $inputsMap = is_array($jawaban['inputs'] ?? null) ? $jawaban['inputs'] : [];
 
+                        // Opsi "Sebelum lulus" pada F3 tidak memerlukan isian bulan, sehingga teks "... bulan" dibersihkan.
+                        if (
+                            strtoupper((string) $pertanyaan->kode_pertanyaan) === 'F3'
+                            && str_contains(strtolower($selected), 'sebelum lulus')
+                            && $inputVal === ''
+                        ) {
+                            $selected = 'Sebelum lulus';
+                        }
+
                         if (! empty($selected)) {
                             $answerJson = [
                                 'selected' => $selected,
@@ -231,6 +240,12 @@ class SimpanJawabanController extends Controller
                         }
                     } elseif (is_scalar($jawaban) && ! is_bool($jawaban) && trim((string) $jawaban) !== '') {
                         $answerText = trim((string) $jawaban);
+                        if (
+                            strtoupper((string) $pertanyaan->kode_pertanyaan) === 'F3'
+                            && str_contains(strtolower($answerText), 'sebelum lulus')
+                        ) {
+                            $answerText = 'Sebelum lulus';
+                        }
                         $answerJson = ['selected' => $answerText, 'input' => ''];
                     }
                     break;
