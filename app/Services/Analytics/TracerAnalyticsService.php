@@ -2130,19 +2130,19 @@ class TracerAnalyticsService
         $series = $records->groupBy('competency')->map(function (Collection $group, string $label): array {
             $gradAverage = $this->average($group->pluck('graduation_score')->all()); // Rata-rata desimal penguasaan saat lulus (A).
             $needAverage = $this->average($group->pluck('need_score')->all()); // Rata-rata desimal kebutuhan kerja (B).
-            $gradScore = $gradAverage === null ? null : round($gradAverage, 2); // Pertahankan presisi 2 desimal agar konsisten dengan selisih gap.
-            $needScore = $needAverage === null ? null : round($needAverage, 2); // Pertahankan presisi 2 desimal agar konsisten dengan selisih gap.
-            // Gap dihitung langsung dari skor rata-rata 2 desimal (A - B) agar selisih visual selalu cocok 100% dengan skor yang tampil.
-            $gap = ($gradScore !== null && $needScore !== null) ? round($gradScore - $needScore, 2) : 0.0;
+            $gradScore = $gradAverage === null ? null : (int) round($gradAverage); // Bulatkan A ke bilangan bulat terdekat.
+            $needScore = $needAverage === null ? null : (int) round($needAverage); // Bulatkan B ke bilangan bulat terdekat.
+            // Hitung gap langsung dari skor bulat (A - B) agar selisih yang tampil di grafik selalu konsisten (mis. 2 - 4 = -2).
+            $gap = ($gradScore !== null && $needScore !== null) ? ($gradScore - $needScore) : 0;
 
             return [
                 'label' => $label, // Nama dimensi kompetensi.
                 'count' => $group->count(), // Jumlah responden dengan pasangan jawaban F17a & F17b valid.
-                'graduation_score' => $gradScore, // Skor rata-rata saat lulus (2 desimal).
-                'need_score' => $needScore, // Skor rata-rata kebutuhan kerja (2 desimal).
-                'gap' => $gap, // Nilai gap (A - B, 2 desimal).
+                'graduation_score' => $gradScore, // Skor bulat saat lulus.
+                'need_score' => $needScore, // Skor bulat kebutuhan kerja.
+                'gap' => $gap, // Nilai gap bulat (A - B).
                 'is_deficit' => $gap < 0, // Penanda apakah penguasaan saat lulus masih di bawah tuntutan kerja.
-                'is_neutral' => abs($gap) < 0.005, // Penanda apakah penguasaan tepat setara tuntutan kerja.
+                'is_neutral' => $gap === 0, // Penanda apakah penguasaan tepat setara tuntutan kerja.
             ];
         })->values()->all();
 
@@ -2159,7 +2159,7 @@ class TracerAnalyticsService
             'visual_plan' => $this->visualPlan('competency_gap'),
             'summary' => [
                 'answered_count' => $records->pluck('biodata_id')->unique()->count(),
-                'average_gap' => $this->average(collect($series)->pluck('gap')->all()),
+                'average_gap' => $this->averageInteger(collect($series)->pluck('gap')->all()),
                 'largest_gap_label' => $largestGapItem['label'] ?? null,
                 'largest_gap' => $largestGapItem['gap'] ?? null,
                 'leading_category' => $largestGapItem['label'] ?? null,
@@ -2168,7 +2168,7 @@ class TracerAnalyticsService
             'records' => $records->all(),
             'methodology' => [
                 'formula' => 'Rata-rata skor A = Σ skor penguasaan saat lulus / n; rata-rata skor B = Σ skor kebutuhan kerja / n; Gap = rata-rata A - rata-rata B.',
-                'rounding' => 'Skor A, skor B, dan selisih gap (A - B) dihitung dan ditampilkan dengan pembulatan 2 angka desimal agar selisih visual selalu konsisten.',
+                'rounding' => 'Skor A dan skor B dibulatkan ke bilangan bulat terdekat, dan selisih gap (A - B) dihitung dari kedua skor bulat tersebut agar selalu konsisten secara visual.',
                 'denominator' => 'Pasangan jawaban F17a dan F17b yang lengkap pada kompetensi yang sama.',
                 'source' => 'kuesioner_jawaban.F17a1-F17a7 dan kuesioner_jawaban.F17b1-F17b7 melalui v_analytics_tracer_answers',
             ],
