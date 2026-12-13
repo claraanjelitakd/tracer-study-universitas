@@ -545,8 +545,8 @@ const handleNumberInput = (qId, rawValue) => {
                     {{ getNumberUnit(subpertanyaan) }}
                 </span>
             </div>
-            <p v-if="maxNumber !== null" class="mt-2 text-[11px] font-medium text-slate-500">
-                Maksimal {{ maxNumber }} (tidak melebihi jumlah tahap sebelumnya).
+            <p v-if="isPaired || maxNumber !== null" class="mt-2 min-h-[18px] text-[11px] font-medium text-slate-500">
+                <template v-if="maxNumber !== null">Maksimal {{ maxNumber }} (tidak melebihi tahap sebelumnya).</template>
             </p>
         </div>
 
