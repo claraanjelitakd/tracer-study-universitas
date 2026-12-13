@@ -69,8 +69,8 @@ class MockApifyLinkedInProvider extends ApifyLinkedInProvider
             throw new LinkedInProfileNotFoundException($url);
         }
 
-        $content = file_get_contents($filePath);
-        $payload = json_decode($content ?: '', true);
+        $content = preg_replace('/^\xEF\xBB\xBF/', '', (string) file_get_contents($filePath)) ?? '';
+        $payload = json_decode($content, true);
 
         if (json_last_error() !== JSON_ERROR_NONE || ! is_array($payload) || $payload === []) {
             throw new LinkedInSyncException('Dataset mock Apify tidak memiliki format JSON yang valid.');

@@ -21,6 +21,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 
 /**
@@ -189,6 +190,12 @@ class LinkedInSyncController extends Controller
         $this->validateAlumniScope($biodata, $scope);
 
         $provider = config('services.linkedin.provider', 'official');
+        Log::info('LinkedIn syncSingle dipanggil', [
+            'biodata_id' => $biodata->id,
+            'provider' => $provider,
+            'driver' => config('services.linkedin.driver'),
+            'url' => $biodata->linkedin_url,
+        ]);
 
         // =====================================================================
         // FLOW APIFY: STAGING PER-ALUMNI (STATUS PENDING)
