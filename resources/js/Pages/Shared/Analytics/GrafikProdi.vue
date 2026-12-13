@@ -723,10 +723,10 @@ watch(() => props.analytics, (newAnalytics) => {
                                 </svg>
                             </button>
 
-                            <!-- Panel Daftar Topik: item aktif ditandai highlight abu-abu + garis kiri hijau UKDW -->
+                            <!-- Panel Daftar Topik: lebar fleksibel agar judul bagian tampil utuh tanpa terpotong -->
                             <div
                                 v-if="sectionDropdownOpen"
-                                class="absolute left-0 right-0 z-50 mt-1.5 max-h-80 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1.5 shadow-xl"
+                                class="absolute left-0 z-50 mt-1.5 min-w-full w-max max-w-[min(92vw,36rem)] max-h-80 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1.5 shadow-xl"
                             >
                                 <div class="px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-100">
                                     {{ (filters.sections || []).length }} dimensi / topik pertanyaan
@@ -735,13 +735,13 @@ watch(() => props.analytics, (newAnalytics) => {
                                     v-for="section in filters.sections || []"
                                     :key="section.id"
                                     type="button"
-                                    class="flex w-full items-center px-3 py-2 text-left text-sm transition-colors cursor-pointer"
+                                    class="flex w-full items-center px-3 py-2 text-left text-sm leading-snug transition-colors cursor-pointer"
                                     :class="String(section.id) === String(selectedSectionId)
                                         ? 'bg-slate-200/80 font-extrabold text-slate-900 border-l-4 border-[#0D542B]'
                                         : 'text-slate-700 hover:bg-slate-100 font-medium'"
                                     @click="selectSectionOption(section.id)"
                                 >
-                                    <span class="truncate">Bagian {{ section.order }} &middot; {{ section.title }} ({{ section.question_count }} butir)</span>
+                                    <span class="whitespace-normal">Bagian {{ section.order }} &middot; {{ section.title }} ({{ section.question_count }} butir)</span>
                                 </button>
                             </div>
                         </div>
