@@ -124,10 +124,16 @@ const degreeBarOption = computed(() => {
     return {
         // Mewarisi opsi dasar ECharts dengan jumlah total responden valid.
         ...baseOption(validResponses.value),
-        // Margin area plot grafik di dalam kanvas; ubah left/right/top/bottom jika label sumbu atau label kanan terpotong.
-        grid: { left: 24, right: 90, top: 20, bottom: 30, containLabel: true },
-        // Sumbu X (horizontal): menampilkan skala numerik jumlah alumni dengan garis bantu putus-putus (#E2E8F0).
-        xAxis: { type: 'value', name: 'Jumlah Alumni', splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } } },
+        // Margin area plot grafik di dalam kanvas; right: 140 memberi ruang cukup untuk label "<jumlah> alumni (<persen>%)".
+        grid: { left: 24, right: 140, top: 20, bottom: 44, containLabel: true },
+        // Sumbu X (horizontal): menampilkan skala numerik jumlah alumni dengan judul terpusat di bawah.
+        xAxis: {
+            type: 'value',
+            name: 'Jumlah Alumni',
+            nameLocation: 'middle',
+            nameGap: 28,
+            splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
+        },
         // Sumbu Y (vertikal): menampilkan daftar nama jenjang pendidikan.
         yAxis: {
             // Tipe sumbu kategori.
@@ -152,7 +158,7 @@ const degreeBarOption = computed(() => {
                 // Kembalikan string kosong jika baris tidak ditemukan.
                 if (!item) return '';
                 // Mengembalikan HTML aman berisi nama jenjang, jumlah alumni, dan petunjuk klik drill-down.
-                return `<strong>Jenjang: ${escapeHtml(item.name)}</strong><br>Jumlah: <strong>${formatNumber(item.value, 0)} alumni</strong><br><span class="text-xs text-slate-500">Klik untuk melihat sebaran universitas</span>`;
+                return `<strong>Jenjang: ${escapeHtml(item.name)}</strong><br>Jumlah: <strong>${formatNumber(item.value, 0)} alumni (${formatPercentage(item.percentage)})</strong><br><span class="text-xs text-slate-500">Klik untuk melihat sebaran universitas</span>`;
             },
         },
         // Definisi seri batang horizontal untuk jumlah alumni per jenjang.
@@ -173,8 +179,8 @@ const degreeBarOption = computed(() => {
                 position: 'right',
                 // Jarak antara ujung batang dan teks label (8px).
                 distance: 8,
-                // Format teks label kanan: "<jumlah> alumni".
-                formatter: ({ data }) => `${formatNumber(data.value, 0)} alumni`,
+                // Format teks label kanan: "<jumlah> alumni (<persen>%)".
+                formatter: ({ data }) => `${formatNumber(data.value, 0)} alumni (${formatPercentage(data.percentage)})`,
                 // Ukuran font label kanan.
                 fontSize: 11,
                 // Ketebalan huruf label kanan.
@@ -279,8 +285,8 @@ const fundingOption = computed(() => {
     return {
         // Mewarisi opsi dasar ECharts dengan jumlah responden valid.
         ...baseOption(validResponses.value),
-        // Margin area plot grafik; ubah nilai di baris ini jika label sumbu Y panjang terpotong.
-        grid: { left: 24, right: 84, top: 24, bottom: 36, containLabel: true },
+        // Margin area plot grafik; right: 140 memberi ruang cukup untuk label "<jumlah> alumni (<persen>%)".
+        grid: { left: 24, right: 140, top: 24, bottom: 44, containLabel: true },
         // Sumbu X (horizontal): skala jumlah alumni.
         xAxis: {
             // Tipe sumbu nilai numerik.
@@ -318,7 +324,7 @@ const fundingOption = computed(() => {
                 // Mengambil data item dari params pertama.
                 const item = params[0]?.data;
                 // Mengembalikan HTML aman jika item ada, atau string kosong jika tidak ada.
-                return item ? `<strong>${escapeHtml(item.name)}</strong><br>Jumlah: <strong>${formatNumber(item.value, 0)} alumni</strong>` : '';
+                return item ? `<strong>${escapeHtml(item.name)}</strong><br>Jumlah: <strong>${formatNumber(item.value, 0)} alumni (${formatPercentage(item.percentage)})</strong>` : '';
             },
         },
         // Definisi seri batang horizontal sumber pembiayaan.
@@ -337,8 +343,8 @@ const fundingOption = computed(() => {
                 show: true,
                 // Posisi label di kanan batang.
                 position: 'right',
-                // Format teks label kanan: "<jumlah> alumni".
-                formatter: ({ data }) => `${formatNumber(data.value, 0)} alumni`,
+                // Format teks label kanan: "<jumlah> alumni (<persen>%)".
+                formatter: ({ data }) => `${formatNumber(data.value, 0)} alumni (${formatPercentage(data.percentage)})`,
                 // Ukuran font label kanan.
                 fontSize: 11,
                 // Ketebalan huruf label kanan.
