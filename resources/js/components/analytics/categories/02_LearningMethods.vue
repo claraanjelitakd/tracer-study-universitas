@@ -538,7 +538,17 @@ const methodsRadarOption = computed(() => {
 // Konfigurasi ECharts Stacked Bar 100% Horizontal untuk distribusi skala Likert 1-5 tiap metode pembelajaran.
 const methodsStackedOption = computed(() => {
     const list = [...series.value]; // Salinan daftar 7 metode dari backend.
-    const categories = list.map(seriesLabel); // Daftar label metode untuk sumbu Y.
+    // Daftar label metode beserta jumlah responden valid per metode (n=...) untuk sumbu Y.
+    const categories = list.map((item) => {
+        const label = seriesLabel(item);
+        const total = Number(
+            item.count
+            ?? (Array.isArray(item.distribution)
+                ? item.distribution.reduce((sum, d) => sum + Number(d.count || 0), 0)
+                : 0)
+        ) || validResponses.value;
+        return `${label} (n=${formatNumber(total, 0)})`;
+    });
 
     // Pemetaan warna 5 skala penilaian dari `analyticsScalePalette` (1: Merah s.d. 5: Hijau Tua).
     const scaleColors = {
@@ -660,7 +670,7 @@ const methodsStackedOption = computed(() => {
                 color: '#1E293B', // Warna teks metode pembelajaran: Slate tua.
                 fontWeight: 500,
                 fontSize: 12,
-                width: 170, // Lebar maksimal teks metode sebelum dibungkus ke baris baru.
+                width: 210, // Lebar maksimal teks metode + (n=...) sebelum dibungkus ke baris baru.
                 overflow: 'break',
             },
             axisTick: { show: false },
