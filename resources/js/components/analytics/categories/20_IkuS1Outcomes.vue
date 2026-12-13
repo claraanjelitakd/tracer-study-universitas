@@ -29,8 +29,8 @@ const props = defineProps({
 // Mendefinisikan event klik 'select' (pilih segmen/kategori) dan 'reset' (hapus filter) ke komponen induk.
 const emit = defineEmits(['select', 'reset']);
 
-// State toggle untuk menampilkan atau menyembunyikan panel panduan rumus bobot IKU di atas grafik.
-const showWeightGuide = ref(true);
+// State toggle untuk menampilkan atau menyembunyikan panel panduan rumus bobot IKU di atas grafik (tertutup secara default).
+const showWeightGuide = ref(false);
 
 // Mengambil array series ringkasan per kategori karier dari props.chart.
 const series = computed(() => props.chart?.series || []);
