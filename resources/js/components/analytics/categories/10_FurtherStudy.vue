@@ -105,12 +105,11 @@ const degreeBarOption = computed(() => {
             value: count,
             // Persentase responden untuk referensi data.
             percentage: item.percentage || 0,
-            // Pengaturan gaya visual per batang.
+            // Pengaturan gaya visual per batang (seragam hijau UKDW #0D542B di semua jenjang).
             itemStyle: {
-                // Warna batang: Hijau UKDW (#0D542B) jika terpilih, Slate (#64748B) jika tidak terpilih. Ubah kode hex di baris ini untuk mengganti warna batang.
-                color: isSelected ? '#0D542B' : '#64748B',
-                // Opasitas penuh (1) untuk batang aktif dan redup (0.28) untuk batang lain.
-                opacity: isSelected ? 1 : 0.28,
+                // Warna batang diseragamkan memakai Hijau UKDW (#0D542B). Ubah kode hex di baris ini untuk mengganti warna batang.
+                color: '#0D542B',
+                opacity: 1,
                 // Membulatkan sudut kanan batang sebesar 4px.
                 borderRadius: [0, 4, 4, 0],
             },
