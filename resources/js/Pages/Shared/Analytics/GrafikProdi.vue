@@ -5,7 +5,7 @@
  * Visualisasi dibaca dari metadata pertanyaan sehingga instrumen baru tetap
  * dapat ditampilkan tanpa menambah kondisi per pertanyaan di halaman ini.
  */
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import Sidebar from '../Components/Sidebar.vue';
 import ProdiAnalyticsChartsPanel from '@/components/prodi-analytics/ProdiAnalyticsChartsPanel.vue';
@@ -280,6 +280,44 @@ const resetFilters = () => {
     drillSearch.value = '';           // Kosongkan pencarian tabel drill-down.
     scheduleLoad();                   // Muat ulang data dari backend.
 };
+
+// State buka/tutup dropdown kustom Dimensi / Topik Pertanyaan.
+const sectionDropdownOpen = ref(false);
+const sectionDropdownRef = ref(null);
+
+// Menemukan metadata bagian aktif untuk ditampilkan pada tombol dropdown.
+const activeSectionOption = computed(() => (filters.value.sections || [])
+    .find((section) => String(section.id) === String(selectedSectionId.value)) || filters.value.sections?.[0] || null);
+
+// Memilih bagian/topik dari dropdown kustom, menutup menu, dan memuat grafik.
+const selectSectionOption = (sectionId) => {
+    selectedSectionId.value = String(sectionId);
+    sectionDropdownOpen.value = false;
+    scheduleLoad();
+};
+
+// Menutup dropdown kustom saat user klik di luar area pemilih topik atau menekan Escape.
+const handleSectionDropdownOutside = (event) => {
+    if (sectionDropdownOpen.value && sectionDropdownRef.value && !sectionDropdownRef.value.contains(event.target)) {
+        sectionDropdownOpen.value = false;
+    }
+};
+
+const handleSectionDropdownEscape = (event) => {
+    if (event.key === 'Escape' && sectionDropdownOpen.value) {
+        sectionDropdownOpen.value = false;
+    }
+};
+
+onMounted(() => {
+    document.addEventListener('click', handleSectionDropdownOutside);
+    document.addEventListener('keydown', handleSectionDropdownEscape);
+});
+
+onBeforeUnmount(() => {
+    document.removeEventListener('click', handleSectionDropdownOutside);
+    document.removeEventListener('keydown', handleSectionDropdownEscape);
+});
 
 // Menangani klik elemen grafik (batang/segmen Likert/choice) dan menyimpan konteksnya untuk drill-down.
 const handleChartSelect = (selection) => {
@@ -665,13 +703,48 @@ watch(() => props.analytics, (newAnalytics) => {
                                 </option>
                             </select>
                         </label>
-                        <!-- Dropdown 2: Pemilih Dimensi / Topik Pertanyaan Kuesioner Prodi (diambil dari filters.sections) -->
-                        <label class="block min-w-0 text-xs font-bold uppercase tracking-wide text-slate-500">
-                            Dimensi / topik pertanyaan
-                            <select v-model="selectedSectionId" class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="scheduleLoad">
-                                <option v-for="section in filters.sections || []" :key="section.id" :value="String(section.id)">Bagian {{ section.order }} · {{ section.title }} ({{ section.question_count }} butir)</option>
-                            </select>
-                        </label>
+                        <!-- Dropdown 2: Pemilih Dimensi / Topik Pertanyaan Kuesioner Prodi (kustom agar topik aktif ditandai highlight abu-abu) -->
+                        <div ref="sectionDropdownRef" class="relative block min-w-0">
+                            <span class="block text-xs font-bold uppercase tracking-wide text-slate-500">
+                                Dimensi / topik pertanyaan
+                            </span>
+                            <button
+                                id="select-section-id"
+                                type="button"
+                                class="mt-2 flex w-full items-center justify-between gap-2 rounded bg-slate-100 px-3 py-3 text-left text-sm font-bold text-slate-900 outline-none transition-colors hover:bg-slate-200/70 focus:bg-white focus:ring-2 focus:ring-[#0D542B] cursor-pointer"
+                                :aria-expanded="sectionDropdownOpen"
+                                @click="sectionDropdownOpen = !sectionDropdownOpen"
+                            >
+                                <span class="truncate">
+                                    {{ activeSectionOption ? `Bagian ${activeSectionOption.order} · ${activeSectionOption.title} (${activeSectionOption.question_count} butir)` : 'Pilih dimensi / topik' }}
+                                </span>
+                                <svg class="h-4 w-4 shrink-0 text-slate-500 transition-transform" :class="{ 'rotate-180': sectionDropdownOpen }" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+
+                            <!-- Panel Daftar Topik: item aktif ditandai highlight abu-abu + garis kiri hijau UKDW -->
+                            <div
+                                v-if="sectionDropdownOpen"
+                                class="absolute left-0 right-0 z-50 mt-1.5 max-h-80 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1.5 shadow-xl"
+                            >
+                                <div class="px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-100">
+                                    {{ (filters.sections || []).length }} dimensi / topik pertanyaan
+                                </div>
+                                <button
+                                    v-for="section in filters.sections || []"
+                                    :key="section.id"
+                                    type="button"
+                                    class="flex w-full items-center px-3 py-2 text-left text-sm transition-colors cursor-pointer"
+                                    :class="String(section.id) === String(selectedSectionId)
+                                        ? 'bg-slate-200/80 font-extrabold text-slate-900 border-l-4 border-[#0D542B]'
+                                        : 'text-slate-700 hover:bg-slate-100 font-medium'"
+                                    @click="selectSectionOption(section.id)"
+                                >
+                                    <span class="truncate">Bagian {{ section.order }} &middot; {{ section.title }} ({{ section.question_count }} butir)</span>
+                                </button>
+                            </div>
+                        </div>
                         <!-- Dropdown 3: Filter Tahun Lulusan -->
                         <label class="block text-xs font-bold uppercase tracking-wide text-slate-500">
                             Tahun lulusan
