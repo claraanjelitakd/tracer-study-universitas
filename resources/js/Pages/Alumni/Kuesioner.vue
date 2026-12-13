@@ -910,6 +910,65 @@ const prevSection = () => {
     }
 };
 
+// Menentukan batas maksimum angka untuk pipeline lamaran kerja (F7 <= F6 dan F7A <= F7).
+const getMaxNumberForQuestion = (question) => {
+    const code = (question?.kode_pertanyaan || question?.code || '').toUpperCase();
+    const allQuestions = orderedQuestionsList.value || [];
+
+    if (code === 'F7') {
+        const qF6 = allQuestions.find((q) => (q.kode_pertanyaan || q.code || '').toUpperCase() === 'F6');
+        const rawF6 = qF6 ? form.answers[qF6.id] : undefined;
+        if (rawF6 !== undefined && rawF6 !== null && rawF6 !== '' && !Number.isNaN(Number(rawF6))) {
+            return Math.max(0, Number(rawF6));
+        }
+    }
+
+    if (code === 'F7A') {
+        const qF7 = allQuestions.find((q) => (q.kode_pertanyaan || q.code || '').toUpperCase() === 'F7');
+        const rawF7 = qF7 ? form.answers[qF7.id] : undefined;
+        if (rawF7 !== undefined && rawF7 !== null && rawF7 !== '' && !Number.isNaN(Number(rawF7))) {
+            return Math.max(0, Number(rawF7));
+        }
+    }
+
+    return null;
+};
+
+// Menyesuaikan otomatis F7 dan F7A jika nilai F6 atau F7 diturunkan di bawah nilai tahap berikutnya.
+watch(
+    () => {
+        const allQuestions = orderedQuestionsList.value || [];
+        const qF6 = allQuestions.find((q) => (q.kode_pertanyaan || q.code || '').toUpperCase() === 'F6');
+        const qF7 = allQuestions.find((q) => (q.kode_pertanyaan || q.code || '').toUpperCase() === 'F7');
+        return [
+            qF6 ? form.answers[qF6.id] : undefined,
+            qF7 ? form.answers[qF7.id] : undefined,
+        ];
+    },
+    () => {
+        const allQuestions = orderedQuestionsList.value || [];
+        const qF6 = allQuestions.find((q) => (q.kode_pertanyaan || q.code || '').toUpperCase() === 'F6');
+        const qF7 = allQuestions.find((q) => (q.kode_pertanyaan || q.code || '').toUpperCase() === 'F7');
+        const qF7a = allQuestions.find((q) => (q.kode_pertanyaan || q.code || '').toUpperCase() === 'F7A');
+
+        if (qF6 && qF7 && form.answers[qF6.id] !== '' && form.answers[qF6.id] !== undefined && form.answers[qF7.id] !== '' && form.answers[qF7.id] !== undefined) {
+            const vF6 = Number(form.answers[qF6.id]);
+            const vF7 = Number(form.answers[qF7.id]);
+            if (!Number.isNaN(vF6) && !Number.isNaN(vF7) && vF7 > vF6) {
+                form.answers[qF7.id] = Math.max(0, vF6);
+            }
+        }
+
+        if (qF7 && qF7a && form.answers[qF7.id] !== '' && form.answers[qF7.id] !== undefined && form.answers[qF7a.id] !== '' && form.answers[qF7a.id] !== undefined) {
+            const vF7 = Number(form.answers[qF7.id]);
+            const vF7a = Number(form.answers[qF7a.id]);
+            if (!Number.isNaN(vF7) && !Number.isNaN(vF7a) && vF7a > vF7) {
+                form.answers[qF7a.id] = Math.max(0, vF7);
+            }
+        }
+    }
+);
+
 // Navigasi Section: Lanjut atau Simpan Form
 const handleNextOrSubmit = () => {
     // Validasi konsistensi tahapan pipeline lamaran: F7a (Wawancara) <= F7 (Respons) <= F6 (Dilamar)
@@ -1129,6 +1188,7 @@ watch(() => form.answers, (newAnswers) => {
                                     :form="form"
                                     :is-visible="isQuestionVisible(q.id)"
                                     :is-paired="true"
+                                    :max-number="getMaxNumberForQuestion(q)"
                                 />
                             </div>
 
@@ -1141,6 +1201,7 @@ watch(() => form.answers, (newAnswers) => {
                                     :form="form"
                                     :is-visible="isQuestionVisible(q.id)"
                                     :is-paired="true"
+                                    :max-number="getMaxNumberForQuestion(q)"
                                 />
                             </div>
 
@@ -1153,6 +1214,7 @@ watch(() => form.answers, (newAnswers) => {
                                     :form="form"
                                     :is-visible="isQuestionVisible(q.id)"
                                     :is-paired="false"
+                                    :max-number="getMaxNumberForQuestion(q)"
                                 />
                             </template>
                         </template>

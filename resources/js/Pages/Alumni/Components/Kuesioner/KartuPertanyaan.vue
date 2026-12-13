@@ -34,6 +34,10 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    maxNumber: {
+        type: Number,
+        default: null,
+    },
 });
 
 // Mengecek apakah butir pertanyaan merupakan F8 yang jawabannya disinkronkan dari profil alumni.
@@ -389,11 +393,33 @@ const getNumberUnit = (q) => {
     return '';
 };
 
-// Helper stepper increment/decrement angka
+// Helper stepper increment/decrement angka dengan batas bawah 0 dan batas atas opsional (F7 <= F6, F7A <= F7).
 const stepNumberInput = (qId, delta) => {
     const current = Number(props.form.answers[qId]) || 0;
-    const updated = Math.max(0, current + delta);
+    let updated = Math.max(0, current + delta);
+    if (props.maxNumber !== null && !Number.isNaN(props.maxNumber)) {
+        updated = Math.min(updated, props.maxNumber);
+    }
     props.form.answers[qId] = updated;
+};
+
+// Menjaga input angka manual tetap berada dalam rentang 0..maxNumber saat diketik.
+const handleNumberInput = (qId, rawValue) => {
+    if (rawValue === '' || rawValue === null || rawValue === undefined) {
+        props.form.answers[qId] = '';
+        return;
+    }
+
+    const parsed = Number(rawValue);
+    if (Number.isNaN(parsed)) {
+        return;
+    }
+
+    let clamped = Math.max(0, parsed);
+    if (props.maxNumber !== null && !Number.isNaN(props.maxNumber) && clamped > props.maxNumber) {
+        clamped = props.maxNumber;
+    }
+    props.form.answers[qId] = clamped;
 };
 </script>
 
@@ -493,10 +519,12 @@ const stepNumberInput = (qId, delta) => {
                     <!-- Input Nilai -->
                     <input
                         type="number"
-                        v-model="form.answers[subpertanyaan.id]"
+                        :value="form.answers[subpertanyaan.id]"
+                        @input="handleNumberInput(subpertanyaan.id, $event.target.value)"
                         :required="subpertanyaan.wajib && isVisible"
                         @keydown="filterNumberInput"
                         min="0"
+                        :max="maxNumber !== null ? maxNumber : undefined"
                         class="w-16 sm:w-20 bg-transparent py-1 px-2 text-gray-900 font-black font-mono text-center text-base sm:text-lg border-0 focus:ring-0 placeholder-gray-400 outline-none"
                         placeholder="0"
                     >
@@ -505,7 +533,8 @@ const stepNumberInput = (qId, delta) => {
                     <button
                         type="button"
                         @click="stepNumberInput(subpertanyaan.id, 1)"
-                        class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-white hover:bg-gray-100 text-gray-700 font-black text-base flex items-center justify-center transition-all shadow-2xs active:scale-95 border border-gray-200/80 cursor-pointer"
+                        :disabled="maxNumber !== null && Number(form.answers[subpertanyaan.id] || 0) >= maxNumber"
+                        class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-white hover:bg-gray-100 text-gray-700 font-black text-base flex items-center justify-center transition-all shadow-2xs active:scale-95 border border-gray-200/80 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         title="Tambah 1"
                     >
                         +
@@ -516,6 +545,9 @@ const stepNumberInput = (qId, delta) => {
                     {{ getNumberUnit(subpertanyaan) }}
                 </span>
             </div>
+            <p v-if="maxNumber !== null" class="mt-2 text-[11px] font-medium text-slate-500">
+                Maksimal {{ maxNumber }} (tidak melebihi jumlah tahap sebelumnya).
+            </p>
         </div>
 
         <!-- TIPE INPUT: Dropdown Menu -->
