@@ -236,8 +236,8 @@ export const buildChoiceOption = (item) => {
                 return `<strong>${point?.name || ''}</strong><br/>Jumlah: <b>${category.count ?? point?.value ?? 0}</b><br/>Proporsi: <b>${category.percentage ?? point?.data?.percentage ?? 0}%</b>`;
             },
         },
-        // Margin area grafik di dalam kanvas ECharts (right 120px untuk label "n alumni (%)", bottom 32px untuk N valid).
-        grid: { left: 24, right: 120, top: 20, bottom: 32, containLabel: true },
+        // Margin area grafik di dalam kanvas ECharts (right 84px untuk label "n (%)", bottom 32px untuk N valid).
+        grid: { left: 24, right: 84, top: 20, bottom: 32, containLabel: true },
         // Sumbu X (nilai jumlah pemilih).
         xAxis: {
             type: 'value',
@@ -291,7 +291,7 @@ export const buildChoiceOption = (item) => {
                     const pct = Number(params.data?.percentage ?? 0);
                     const pctText = Number.isInteger(pct) ? `${pct}%` : `${String(pct).replace('.', ',')}%`;
 
-                    return `${cnt} alumni (${pctText})`;
+                    return `${cnt} (${pctText})`;
                 },
             },
         }],
