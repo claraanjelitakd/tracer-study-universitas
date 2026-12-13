@@ -168,6 +168,12 @@ const mandatoryOptions = computed(() => mandatoryChartKeys
     })
     .filter(Boolean));
 
+// Opsi indikator yang sedang aktif dibuka beserta nomor urutnya (untuk badge posisi grafik).
+const activeChartOption = computed(() => {
+    const found = mandatoryOptions.value.find((item) => item.key === selectedChartKey.value);
+    return found || mandatoryOptions.value[0] || { number: 1, label: chart.value?.title || '' };
+});
+
 // Fungsi pemformat angka numerik dengan pemisah ribuan standar Indonesia (titik).
 const formatNumber = (value, digits = 1) => Number(value || 0).toLocaleString('id-ID', { maximumFractionDigits: digits });
 
@@ -1147,10 +1153,15 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                     <div class="grid gap-4 xl:grid-cols-[minmax(18rem,2fr)_10rem_11rem_minmax(13rem,1fr)_auto] xl:items-end">
                         <!-- Dropdown 1: Pemilih Indikator Analisis Utama (memicu changeChart -> loadAnalytics) -->
                         <label class="block min-w-0 text-xs font-bold uppercase tracking-wide text-slate-500">
-                            Indikator analisis
+                            <span class="flex items-center justify-between gap-2">
+                                <span>Indikator analisis</span>
+                                <span v-if="mandatoryOptions.length > 0" class="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold normal-case text-[#0D542B] border border-emerald-200">
+                                    Grafik {{ String(activeChartOption.number).padStart(2, '0') }} dari {{ mandatoryOptions.length }} · {{ activeChartOption.label }}
+                                </span>
+                            </span>
                             <!-- Mengubah indikator aktif; daftar diambil dari mandatoryOptions (key dari TracerAnalyticsService::UNIVERSITY_CHARTS) -->
                             <select id="select-chart-key" name="chart_key" :value="selectedChartKey" class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="changeChart">
-                                <optgroup label="16 indikator evaluasi wajib">
+                                <optgroup :label="`${mandatoryOptions.length} indikator evaluasi wajib`">
                                     <option v-for="option in mandatoryOptions" :key="option.key" :value="option.key">{{ String(option.number).padStart(2, '0') }} · {{ option.label }}</option>
                                 </optgroup>
                             </select>
