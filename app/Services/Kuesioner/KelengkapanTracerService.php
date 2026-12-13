@@ -171,6 +171,7 @@ class KelengkapanTracerService
             'Instagram Profil URL' => $summary?->instagram_url ?? $biodata->instagram_url,
             'Facebook Profil URL' => $summary?->facebook_url ?? $biodata->facebook_url,
             'Kode Pos Perusahaan (Zipcode)' => $summary?->kode_pos ?? $biodata->zipcode,
+            'Rata-rata Pendapatan (Gaji)' => $summary?->gaji ?? $biodata->gaji,
         ];
 
         $configurableFields = [
@@ -197,6 +198,7 @@ class KelengkapanTracerService
             'Instagram Profil URL' => 'BIO_INSTAGRAM_URL',
             'Facebook Profil URL' => 'BIO_FACEBOOK_URL',
             'Kode Pos Perusahaan (Zipcode)' => 'BIO_INST_KODEPOS',
+            'Rata-rata Pendapatan (Gaji)' => 'F505',
         ];
 
         // Hapus field dari evaluasi jika statusnya di konfigurasi profil diset opsional (tidak wajib).
@@ -219,7 +221,8 @@ class KelengkapanTracerService
                 $fields['Email Atasan'],
                 $fields['Nomor Telepon Atasan'],
                 $fields['Posisi Jabatan'],
-                $fields['Kode Pos Perusahaan (Zipcode)']
+                $fields['Kode Pos Perusahaan (Zipcode)'],
+                $fields['Rata-rata Pendapatan (Gaji)']
             );
         } else {
             // Jika alumni sudah memilih perusahaan dari master (`perusahaan_id` terisi),
