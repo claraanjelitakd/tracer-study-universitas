@@ -80,6 +80,8 @@ defineEmits(['reset']);
                         <span>Batalkan Perubahan Jawaban</span>
                     </button>
                 </div>
+                <!-- Indikator Progres Pengisian (percentage & progressLabel): dinonaktifkan sementara dari tampilan tanpa menghapus kode -->
+                <!--
                 <div v-if="percentage !== null" class="flex flex-col sm:items-end justify-center">
                     <div class="flex items-center gap-2 mb-1">
                         <span class="text-xs font-bold text-gray-400">Progres Pengisian:</span>
@@ -95,6 +97,7 @@ defineEmits(['reset']);
                         {{ progressLabel }}
                     </span>
                 </div>
+                -->
             </div>
         </div>
     </div>
