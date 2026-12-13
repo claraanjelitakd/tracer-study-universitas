@@ -4302,7 +4302,7 @@
             "id": 78,
             "pertanyaan_id": 51,
             "kode_opsi": "1",
-            "label": "Sebelum lulus ... bulan",
+            "label": "Sebelum lulus",
             "nilai_skor": 1,
             "order": 1,
             "created_at": "2026-11-04 11:27:04",
