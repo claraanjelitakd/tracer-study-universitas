@@ -15,7 +15,6 @@ import AnalyticsTabbedContainer from '../AnalyticsTabbedContainer.vue';
 import {
     baseOption,
     escapeHtml,
-    formatCompactCurrency,
     formatFullCurrency,
     formatNumber,
     formatPercentage,
@@ -102,7 +101,7 @@ const prodiSalaryOption = computed(() => {
             textStyle: { color: '#334155', fontWeight: 600, fontSize: 11 },
         },
         // Mengatur margin ruang kanvas grafik; bottom: 96 memberi ruang ekstra untuk label prodi miring dan legenda bawah.
-        grid: { left: 36, right: 36, top: 32, bottom: 96, containLabel: true },
+        grid: { left: 40, right: 36, top: 32, bottom: 96, containLabel: true },
         // Konfigurasi sumbu X (daftar program studi).
         xAxis: {
             // Tipe sumbu kategori untuk nama program studi.
@@ -133,10 +132,10 @@ const prodiSalaryOption = computed(() => {
             name: 'Pendapatan (Rupiah)',
             // Posisi judul sumbu Y di tengah vertikal.
             nameLocation: 'middle',
-            // Jarak judul sumbu Y dari angka nominal (62px) agar tidak menabrak tulisan Rp.
-            nameGap: 62,
-            // Memformat angka sumbu Y menjadi format ringkas (misal Rp 5 jt) memakai formatCompactCurrency.
-            axisLabel: { color: '#64748B', formatter: formatCompactCurrency },
+            // Jarak judul sumbu Y dari angka nominal (92px) agar tidak menabrak tulisan Rp penuh.
+            nameGap: 92,
+            // Memformat angka sumbu Y menjadi format Rupiah penuh sesuai database (misal Rp 5.000.000).
+            axisLabel: { color: '#64748B', formatter: formatFullCurrency },
             // Garis bantu horizontal putus-putus berwarna abu-abu lembut (#E2E8F0).
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
@@ -210,9 +209,10 @@ const prodiSalaryOption = computed(() => {
                     backgroundColor: '#FFFFFF',
                     borderRadius: 4,
                     padding: [2, 4],
-                    // Memformat nominal gaji menjadi ringkas (misal Rp 4,5 jt).
-                    formatter: ({ value }) => formatCompactCurrency(value),
+                    // Memformat nominal gaji menjadi Rupiah penuh sesuai database (misal Rp 7.500.000).
+                    formatter: ({ value }) => formatFullCurrency(value),
                 },
+                labelLayout: { hideOverlap: true },
             },
             {
                 // Nama seri Q3 (batas 75% teratas).
@@ -550,7 +550,7 @@ const dynamicSalaryAnalysis = computed(() => {
     const bottoms = sorted.filter((i) => Number(i.median) === Number(minMedian));
     const topText = tops.map((i) => i.prodi).join(' dan ') + ` (${formatFullCurrency(maxMedian)})`;
     const bottomText = bottoms.map((i) => i.prodi).join(' dan ') + ` (${formatFullCurrency(minMedian)})`;
-    const rincian = sorted.map((i, idx) => `${idx + 1}. ${i.prodi}: Median ${formatCompactCurrency(i.median)} (Q1: ${formatCompactCurrency(i.q1)}, Q3: ${formatCompactCurrency(i.q3)})`).join(', ');
+    const rincian = sorted.map((i, idx) => `${idx + 1}. ${i.prodi}: Median ${formatFullCurrency(i.median)} (Q1: ${formatFullCurrency(i.q1)}, Q3: ${formatFullCurrency(i.q3)})`).join(', ');
 
     return {
         title: 'Kilas Capaian Finansial Alumni',
@@ -612,7 +612,7 @@ const dynamicProvinceAnalysis = computed(() => {
 
     // Mengambil provinsi dengan jumlah penempatan alumni terbanyak (urutan pertama dari backend).
     const top = list[0];
-    const rincian = list.slice(0, 5).map((p, idx) => `${idx + 1}. ${p.province}: ${p.meetsPct}% memenuhi (${p.total} alumni, median ${formatCompactCurrency(p.medianSalary)})`).join(', ');
+    const rincian = list.slice(0, 5).map((p, idx) => `${idx + 1}. ${p.province}: ${p.meetsPct}% memenuhi (${p.total} alumni, median ${formatFullCurrency(p.medianSalary)})`).join(', ');
 
     return {
         title: 'Kilas Kelayakan Pendapatan per Provinsi',
