@@ -246,11 +246,19 @@ class KuesionerBranchingCompletenessTest extends TestCase
 
     public function test_job_seeking_alumni_profile_and_kuesioner_reaches_100_percent(): void
     {
+        DB::table('propinsi')->insertOrIgnore(['kode_provinsi' => '34', 'nama_provinsi' => 'DI Yogyakarta']);
+        DB::table('kabupaten')->insertOrIgnore(['kode_kabupaten' => '3404', 'kode_provinsi' => '34', 'nama_kabupaten' => 'Kabupaten Sleman']);
+
         // Ubah profil alumni menjadi Mencari Kerja (tidak perlu perusahaan atau atasan)
         $this->biodata->update([
             'kategori_pekerjaan' => 'Mencari Kerja',
             'nomor_telepon' => '081234567890',
             'alamat_saat_ini' => 'Jl. Solo Km 10',
+            'kode_provinsi' => '34',
+            'kode_kabupaten' => '3404',
+            'kecamatan' => 'Depok',
+            'kelurahan' => 'Caturtunggal',
+            'kode_pos' => '55281',
             'email_pribadi' => 'alumni.personal@example.com',
             'perusahaan_id' => null,
             'atasan_id' => null,
