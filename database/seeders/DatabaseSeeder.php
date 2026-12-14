@@ -69,6 +69,7 @@ class DatabaseSeeder extends Seeder
             AnjelitaSeeder::class,
             ZelaPoiemaSeeder::class,
             AlumniBatch2022Seeder::class,
+            AlumniTestKosongSeeder::class,
         ]);
 
         // 6. Seed satu kohort kanonik 2026 lintas 12 prodi dengan maksimal
