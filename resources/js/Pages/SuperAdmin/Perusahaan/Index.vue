@@ -892,6 +892,17 @@ const showCreateModal = ref(false);
 // State penanda proses penyimpanan perusahaan baru sedang berlangsung.
 const isSubmittingCreate = ref(false);
 // State objek penampung nilai input pada form tambah perusahaan baru.
+// Opsi standar bentuk badan hukum perusahaan (selaras dengan kuesioner evaluasi atasan).
+const bentukPerusahaanStandardOptions = ['BUMN', 'Perusahaan Terbatas', 'Koperasi', 'CV', 'Firma'];
+
+// Mengembalikan nilai kanonik bentuk_perusahaan dari pilihan dropdown maupun isian lainnya.
+const resolveBentukPerusahaanValue = (formObj) => {
+    if (formObj.bentuk_perusahaan === 'Lainnya') {
+        return (formObj.bentuk_perusahaan_lainnya || '').trim() || formObj.jenis_perusahaan;
+    }
+    return formObj.bentuk_perusahaan || formObj.jenis_perusahaan;
+};
+
 const createForm = ref({
     jenis_lokasi: 'Dalam Negeri',
     nama_perusahaan: '',
@@ -901,6 +912,7 @@ const createForm = ref({
     no_telp_fax: '',
     sektor: '',
     bentuk_perusahaan: 'Perusahaan Terbatas',
+    bentuk_perusahaan_lainnya: '',
     jumlah_pegawai: '',
     kode_provinsi: '',
     kode_kabupaten: '',
@@ -921,6 +933,7 @@ const openCreateModal = () => {
         no_telp_fax: '',
         sektor: '',
         bentuk_perusahaan: 'Perusahaan Terbatas',
+        bentuk_perusahaan_lainnya: '',
         jumlah_pegawai: '',
         kode_provinsi: '',
         kode_kabupaten: '',
@@ -1053,7 +1066,11 @@ const submitCreateForm = () => {
     }
 
     isSubmittingCreate.value = true;
-    router.post(props.basePath, createForm.value, {
+    const payload = {
+        ...createForm.value,
+        bentuk_perusahaan: resolveBentukPerusahaanValue(createForm.value),
+    };
+    router.post(props.basePath, payload, {
         preserveScroll: true,
         onSuccess: () => {
             isSubmittingCreate.value = false;
@@ -1099,6 +1116,7 @@ const editForm = ref({
     no_telp_fax: '',
     sektor: '',
     bentuk_perusahaan: 'Perusahaan Terbatas',
+    bentuk_perusahaan_lainnya: '',
     jumlah_pegawai: '',
     kode_provinsi: '',
     kode_kabupaten: '',
@@ -1112,6 +1130,8 @@ const editForm = ref({
 const openEditModal = async (company) => {
     activeLinkedInRef.value = company.linkedin_reference || null;
     showRawLinkedInJson.value = false;
+    const rawBentuk = (company.bentuk_perusahaan || '').trim();
+    const isStandardBentuk = !rawBentuk || bentukPerusahaanStandardOptions.includes(rawBentuk);
     editForm.value = {
         id: company.id,
         jenis_lokasi: company.jenis_lokasi || 'Dalam Negeri',
@@ -1121,7 +1141,8 @@ const openEditModal = async (company) => {
         homepage: company.homepage || '',
         no_telp_fax: company.no_telp_fax || '',
         sektor: company.sektor || '',
-        bentuk_perusahaan: company.bentuk_perusahaan || 'Perusahaan Terbatas',
+        bentuk_perusahaan: isStandardBentuk ? (rawBentuk || 'Perusahaan Terbatas') : 'Lainnya',
+        bentuk_perusahaan_lainnya: isStandardBentuk ? '' : rawBentuk,
         jumlah_pegawai: company.jumlah_pegawai || '',
         kode_provinsi: company.kode_provinsi ? String(company.kode_provinsi) : '',
         kode_kabupaten: company.kode_kabupaten ? String(company.kode_kabupaten) : '',
@@ -1193,7 +1214,11 @@ const submitEditForm = () => {
     }
 
     isSubmittingEdit.value = true;
-    router.put(`${props.basePath}/${editForm.value.id}`, editForm.value, {
+    const payload = {
+        ...editForm.value,
+        bentuk_perusahaan: resolveBentukPerusahaanValue(editForm.value),
+    };
+    router.put(`${props.basePath}/${editForm.value.id}`, payload, {
         preserveScroll: true,
         onSuccess: () => {
             isSubmittingEdit.value = false;
@@ -2742,7 +2767,18 @@ const handleVerificationAction = (company, event) => {
                     </div>
                     <div>
                         <label class="mb-1 block font-semibold text-slate-700">Bentuk Perusahaan</label>
-                        <input v-model="createForm.bentuk_perusahaan" type="text" placeholder="Contoh: Perusahaan Terbatas / BUMN" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0D542B]" />
+                        <select v-model="createForm.bentuk_perusahaan" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0D542B] cursor-pointer">
+                            <option v-for="opt in bentukPerusahaanStandardOptions" :key="opt" :value="opt">{{ opt }}</option>
+                            <option value="Lainnya">Lainnya</option>
+                        </select>
+                        <input
+                            v-if="createForm.bentuk_perusahaan === 'Lainnya'"
+                            v-model="createForm.bentuk_perusahaan_lainnya"
+                            type="text"
+                            maxlength="60"
+                            placeholder="Sebutkan bentuk perusahaan (mis. Perguruan Tinggi)"
+                            class="mt-2 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0D542B]"
+                        />
                     </div>
                     <div>
                         <label class="mb-1 block font-semibold text-slate-700">Jumlah Pegawai</label>
@@ -3053,7 +3089,18 @@ const handleVerificationAction = (company, event) => {
                     </div>
                     <div>
                         <label class="mb-1 block font-semibold text-slate-700">Bentuk Perusahaan</label>
-                        <input v-model="editForm.bentuk_perusahaan" type="text" placeholder="Contoh: Perusahaan Terbatas / BUMN" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0D542B]" />
+                        <select v-model="editForm.bentuk_perusahaan" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0D542B] cursor-pointer">
+                            <option v-for="opt in bentukPerusahaanStandardOptions" :key="opt" :value="opt">{{ opt }}</option>
+                            <option value="Lainnya">Lainnya</option>
+                        </select>
+                        <input
+                            v-if="editForm.bentuk_perusahaan === 'Lainnya'"
+                            v-model="editForm.bentuk_perusahaan_lainnya"
+                            type="text"
+                            maxlength="60"
+                            placeholder="Sebutkan bentuk perusahaan (mis. Perguruan Tinggi)"
+                            class="mt-2 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0D542B]"
+                        />
                     </div>
                     <div>
                         <label class="mb-1 block font-semibold text-slate-700">Jumlah Pegawai</label>

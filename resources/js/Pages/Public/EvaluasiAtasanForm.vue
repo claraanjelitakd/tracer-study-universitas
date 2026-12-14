@@ -164,6 +164,15 @@ const normalizeSkala = (val) => {
     return val;
 };
 
+// Helper cek nilai teks tidak kosong
+const cleanText = (val) => {
+    const str = String(val ?? '').trim();
+    return str !== '' && str !== '-' ? str : '';
+};
+
+const masterJumlahPegawai = cleanText(props.initialCompany?.jumlah_pegawai || '');
+const isJumlahPegawaiLocked = computed(() => masterJumlahPegawai !== '');
+
 // State form utama Inertia
 const form = useForm({
     // Metadata master tetap dikirim untuk kompatibilitas backend, tetapi tidak ditampilkan sebagai langkah input.
@@ -179,7 +188,7 @@ const form = useForm({
     // Langkah 1 publik: Karakteristik Perusahaan & Sebaran Alumni UKDW
     bentuk_perusahaan: props.initialCompany?.bentuk || '',
     skala_perusahaan: normalizeSkala(props.initialCompany?.skala || ''),
-    jumlah_pegawai: props.existingResponses.jumlah_pegawai || '',
+    jumlah_pegawai: props.existingResponses.jumlah_pegawai || masterJumlahPegawai || '',
     jumlah_alumni_ukdw: props.existingResponses.jumlah_alumni_ukdw || '',
     standar_gaji_pertama: props.existingResponses.standar_gaji_pertama || '',
 
@@ -187,12 +196,6 @@ const form = useForm({
     jawaban: initialJawaban,
     catatan_lainnya: props.existingCatatan || '',
 });
-
-// Helper cek nilai teks tidak kosong
-const cleanText = (val) => {
-    const str = String(val ?? '').trim();
-    return str !== '' && str !== '-' ? str : '';
-};
 
 // Semua metadata head office hanya dibaca oleh atasan; perubahan dilakukan admin melalui master perusahaan.
 const isHeadOfficeFieldLocked = (fieldName) => [
@@ -843,10 +846,24 @@ const submitForm = () => {
                         <!-- Data karakteristik yang diisi langsung oleh atasan disimpan sebagai snapshot evaluasi. -->
                         <!-- Jumlah Pegawai Keseluruhan -->
                         <div v-if="isCompanyQuestionActive('jumlah_pegawai')" class="space-y-2">
-                            <label class="block text-xs font-bold text-slate-800">
-                                {{ companyQuestion('jumlah_pegawai')?.aspek || 'Jumlah Pegawai Keseluruhan di Perusahaan ini' }} <span class="text-rose-500">*</span>
-                            </label>
-                            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <label class="block text-xs font-bold text-slate-800">
+                                    {{ companyQuestion('jumlah_pegawai')?.aspek || 'Jumlah Pegawai Keseluruhan di Perusahaan ini' }} <span class="text-rose-500">*</span>
+                                </label>
+                                <span
+                                    v-if="isJumlahPegawaiLocked"
+                                    class="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600"
+                                >
+                                    Sudah terisi dari Master Perusahaan (Read-only)
+                                </span>
+                            </div>
+                            <div
+                                v-if="isJumlahPegawaiLocked"
+                                class="w-full rounded-lg border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-600 cursor-not-allowed"
+                            >
+                                {{ form.jumlah_pegawai }}
+                            </div>
+                            <div v-else class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
                                 <div
                                     v-for="opt in optionsForCompanyQuestion(companyQuestion('jumlah_pegawai'))"
                                     :key="opt"

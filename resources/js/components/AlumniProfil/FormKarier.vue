@@ -1092,10 +1092,16 @@ const isSubmittingCompany = ref(false);
 // Menyimpan teks pesan galat (error message) jika validasi gagal atau server menolak request
 const companyModalError = ref('');
 
+// Opsi standar bentuk badan hukum perusahaan (selaras dengan kuesioner evaluasi atasan).
+const bentukPerusahaanStandardOptions = ['BUMN', 'Perusahaan Terbatas', 'Koperasi', 'CV', 'Firma'];
+
 // Objek form reaktif untuk menampung seluruh nilai input dari formulir modal
 const newCompanyForm = ref({
     nama_perusahaan: '',
+    sektor: '',
     bentuk_perusahaan: 'Perusahaan Terbatas',
+    bentuk_perusahaan_lainnya: '',
+    jumlah_pegawai: '',
     jenis_lokasi: 'Dalam Negeri',
     kode_negara: 'ID',
     kode_provinsi: '',
@@ -1173,7 +1179,10 @@ const openAddCompanyModal = () => {
 
     newCompanyForm.value = {
         nama_perusahaan: '',
-        bentuk_perusahaan: props.form.company_bentuk || props.form.perusahaan_bentuk || 'Perusahaan Terbatas',
+        sektor: '',
+        bentuk_perusahaan: 'Perusahaan Terbatas',
+        bentuk_perusahaan_lainnya: '',
+        jumlah_pegawai: '',
         jenis_lokasi: initialJenisLokasi,
         kode_negara: isLuar ? (props.form.company_kode_negara || '') : 'ID',
         kode_provinsi: isLuar ? '' : (props.form.company_kode_provinsi || ''),
@@ -1239,6 +1248,10 @@ const submitNewCompany = async () => {
         // Mengambil token CSRF Laravel dari tag <meta> agar request POST diizinkan oleh server
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 
+        const resolvedBentuk = formVal.bentuk_perusahaan === 'Lainnya'
+            ? ((formVal.bentuk_perusahaan_lainnya || '').trim() || formVal.jenis_perusahaan || null)
+            : (formVal.bentuk_perusahaan || formVal.jenis_perusahaan || null);
+
         // Melakukan HTTP POST request menggunakan browser fetch API
         const res = await fetch('/alumni/company', {
             method: 'POST',
@@ -1249,7 +1262,9 @@ const submitNewCompany = async () => {
             },
             body: JSON.stringify({
                 nama_perusahaan: nama,
-                bentuk_perusahaan: formVal.jenis_perusahaan || formVal.bentuk_perusahaan || null,
+                sektor: formVal.sektor ? formVal.sektor.trim() : null,
+                bentuk_perusahaan: resolvedBentuk,
+                jumlah_pegawai: formVal.jumlah_pegawai || null,
                 jenis_lokasi: formVal.jenis_lokasi,
                 kode_negara: isLuar ? formVal.kode_negara : 'ID',
                 kode_provinsi: isLuar ? null : formVal.kode_provinsi,
@@ -2800,6 +2815,58 @@ onUnmounted(() => {
                                     class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#0D542B]/20 focus:border-[#0D542B] transition-all"
                                     placeholder="Contoh: https://perusahaan.com"
                                 />
+                            </div>
+                        </div>
+
+                        <!-- Sektor Industri, Bentuk Perusahaan & Jumlah Pegawai -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    Sektor Industri / Usaha
+                                </label>
+                                <input
+                                    type="text"
+                                    v-model="newCompanyForm.sektor"
+                                    maxlength="100"
+                                    class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#0D542B]/20 focus:border-[#0D542B] transition-all"
+                                    placeholder="Contoh: Teknologi Informasi"
+                                />
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    Bentuk Perusahaan
+                                </label>
+                                <select
+                                    v-model="newCompanyForm.bentuk_perusahaan"
+                                    class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#0D542B]/20 focus:border-[#0D542B] transition-all"
+                                >
+                                    <option v-for="opt in bentukPerusahaanStandardOptions" :key="opt" :value="opt">{{ opt }}</option>
+                                    <option value="Lainnya">Lainnya</option>
+                                </select>
+                                <input
+                                    v-if="newCompanyForm.bentuk_perusahaan === 'Lainnya'"
+                                    type="text"
+                                    v-model="newCompanyForm.bentuk_perusahaan_lainnya"
+                                    maxlength="60"
+                                    class="mt-2 w-full px-3.5 py-2 text-xs border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#0D542B]/20 focus:border-[#0D542B] transition-all"
+                                    placeholder="Sebutkan bentuk perusahaan"
+                                />
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                    Jumlah Pegawai
+                                </label>
+                                <select
+                                    v-model="newCompanyForm.jumlah_pegawai"
+                                    class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#0D542B]/20 focus:border-[#0D542B] transition-all"
+                                >
+                                    <option value="">-- Pilih Rentang Pegawai --</option>
+                                    <option value="< 50 Orang">&lt; 50 Orang</option>
+                                    <option value="51 - 200 Orang">51 - 200 Orang</option>
+                                    <option value="201 - 500 Orang">201 - 500 Orang</option>
+                                    <option value="501 - 1000 Orang">501 - 1000 Orang</option>
+                                    <option value="> 1000 Orang">&gt; 1000 Orang</option>
+                                </select>
                             </div>
                         </div>
 
