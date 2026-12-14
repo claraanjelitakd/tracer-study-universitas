@@ -606,6 +606,77 @@ const kpiCards = computed(() => {
         ];
     }
 
+    // Kasus 9: Indikator IKU S1 Outcomes (Bekerja, Wirausaha, Studi Lanjut) -> tampilkan Skor IKU & rincian perolehan per jalur karier.
+    if (chart.value.type === 'iku_s1_outcomes') {
+        const seriesList = chart.value.series || [];
+        const findCat = (label) => seriesList.find((item) => item.label === label) || {};
+        const validDenom = Number(summary.valid_respondents ?? 0);
+        const totalPop = Number(summary.population ?? 0);
+        const weightedCount = Number(summary.weighted_respondents ?? validDenom);
+        const totalPoints = Number(summary.weighted_score ?? 0);
+        const ikuScore = Number(summary.percentage ?? 0);
+
+        const karyawan = findCat('Karyawan');
+        const founder = findCat('Founder / Co-Founder');
+        const freelancer = findCat('Freelancer');
+        const studi = findCat('Melanjutkan Pendidikan');
+
+        const karyawanCount = Number(karyawan.count || 0);
+        const karyawanPoints = Number(karyawan.weighted_score || 0);
+        const karyawanIkuPct = Number(karyawan.percentage || 0);
+        const karyawanPct = validDenom > 0 ? (karyawanCount / validDenom) * 100 : 0;
+
+        const founderCount = Number(founder.count || 0);
+        const founderPoints = Number(founder.weighted_score || 0);
+        const freelancerCount = Number(freelancer.count || 0);
+        const freelancerPoints = Number(freelancer.weighted_score || 0);
+        const wirausahaCount = founderCount + freelancerCount;
+        const wirausahaPct = validDenom > 0 ? (wirausahaCount / validDenom) * 100 : 0;
+
+        const studiCount = Number(studi.count || 0);
+        const studiPoints = Number(studi.weighted_score || 0);
+        const studiIkuPct = Number(studi.percentage || 0);
+        const studiPct = validDenom > 0 ? (studiCount / validDenom) * 100 : 0;
+
+        return [
+            {
+                key: 'iku_score',
+                action: 'data',
+                label: 'Skor IKU 1 Institusi',
+                value: formatPercentage(ikuScore),
+                note: `${formatNumber(totalPoints, 1)} poin bobot · ${formatNumber(validDenom, 0)} penyebut IKU (${formatNumber(weightedCount, 0)} berbobot / ${formatNumber(totalPop, 0)} S1)`,
+                hint: 'Klik untuk melihat rincian seluruh lulusan S1',
+            },
+            {
+                key: 'iku_karyawan',
+                action: 'highlight',
+                target: 'Karyawan',
+                label: 'Bekerja (Karyawan)',
+                value: `${formatNumber(karyawanCount, 0)} (${formatPercentage(karyawanPct)})`,
+                note: `${formatNumber(karyawanPoints, 1)} poin bobot · Kontribusi ${formatPercentage(karyawanIkuPct)} IKU`,
+                hint: 'Klik untuk menyorot kategori Karyawan',
+            },
+            {
+                key: 'iku_wirausaha',
+                action: 'highlight',
+                target: 'Founder / Co-Founder',
+                label: 'Wirausaha (Founder & Freelancer)',
+                value: `${formatNumber(wirausahaCount, 0)} (${formatPercentage(wirausahaPct)})`,
+                note: `Founder ${formatNumber(founderCount, 0)} (${formatNumber(founderPoints, 1)} poin) · Freelancer ${formatNumber(freelancerCount, 0)} (${formatNumber(freelancerPoints, 1)} poin)`,
+                hint: 'Klik untuk menyorot kategori Wirausaha',
+            },
+            {
+                key: 'iku_studi',
+                action: 'highlight',
+                target: 'Melanjutkan Pendidikan',
+                label: 'Melanjutkan Pendidikan',
+                value: `${formatNumber(studiCount, 0)} (${formatPercentage(studiPct)})`,
+                note: `${formatNumber(studiPoints, 1)} poin bobot · Kontribusi ${formatPercentage(studiIkuPct)} IKU`,
+                hint: 'Klik untuk menyorot kategori Melanjutkan Pendidikan',
+            },
+        ];
+    }
+
     // Fallback Generik untuk indikator kategori lainnya (F3, F4, F8, F10, F11, F12, F14, F15, F16, dll).
     const seriesList = chart.value.series || [];
     const dominantCategory = summary.leading_category || seriesList[0]?.label || ''; // Kategori dengan nilai/frekuensi tertinggi.
