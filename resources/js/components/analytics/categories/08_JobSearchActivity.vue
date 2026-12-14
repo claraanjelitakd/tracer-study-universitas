@@ -50,8 +50,8 @@ const records = computed(() => props.chart?.records || []);
 // Mengambil jumlah total responden valid dari summary backend, atau menghitung panjang records jika summary kosong.
 const validResponses = computed(() => props.chart?.summary?.answered_count || records.value.length);
 
-// Menampilkan seluruh kategori opsi F10 dan mengurutkannya dari jumlah pemilih terbanyak ke paling sedikit.
-const filledSeries = computed(() => [...series.value].sort((a, b) => seriesMetric(b) - seriesMetric(a)));
+// Hanya menampilkan kategori opsi F10 yang memiliki respons (> 0) dan mengurutkannya dari jumlah pemilih terbanyak ke paling sedikit.
+const filledSeries = computed(() => [...series.value].filter((item) => seriesMetric(item) > 0).sort((a, b) => seriesMetric(b) - seriesMetric(a)));
 
 // -----------------------------------------------------------------------------
 // HORIZONTAL BAR: Distribusi Keaktifan Mencari Kerja (F10)
