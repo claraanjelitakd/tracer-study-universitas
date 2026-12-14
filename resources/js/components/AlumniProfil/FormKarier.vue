@@ -2009,7 +2009,192 @@ onUnmounted(() => {
 
             <div class="space-y-5">
                 <!-- ============================================================= -->
-                <!-- 1. PENCARIAN LANGSUNG NAMA PERUSAHAAN (PRIORITAS UTAMA)       -->
+                <!-- 1. FILTER WILAYAH TAMBAHAN (OPSIONAL - COLLAPSIBLE)           -->
+                <!-- ============================================================= -->
+                <div v-if="showWilayahFilter" class="p-4 rounded-xl border border-gray-200 bg-gray-50/70 space-y-3 animate-in fade-in duration-150">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <span class="text-xs font-bold text-gray-700">Filter Tambahan Wilayah Kantor Pusat (Head Office):</span>
+                        <div class="flex items-center gap-2">
+                            <button
+                                type="button"
+                                @click="form.company_jenis_lokasi = 'Dalam Negeri'"
+                                class="px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer"
+                                :class="form.company_jenis_lokasi === 'Dalam Negeri' ? 'bg-[#0D542B] text-white' : 'bg-white border border-gray-200 text-gray-600'"
+                            >
+                                Dalam Negeri
+                            </button>
+                            <button
+                                type="button"
+                                @click="form.company_jenis_lokasi = 'Luar Negeri'"
+                                class="px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer"
+                                :class="form.company_jenis_lokasi === 'Luar Negeri' ? 'bg-[#0D542B] text-white' : 'bg-white border border-gray-200 text-gray-600'"
+                            >
+                                Luar Negeri
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Filter Luar Negeri (searchable ringkas) -->
+                    <div v-if="form.company_jenis_lokasi === 'Luar Negeri'" class="relative" ref="negaraContainerRef">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-semibold text-gray-600">Negara Kantor Pusat:</span>
+                            <button v-if="selectedNegaraName" type="button" @click="clearNegara" class="text-[11px] text-rose-600 font-bold cursor-pointer hover:underline">Reset</button>
+                        </div>
+                        <div
+                            @click="showNegaraDropdown = !showNegaraDropdown; if (showNegaraDropdown) searchNegaraQuery = '';"
+                            class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs cursor-pointer flex justify-between items-center shadow-2xs hover:border-[#0D542B] transition-colors"
+                        >
+                            <span v-if="selectedNegaraName" class="text-gray-900 font-semibold truncate">{{ selectedNegaraName }}</span>
+                            <span v-else class="text-gray-400">Pilih Negara di Luar Negeri...</span>
+                            <svg class="w-3.5 h-3.5 text-gray-400 shrink-0 ml-2 transition-transform duration-200" :class="{'rotate-180': showNegaraDropdown}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+                        <div v-if="showNegaraDropdown" class="absolute z-50 w-full mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden">
+                            <div class="p-2 border-b border-gray-100 bg-gray-50/80">
+                                <div class="relative">
+                                    <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
+                                        <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                                    </div>
+                                    <input
+                                        type="text"
+                                        v-model="searchNegaraQuery"
+                                        class="w-full pl-8 pr-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white focus:ring-1 focus:ring-[#0D542B] focus:border-[#0D542B] outline-none"
+                                        placeholder="Cari negara..."
+                                    >
+                                </div>
+                            </div>
+                            <ul class="max-h-48 overflow-y-auto divide-y divide-gray-50 text-xs">
+                                <li
+                                    v-if="selectedNegaraName"
+                                    @click="clearNegara"
+                                    class="px-3 py-2 hover:bg-rose-50 text-rose-600 cursor-pointer font-bold transition-colors"
+                                >
+                                    Kosongkan Pilihan Negara
+                                </li>
+                                <li
+                                    v-for="neg in filteredNegaras"
+                                    :key="neg.id"
+                                    @click="selectNegara(neg)"
+                                    class="px-3 py-2 hover:bg-slate-50 hover:text-[#0D542B] cursor-pointer transition-colors"
+                                    :class="{'bg-slate-100 text-[#0D542B] font-semibold': selectedNegaraName === neg.nama_negara}"
+                                >
+                                    {{ neg.nama_negara }} ({{ neg.kode_negara }})
+                                </li>
+                                <li v-if="filteredNegaras.length === 0" class="px-3 py-3 text-center text-gray-400">
+                                    Negara tidak ditemukan.
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Filter Dalam Negeri (searchable ringkas) -->
+                    <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="relative" ref="provinsiContainerRef">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-semibold text-gray-600">Provinsi Kantor Pusat:</span>
+                                <button v-if="form.company_kode_provinsi" type="button" @click="clearProvinsi" class="text-[11px] text-rose-600 font-bold cursor-pointer hover:underline">Reset</button>
+                            </div>
+                            <div
+                                @click="showProvinsiDropdown = !showProvinsiDropdown; if (showProvinsiDropdown) searchProvinsiQuery = '';"
+                                class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs cursor-pointer flex justify-between items-center shadow-2xs hover:border-[#0D542B] transition-colors"
+                            >
+                                <span v-if="selectedProvinceName" class="text-gray-900 font-semibold truncate">{{ selectedProvinceName }}</span>
+                                <span v-else class="text-gray-400">Semua Provinsi...</span>
+                                <svg class="w-3.5 h-3.5 text-gray-400 shrink-0 ml-2 transition-transform duration-200" :class="{'rotate-180': showProvinsiDropdown}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </div>
+                            <div v-if="showProvinsiDropdown" class="absolute z-50 w-full mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden">
+                                <div class="p-2 border-b border-gray-100 bg-gray-50/80">
+                                    <div class="relative">
+                                        <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
+                                            <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                                        </div>
+                                        <input
+                                            type="text"
+                                            v-model="searchProvinsiQuery"
+                                            class="w-full pl-8 pr-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white focus:ring-1 focus:ring-[#0D542B] focus:border-[#0D542B] outline-none"
+                                            placeholder="Cari provinsi..."
+                                        >
+                                    </div>
+                                </div>
+                                <ul class="max-h-48 overflow-y-auto divide-y divide-gray-50 text-xs">
+                                    <li
+                                        v-if="form.company_kode_provinsi"
+                                        @click="clearProvinsi"
+                                        class="px-3 py-2 hover:bg-rose-50 text-rose-600 cursor-pointer font-bold transition-colors"
+                                    >
+                                        Semua Provinsi
+                                    </li>
+                                    <li
+                                        v-for="prov in filteredProvinces"
+                                        :key="prov.kode_provinsi"
+                                        @click="selectProvinsi(prov)"
+                                        class="px-3 py-2 hover:bg-slate-50 hover:text-[#0D542B] cursor-pointer transition-colors"
+                                        :class="{'bg-slate-100 text-[#0D542B] font-semibold': String(form.company_kode_provinsi) === String(prov.kode_provinsi)}"
+                                    >
+                                        {{ prov.nama_provinsi }}
+                                    </li>
+                                    <li v-if="filteredProvinces.length === 0" class="px-3 py-3 text-center text-gray-400">
+                                        Provinsi tidak ditemukan.
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div class="relative" ref="kabupatenContainerRef">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-semibold text-gray-600">Kabupaten/Kota Kantor Pusat:</span>
+                                <button v-if="form.company_kode_kabupaten" type="button" @click="clearKabupaten" class="text-[11px] text-rose-600 font-bold cursor-pointer hover:underline">Reset</button>
+                            </div>
+                            <div
+                                @click="if (form.company_kode_provinsi) { showKabupatenDropdown = !showKabupatenDropdown; if (showKabupatenDropdown) searchKabupatenQuery = ''; }"
+                                class="w-full rounded-xl border px-3 py-2 text-xs flex justify-between items-center shadow-2xs transition-colors"
+                                :class="!form.company_kode_provinsi ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed' : 'bg-white text-gray-900 border-gray-300 hover:border-[#0D542B] cursor-pointer'"
+                            >
+                                <span v-if="selectedKabupatenName" class="text-gray-900 font-semibold truncate">{{ selectedKabupatenName }}</span>
+                                <span v-else class="text-gray-400">{{ form.company_kode_provinsi ? 'Semua Kabupaten/Kota...' : 'Pilih provinsi terlebih dahulu' }}</span>
+                                <svg class="w-3.5 h-3.5 text-gray-400 shrink-0 ml-2 transition-transform duration-200" :class="{'rotate-180': showKabupatenDropdown}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </div>
+                            <div v-if="showKabupatenDropdown && form.company_kode_provinsi" class="absolute z-50 w-full mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden">
+                                <div class="p-2 border-b border-gray-100 bg-gray-50/80">
+                                    <div class="relative">
+                                        <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
+                                            <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                                        </div>
+                                        <input
+                                            type="text"
+                                            v-model="searchKabupatenQuery"
+                                            class="w-full pl-8 pr-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white focus:ring-1 focus:ring-[#0D542B] focus:border-[#0D542B] outline-none"
+                                            placeholder="Cari kota/kabupaten..."
+                                        >
+                                    </div>
+                                </div>
+                                <ul class="max-h-48 overflow-y-auto divide-y divide-gray-50 text-xs">
+                                    <li
+                                        v-if="form.company_kode_kabupaten"
+                                        @click="clearKabupaten"
+                                        class="px-3 py-2 hover:bg-rose-50 text-rose-600 cursor-pointer font-bold transition-colors"
+                                    >
+                                        Semua Kabupaten/Kota
+                                    </li>
+                                    <li
+                                        v-for="kab in filteredKabupatens"
+                                        :key="kab.kode_kabupaten"
+                                        @click="selectKabupaten(kab)"
+                                        class="px-3 py-2 hover:bg-slate-50 hover:text-[#0D542B] cursor-pointer transition-colors"
+                                        :class="{'bg-slate-100 text-[#0D542B] font-semibold': String(form.company_kode_kabupaten) === String(kab.kode_kabupaten)}"
+                                    >
+                                        {{ kab.nama_kabupaten }}
+                                    </li>
+                                    <li v-if="filteredKabupatens.length === 0" class="px-3 py-3 text-center text-gray-400">
+                                        Kabupaten/kota tidak ditemukan.
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ============================================================= -->
+                <!-- 2. PENCARIAN LANGSUNG NAMA PERUSAHAAN (MASTER HEAD OFFICE)    -->
                 <!-- ============================================================= -->
                 <div class="relative" ref="companyContainerRef">
                     <div class="flex items-center justify-between mb-1.5">
@@ -2117,113 +2302,6 @@ onUnmounted(() => {
                                 </button>
                             </li>
                         </ul>
-                    </div>
-                </div>
-
-                <!-- ============================================================= -->
-                <!-- 2. FILTER WILAYAH TAMBAHAN (OPSIONAL - COLLAPSIBLE)           -->
-                <!-- ============================================================= -->
-                <div v-if="showWilayahFilter" class="p-4 rounded-xl border border-gray-200 bg-gray-50/70 space-y-3 animate-in fade-in duration-150">
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-bold text-gray-700">Filter Tambahan Wilayah Kantor Pusat (Head Office):</span>
-                        <div class="flex items-center gap-2">
-                            <button
-                                type="button"
-                                @click="form.company_jenis_lokasi = 'Dalam Negeri'"
-                                class="px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer"
-                                :class="form.company_jenis_lokasi === 'Dalam Negeri' ? 'bg-[#0D542B] text-white' : 'bg-white border text-gray-600'"
-                            >
-                                Dalam Negeri
-                            </button>
-                            <button
-                                type="button"
-                                @click="form.company_jenis_lokasi = 'Luar Negeri'"
-                                class="px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer"
-                                :class="form.company_jenis_lokasi === 'Luar Negeri' ? 'bg-[#0D542B] text-white' : 'bg-white border text-gray-600'"
-                            >
-                                Luar Negeri
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Filter Luar Negeri -->
-                    <div v-if="form.company_jenis_lokasi === 'Luar Negeri'" class="relative" ref="negaraContainerRef">
-                        <div class="flex items-center justify-between mb-1">
-                            <span class="text-xs font-semibold text-gray-600">Negara Kantor Pusat:</span>
-                            <button v-if="selectedNegaraName" type="button" @click="clearNegara" class="text-[11px] text-rose-600 font-bold">Reset</button>
-                        </div>
-                        <div
-                            @click="showNegaraDropdown = !showNegaraDropdown; if (showNegaraDropdown) searchNegaraQuery = '';"
-                            class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs cursor-pointer flex justify-between items-center"
-                        >
-                            <span v-if="selectedNegaraName" class="text-gray-900 font-semibold">{{ selectedNegaraName }}</span>
-                            <span v-else class="text-gray-400">Pilih Negara di Luar Negeri...</span>
-                            <svg class="w-3.5 h-3.5 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                        </div>
-                        <div v-if="showNegaraDropdown" class="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-xl overflow-hidden">
-                            <div class="p-2 border-b bg-gray-50">
-                                <input type="text" v-model="searchNegaraQuery" class="w-full px-2 py-1 text-xs border rounded bg-white outline-none" placeholder="Cari negara...">
-                            </div>
-                            <ul class="max-h-48 overflow-y-auto divide-y text-xs">
-                                <li v-for="neg in filteredNegaras" :key="neg.id" @click="selectNegara(neg)" class="px-3 py-2 hover:bg-slate-50 cursor-pointer">
-                                    {{ neg.nama_negara }} ({{ neg.kode_negara }})
-                                </li>
-                            </ul>
-                        </div>
-                    </div>
-
-                    <!-- Filter Dalam Negeri -->
-                    <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div class="relative" ref="provinsiContainerRef">
-                            <div class="flex items-center justify-between mb-1">
-                                <span class="text-xs font-semibold text-gray-600">Provinsi Kantor Pusat:</span>
-                                <button v-if="form.company_kode_provinsi" type="button" @click="clearProvinsi" class="text-[11px] text-rose-600 font-bold">Reset</button>
-                            </div>
-                            <div
-                                @click="showProvinsiDropdown = !showProvinsiDropdown; if (showProvinsiDropdown) searchProvinsiQuery = '';"
-                                class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs cursor-pointer flex justify-between items-center"
-                            >
-                                <span v-if="selectedProvinceName" class="text-gray-900 font-semibold">{{ selectedProvinceName }}</span>
-                                <span v-else class="text-gray-400">Semua Provinsi...</span>
-                                <svg class="w-3.5 h-3.5 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                            </div>
-                            <div v-if="showProvinsiDropdown" class="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-xl overflow-hidden">
-                                <div class="p-2 border-b bg-gray-50">
-                                    <input type="text" v-model="searchProvinsiQuery" class="w-full px-2 py-1 text-xs border rounded bg-white outline-none" placeholder="Cari provinsi...">
-                                </div>
-                                <ul class="max-h-48 overflow-y-auto divide-y text-xs">
-                                    <li v-for="prov in filteredProvinces" :key="prov.kode_provinsi" @click="selectProvinsi(prov)" class="px-3 py-2 hover:bg-slate-50 cursor-pointer">
-                                        {{ prov.nama_provinsi }}
-                                    </li>
-                                </ul>
-                            </div>
-                        </div>
-
-                        <div class="relative" ref="kabupatenContainerRef">
-                            <div class="flex items-center justify-between mb-1">
-                                <span class="text-xs font-semibold text-gray-600">Kabupaten/Kota Kantor Pusat:</span>
-                                <button v-if="form.company_kode_kabupaten" type="button" @click="clearKabupaten" class="text-[11px] text-rose-600 font-bold">Reset</button>
-                            </div>
-                            <div
-                                @click="if (form.company_kode_provinsi) { showKabupatenDropdown = !showKabupatenDropdown; if (showKabupatenDropdown) searchKabupatenQuery = ''; }"
-                                class="w-full rounded-lg border px-3 py-2 text-xs cursor-pointer flex justify-between items-center"
-                                :class="!form.company_kode_provinsi ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-white text-gray-900 border-gray-300'"
-                            >
-                                <span v-if="selectedKabupatenName" class="text-gray-900 font-semibold">{{ selectedKabupatenName }}</span>
-                                <span v-else class="text-gray-400">{{ form.company_kode_provinsi ? 'Semua Kabupaten/Kota...' : 'Pilih provinsi terlebih dahulu' }}</span>
-                                <svg class="w-3.5 h-3.5 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                            </div>
-                            <div v-if="showKabupatenDropdown && form.company_kode_provinsi" class="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-xl overflow-hidden">
-                                <div class="p-2 border-b bg-gray-50">
-                                    <input type="text" v-model="searchKabupatenQuery" class="w-full px-2 py-1 text-xs border rounded bg-white outline-none" placeholder="Cari kota...">
-                                </div>
-                                <ul class="max-h-48 overflow-y-auto divide-y text-xs">
-                                    <li v-for="kab in filteredKabupatens" :key="kab.kode_kabupaten" @click="selectKabupaten(kab)" class="px-3 py-2 hover:bg-slate-50 cursor-pointer">
-                                        {{ kab.nama_kabupaten }}
-                                    </li>
-                                </ul>
-                            </div>
-                        </div>
                     </div>
                 </div>
 
