@@ -567,6 +567,7 @@ const kpiCards = computed(() => {
 
     // Kasus 8: Indikator Metode Pembelajaran (F21-F27) -> tampilkan metode tertinggi, terendah, n, dan rerata skor.
     if (chart.value.type === 'learning_methods') {
+        const seriesList = chart.value.series || [];
         const topMethod = summary.leading_category || seriesList[0]?.label || '';
         const topItem = seriesList.find((item) => item.label === topMethod) || seriesList[0] || {};
         const topScore = summary.leading_score !== undefined && summary.leading_score !== null ? summary.leading_score : (topItem.score ?? 3);
