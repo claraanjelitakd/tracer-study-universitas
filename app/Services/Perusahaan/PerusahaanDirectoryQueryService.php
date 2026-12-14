@@ -114,6 +114,7 @@ class PerusahaanDirectoryQueryService
                 'creator.biodata.dataAkademik:nim,nama,tahun_lulus,angkatan_masuk',
                 'createdProdi:kode_prodi,nama_prodi',
                 'latestVerificationLog.user:id,name,role,username',
+                'pendingUpdateRequests',
                 'biodata' => function ($q) use ($biodataScopeConstraint): void {
                     $q->select('id', 'user_id', 'nim', 'kode_prodi', 'posisi_jabatan', 'kategori_pekerjaan', 'perusahaan_id')
                         ->with(['dataAkademik:nim,nama,tahun_lulus,angkatan_masuk', 'prodi:kode_prodi,nama_prodi']);
@@ -230,9 +231,12 @@ class PerusahaanDirectoryQueryService
             }
         }
 
-        // 3. Filter Status Verifikasi (dilewati saat menghitung breakdown 4 card statistik).
-        if ($applyStatusFilter && ($filters['status'] ?? 'all') !== 'all') {
-            $query->where('status_verifikasi', $filters['status']);
+        // 3. Filter Status Verifikasi (dilewati saat menghitung breakdown 5 card statistik).
+        $statusFilter = $filters['status'] ?? 'all';
+        if ($applyStatusFilter && $statusFilter === 'update_request') {
+            $query->whereHas('pendingUpdateRequests');
+        } elseif ($applyStatusFilter && $statusFilter !== 'all') {
+            $query->where('status_verifikasi', $statusFilter);
         }
 
         // 4. Filter Wilayah: Negara, Provinsi, Kabupaten / Kota.
@@ -317,6 +321,8 @@ class PerusahaanDirectoryQueryService
      */
     private function buildStats(Builder $query): array
     {
+        $pendingUpdateCount = (clone $query)->whereHas('pendingUpdateRequests')->count();
+
         $counts = $query
             ->selectRaw('COUNT(*) as total_all')
             ->selectRaw("SUM(CASE WHEN status_verifikasi = 'Menunggu Verifikasi' THEN 1 ELSE 0 END) as total_pending_all")
@@ -329,6 +335,7 @@ class PerusahaanDirectoryQueryService
             'total_pending_all' => (int) ($counts->total_pending_all ?? 0),
             'total_verified' => (int) ($counts->total_verified ?? 0),
             'total_rejected' => (int) ($counts->total_rejected ?? 0),
+            'total_update_requests' => (int) $pendingUpdateCount,
         ];
     }
 

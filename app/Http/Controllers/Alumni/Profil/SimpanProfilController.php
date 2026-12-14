@@ -565,10 +565,17 @@ class SimpanProfilController extends Controller
             'homepage' => $validated['homepage'] ?? null,
         ], fn ($val) => ! is_null($val) && $val !== '');
 
+        $oldSnapshot = $perusahaan->only(array_keys($detailUsulan));
+
         LogActivity::record(
             'REQUEST_UPDATE_PERUSAHAAN',
-            "Alumni '{$user->name}' ({$user->username}) mengusulkan pembaruan data kantor pusat '{$perusahaan->nama_perusahaan}': ".json_encode($detailUsulan, JSON_UNESCAPED_UNICODE),
-            $perusahaan
+            "Alumni '{$user->name}' ({$user->username}) mengusulkan pembaruan data kantor pusat '{$perusahaan->nama_perusahaan}'.",
+            $perusahaan,
+            $oldSnapshot,
+            [
+                'status' => 'pending',
+                'changes' => $detailUsulan,
+            ]
         );
 
         return response()->json([

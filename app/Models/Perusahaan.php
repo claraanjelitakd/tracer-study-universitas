@@ -165,4 +165,17 @@ class Perusahaan extends Model
             ->with('user:id,name,role,username')
             ->latestOfMany();
     }
+
+    /**
+     * Mengambil daftar usulan pembaruan data kantor pusat dari alumni yang masih menunggu peninjauan.
+     */
+    public function pendingUpdateRequests()
+    {
+        return $this->hasMany(LogActivity::class, 'model_id')
+            ->where('model_type', self::class)
+            ->where('action', 'REQUEST_UPDATE_PERUSAHAAN')
+            ->where('new_values->status', 'pending')
+            ->with('user:id,name,role,username')
+            ->latest('id');
+    }
 }
