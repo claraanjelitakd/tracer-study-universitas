@@ -396,14 +396,33 @@ const kpiCards = computed(() => {
 
     // Kasus 4: Indikator IKU S1 AEE (Kelulusan Tepat Waktu <= 4 Tahun).
     if (chart.value.type === 'iku_s1_aee') {
+        const targetAee = Number(summary.status_target ?? 60);
         return [
+            {
+                key: 'aee_realization',
+                action: 'chart',
+                label: 'Realisasi AEE S1',
+                value: summary.aee_realization === null || summary.aee_realization === undefined
+                    ? '-'
+                    : formatPercentage(summary.aee_realization),
+                note: `${formatNumber(summary.on_time_count, 0)} dari ${formatNumber(summary.eligible_count, 0)} lulusan tepat waktu <= 4 thn (Target >= ${formatNumber(targetAee, 0)}%)`,
+                hint: 'Klik untuk fokus ke grafik realisasi AEE per prodi',
+            },
             {
                 key: 'aee_valid',
                 action: 'data',
                 label: 'Lulusan valid',
                 value: formatNumber(summary.eligible_count, 0),
-                note: 'Lulusan S1 denominator AEE',
+                note: `Lulusan S1 di ${formatNumber(summary.program_count, 0)} program studi`,
                 hint: 'Klik untuk melihat daftar lulusan',
+            },
+            {
+                key: 'aee_on_time',
+                action: 'data',
+                label: 'Lulus tepat waktu',
+                value: formatNumber(summary.on_time_count, 0),
+                note: `Lewat waktu: ${formatNumber(summary.late_count ?? 0, 0)} lulusan`,
+                hint: 'Klik untuk melihat daftar lulusan tepat waktu',
             },
             {
                 key: 'aee_top_program',
@@ -411,66 +430,53 @@ const kpiCards = computed(() => {
                 target: summary.top_program_label || '',
                 label: 'Prodi capaian tertinggi',
                 value: summary.top_program_label || '-',
-                note: 'Berdasarkan realisasi AEE / kelulusan tepat waktu',
+                note: summary.top_program_aee === null || summary.top_program_aee === undefined
+                    ? 'Belum ada prodi yang dapat dibandingkan'
+                    : `Realisasi AEE ${formatPercentage(summary.top_program_aee)}`,
                 hint: summary.top_program_label ? `Klik untuk menyorot ${summary.top_program_label}` : 'Belum ada capaian yang dapat dibandingkan',
-            },
-            {
-                key: 'aee_top_percentage',
-                action: 'highlight',
-                target: summary.top_program_label || '',
-                label: 'AEE prodi tertinggi',
-                value: summary.top_program_aee === null || summary.top_program_aee === undefined
-                    ? '-'
-                    : formatPercentage(summary.top_program_aee),
-                note: summary.top_program_label || 'Belum ada prodi yang dapat dibandingkan',
-                hint: summary.top_program_label ? `Klik untuk menyorot ${summary.top_program_label}` : 'Belum ada capaian yang dapat dibandingkan',
-            },
-            {
-                key: 'aee_program_count',
-                action: 'chart',
-                label: 'Jumlah program studi',
-                value: formatNumber(summary.program_count, 0),
-                note: 'Program studi yang memiliki data lulusan valid',
-                hint: 'Klik untuk melihat perbandingan antarprodi',
             },
         ];
     }
 
-    // Kasus 5: Indikator IKU S1 Bobot UMP.
+    // Kasus 5: Indikator IKU S1 Audit Pendapatan & Masa Tunggu.
     if (chart.value.type === 'iku_s1_ump_weighted') {
-        const totalEvaluated = summary.population ?? records.value.length;
+        const totalEvaluated = Number(summary.population ?? records.value.length);
+        const comparableCount = Number(summary.comparable_count ?? 0);
+        const unavailableCount = Math.max(0, totalEvaluated - comparableCount);
+        const validDenom = Number(summary.valid_respondents ?? 0);
+        const weightedCount = Number(summary.weighted_respondents ?? validDenom);
         return [
             {
                 key: 'ump_valid',
                 action: 'data',
-                label: 'Responden valid',
+                label: 'Total lulusan S1',
                 value: formatNumber(totalEvaluated, 0),
-                note: 'Alumni lulusan S1 terdata',
+                note: `Penyebut IKU: ${formatNumber(validDenom, 0)} · Berbobot: ${formatNumber(weightedCount, 0)} alumni`,
                 hint: 'Klik untuk melihat rincian responden',
             },
             {
                 key: 'ump_above',
                 action: 'chart',
-                label: 'Di atas 1,2 kali UMP',
-                value: formatNumber(summary.above_threshold_count, 0),
-                note: `${formatPercentage(summary.above_threshold_percentage)} dari ${formatNumber(summary.comparable_count, 0)} data gaji dapat dibandingkan`,
+                label: `Memenuhi >= 1,2× UMP (${summary.ump_year || '-'})`,
+                value: `${formatNumber(summary.above_threshold_count, 0)} (${formatPercentage(summary.above_threshold_percentage)})`,
+                note: `Dari ${formatNumber(comparableCount, 0)} alumni dengan data gaji & UMP provinsi`,
                 hint: 'Lihat perbandingan UMP pada grafik',
+            },
+            {
+                key: 'ump_below',
+                action: 'chart',
+                label: 'Di bawah / belum terbandingkan',
+                value: `${formatNumber(summary.below_threshold_count ?? 0, 0)} di bawah UMP`,
+                note: `${formatNumber(unavailableCount, 0)} alumni tanpa data gaji / UMP (non-kerja & studi)`,
+                hint: 'Lihat rincian status UMP per kategori karier',
             },
             {
                 key: 'ump_score',
                 action: 'chart',
-                label: 'Lulusan berbobot IKU',
-                value: formatNumber(summary.valid_respondents, 0),
-                note: `Skor bobot ${formatNumber(summary.weighted_score, 2)} (${formatPercentage(summary.percentage)})`,
+                label: 'Capaian bobot IKU 1',
+                value: formatPercentage(summary.percentage),
+                note: `Akumulasi ${formatNumber(summary.weighted_score, 1)} poin dari ${formatNumber(validDenom, 0)} penyebut IKU`,
                 hint: 'Lihat rincian bobot per role',
-            },
-            {
-                key: 'ump_year',
-                action: 'chart',
-                label: 'Tahun UMP',
-                value: summary.ump_year || '-',
-                note: 'Ambang dihitung dari provinsi perusahaan',
-                hint: 'Ubah tahun UMP pada filter halaman',
             },
         ];
     }
