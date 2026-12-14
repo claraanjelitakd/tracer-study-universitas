@@ -691,10 +691,10 @@ const conversionBarOption = computed(() => {
     const st1 = stages.find((s) => s.key === 'app_to_resp') || { from_count: 0, to_count: 0, percentage: 0 };
     const st2 = stages.find((s) => s.key === 'resp_to_intv') || { from_count: 0, to_count: 0, percentage: 0 };
 
-    // Label kategori 2 baris pada sumbu Y.
+    // Label kategori 2 baris pada sumbu Y beserta jumlah basis awal (n) tiap tahap.
     const stageCategories = [
-        '1. Melamar → Direspons',
-        '2. Respons → Diwawancara',
+        `1. Melamar → Direspons (n = ${formatNumber(st1.from_count || 0, 0)})`,
+        `2. Respons → Diwawancara (n = ${formatNumber(st2.from_count || 0, 0)})`,
     ];
 
     // Menghitung persentase lolos dan persentase sisanya (belum tercapai) agar total tepat 100%.
