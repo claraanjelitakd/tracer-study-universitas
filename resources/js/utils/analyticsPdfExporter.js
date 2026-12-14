@@ -126,8 +126,21 @@ export function generateAnalyticsPdf({
         }
     }
 
+    // Menormalkan karakter Unicode non-Latin1 agar font Helvetica jsPDF tidak merusak spasi atau memotong teks tabel.
+    const normalizePdfText = (val) => String(val ?? '')
+        .replace(/\s*\(Σ\)/g, '')
+        .replace(/Σ/g, 'Total')
+        .replace(/[–—]/g, '-')
+        .replace(/≥/g, '>=')
+        .replace(/≤/g, '<=')
+        .replace(/×/g, 'x');
+
+    const safeHeaders = tableHeaders.map(normalizePdfText);
+    const safeRows = tableRows.map((row) => (Array.isArray(row) ? row.map(normalizePdfText) : row));
+    const isWideTable = safeHeaders.length > 8;
+
     // 4. Tabel Lengkap Seluruh Data Pembentuk
-    if (tableHeaders.length > 0 && tableRows.length > 0) {
+    if (safeHeaders.length > 0 && safeRows.length > 0) {
         // Cek apakah tabel sebaiknya mulai di halaman berikutnya agar rapi
         if (currentY > pageHeight - 50) {
             doc.addPage();
@@ -137,21 +150,27 @@ export function generateAnalyticsPdf({
         // Pengaturan gaya tabel PDF (header hijau UKDW, baris selang-seling abu-abu muda).
         autoTable(doc, {
             startY: currentY,
-            head: [tableHeaders],
-            body: tableRows,
+            head: [safeHeaders],
+            body: safeRows,
             theme: 'grid',
+            styles: {
+                overflow: 'linebreak',
+                cellPadding: isWideTable ? 1.8 : 2.2,
+            },
             headStyles: {
                 fillColor: [13, 84, 43],   // Warna latar header tabel: Hijau UKDW #0D542B.
                 textColor: [255, 255, 255], // Warna teks header tabel: Putih.
                 fontStyle: 'bold',
-                fontSize: 8,
+                fontSize: isWideTable ? 7 : 8,
                 halign: 'center',
                 valign: 'middle',
+                overflow: 'linebreak',
             },
             bodyStyles: {
-                fontSize: 8,
+                fontSize: isWideTable ? 7.5 : 8,
                 textColor: [30, 41, 59],   // Warna teks isi tabel: Slate gelap #1E293B.
                 valign: 'middle',
+                overflow: 'linebreak',
             },
             alternateRowStyles: {
                 fillColor: [248, 250, 252], // Warna baris genap (zebra striping): Abu-abu sangat muda #F8FAFC.
