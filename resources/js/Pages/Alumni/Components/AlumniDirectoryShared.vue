@@ -1244,7 +1244,7 @@ const formatTanggal = (dateStr) => {
                         </nav>
 
                         <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                            Direktori Mahasiswa &amp; Tracer Study
+                            Direktori Alumni &amp; Tracer Study
                         </h1>
                         <p class="text-emerald-100/85 text-xs sm:text-sm mt-1 max-w-2xl font-normal leading-relaxed">
                             Pemantauan audit kelengkapan kuesioner tracer study dan profil responden alumni Universitas Kristen Duta Wacana.
