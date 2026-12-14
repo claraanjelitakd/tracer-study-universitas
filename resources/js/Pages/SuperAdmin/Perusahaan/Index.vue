@@ -1151,6 +1151,31 @@ const closeEditModal = () => {
     availableKabupatensForEdit.value = [];
 };
 
+// Menjaga kode_negara tetap konsisten saat jenis_lokasi pada form tambah/sunting berubah.
+watch(() => createForm.value.jenis_lokasi, (newLokasi) => {
+    if (newLokasi === 'Luar Negeri') {
+        createForm.value.kode_provinsi = '';
+        createForm.value.kode_kabupaten = '';
+        if (!createForm.value.kode_negara || createForm.value.kode_negara === 'ID') {
+            createForm.value.kode_negara = '';
+        }
+    } else {
+        createForm.value.kode_negara = 'ID';
+    }
+});
+
+watch(() => editForm.value.jenis_lokasi, (newLokasi) => {
+    if (newLokasi === 'Luar Negeri') {
+        editForm.value.kode_provinsi = '';
+        editForm.value.kode_kabupaten = '';
+        if (!editForm.value.kode_negara || editForm.value.kode_negara === 'ID') {
+            editForm.value.kode_negara = '';
+        }
+    } else {
+        editForm.value.kode_negara = 'ID';
+    }
+});
+
 // Memvalidasi input lalu mengirimkan pembaruan data perusahaan ke server.
 const submitEditForm = () => {
     if (!editForm.value.bentuk_perusahaan) {
@@ -2649,7 +2674,7 @@ const handleVerificationAction = (company, event) => {
                         class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0D542B] cursor-pointer"
                     >
                         <option value="">-- Pilih Negara di Luar Negeri --</option>
-                        <option v-for="n in negaras" :key="n.kode_negara" :value="n.kode_negara">
+                        <option v-for="n in negaras.filter(item => item.kode_negara !== 'ID')" :key="n.kode_negara" :value="n.kode_negara">
                             {{ n.nama_negara }}
                         </option>
                     </select>
@@ -2960,7 +2985,7 @@ const handleVerificationAction = (company, event) => {
                         class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0D542B] cursor-pointer"
                     >
                         <option value="">-- Pilih Negara di Luar Negeri --</option>
-                        <option v-for="n in negaras" :key="n.kode_negara" :value="n.kode_negara">
+                        <option v-for="n in negaras.filter(item => item.kode_negara !== 'ID')" :key="n.kode_negara" :value="n.kode_negara">
                             {{ n.nama_negara }}
                         </option>
                     </select>

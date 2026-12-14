@@ -1144,6 +1144,9 @@ watch(() => newCompanyForm.value.jenis_lokasi, (newLokasi) => {
         // Jika Luar Negeri, kita tidak butuh provinsi & kabupaten Indonesia
         newCompanyForm.value.kode_provinsi = '';
         newCompanyForm.value.kode_kabupaten = '';
+        if (!newCompanyForm.value.kode_negara || newCompanyForm.value.kode_negara === 'ID') {
+            newCompanyForm.value.kode_negara = '';
+        }
         if (newCompanyForm.value.skala === 'Regional/Lokal') {
             newCompanyForm.value.skala = 'Internasional';
         }
