@@ -1007,7 +1007,9 @@ const handlePropinsiChangeEdit = async () => {
 
 // Memvalidasi input lalu mengirimkan data perusahaan baru ke server.
 const submitCreateForm = () => {
-    createForm.value.bentuk_perusahaan = createForm.value.jenis_perusahaan;
+    if (!createForm.value.bentuk_perusahaan) {
+        createForm.value.bentuk_perusahaan = createForm.value.jenis_perusahaan;
+    }
 
     if (!createForm.value.nama_perusahaan.trim()) {
         Swal.fire({
@@ -1151,7 +1153,9 @@ const closeEditModal = () => {
 
 // Memvalidasi input lalu mengirimkan pembaruan data perusahaan ke server.
 const submitEditForm = () => {
-    editForm.value.bentuk_perusahaan = editForm.value.jenis_perusahaan;
+    if (!editForm.value.bentuk_perusahaan) {
+        editForm.value.bentuk_perusahaan = editForm.value.jenis_perusahaan;
+    }
 
     if (!editForm.value.nama_perusahaan.trim()) {
         Swal.fire({
@@ -2652,6 +2656,29 @@ const handleVerificationAction = (company, event) => {
                     </div>
                 </div>
 
+                <!-- 9. Sektor, Bentuk Perusahaan & Jumlah Pegawai (Khusus Admin) -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                        <label class="mb-1 block font-semibold text-slate-700">Sektor Industri / Usaha</label>
+                        <input v-model="createForm.sektor" type="text" placeholder="Contoh: Teknologi Informasi" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0D542B]" />
+                    </div>
+                    <div>
+                        <label class="mb-1 block font-semibold text-slate-700">Bentuk Perusahaan</label>
+                        <input v-model="createForm.bentuk_perusahaan" type="text" placeholder="Contoh: Perusahaan Terbatas / BUMN" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0D542B]" />
+                    </div>
+                    <div>
+                        <label class="mb-1 block font-semibold text-slate-700">Jumlah Pegawai</label>
+                        <select v-model="createForm.jumlah_pegawai" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0D542B] cursor-pointer">
+                            <option value="">-- Pilih Rentang Pegawai --</option>
+                            <option value="< 50 Orang">&lt; 50 Orang</option>
+                            <option value="51 - 200 Orang">51 - 200 Orang</option>
+                            <option value="201 - 500 Orang">201 - 500 Orang</option>
+                            <option value="501 - 1000 Orang">501 - 1000 Orang</option>
+                            <option value="> 1000 Orang">&gt; 1000 Orang</option>
+                        </select>
+                    </div>
+                </div>
+
                 <!-- Footer Tombol -->
                 <div class="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
                     <button
@@ -2937,6 +2964,29 @@ const handleVerificationAction = (company, event) => {
                     <div>
                         <label class="mb-1 block font-semibold text-slate-700">Website / Homepage Perusahaan</label>
                         <input v-model="editForm.homepage" type="url" placeholder="Contoh: https://perusahaan.com" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0D542B]" />
+                    </div>
+                </div>
+
+                <!-- 9. Sektor, Bentuk Perusahaan & Jumlah Pegawai (Khusus Admin) -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                        <label class="mb-1 block font-semibold text-slate-700">Sektor Industri / Usaha</label>
+                        <input v-model="editForm.sektor" type="text" placeholder="Contoh: Teknologi Informasi" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0D542B]" />
+                    </div>
+                    <div>
+                        <label class="mb-1 block font-semibold text-slate-700">Bentuk Perusahaan</label>
+                        <input v-model="editForm.bentuk_perusahaan" type="text" placeholder="Contoh: Perusahaan Terbatas / BUMN" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0D542B]" />
+                    </div>
+                    <div>
+                        <label class="mb-1 block font-semibold text-slate-700">Jumlah Pegawai</label>
+                        <select v-model="editForm.jumlah_pegawai" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0D542B] cursor-pointer">
+                            <option value="">-- Pilih Rentang Pegawai --</option>
+                            <option value="< 50 Orang">&lt; 50 Orang</option>
+                            <option value="51 - 200 Orang">51 - 200 Orang</option>
+                            <option value="201 - 500 Orang">201 - 500 Orang</option>
+                            <option value="501 - 1000 Orang">501 - 1000 Orang</option>
+                            <option value="> 1000 Orang">&gt; 1000 Orang</option>
+                        </select>
                     </div>
                 </div>
 
