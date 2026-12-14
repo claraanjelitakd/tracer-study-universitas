@@ -116,7 +116,7 @@ const barOption = computed(() => {
                             Jumlah: <strong style="color: #0D542B; font-size: 13px;">${formatNumber(item.value, 0)} alumni</strong>
                         </div>
                         <div style="font-size: 11px; color: #64748B;">
-                            Proporsi: <strong style="color: #334155;">${formatPercentage(item.percentage)}%</strong>
+                            Proporsi: <strong style="color: #334155;">${formatPercentage(item.percentage)}</strong>
                         </div>
                     </div>
                 `;
@@ -132,7 +132,7 @@ const barOption = computed(() => {
                 show: true, // Menampilkan label angka langsung di ujung batang.
                 position: 'right', // Meletakkan teks jumlah alumni di sebelah kanan ujung batang.
                 distance: 8, // Jarak antara ujung kanan batang dan teks label (px).
-                formatter: ({ data }) => data.value > 0 ? `${formatNumber(data.value, 0)} alumni` : '0', // Format teks label ujung batang.
+                formatter: ({ data }) => data.value > 0 ? `${formatNumber(data.value, 0)} (${formatPercentage(data.percentage)})` : '0', // Format teks label ujung batang n (persentase).
                 fontSize: 11, // Ukuran huruf label di ujung batang.
                 fontWeight: 700, // Ketebalan huruf bold agar angka mudah dibaca.
                 color: '#0F172A', // Warna teks label ujung batang; ganti hex ini untuk mengubah warna angka di kanan batang.

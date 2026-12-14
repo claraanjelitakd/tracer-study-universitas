@@ -756,6 +756,54 @@ const kpiCards = computed(() => {
         ];
     }
 
+    // Kasus 11: Indikator Cara Mencari Pekerjaan (F4 pilihan jamak) -> tampilkan responden unik, total pilihan, saluran terbanyak, dan paling sedikit.
+    if (chart.value.key === 'job_search_methods') {
+        const seriesList = chart.value.series || [];
+        const answeredCount = Number(summary.answered_count ?? 0);
+        const responseCount = Number(summary.response_count ?? 0);
+        const sortedDesc = [...seriesList].filter((s) => Number(s.count || 0) > 0).sort((a, b) => Number(b.count || 0) - Number(a.count || 0));
+        const topItem = sortedDesc[0] || {};
+        const lowItem = sortedDesc[sortedDesc.length - 1] || {};
+        const avgChannels = answeredCount > 0 ? responseCount / answeredCount : 0;
+
+        return [
+            {
+                key: 'f4_valid',
+                action: 'data',
+                label: 'Responden valid',
+                value: formatNumber(answeredCount, 0),
+                note: `Total ${formatNumber(responseCount, 0)} pilihan saluran (pilihan jamak)`,
+                hint: 'Klik untuk melihat data responden F4',
+            },
+            {
+                key: 'f4_top',
+                action: 'highlight',
+                target: topItem.label || '',
+                label: 'Saluran terbanyak',
+                value: topItem.label || '-',
+                note: topItem.count ? `${formatNumber(topItem.count, 0)} pilihan (${formatPercentage(topItem.percentage)} dari total pilihan)` : '-',
+                hint: topItem.label ? `Klik untuk menyorot ${topItem.label}` : 'Saluran terbanyak',
+            },
+            {
+                key: 'f4_low',
+                action: 'highlight',
+                target: lowItem.label || '',
+                label: 'Saluran paling sedikit',
+                value: lowItem.label || '-',
+                note: lowItem.count ? `${formatNumber(lowItem.count, 0)} pilihan (${formatPercentage(lowItem.percentage)} dari total pilihan)` : '-',
+                hint: lowItem.label ? `Klik untuk menyorot ${lowItem.label}` : 'Saluran paling sedikit',
+            },
+            {
+                key: 'f4_avg',
+                action: 'chart',
+                label: 'Rerata saluran / alumni',
+                value: `${formatNumber(avgChannels, 1)} saluran`,
+                note: `Dari ${formatNumber(sortedDesc.length, 0)} saluran F4 yang terisi`,
+                hint: 'Klik untuk fokus ke grafik saluran',
+            },
+        ];
+    }
+
     // Fallback Generik untuk indikator kategori lainnya (F3, F4, F8, F10, F11, F12, F14, F15, F16, dll).
     const seriesList = chart.value.series || [];
     const dominantCategory = summary.leading_category || seriesList[0]?.label || ''; // Kategori dengan nilai/frekuensi tertinggi.
