@@ -368,7 +368,7 @@ const tableData = computed(() => ({
         { key: 'w_prop', label: 'Bobot 0.2–0.5', align: 'right' },
         { key: 'w00', label: 'Bobot 0.0', align: 'right' },
         { key: 'valid_rate', label: 'Rasio Berbobot (%)', align: 'right' },
-        { key: 'weighted_score', label: 'Total Poin (Σ)', align: 'right' },
+        { key: 'weighted_score', label: 'Total Poin', align: 'right' },
         { key: 'percentage', label: 'Kontribusi IKU (%)', align: 'right' },
     ],
     rows: series.value.map((catItem) => {

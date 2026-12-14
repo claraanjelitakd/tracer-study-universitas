@@ -274,16 +274,24 @@ const selectedRecords = computed(() => {
 const kpiCards = computed(() => {
     const summary = chart.value.summary || {}; // Ambil objek summary statistik dari payload backend.
 
-    // Kasus 1: Indikator Gaji vs 1,2x UMP -> tampilkan Median gaji, % Memenuhi, Jumlah di bawah, dan Belum dapat dibandingkan.
+    // Kasus 1: Indikator Gaji vs 1,2x UMP -> tampilkan Median gaji, % Memenuhi, Di bawah ambang (n & %), dan Belum dapat dibandingkan (n & %).
     if (chart.value.type === 'salary') {
-        const meetsPct = summary.meeting_percentage; // Persentase alumni yang gajinya >= 1,2x UMP.
+        const totalPop = Number(summary.population ?? ((Number(summary.comparable_count || 0) + Number(summary.not_comparable_count || 0)) || records.value.length));
+        const comparable = Number(summary.comparable_count ?? 0);
+        const meeting = Number(summary.meeting_count ?? 0);
+        const below = Number(summary.below_count ?? 0);
+        const notComparable = Number(summary.not_comparable_count ?? 0);
+        const meetsPct = Number(summary.meeting_percentage ?? (comparable > 0 ? (meeting / comparable) * 100 : 0));
+        const belowPct = comparable > 0 ? (below / comparable) * 100 : 0;
+        const notComparablePct = totalPop > 0 ? (notComparable / totalPop) * 100 : 0;
+
         return [
             {
                 key: 'salary_median',
                 action: 'data',
                 label: 'Median gaji',
                 value: formatCurrency(summary.median_salary),
-                note: `${formatNumber(summary.comparable_count, 0)} data dapat dibandingkan`,
+                note: `Dari ${formatNumber(totalPop, 0)} alumni (${formatNumber(comparable, 0)} dapat dibandingkan UMP)`,
                 hint: 'Klik untuk melihat data gaji responden',
             },
             {
@@ -292,24 +300,24 @@ const kpiCards = computed(() => {
                 meets: true,
                 label: 'Memenuhi 1,2 × UMP',
                 value: formatPercentage(meetsPct),
-                note: `${formatNumber(summary.meeting_count, 0)} alumni memenuhi`,
+                note: `${formatNumber(meeting, 0)} dari ${formatNumber(comparable, 0)} alumni memenuhi ambang`,
                 hint: 'Klik untuk menyaring alumni memenuhi UMP',
             },
             {
                 key: 'salary_below',
                 action: 'filter_meets',
                 meets: false,
-                label: 'Belum memenuhi',
-                value: formatNumber(summary.below_count, 0),
-                note: 'Alumni di bawah ambang provinsi',
+                label: 'Di bawah 1,2 × UMP',
+                value: `${formatNumber(below, 0)} (${formatPercentage(belowPct)})`,
+                note: `Dari ${formatNumber(comparable, 0)} data yang dapat dibandingkan`,
                 hint: 'Klik untuk menyaring alumni belum memenuhi',
             },
             {
                 key: 'salary_not_comp',
                 action: 'data',
                 label: 'Belum dapat dibandingkan',
-                value: formatNumber(summary.not_comparable_count, 0),
-                note: 'Gaji, perusahaan, atau UMP belum lengkap',
+                value: `${formatNumber(notComparable, 0)} (${formatPercentage(notComparablePct)})`,
+                note: `Dari ${formatNumber(totalPop, 0)} alumni (gaji / provinsi / UMP belum lengkap)`,
                 hint: 'Klik untuk melihat data alumni',
             },
         ];
@@ -396,14 +404,33 @@ const kpiCards = computed(() => {
 
     // Kasus 4: Indikator IKU S1 AEE (Kelulusan Tepat Waktu <= 4 Tahun).
     if (chart.value.type === 'iku_s1_aee') {
+        const targetAee = Number(summary.status_target ?? 60);
         return [
+            {
+                key: 'aee_realization',
+                action: 'chart',
+                label: 'Realisasi AEE S1',
+                value: summary.aee_realization === null || summary.aee_realization === undefined
+                    ? '-'
+                    : formatPercentage(summary.aee_realization),
+                note: `${formatNumber(summary.on_time_count, 0)} dari ${formatNumber(summary.eligible_count, 0)} lulusan tepat waktu <= 4 thn (Target >= ${formatNumber(targetAee, 0)}%)`,
+                hint: 'Klik untuk fokus ke grafik realisasi AEE per prodi',
+            },
             {
                 key: 'aee_valid',
                 action: 'data',
                 label: 'Lulusan valid',
                 value: formatNumber(summary.eligible_count, 0),
-                note: 'Lulusan S1 denominator AEE',
+                note: `Lulusan S1 di ${formatNumber(summary.program_count, 0)} program studi`,
                 hint: 'Klik untuk melihat daftar lulusan',
+            },
+            {
+                key: 'aee_on_time',
+                action: 'data',
+                label: 'Lulus tepat waktu',
+                value: formatNumber(summary.on_time_count, 0),
+                note: `Lewat waktu: ${formatNumber(summary.late_count ?? 0, 0)} lulusan`,
+                hint: 'Klik untuk melihat daftar lulusan tepat waktu',
             },
             {
                 key: 'aee_top_program',
@@ -411,66 +438,53 @@ const kpiCards = computed(() => {
                 target: summary.top_program_label || '',
                 label: 'Prodi capaian tertinggi',
                 value: summary.top_program_label || '-',
-                note: 'Berdasarkan realisasi AEE / kelulusan tepat waktu',
+                note: summary.top_program_aee === null || summary.top_program_aee === undefined
+                    ? 'Belum ada prodi yang dapat dibandingkan'
+                    : `Realisasi AEE ${formatPercentage(summary.top_program_aee)}`,
                 hint: summary.top_program_label ? `Klik untuk menyorot ${summary.top_program_label}` : 'Belum ada capaian yang dapat dibandingkan',
-            },
-            {
-                key: 'aee_top_percentage',
-                action: 'highlight',
-                target: summary.top_program_label || '',
-                label: 'AEE prodi tertinggi',
-                value: summary.top_program_aee === null || summary.top_program_aee === undefined
-                    ? '-'
-                    : formatPercentage(summary.top_program_aee),
-                note: summary.top_program_label || 'Belum ada prodi yang dapat dibandingkan',
-                hint: summary.top_program_label ? `Klik untuk menyorot ${summary.top_program_label}` : 'Belum ada capaian yang dapat dibandingkan',
-            },
-            {
-                key: 'aee_program_count',
-                action: 'chart',
-                label: 'Jumlah program studi',
-                value: formatNumber(summary.program_count, 0),
-                note: 'Program studi yang memiliki data lulusan valid',
-                hint: 'Klik untuk melihat perbandingan antarprodi',
             },
         ];
     }
 
-    // Kasus 5: Indikator IKU S1 Bobot UMP.
+    // Kasus 5: Indikator IKU S1 Audit Pendapatan & Masa Tunggu.
     if (chart.value.type === 'iku_s1_ump_weighted') {
-        const totalEvaluated = summary.population ?? records.value.length;
+        const totalEvaluated = Number(summary.population ?? records.value.length);
+        const comparableCount = Number(summary.comparable_count ?? 0);
+        const unavailableCount = Math.max(0, totalEvaluated - comparableCount);
+        const validDenom = Number(summary.valid_respondents ?? 0);
+        const weightedCount = Number(summary.weighted_respondents ?? validDenom);
         return [
             {
                 key: 'ump_valid',
                 action: 'data',
-                label: 'Responden valid',
+                label: 'Total lulusan S1',
                 value: formatNumber(totalEvaluated, 0),
-                note: 'Alumni lulusan S1 terdata',
+                note: `Penyebut IKU: ${formatNumber(validDenom, 0)} · Berbobot: ${formatNumber(weightedCount, 0)} alumni`,
                 hint: 'Klik untuk melihat rincian responden',
             },
             {
                 key: 'ump_above',
                 action: 'chart',
-                label: 'Di atas 1,2 kali UMP',
-                value: formatNumber(summary.above_threshold_count, 0),
-                note: `${formatPercentage(summary.above_threshold_percentage)} dari ${formatNumber(summary.comparable_count, 0)} data gaji dapat dibandingkan`,
+                label: `Memenuhi >= 1,2× UMP (${summary.ump_year || '-'})`,
+                value: `${formatNumber(summary.above_threshold_count, 0)} (${formatPercentage(summary.above_threshold_percentage)})`,
+                note: `Dari ${formatNumber(comparableCount, 0)} alumni dengan data gaji & UMP provinsi`,
                 hint: 'Lihat perbandingan UMP pada grafik',
+            },
+            {
+                key: 'ump_below',
+                action: 'chart',
+                label: 'Di bawah / belum terbandingkan',
+                value: `${formatNumber(summary.below_threshold_count ?? 0, 0)} di bawah UMP`,
+                note: `${formatNumber(unavailableCount, 0)} alumni tanpa data gaji / UMP (non-kerja & studi)`,
+                hint: 'Lihat rincian status UMP per kategori karier',
             },
             {
                 key: 'ump_score',
                 action: 'chart',
-                label: 'Lulusan berbobot IKU',
-                value: formatNumber(summary.valid_respondents, 0),
-                note: `Skor bobot ${formatNumber(summary.weighted_score, 2)} (${formatPercentage(summary.percentage)})`,
+                label: 'Capaian bobot IKU 1',
+                value: formatPercentage(summary.percentage),
+                note: `Akumulasi ${formatNumber(summary.weighted_score, 1)} poin dari ${formatNumber(validDenom, 0)} penyebut IKU`,
                 hint: 'Lihat rincian bobot per role',
-            },
-            {
-                key: 'ump_year',
-                action: 'chart',
-                label: 'Tahun UMP',
-                value: summary.ump_year || '-',
-                note: 'Ambang dihitung dari provinsi perusahaan',
-                hint: 'Ubah tahun UMP pada filter halaman',
             },
         ];
     }
@@ -515,66 +529,94 @@ const kpiCards = computed(() => {
                 action: 'chart',
                 label: 'Jumlah dimensi',
                 value: formatNumber(seriesList.length, 0),
-                note: 'Kompetensi yang dibandingkan',
+                note: summary.average_gap !== undefined && summary.average_gap !== null
+                    ? `Kompetensi dibandingkan · rerata gap ${formatNumber(summary.average_gap, 2)}`
+                    : 'Kompetensi yang dibandingkan',
                 hint: 'Klik untuk fokus ke visualisasi grafik',
             },
         ];
     }
 
-    // Kasus 7: Indikator Pipeline Lamaran (F6, F7, F7A) -> tampilkan median lamaran, respons, dan wawancara.
+    // Kasus 7: Indikator Pipeline Lamaran (F6, F7, F7A) -> tampilkan responden valid, konversi tiap tahap rekrutmen, dan rasio akhir lamaran ke wawancara.
     if (chart.value.type === 'application_pipeline') {
+        const stages = chart.value.conversion_stages?.stages || [];
+        const appToResp = stages.find((s) => s.key === 'app_to_resp') || stages[0] || {};
+        const respToIntv = stages.find((s) => s.key === 'resp_to_intv') || stages[1] || {};
+        const appToIntv = stages.find((s) => s.key === 'app_to_intv') || stages[2] || {};
+        const medianApps = summary.median_applications !== undefined && summary.median_applications !== null ? formatNumber(summary.median_applications, 0) : '-';
+        const medianResp = summary.median_responses !== undefined && summary.median_responses !== null ? formatNumber(summary.median_responses, 0) : '-';
+        const medianIntv = summary.median_interviews !== undefined && summary.median_interviews !== null ? formatNumber(summary.median_interviews, 0) : '-';
+
         return [
             {
                 key: 'pipeline_valid',
                 action: 'data',
                 label: 'Responden valid',
                 value: formatNumber(summary.answered_count ?? records.value.length, 0),
-                note: 'Alumni mengisi tahapan lamaran',
+                note: `Total ${formatNumber(summary.total_applications ?? 0, 0)} lamaran (median ${medianApps}/alumni)`,
                 hint: 'Klik untuk melihat data responden',
             },
             {
-                key: 'pipeline_apps',
+                key: 'pipeline_app_to_resp',
                 action: 'chart',
-                label: 'Median lamaran (F6)',
-                value: summary.median_applications !== undefined && summary.median_applications !== null ? `${formatNumber(summary.median_applications, 0)} lamaran` : '-',
-                note: 'Jumlah lamaran dikirimkan alumni',
-                hint: 'Klik untuk fokus ke grafik',
+                label: 'Respons lamaran (F6 -> F7)',
+                value: appToResp.percentage !== undefined ? formatPercentage(appToResp.percentage) : '-',
+                note: `${formatNumber(appToResp.to_count ?? 0, 0)} dari ${formatNumber(appToResp.from_count ?? 0, 0)} lamaran (median ${medianResp} respons)`,
+                hint: 'Klik untuk fokus ke grafik konversi',
             },
             {
-                key: 'pipeline_responses',
+                key: 'pipeline_resp_to_intv',
                 action: 'chart',
-                label: 'Median respons (F7)',
-                value: summary.median_responses !== undefined && summary.median_responses !== null ? `${formatNumber(summary.median_responses, 0)} respons` : '-',
-                note: 'Tanggapan dari perusahaan',
-                hint: 'Klik untuk fokus ke grafik',
+                label: 'Lolos wawancara (F7 -> F7A)',
+                value: respToIntv.percentage !== undefined ? formatPercentage(respToIntv.percentage) : '-',
+                note: `${formatNumber(respToIntv.to_count ?? 0, 0)} dari ${formatNumber(respToIntv.from_count ?? 0, 0)} respons (median ${medianIntv} panggilan)`,
+                hint: 'Klik untuk fokus ke grafik konversi',
             },
             {
-                key: 'pipeline_interviews',
+                key: 'pipeline_app_to_intv',
                 action: 'chart',
-                label: 'Median wawancara (F7A)',
-                value: summary.median_interviews !== undefined && summary.median_interviews !== null ? `${formatNumber(summary.median_interviews, 0)} panggilan` : '-',
-                note: 'Undangan wawancara kerja',
-                hint: 'Klik untuk fokus ke grafik',
+                label: 'Konversi akhir (F6 -> F7A)',
+                value: appToIntv.percentage !== undefined ? formatPercentage(appToIntv.percentage) : '-',
+                note: `${formatNumber(appToIntv.to_count ?? 0, 0)} wawancara dari ${formatNumber(appToIntv.from_count ?? 0, 0)} total lamaran`,
+                hint: 'Klik untuk fokus ke grafik konversi',
             },
         ];
     }
 
-    // Kasus 8: Indikator Metode Pembelajaran (F21-F27) -> tampilkan metode tertinggi, terendah, dan rerata skor.
+    // Kasus 8: Indikator Metode Pembelajaran (F21-F27) -> tampilkan metode tertinggi, terendah, n, dan rerata skor.
     if (chart.value.type === 'learning_methods') {
+        const seriesList = chart.value.series || [];
         const topMethod = summary.leading_category || seriesList[0]?.label || '';
-        const topScore = summary.leading_score !== undefined && summary.leading_score !== null ? summary.leading_score : (seriesList[0]?.score ?? 2);
+        const topItem = seriesList.find((item) => item.label === topMethod) || seriesList[0] || {};
+        const topScore = summary.leading_score !== undefined && summary.leading_score !== null ? summary.leading_score : (topItem.score ?? 3);
+        const topAvg = Number(topItem.average ?? topScore);
+        const topCount = Number(topItem.count ?? 0);
+        const topHighCount = (topItem.distribution || [])
+            .filter((d) => Number(d.score) >= 4)
+            .reduce((acc, d) => acc + Number(d.count || 0), 0);
+        const topHighPct = topCount > 0 ? (topHighCount / topCount) * 100 : 0;
+
         const leastMethod = summary.least_category || seriesList[seriesList.length - 1]?.label || '';
-        const leastScore = summary.least_score !== undefined && summary.least_score !== null ? summary.least_score : (seriesList[seriesList.length - 1]?.score ?? 3);
-        const overallInt = summary.overall_score_int ?? 2;
-        const overallLabel = summary.overall_score_label ?? 'Besar';
+        const leastItem = seriesList.find((item) => item.label === leastMethod) || seriesList[seriesList.length - 1] || {};
+        const leastScore = summary.least_score !== undefined && summary.least_score !== null ? summary.least_score : (leastItem.score ?? 3);
+        const leastAvg = Number(leastItem.average ?? leastScore);
+        const leastCount = Number(leastItem.count ?? 0);
+        const leastHighCount = (leastItem.distribution || [])
+            .filter((d) => Number(d.score) >= 4)
+            .reduce((acc, d) => acc + Number(d.count || 0), 0);
+        const leastHighPct = leastCount > 0 ? (leastHighCount / leastCount) * 100 : 0;
+
+        const overallAvg = Number(summary.overall_score ?? summary.overall_score_int ?? 3);
+        const overallLabel = summary.overall_score_label ?? 'Cukup Besar';
+        const answeredCount = Number(summary.answered_count ?? records.value.length);
 
         return [
             {
                 key: 'learning_valid',
                 action: 'data',
                 label: 'Responden valid',
-                value: formatNumber(summary.answered_count ?? records.value.length, 0),
-                note: 'Alumni mengevaluasi 7 metode',
+                value: formatNumber(answeredCount, 0),
+                note: `Alumni mengevaluasi ${formatNumber(seriesList.length || 7, 0)} metode (${formatNumber(records.value.length, 0)} penilaian)`,
                 hint: 'Klik untuk melihat data responden',
             },
             {
@@ -583,7 +625,7 @@ const kpiCards = computed(() => {
                 target: topMethod,
                 label: 'Penekanan tertinggi',
                 value: topMethod || '-',
-                note: `Skor ${topScore} (${summary.leading_score_label || 'Sangat Besar'})`,
+                note: `Rerata ${formatNumber(topAvg, 2)} / 5 (n = ${formatNumber(topCount, 0)}) · Skala 4-5: ${formatNumber(topHighCount, 0)} (${formatPercentage(topHighPct)})`,
                 hint: topMethod ? `Klik untuk melihat rincian ${topMethod}` : 'Penekanan tertinggi',
             },
             {
@@ -592,22 +634,590 @@ const kpiCards = computed(() => {
                 target: leastMethod,
                 label: 'Penekanan terendah',
                 value: leastMethod || '-',
-                note: `Skor ${leastScore} (${summary.least_score_label || 'Cukup Besar'})`,
+                note: `Rerata ${formatNumber(leastAvg, 2)} / 5 (n = ${formatNumber(leastCount, 0)}) · Skala 4-5: ${formatNumber(leastHighCount, 0)} (${formatPercentage(leastHighPct)})`,
                 hint: leastMethod ? `Klik untuk melihat rincian ${leastMethod}` : 'Penekanan terendah',
             },
             {
                 key: 'learning_overall',
                 action: 'chart',
                 label: 'Rerata skor universitas',
-                value: `Skor ${overallInt} (${overallLabel})`,
-                note: 'Skor pembulatan Likert (1 - 5)',
+                value: `${formatNumber(overallAvg, 2)} / 5`,
+                note: `Kategori: ${overallLabel} (Likert 1 - 5)`,
                 hint: 'Klik untuk fokus ke visualisasi',
             },
         ];
     }
 
+    // Kasus 9: Indikator IKU S1 Outcomes (Bekerja, Wirausaha, Studi Lanjut) -> tampilkan Skor IKU & rincian perolehan per jalur karier.
+    if (chart.value.type === 'iku_s1_outcomes') {
+        const seriesList = chart.value.series || [];
+        const findCat = (label) => seriesList.find((item) => item.label === label) || {};
+        const validDenom = Number(summary.valid_respondents ?? 0);
+        const totalPop = Number(summary.population ?? 0);
+        const weightedCount = Number(summary.weighted_respondents ?? validDenom);
+        const totalPoints = Number(summary.weighted_score ?? 0);
+        const ikuScore = Number(summary.percentage ?? 0);
+
+        const karyawan = findCat('Karyawan');
+        const founder = findCat('Founder / Co-Founder');
+        const freelancer = findCat('Freelancer');
+        const studi = findCat('Melanjutkan Pendidikan');
+
+        const karyawanCount = Number(karyawan.count || 0);
+        const karyawanPoints = Number(karyawan.weighted_score || 0);
+        const karyawanIkuPct = Number(karyawan.percentage || 0);
+        const karyawanPct = validDenom > 0 ? (karyawanCount / validDenom) * 100 : 0;
+
+        const founderCount = Number(founder.count || 0);
+        const founderPoints = Number(founder.weighted_score || 0);
+        const freelancerCount = Number(freelancer.count || 0);
+        const freelancerPoints = Number(freelancer.weighted_score || 0);
+        const wirausahaCount = founderCount + freelancerCount;
+        const wirausahaPct = validDenom > 0 ? (wirausahaCount / validDenom) * 100 : 0;
+
+        const studiCount = Number(studi.count || 0);
+        const studiPoints = Number(studi.weighted_score || 0);
+        const studiIkuPct = Number(studi.percentage || 0);
+        const studiPct = validDenom > 0 ? (studiCount / validDenom) * 100 : 0;
+
+        return [
+            {
+                key: 'iku_score',
+                action: 'data',
+                label: 'Skor IKU 1 Institusi',
+                value: formatPercentage(ikuScore),
+                note: `${formatNumber(totalPoints, 1)} poin bobot · ${formatNumber(validDenom, 0)} penyebut IKU (${formatNumber(weightedCount, 0)} berbobot / ${formatNumber(totalPop, 0)} S1)`,
+                hint: 'Klik untuk melihat rincian seluruh lulusan S1',
+            },
+            {
+                key: 'iku_karyawan',
+                action: 'highlight',
+                target: 'Karyawan',
+                label: 'Bekerja (Karyawan)',
+                value: `${formatNumber(karyawanCount, 0)} (${formatPercentage(karyawanPct)})`,
+                note: `${formatNumber(karyawanPoints, 1)} poin bobot · Kontribusi ${formatPercentage(karyawanIkuPct)} IKU`,
+                hint: 'Klik untuk menyorot kategori Karyawan',
+            },
+            {
+                key: 'iku_wirausaha',
+                action: 'highlight',
+                target: 'Founder / Co-Founder',
+                label: 'Wirausaha (Founder & Freelancer)',
+                value: `${formatNumber(wirausahaCount, 0)} (${formatPercentage(wirausahaPct)})`,
+                note: `Founder ${formatNumber(founderCount, 0)} (${formatNumber(founderPoints, 1)} poin) · Freelancer ${formatNumber(freelancerCount, 0)} (${formatNumber(freelancerPoints, 1)} poin)`,
+                hint: 'Klik untuk menyorot kategori Wirausaha',
+            },
+            {
+                key: 'iku_studi',
+                action: 'highlight',
+                target: 'Melanjutkan Pendidikan',
+                label: 'Melanjutkan Pendidikan',
+                value: `${formatNumber(studiCount, 0)} (${formatPercentage(studiPct)})`,
+                note: `${formatNumber(studiPoints, 1)} poin bobot · Kontribusi ${formatPercentage(studiIkuPct)} IKU`,
+                hint: 'Klik untuk menyorot kategori Melanjutkan Pendidikan',
+            },
+        ];
+    }
+
+    // Kasus 10: Indikator Waktu Mulai Mencari Pekerjaan (F3) -> tampilkan fase sebelum lulus, sesudah lulus, dan tidak mencari kerja.
+    if (chart.value.key === 'job_search_start') {
+        const seriesList = chart.value.series || [];
+        const totalResponses = Number(summary.response_count ?? records.value.length);
+        const answeredCount = Number(summary.answered_count ?? totalResponses);
+        const beforeCount = Number(summary.before_count ?? 0);
+        const afterCount = Number(summary.after_count ?? 0);
+        const notSearchingCount = Number(summary.not_searching_count ?? 0);
+        const beforePct = Number(summary.before_percentage ?? 0);
+        const afterPct = Number(summary.after_percentage ?? 0);
+        const notSearchingPct = totalResponses > 0 ? (notSearchingCount / totalResponses) * 100 : 0;
+
+        const topAfter = seriesList
+            .filter((item) => item.phase_key === 'after_graduation')
+            .sort((a, b) => Number(b.count || 0) - Number(a.count || 0))[0];
+
+        return [
+            {
+                key: 'f3_valid',
+                action: 'data',
+                label: 'Responden valid',
+                value: formatNumber(answeredCount, 0),
+                note: 'Alumni dengan jawaban F3 terverifikasi',
+                hint: 'Klik untuk melihat daftar responden F3',
+            },
+            {
+                key: 'f3_before',
+                action: 'highlight',
+                target: 'Sebelum lulus',
+                label: 'Mulai sebelum lulus',
+                value: `${formatNumber(beforeCount, 0)} (${formatPercentage(beforePct)})`,
+                note: 'Proaktif mencari kerja sebelum wisuda',
+                hint: 'Klik untuk menyorot fase Sebelum lulus',
+            },
+            {
+                key: 'f3_after',
+                action: 'highlight',
+                target: topAfter?.label || '',
+                label: 'Mulai sesudah lulus',
+                value: `${formatNumber(afterCount, 0)} (${formatPercentage(afterPct)})`,
+                note: topAfter ? `Terbanyak: ${topAfter.label} (${formatNumber(topAfter.count, 0)})` : 'Mencari kerja setelah kelulusan',
+                hint: 'Klik untuk menyorot rentang terbanyak sesudah lulus',
+            },
+            {
+                key: 'f3_not_searching',
+                action: 'highlight',
+                target: 'Tidak mencari kerja',
+                label: 'Tidak mencari kerja',
+                value: `${formatNumber(notSearchingCount, 0)} (${formatPercentage(notSearchingPct)})`,
+                note: 'Studi lanjut atau wirausaha mandiri',
+                hint: 'Klik untuk menyorot Tidak mencari kerja',
+            },
+        ];
+    }
+
+    // Kasus 11: Indikator Cara Mencari Pekerjaan (F4 pilihan jamak) -> tampilkan responden unik, total pilihan, saluran terbanyak, dan paling sedikit.
+    if (chart.value.key === 'job_search_methods') {
+        const seriesList = chart.value.series || [];
+        const answeredCount = Number(summary.answered_count ?? 0);
+        const responseCount = Number(summary.response_count ?? 0);
+        const sortedDesc = [...seriesList].filter((s) => Number(s.count || 0) > 0).sort((a, b) => Number(b.count || 0) - Number(a.count || 0));
+        const topItem = sortedDesc[0] || {};
+        const lowItem = sortedDesc[sortedDesc.length - 1] || {};
+        const avgChannels = answeredCount > 0 ? responseCount / answeredCount : 0;
+
+        return [
+            {
+                key: 'f4_valid',
+                action: 'data',
+                label: 'Responden valid',
+                value: formatNumber(answeredCount, 0),
+                note: `Total ${formatNumber(responseCount, 0)} pilihan saluran (pilihan jamak)`,
+                hint: 'Klik untuk melihat data responden F4',
+            },
+            {
+                key: 'f4_top',
+                action: 'highlight',
+                target: topItem.label || '',
+                label: 'Saluran terbanyak',
+                value: topItem.label || '-',
+                note: topItem.count ? `${formatNumber(topItem.count, 0)} pilihan (${formatPercentage(topItem.percentage)} dari total pilihan)` : '-',
+                hint: topItem.label ? `Klik untuk menyorot ${topItem.label}` : 'Saluran terbanyak',
+            },
+            {
+                key: 'f4_low',
+                action: 'highlight',
+                target: lowItem.label || '',
+                label: 'Saluran paling sedikit',
+                value: lowItem.label || '-',
+                note: lowItem.count ? `${formatNumber(lowItem.count, 0)} pilihan (${formatPercentage(lowItem.percentage)} dari total pilihan)` : '-',
+                hint: lowItem.label ? `Klik untuk menyorot ${lowItem.label}` : 'Saluran paling sedikit',
+            },
+            {
+                key: 'f4_avg',
+                action: 'chart',
+                label: 'Rerata saluran / alumni',
+                value: `${formatNumber(avgChannels, 1)} saluran`,
+                note: `Dari ${formatNumber(sortedDesc.length, 0)} saluran F4 yang terisi`,
+                hint: 'Klik untuk fokus ke grafik saluran',
+            },
+        ];
+    }
+
+    // Kasus 12: Indikator Status Pekerjaan dan IKU 1 (F8) -> tampilkan capaian awal IKU 1, Bekerja, Wiraswasta & Studi Lanjut, serta Belum Terserap.
+    if (chart.value.key === 'employment_status') {
+        const seriesList = chart.value.series || [];
+        const findStatus = (label) => seriesList.find((item) => item.label === label) || { count: 0, percentage: 0 };
+
+        const answeredCount = Number(summary.answered_count ?? records.value.length);
+        const ikuPositiveCount = Number(summary.iku1_positive_count ?? 0);
+        const ikuPositivePct = Number(summary.iku1_positive_percentage ?? 0);
+
+        const bekerja = findStatus('Bekerja');
+        const wiraswasta = findStatus('Wiraswasta');
+        const studi = findStatus('Melanjutkan pendidikan');
+        const mencari = findStatus('Sedang mencari kerja');
+        const belumMemungkinkan = findStatus('Belum memungkinkan bekerja');
+
+        const wiraswastaStudiCount = Number(wiraswasta.count || 0) + Number(studi.count || 0);
+        const wiraswastaStudiPct = answeredCount > 0 ? (wiraswastaStudiCount / answeredCount) * 100 : 0;
+
+        const belumTerserapCount = Number(mencari.count || 0) + Number(belumMemungkinkan.count || 0);
+        const belumTerserapPct = answeredCount > 0 ? (belumTerserapCount / answeredCount) * 100 : 0;
+
+        return [
+            {
+                key: 'f8_iku1',
+                action: 'data',
+                label: 'Capaian IKU 1 (F8)',
+                value: formatPercentage(ikuPositivePct),
+                note: `${formatNumber(ikuPositiveCount, 0)} dari ${formatNumber(answeredCount, 0)} responden (Bekerja, Wiraswasta, Studi)`,
+                hint: 'Klik untuk melihat rincian seluruh responden F8',
+            },
+            {
+                key: 'f8_bekerja',
+                action: 'highlight',
+                target: 'Bekerja',
+                label: 'Bekerja',
+                value: `${formatNumber(bekerja.count, 0)} (${formatPercentage(bekerja.percentage)})`,
+                note: 'Alumni terserap sebagai pekerja/karyawan',
+                hint: 'Klik untuk menyorot kategori Bekerja',
+            },
+            {
+                key: 'f8_wiraswasta_studi',
+                action: 'highlight',
+                target: 'Wiraswasta',
+                label: 'Wiraswasta & Studi Lanjut',
+                value: `${formatNumber(wiraswastaStudiCount, 0)} (${formatPercentage(wiraswastaStudiPct)})`,
+                note: `Wiraswasta ${formatNumber(wiraswasta.count, 0)} (${formatPercentage(wiraswasta.percentage)}) · Studi ${formatNumber(studi.count, 0)} (${formatPercentage(studi.percentage)})`,
+                hint: 'Klik untuk menyorot kategori Wiraswasta',
+            },
+            {
+                key: 'f8_belum_terserap',
+                action: 'highlight',
+                target: 'Sedang mencari kerja',
+                label: 'Belum Terserap Kerja',
+                value: `${formatNumber(belumTerserapCount, 0)} (${formatPercentage(belumTerserapPct)})`,
+                note: `Mencari kerja ${formatNumber(mencari.count, 0)} (${formatPercentage(mencari.percentage)}) · Belum memungkinkan ${formatNumber(belumMemungkinkan.count, 0)} (${formatPercentage(belumMemungkinkan.percentage)})`,
+                hint: 'Klik untuk menyorot kategori Sedang mencari kerja',
+            },
+        ];
+    }
+
+    // Kasus 13: Indikator Keaktifan Mencari Pekerjaan (F10) -> kelompokkan status keaktifan 4 minggu terakhir agar langsung terbaca.
+    if (chart.value.key === 'job_search_activity') {
+        const seriesList = (chart.value.series || []).filter((item) => Number(item.count || 0) > 0);
+        const answeredCount = Number(summary.answered_count ?? records.value.length);
+        const pctOf = (cnt) => (answeredCount > 0 ? (cnt / answeredCount) * 100 : 0);
+
+        const waitingItems = seriesList.filter((item) => String(item.label || '').toLowerCase().includes('menunggu hasil'));
+        const waitingCount = waitingItems.reduce((acc, item) => acc + Number(item.count || 0), 0);
+
+        const activeItems = seriesList.filter((item) => /^ya\b/i.test(String(item.label || '').trim()));
+        const activeCount = activeItems.reduce((acc, item) => acc + Number(item.count || 0), 0);
+        const activeStartCount = activeItems
+            .filter((item) => String(item.label || '').toLowerCase().includes('akan mulai bekerja'))
+            .reduce((acc, item) => acc + Number(item.count || 0), 0);
+        const activeUncertainCount = activeCount - activeStartCount;
+
+        const lainnyaItem = seriesList.find((item) => String(item.label || '').toLowerCase().includes('lainnya'));
+        const lainnyaCount = Number(lainnyaItem?.count || 0);
+        const noItem = seriesList.find((item) => /^tidak$/i.test(String(item.label || '').trim()));
+        const noCount = Number(noItem?.count || 0);
+        const otherCount = lainnyaCount + noCount;
+
+        return [
+            {
+                key: 'f10_valid',
+                action: 'data',
+                label: 'Responden valid',
+                value: formatNumber(answeredCount, 0),
+                note: `Dari ${formatNumber(seriesList.length, 0)} opsi F10 yang terisi`,
+                hint: 'Klik untuk melihat daftar responden F10',
+            },
+            {
+                key: 'f10_waiting',
+                action: waitingItems[0]?.label ? 'highlight' : 'chart',
+                target: waitingItems[0]?.label || '',
+                label: 'Menunggu hasil lamaran',
+                value: `${formatNumber(waitingCount, 0)} (${formatPercentage(pctOf(waitingCount))})`,
+                note: 'Tidak melamar lagi, sedang menunggu respons',
+                hint: waitingItems[0]?.label ? `Klik untuk menyorot ${waitingItems[0].label}` : 'Menunggu hasil',
+            },
+            {
+                key: 'f10_active',
+                action: activeItems[0]?.label ? 'highlight' : 'chart',
+                target: activeItems[0]?.label || '',
+                label: 'Aktif / akan mulai kerja',
+                value: `${formatNumber(activeCount, 0)} (${formatPercentage(pctOf(activeCount))})`,
+                note: `Mulai 2 minggu ${formatNumber(activeStartCount, 0)} · Belum pasti ${formatNumber(activeUncertainCount, 0)}`,
+                hint: activeItems[0]?.label ? `Klik untuk menyorot ${activeItems[0].label}` : 'Aktif mencari kerja',
+            },
+            {
+                key: 'f10_other',
+                action: lainnyaItem?.label ? 'highlight' : 'chart',
+                target: lainnyaItem?.label || '',
+                label: 'Lainnya / tidak aktif',
+                value: `${formatNumber(otherCount, 0)} (${formatPercentage(pctOf(otherCount))})`,
+                note: `Lainnya ${formatNumber(lainnyaCount, 0)} (${formatPercentage(pctOf(lainnyaCount))}) · Tidak ${formatNumber(noCount, 0)}`,
+                hint: lainnyaItem?.label ? `Klik untuk menyorot ${lainnyaItem.label}` : 'Opsi lainnya',
+            },
+        ];
+    }
+
+    // Kasus 14: Indikator Jenis Tempat Kerja (F11) -> tampilkan responden valid, sektor dominan, sektor kedua, dan sektor terendah lengkap dengan n & %.
+    if (chart.value.key === 'workplace_type') {
+        const seriesList = (chart.value.series || [])
+            .filter((item) => Number(item.count || 0) > 0)
+            .sort((a, b) => Number(b.count || 0) - Number(a.count || 0));
+        const answeredCount = Number(summary.answered_count ?? records.value.length);
+        const topItem = seriesList[0] || {};
+        const secondItem = seriesList.length > 2 ? (seriesList[1] || {}) : null;
+        const lowItem = seriesList.length > 1 ? (seriesList[seriesList.length - 1] || {}) : {};
+
+        return [
+            {
+                key: 'f11_valid',
+                action: 'data',
+                label: 'Responden valid',
+                value: formatNumber(answeredCount, 0),
+                note: `Dari ${formatNumber(seriesList.length, 0)} kategori instansi F11 terisi`,
+                hint: 'Klik untuk melihat daftar responden F11',
+            },
+            {
+                key: 'f11_top',
+                action: topItem.label ? 'highlight' : 'chart',
+                target: topItem.label || '',
+                label: 'Sektor dominan',
+                value: topItem.label || '-',
+                note: topItem.count ? `${formatNumber(topItem.count, 0)} alumni (${formatPercentage(topItem.percentage)})` : '-',
+                hint: topItem.label ? `Klik untuk menyorot ${topItem.label}` : 'Sektor dominan',
+            },
+            {
+                key: 'f11_second',
+                action: secondItem?.label ? 'highlight' : 'chart',
+                target: secondItem?.label || '',
+                label: secondItem ? 'Sektor kedua terbanyak' : 'Kategori terisi',
+                value: secondItem ? secondItem.label : formatNumber(seriesList.length, 0),
+                note: secondItem?.count
+                    ? `${formatNumber(secondItem.count, 0)} alumni (${formatPercentage(secondItem.percentage)})`
+                    : 'Kategori jenis tempat kerja aktif',
+                hint: secondItem?.label ? `Klik untuk menyorot ${secondItem.label}` : 'Kategori terisi',
+            },
+            {
+                key: 'f11_low',
+                action: lowItem.label ? 'highlight' : 'chart',
+                target: lowItem.label || '',
+                label: 'Sektor terendah',
+                value: lowItem.label || '-',
+                note: lowItem.count ? `${formatNumber(lowItem.count, 0)} alumni (${formatPercentage(lowItem.percentage)})` : '-',
+                hint: lowItem.label ? `Klik untuk menyorot ${lowItem.label}` : 'Sektor terendah',
+            },
+        ];
+    }
+
+    // Kasus 15: Indikator Studi Lanjut dan Sumber Pembiayaan (F12 & F18) -> tampilkan responden studi lanjut, jenjang dominan, sumber biaya utama, dan cakupan kategori.
+    if (chart.value.key === 'further_study') {
+        const degreeList = (chart.value.series || [])
+            .filter((item) => Number(item.count || 0) > 0)
+            .sort((a, b) => Number(b.count || 0) - Number(a.count || 0));
+        const fundingList = (chart.value.funding_series || [])
+            .filter((item) => Number(item.count || 0) > 0)
+            .sort((a, b) => Number(b.count || 0) - Number(a.count || 0));
+
+        const answeredCount = Number(summary.answered_count ?? records.value.length);
+        const topDegree = degreeList[0] || {};
+        const lowDegree = degreeList.length > 1 ? degreeList[degreeList.length - 1] : null;
+        const topFunding = fundingList[0] || {};
+
+        return [
+            {
+                key: 'f18_valid',
+                action: 'data',
+                label: 'Responden valid',
+                value: formatNumber(answeredCount, 0),
+                note: 'Alumni melanjutkan studi (F12 & F18)',
+                hint: 'Klik untuk melihat daftar responden studi lanjut',
+            },
+            {
+                key: 'f18_top_degree',
+                action: topDegree.label ? 'highlight' : 'chart',
+                target: topDegree.label || '',
+                label: 'Jenjang dominan',
+                value: topDegree.label || '-',
+                note: topDegree.count
+                    ? `${formatNumber(topDegree.count, 0)} (${formatPercentage(topDegree.percentage)})${lowDegree ? ` · terendah ${lowDegree.label} (${formatNumber(lowDegree.count, 0)})` : ''}`
+                    : '-',
+                hint: topDegree.label ? `Klik untuk menyorot jenjang ${topDegree.label}` : 'Jenjang dominan',
+            },
+            {
+                key: 'f12_top_funding',
+                action: 'chart',
+                label: 'Sumber biaya utama',
+                value: topFunding.label || '-',
+                note: topFunding.count
+                    ? `${formatNumber(topFunding.count, 0)} (${formatPercentage(topFunding.percentage)}) dari sumber biaya`
+                    : 'Distribusi skema pembiayaan studi',
+                hint: 'Klik untuk fokus ke grafik pembiayaan',
+            },
+            {
+                key: 'f18_coverage',
+                action: 'chart',
+                label: 'Ragam jenjang & biaya',
+                value: `${formatNumber(degreeList.length, 0)} jenjang · ${formatNumber(fundingList.length, 0)} biaya`,
+                note: 'Kategori jenjang studi & skema pendanaan aktif',
+                hint: 'Klik untuk melihat visualisasi grafik',
+            },
+        ];
+    }
+
+    // Kasus 16: Indikator Hubungan Bidang Studi dengan Pekerjaan (F14) -> tampilkan proporsi selaras (Sangat erat + Erat) vs lainnya.
+    if (chart.value.key === 'field_alignment') {
+        const seriesList = (chart.value.series || [])
+            .filter((item) => Number(item.count || 0) > 0)
+            .sort((a, b) => Number(b.count || 0) - Number(a.count || 0));
+        const answeredCount = Number(summary.answered_count ?? records.value.length);
+        const findCat = (label) => seriesList.find((item) => String(item.label || '').toLowerCase() === label.toLowerCase()) || { count: 0, percentage: 0 };
+
+        const sangatErat = findCat('Sangat erat');
+        const erat = findCat('Erat');
+        const cukup = findCat('Cukup erat');
+        const kurang = findCat('Kurang erat');
+        const tidak = findCat('Tidak sama sekali');
+
+        const selarasCount = Number(sangatErat.count || 0) + Number(erat.count || 0);
+        const selarasPct = answeredCount > 0 ? (selarasCount / answeredCount) * 100 : 0;
+        const nonSelarasCount = Math.max(0, answeredCount - selarasCount);
+        const nonSelarasPct = answeredCount > 0 ? (nonSelarasCount / answeredCount) * 100 : 0;
+        const topItem = seriesList[0] || {};
+
+        return [
+            {
+                key: 'f14_valid',
+                action: 'data',
+                label: 'Responden valid',
+                value: formatNumber(answeredCount, 0),
+                note: 'Alumni menjawab F14 (keselarasan bidang)',
+                hint: 'Klik untuk melihat daftar responden F14',
+            },
+            {
+                key: 'f14_selaras',
+                action: 'highlight',
+                target: Number(sangatErat.count || 0) >= Number(erat.count || 0) ? 'Sangat erat' : 'Erat',
+                label: 'Selaras (Sangat erat & Erat)',
+                value: `${formatNumber(selarasCount, 0)} (${formatPercentage(selarasPct)})`,
+                note: `Sangat erat ${formatNumber(sangatErat.count, 0)} (${formatPercentage(sangatErat.percentage)}) · Erat ${formatNumber(erat.count, 0)} (${formatPercentage(erat.percentage)})`,
+                hint: 'Klik untuk menyorot kategori selaras',
+            },
+            {
+                key: 'f14_other',
+                action: 'highlight',
+                target: 'Cukup erat',
+                label: 'Cukup / kurang / tidak selaras',
+                value: `${formatNumber(nonSelarasCount, 0)} (${formatPercentage(nonSelarasPct)})`,
+                note: `Cukup ${formatNumber(cukup.count, 0)} · Kurang ${formatNumber(kurang.count, 0)} · Tidak ${formatNumber(tidak.count, 0)}`,
+                hint: 'Klik untuk menyorot kategori Cukup erat',
+            },
+            {
+                key: 'f14_dominant',
+                action: topItem.label ? 'highlight' : 'chart',
+                target: topItem.label || '',
+                label: 'Kategori dominan',
+                value: topItem.label || '-',
+                note: topItem.count ? `${formatNumber(topItem.count, 0)} alumni (${formatPercentage(topItem.percentage)})` : '-',
+                hint: topItem.label ? `Klik untuk menyorot ${topItem.label}` : 'Kategori dominan',
+            },
+        ];
+    }
+
+    // Kasus 17: Indikator Keselarasan Tingkat Pendidikan (F15) -> tampilkan tingkat yang sama, deviasi jenjang, dan prodi paling selaras.
+    if (chart.value.key === 'education_alignment') {
+        const seriesList = (chart.value.series || [])
+            .filter((item) => Number(item.count || 0) > 0)
+            .sort((a, b) => Number(b.count || 0) - Number(a.count || 0));
+        const prodiList = [...(chart.value.prodi_series || [])]
+            .filter((item) => Number(item.total || 0) > 0)
+            .sort((a, b) => Number(b.match_percentage || 0) - Number(a.match_percentage || 0));
+        const answeredCount = Number(summary.answered_count ?? records.value.length);
+        const findCat = (label) => seriesList.find((item) => String(item.label || '').toLowerCase() === label.toLowerCase()) || { count: 0, percentage: 0 };
+
+        const same = findCat('Tingkat yang sama');
+        const higher = findCat('Setingkat lebih tinggi');
+        const lower = findCat('Setingkat lebih rendah');
+        const noNeed = findCat('Tidak perlu pendidikan tinggi');
+        const diffCount = Math.max(0, answeredCount - Number(same.count || 0));
+        const diffPct = answeredCount > 0 ? (diffCount / answeredCount) * 100 : 0;
+        const topProdi = prodiList[0] || null;
+
+        return [
+            {
+                key: 'f15_valid',
+                action: 'data',
+                label: 'Responden valid',
+                value: formatNumber(answeredCount, 0),
+                note: 'Alumni menjawab F15 (keselarasan jenjang)',
+                hint: 'Klik untuk melihat daftar responden F15',
+            },
+            {
+                key: 'f15_same',
+                action: 'highlight',
+                target: 'Tingkat yang sama',
+                label: 'Tingkat yang sama (Sesuai)',
+                value: `${formatNumber(same.count, 0)} (${formatPercentage(same.percentage)})`,
+                note: 'Pekerjaan sesuai jenjang pendidikan lulusan',
+                hint: 'Klik untuk menyorot Tingkat yang sama',
+            },
+            {
+                key: 'f15_diff',
+                action: Number(higher.count || 0) >= Number(lower.count || 0) ? 'highlight' : 'chart',
+                target: Number(higher.count || 0) >= Number(lower.count || 0) ? 'Setingkat lebih tinggi' : 'Setingkat lebih rendah',
+                label: 'Tidak setingkat / lainnya',
+                value: `${formatNumber(diffCount, 0)} (${formatPercentage(diffPct)})`,
+                note: `Lebih tinggi ${formatNumber(higher.count, 0)} · Lebih rendah ${formatNumber(lower.count, 0)} · Tidak perlu ${formatNumber(noNeed.count, 0)}`,
+                hint: 'Klik untuk menyorot kategori di grafik',
+            },
+            {
+                key: 'f15_top_prodi',
+                action: 'chart',
+                label: 'Prodi paling selaras',
+                value: topProdi?.prodi || '-',
+                note: topProdi ? `${formatPercentage(topProdi.match_percentage)} sesuai tingkat yang sama` : 'Sebaran keselarasan per prodi',
+                hint: 'Klik untuk fokus ke grafik per prodi',
+            },
+        ];
+    }
+
+    // Kasus 18: Indikator Alasan Ketidaksesuaian Pekerjaan (F16) -> pilihan jamak; tampilkan responden, total pilihan, alasan terbanyak & terendah.
+    if (chart.value.key === 'mismatch_reasons') {
+        const seriesList = (chart.value.series || [])
+            .filter((item) => Number(item.count || 0) > 0)
+            .sort((a, b) => Number(b.count || 0) - Number(a.count || 0));
+        const answeredCount = Number(summary.answered_count ?? records.value.length);
+        const responseCount = Number(summary.response_count ?? seriesList.reduce((acc, s) => acc + Number(s.count || 0), 0));
+        const topItem = seriesList[0] || {};
+        const lowItem = seriesList.length > 1 ? (seriesList[seriesList.length - 1] || {}) : {};
+        const avgReasons = answeredCount > 0 ? responseCount / answeredCount : 0;
+
+        return [
+            {
+                key: 'f16_valid',
+                action: 'data',
+                label: 'Responden valid',
+                value: formatNumber(answeredCount, 0),
+                note: `Total ${formatNumber(responseCount, 0)} pilihan alasan (pilihan jamak)`,
+                hint: 'Klik untuk melihat daftar responden F16',
+            },
+            {
+                key: 'f16_top',
+                action: topItem.label ? 'highlight' : 'chart',
+                target: topItem.label || '',
+                label: 'Alasan terbanyak',
+                value: topItem.label || '-',
+                note: topItem.count ? `${formatNumber(topItem.count, 0)} pilihan (${formatPercentage(topItem.percentage)} dari total pilihan)` : '-',
+                hint: topItem.label ? `Klik untuk menyorot ${topItem.label}` : 'Alasan terbanyak',
+            },
+            {
+                key: 'f16_low',
+                action: lowItem.label ? 'highlight' : 'chart',
+                target: lowItem.label || '',
+                label: 'Alasan paling sedikit',
+                value: lowItem.label || '-',
+                note: lowItem.count ? `${formatNumber(lowItem.count, 0)} pilihan (${formatPercentage(lowItem.percentage)} dari total pilihan)` : '-',
+                hint: lowItem.label ? `Klik untuk menyorot ${lowItem.label}` : 'Alasan paling sedikit',
+            },
+            {
+                key: 'f16_avg',
+                action: 'chart',
+                label: 'Rerata alasan / alumni',
+                value: `${formatNumber(avgReasons, 1)} alasan`,
+                note: `Dari ${formatNumber(seriesList.length, 0)} alasan F16 yang terisi`,
+                hint: 'Klik untuk fokus ke grafik alasan',
+            },
+        ];
+    }
+
     // Fallback Generik untuk indikator kategori lainnya (F3, F4, F8, F10, F11, F12, F14, F15, F16, dll).
-    const seriesList = chart.value.series || [];
+    const rawSeriesList = chart.value.series || [];
+    const activeSeriesList = rawSeriesList.filter((s) => (s.label || s.name) && Number(s.score ?? s.average ?? s.value ?? s.count ?? 0) > 0);
+    const seriesList = activeSeriesList.length > 0 ? activeSeriesList : rawSeriesList;
     const dominantCategory = summary.leading_category || seriesList[0]?.label || ''; // Kategori dengan nilai/frekuensi tertinggi.
 
     // Urutkan seri dari nilai terendah ke tertinggi untuk mendapatkan kategori pembanding terendah.

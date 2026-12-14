@@ -179,8 +179,8 @@ const degreeBarOption = computed(() => {
                 position: 'right',
                 // Jarak antara ujung batang dan teks label (8px).
                 distance: 8,
-                // Format teks label kanan: "<jumlah> alumni (<persen>%)".
-                formatter: ({ data }) => `${formatNumber(data.value, 0)} alumni (${formatPercentage(data.percentage)})`,
+                // Format teks label kanan: "<jumlah> (<persen>%)".
+                formatter: ({ data }) => `${formatNumber(data.value, 0)} (${formatPercentage(data.percentage)})`,
                 // Ukuran font label kanan.
                 fontSize: 11,
                 // Ketebalan huruf label kanan.
@@ -343,8 +343,8 @@ const fundingOption = computed(() => {
                 show: true,
                 // Posisi label di kanan batang.
                 position: 'right',
-                // Format teks label kanan: "<jumlah> alumni (<persen>%)".
-                formatter: ({ data }) => `${formatNumber(data.value, 0)} alumni (${formatPercentage(data.percentage)})`,
+                // Format teks label kanan: "<jumlah> (<persen>%)".
+                formatter: ({ data }) => `${formatNumber(data.value, 0)} (${formatPercentage(data.percentage)})`,
                 // Ukuran font label kanan.
                 fontSize: 11,
                 // Ketebalan huruf label kanan.
