@@ -587,15 +587,12 @@ const displayValue = (value) => {
 const getCompanyDetailFields = (company) => {
     if (!company) return [];
 
-    let createdBy = company.creator?.name || company.creator_name || company.created_by_user_id;
+    let createdBy = company.creator?.name || company.creator_name || company.created_by_user_id || 'Master Internal Sistem';
     let creatorRole = company.creator?.role || company.creator_role ? getRoleLabel(company.creator?.role || company.creator_role) : '-';
 
     if (company.creator?.biodata) {
         createdBy = `${getAlumniDisplayName(company.creator.biodata)} (${company.creator.biodata.nim || '-'})`;
         creatorRole = `Alumni - ${getAlumniProdi(company.creator.biodata)}`;
-    } else if (company.biodata && company.biodata.length > 0) {
-        createdBy = `${getAlumniDisplayName(company.biodata[0])} (${company.biodata[0].nim || '-'}) [Sinkronisasi LinkedIn]`;
-        creatorRole = `Alumni - ${getAlumniProdi(company.biodata[0])}`;
     }
 
     return [
@@ -1670,9 +1667,6 @@ const handleVerificationAction = (company, event) => {
                                             <span v-if="company.creator?.biodata && String(company.creator.biodata.kode_prodi) !== String(selectedProdiId)" class="text-[10px] text-slate-400">
                                                 Pengusul awal: {{ getAlumniDisplayName(company.creator.biodata) }} ({{ getAlumniProdi(company.creator.biodata) }})
                                             </span>
-                                            <span v-else-if="company.biodata && company.biodata[0] && String(company.biodata[0].kode_prodi) !== String(selectedProdiId)" class="text-[10px] text-slate-400">
-                                                Pengusul awal: {{ getAlumniDisplayName(company.biodata[0]) }} ({{ getAlumniProdi(company.biodata[0]) }})
-                                            </span>
                                         </div>
                                     </div>
                                     <div v-else-if="company.creator?.biodata">
@@ -1689,25 +1683,6 @@ const handleVerificationAction = (company, event) => {
                                         </div>
                                         <div class="text-[10px] text-slate-400 mt-0.5">
                                             Diajukan: {{ formatDate(company.created_at) }}
-                                        </div>
-                                    </div>
-                                    <div v-else-if="company.biodata && company.biodata.length > 0">
-                                        <div class="font-semibold text-slate-900 leading-tight">
-                                            {{ getAlumniDisplayName(company.biodata[0]) }}
-                                        </div>
-                                        <div class="text-slate-500 text-[11px] font-mono mt-0.5">
-                                            {{ company.biodata[0].nim || '-' }} - {{ getAlumniProdi(company.biodata[0]) }}
-                                        </div>
-                                        <div class="mt-1 flex flex-wrap items-center gap-1">
-                                            <span class="inline-block text-[10px] font-semibold text-sky-800 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded leading-tight">
-                                                Sinkronisasi LinkedIn Alumni
-                                            </span>
-                                            <span v-if="company.biodata.length > 1" class="inline-block text-[10px] font-medium text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">
-                                                +{{ company.biodata.length - 1 }} alumni lain
-                                            </span>
-                                        </div>
-                                        <div class="text-[10px] text-slate-400 mt-0.5">
-                                            Tercatat: {{ formatDate(company.created_at) }}
                                         </div>
                                     </div>
                                     <div v-else-if="company.creator">
