@@ -649,8 +649,8 @@ const participationBarOption = computed(() => {
                         const unans = Number(data.value);
                         const pop = Number(data.population || 0);
                         const rate = pop > 0 ? formatNumber((unans / pop) * 100, 1) : '0';
-                        // Jika segmen cukup lebar (>= 25% populasi), tampilkan persentase + jumlah; jika sempit, tampilkan jumlah saja.
-                        if (pop > 0 && (unans / pop) >= 0.25) {
+                        // Jika segmen cukup lebar terhadap skala sumbu X (>= 10% maxPopulation), tampilkan persentase + jumlah; jika sangat sempit, tampilkan jumlah saja.
+                        if (pop > 0 && maxPopulation > 0 && (unans / maxPopulation) >= 0.10) {
                             return `${rate}% (${unans})`;
                         }
                         return `${unans}`;
