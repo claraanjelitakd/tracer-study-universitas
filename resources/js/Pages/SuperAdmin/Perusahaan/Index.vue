@@ -101,6 +101,7 @@ const props = defineProps({
             total_pending_all: 0,
             total_verified: 0,
             total_rejected: 0,
+            total_update_requests: 0,
         }),
     },
     // Opsi referensi standar (`jenis_perusahaan`, `skala`, `bentuk_perusahaan`, dll.) dari `AdminAlumniProfileService::getRefOptions()`.
@@ -892,6 +893,17 @@ const showCreateModal = ref(false);
 // State penanda proses penyimpanan perusahaan baru sedang berlangsung.
 const isSubmittingCreate = ref(false);
 // State objek penampung nilai input pada form tambah perusahaan baru.
+// Opsi standar bentuk badan hukum perusahaan (selaras dengan kuesioner evaluasi atasan).
+const bentukPerusahaanStandardOptions = ['BUMN', 'Perusahaan Terbatas', 'Koperasi', 'CV', 'Firma'];
+
+// Mengembalikan nilai kanonik bentuk_perusahaan dari pilihan dropdown maupun isian lainnya.
+const resolveBentukPerusahaanValue = (formObj) => {
+    if (formObj.bentuk_perusahaan === 'Lainnya') {
+        return (formObj.bentuk_perusahaan_lainnya || '').trim() || formObj.jenis_perusahaan;
+    }
+    return formObj.bentuk_perusahaan || formObj.jenis_perusahaan;
+};
+
 const createForm = ref({
     jenis_lokasi: 'Dalam Negeri',
     nama_perusahaan: '',
@@ -901,6 +913,7 @@ const createForm = ref({
     no_telp_fax: '',
     sektor: '',
     bentuk_perusahaan: 'Perusahaan Terbatas',
+    bentuk_perusahaan_lainnya: '',
     jumlah_pegawai: '',
     kode_provinsi: '',
     kode_kabupaten: '',
@@ -921,6 +934,7 @@ const openCreateModal = () => {
         no_telp_fax: '',
         sektor: '',
         bentuk_perusahaan: 'Perusahaan Terbatas',
+        bentuk_perusahaan_lainnya: '',
         jumlah_pegawai: '',
         kode_provinsi: '',
         kode_kabupaten: '',
@@ -1007,7 +1021,9 @@ const handlePropinsiChangeEdit = async () => {
 
 // Memvalidasi input lalu mengirimkan data perusahaan baru ke server.
 const submitCreateForm = () => {
-    createForm.value.bentuk_perusahaan = createForm.value.jenis_perusahaan;
+    if (!createForm.value.bentuk_perusahaan) {
+        createForm.value.bentuk_perusahaan = createForm.value.jenis_perusahaan;
+    }
 
     if (!createForm.value.nama_perusahaan.trim()) {
         Swal.fire({
@@ -1051,7 +1067,11 @@ const submitCreateForm = () => {
     }
 
     isSubmittingCreate.value = true;
-    router.post(props.basePath, createForm.value, {
+    const payload = {
+        ...createForm.value,
+        bentuk_perusahaan: resolveBentukPerusahaanValue(createForm.value),
+    };
+    router.post(props.basePath, payload, {
         preserveScroll: true,
         onSuccess: () => {
             isSubmittingCreate.value = false;
@@ -1097,6 +1117,7 @@ const editForm = ref({
     no_telp_fax: '',
     sektor: '',
     bentuk_perusahaan: 'Perusahaan Terbatas',
+    bentuk_perusahaan_lainnya: '',
     jumlah_pegawai: '',
     kode_provinsi: '',
     kode_kabupaten: '',
@@ -1110,6 +1131,8 @@ const editForm = ref({
 const openEditModal = async (company) => {
     activeLinkedInRef.value = company.linkedin_reference || null;
     showRawLinkedInJson.value = false;
+    const rawBentuk = (company.bentuk_perusahaan || '').trim();
+    const isStandardBentuk = !rawBentuk || bentukPerusahaanStandardOptions.includes(rawBentuk);
     editForm.value = {
         id: company.id,
         jenis_lokasi: company.jenis_lokasi || 'Dalam Negeri',
@@ -1119,7 +1142,8 @@ const openEditModal = async (company) => {
         homepage: company.homepage || '',
         no_telp_fax: company.no_telp_fax || '',
         sektor: company.sektor || '',
-        bentuk_perusahaan: company.bentuk_perusahaan || 'Perusahaan Terbatas',
+        bentuk_perusahaan: isStandardBentuk ? (rawBentuk || 'Perusahaan Terbatas') : 'Lainnya',
+        bentuk_perusahaan_lainnya: isStandardBentuk ? '' : rawBentuk,
         jumlah_pegawai: company.jumlah_pegawai || '',
         kode_provinsi: company.kode_provinsi ? String(company.kode_provinsi) : '',
         kode_kabupaten: company.kode_kabupaten ? String(company.kode_kabupaten) : '',
@@ -1149,9 +1173,36 @@ const closeEditModal = () => {
     availableKabupatensForEdit.value = [];
 };
 
+// Menjaga kode_negara tetap konsisten saat jenis_lokasi pada form tambah/sunting berubah.
+watch(() => createForm.value.jenis_lokasi, (newLokasi) => {
+    if (newLokasi === 'Luar Negeri') {
+        createForm.value.kode_provinsi = '';
+        createForm.value.kode_kabupaten = '';
+        if (!createForm.value.kode_negara || createForm.value.kode_negara === 'ID') {
+            createForm.value.kode_negara = '';
+        }
+    } else {
+        createForm.value.kode_negara = 'ID';
+    }
+});
+
+watch(() => editForm.value.jenis_lokasi, (newLokasi) => {
+    if (newLokasi === 'Luar Negeri') {
+        editForm.value.kode_provinsi = '';
+        editForm.value.kode_kabupaten = '';
+        if (!editForm.value.kode_negara || editForm.value.kode_negara === 'ID') {
+            editForm.value.kode_negara = '';
+        }
+    } else {
+        editForm.value.kode_negara = 'ID';
+    }
+});
+
 // Memvalidasi input lalu mengirimkan pembaruan data perusahaan ke server.
 const submitEditForm = () => {
-    editForm.value.bentuk_perusahaan = editForm.value.jenis_perusahaan;
+    if (!editForm.value.bentuk_perusahaan) {
+        editForm.value.bentuk_perusahaan = editForm.value.jenis_perusahaan;
+    }
 
     if (!editForm.value.nama_perusahaan.trim()) {
         Swal.fire({
@@ -1164,7 +1215,11 @@ const submitEditForm = () => {
     }
 
     isSubmittingEdit.value = true;
-    router.put(`${props.basePath}/${editForm.value.id}`, editForm.value, {
+    const payload = {
+        ...editForm.value,
+        bentuk_perusahaan: resolveBentukPerusahaanValue(editForm.value),
+    };
+    router.put(`${props.basePath}/${editForm.value.id}`, payload, {
         preserveScroll: true,
         onSuccess: () => {
             isSubmittingEdit.value = false;
@@ -1230,6 +1285,153 @@ const handleVerificationAction = (company, event) => {
     if (action === 'approve') handleVerifyDirect(company);
     if (action === 'reject') openRejectModal(company);
 };
+
+// ========================================================
+// PENINJAUAN USULAN PEMBARUAN DATA KANTOR PUSAT (ALUMNI)
+// ========================================================
+// State modal tinjau usulan pembaruan perusahaan dari alumni.
+const showUpdateRequestModal = ref(false);
+const activeUpdateCompany = ref(null);
+const selectedUpdateRequestIndex = ref(0);
+const isSubmittingUpdateDecision = ref(false);
+
+// Pemetaan label atribut kanonik perusahaan untuk tabel perbandingan lama vs usulan.
+const updateRequestFieldLabels = {
+    nama_perusahaan: 'Nama Perusahaan / Instansi',
+    jenis_lokasi: 'Jenis Lokasi Kantor Pusat',
+    kode_negara: 'Negara',
+    kode_provinsi: 'Provinsi',
+    kode_kabupaten: 'Kabupaten / Kota',
+    jenis_perusahaan: 'Jenis Perusahaan (F11)',
+    jenis_perusahaan_lainnya: 'Keterangan Jenis Lainnya',
+    bentuk_perusahaan: 'Bentuk Perusahaan',
+    skala: 'Skala Perusahaan',
+    alamat: 'Alamat Kantor Pusat',
+    kode_pos: 'Kode Pos',
+    no_telp_fax: 'No. Telp / Fax',
+    homepage: 'Website / Homepage',
+};
+
+// Mengambil item log usulan pembaruan yang sedang dipilih pada modal.
+const activeUpdateRequest = computed(() => {
+    const list = activeUpdateCompany.value?.pending_update_requests || [];
+    return list[selectedUpdateRequestIndex.value] || null;
+});
+
+// Memformat nilai atribut perusahaan agar kode wilayah tampil sebagai nama yang mudah dibaca.
+const formatCompanyFieldDisplay = (field, value, companyContext = null) => {
+    if (value === null || value === undefined || value === '') return '-';
+    if (field === 'kode_provinsi') {
+        if (companyContext?.propinsi?.kode_provinsi === value) return companyContext.propinsi.nama_provinsi;
+        const found = props.propinsis.find((p) => String(p.kode_provinsi) === String(value));
+        return found ? found.nama_provinsi : value;
+    }
+    if (field === 'kode_kabupaten') {
+        if (companyContext?.kabupaten?.kode_kabupaten === value) return companyContext.kabupaten.nama_kabupaten;
+        return value;
+    }
+    if (field === 'kode_negara') {
+        const found = props.negaras.find((n) => String(n.kode_negara) === String(value));
+        return found ? `${found.nama_negara} (${value})` : value;
+    }
+    return value;
+};
+
+// Menyusun daftar baris perbandingan antara data master saat ini dengan data usulan alumni.
+const updateDiffRows = computed(() => {
+    const company = activeUpdateCompany.value;
+    const req = activeUpdateRequest.value;
+    if (!company || !req) return [];
+
+    const changes = req.new_values?.changes || {};
+    return Object.entries(changes).map(([field, proposedVal]) => ({
+        field,
+        label: updateRequestFieldLabels[field] || field,
+        currentValue: formatCompanyFieldDisplay(field, company[field], company),
+        proposedValue: formatCompanyFieldDisplay(field, proposedVal),
+        isChanged: String(company[field] ?? '') !== String(proposedVal ?? ''),
+    }));
+});
+
+// Membuka modal perbandingan usulan pembaruan untuk perusahaan terpilih.
+const openUpdateRequestModal = (company) => {
+    activeUpdateCompany.value = company;
+    selectedUpdateRequestIndex.value = 0;
+    showUpdateRequestModal.value = true;
+};
+
+// Menutup modal perbandingan usulan pembaruan.
+const closeUpdateRequestModal = () => {
+    showUpdateRequestModal.value = false;
+    activeUpdateCompany.value = null;
+    selectedUpdateRequestIndex.value = 0;
+};
+
+// Menyetujui dan menerapkan usulan pembaruan ke data master perusahaan.
+const approveActiveUpdateRequest = () => {
+    if (!activeUpdateCompany.value || !activeUpdateRequest.value) return;
+    isSubmittingUpdateDecision.value = true;
+    router.post(
+        `${props.basePath}/${activeUpdateCompany.value.id}/update-requests/${activeUpdateRequest.value.id}/approve`,
+        {},
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                isSubmittingUpdateDecision.value = false;
+                closeUpdateRequestModal();
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Pembaruan Diterapkan',
+                    text: 'Data master perusahaan telah diperbarui sesuai usulan alumni.',
+                    confirmButtonColor: '#0D542B',
+                });
+            },
+            onError: (err) => {
+                isSubmittingUpdateDecision.value = false;
+                const msg = Object.values(err)[0] || 'Gagal menerapkan usulan pembaruan.';
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Proses Gagal',
+                    text: msg,
+                    confirmButtonColor: '#0D542B',
+                });
+            },
+        }
+    );
+};
+
+// Menolak usulan pembaruan tanpa mengubah data master perusahaan.
+const rejectActiveUpdateRequest = () => {
+    if (!activeUpdateCompany.value || !activeUpdateRequest.value) return;
+    isSubmittingUpdateDecision.value = true;
+    router.post(
+        `${props.basePath}/${activeUpdateCompany.value.id}/update-requests/${activeUpdateRequest.value.id}/reject`,
+        {},
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                isSubmittingUpdateDecision.value = false;
+                closeUpdateRequestModal();
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Usulan Ditolak',
+                    text: 'Data master perusahaan tetap dipertahankan.',
+                    confirmButtonColor: '#0D542B',
+                });
+            },
+            onError: (err) => {
+                isSubmittingUpdateDecision.value = false;
+                const msg = Object.values(err)[0] || 'Gagal menolak usulan pembaruan.';
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Proses Gagal',
+                    text: msg,
+                    confirmButtonColor: '#0D542B',
+                });
+            },
+        }
+    );
+};
 </script>
 
 <template>
@@ -1287,8 +1489,8 @@ const handleVerificationAction = (company, event) => {
 
             <!-- Main Content Container dengan Negative Top Margin (-mt-10) Menumpuk Header Hijau -->
             <main class="admin-page-main w-full -mt-10 px-4 sm:px-6 lg:px-8 space-y-6 pb-12">
-                <!-- 4 Kartu Statistik Interaktif & Filter Cepat (Bisa Diklik!) -->
-                <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+                <!-- 5 Kartu Statistik Interaktif & Filter Cepat (Bisa Diklik!) -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
                     <!-- 1. Total Institusi (Filter: Semua Status) -->
                     <div
                         @click="filterByStatus('all')"
@@ -1348,6 +1550,21 @@ const handleVerificationAction = (company, event) => {
                         <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight mt-1.5">{{ stats.total_rejected }}</p>
                         <p class="text-xs text-slate-500 mt-1">Tidak memenuhi syarat</p>
                     </div>
+
+                    <!-- 5. Usulan Pembaruan Data Alumni (Filter: update_request) -->
+                    <div
+                        @click="filterByStatus('update_request')"
+                        class="bg-white rounded-xl p-4.5 border cursor-pointer transition-all select-none"
+                        :class="statusFilter === 'update_request' ? 'border-[#0D542B] ring-1 ring-[#0D542B] shadow-xs' : 'border-slate-200 hover:border-slate-300 shadow-2xs'"
+                        title="Klik untuk memfilter perusahaan dengan usulan pembaruan data dari alumni"
+                    >
+                        <div class="flex items-center justify-between gap-1.5">
+                            <p class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">Usulan Pembaruan</p>
+                            <span v-if="statusFilter === 'update_request'" class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#0D542B] text-white">Aktif</span>
+                        </div>
+                        <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight mt-1.5">{{ stats.total_update_requests || 0 }}</p>
+                        <p class="text-xs text-slate-500 mt-1">Perbaikan data alumni</p>
+                    </div>
                 </div>
 
                 <!-- Bilah Penyaringan & Pencarian (Format Identik Gambar 3) -->
@@ -1358,7 +1575,7 @@ const handleVerificationAction = (company, event) => {
                                 Filter & Pencarian Perusahaan
                             </span>
                             <span v-if="statusFilter !== 'all'" class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-300">
-                                Status: {{ statusFilter }}
+                                Status: {{ statusFilter === 'update_request' ? 'Ada Usulan Pembaruan' : statusFilter }}
                             </span>
                         </div>
                         <button
@@ -1417,6 +1634,7 @@ const handleVerificationAction = (company, event) => {
                                 <option value="Menunggu Verifikasi">Menunggu Verifikasi</option>
                                 <option value="Terverifikasi">Master Terverifikasi</option>
                                 <option value="Ditolak">Usulan Ditolak</option>
+                                <option value="update_request">Ada Usulan Pembaruan</option>
                             </select>
                         </div>
 
@@ -1756,6 +1974,19 @@ const handleVerificationAction = (company, event) => {
                                     <div v-else class="text-[10px] text-slate-400 italic">
                                         Belum diverifikasi oleh admin
                                     </div>
+
+                                    <!-- Penanda halus jika ada usulan pembaruan data kantor pusat dari alumni -->
+                                    <div
+                                        v-if="company.pending_update_requests && company.pending_update_requests.length > 0"
+                                        class="mt-2 pt-1.5 border-t border-slate-100 space-y-0.5"
+                                    >
+                                        <span class="inline-block px-2 py-0.5 text-[10px] font-semibold rounded-full bg-slate-100 text-slate-700 border border-slate-300">
+                                            Ada Usulan Pembaruan{{ company.pending_update_requests.length > 1 ? ` (${company.pending_update_requests.length})` : '' }}
+                                        </span>
+                                        <div class="text-[10px] text-slate-500 truncate max-w-[190px]">
+                                            Pengusul: {{ company.pending_update_requests[0]?.user?.name || 'Alumni' }}
+                                        </div>
+                                    </div>
                                 </td>
 
                                 <!-- Rekomendasi Master -->
@@ -1818,6 +2049,16 @@ const handleVerificationAction = (company, event) => {
                                             <option value="approve">Terima sebagai master resmi</option>
                                             <option v-if="company.status_verifikasi !== 'Ditolak'" value="reject">Tolak usulan</option>
                                         </select>
+
+                                        <button
+                                            v-if="company.pending_update_requests && company.pending_update_requests.length > 0"
+                                            type="button"
+                                            @click="openUpdateRequestModal(company)"
+                                            class="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-[11px] font-bold text-slate-700 transition-colors hover:border-[#0D542B] hover:text-[#0D542B] cursor-pointer"
+                                            title="Tinjau perbandingan usulan pembaruan data dari alumni"
+                                        >
+                                            <span>Tinjau Usulan</span>
+                                        </button>
 
                                         <button
                                             type="button"
@@ -2598,6 +2839,59 @@ const handleVerificationAction = (company, event) => {
                     <input v-model="createForm.jenis_perusahaan_lainnya" type="text" maxlength="150" placeholder="Tuliskan jenis perusahaan / instansi" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0D542B]" />
                 </div>
 
+                <!-- 5. Provinsi & Kabupaten vs Negara -->
+                <div v-if="createForm.jenis_lokasi === 'Dalam Negeri'" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">
+                            Provinsi <span class="text-rose-600">*</span>
+                        </label>
+                        <select
+                            v-model="createForm.kode_provinsi"
+                            @change="handlePropinsiChangeCreate"
+                            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0D542B] cursor-pointer"
+                        >
+                            <option value="">-- Pilih Provinsi --</option>
+                            <option v-for="p in propinsis" :key="p.kode_provinsi" :value="p.kode_provinsi">
+                                {{ p.nama_provinsi }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">
+                            Kabupaten / Kota <span class="text-rose-600">*</span>
+                        </label>
+                        <select
+                            v-model="createForm.kode_kabupaten"
+                            :disabled="!createForm.kode_provinsi || isLoadingKabupatenCreate"
+                            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0D542B] cursor-pointer disabled:bg-slate-100 disabled:cursor-not-allowed"
+                        >
+                            <option value="">
+                                {{ isLoadingKabupatenCreate ? 'Memuat kabupaten/kota...' : (createForm.kode_provinsi ? '-- Pilih Kabupaten / Kota --' : '-- Pilih Provinsi Dahulu --') }}
+                            </option>
+                            <option v-for="k in availableKabupatensForCreate" :key="k.kode_kabupaten" :value="k.kode_kabupaten">
+                                {{ k.nama_kabupaten }}
+                            </option>
+                        </select>
+                    </div>
+                </div>
+
+                <div v-else>
+                    <label class="block font-semibold text-slate-700 mb-1">
+                        Negara Tempat Bekerja <span class="text-rose-600">*</span>
+                    </label>
+                    <select
+                        v-model="createForm.kode_negara"
+                        required
+                        class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0D542B] cursor-pointer"
+                    >
+                        <option value="">-- Pilih Negara di Luar Negeri --</option>
+                        <option v-for="n in negaras.filter(item => item.kode_negara !== 'ID')" :key="n.kode_negara" :value="n.kode_negara">
+                            {{ n.nama_negara }}
+                        </option>
+                    </select>
+                </div>
+
                 <!-- 6. Kode Pos & Skala -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
@@ -2649,6 +2943,40 @@ const handleVerificationAction = (company, event) => {
                     <div>
                         <label class="mb-1 block font-semibold text-slate-700">Website / Homepage Perusahaan</label>
                         <input v-model="createForm.homepage" type="url" placeholder="Contoh: https://perusahaan.com" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0D542B]" />
+                    </div>
+                </div>
+
+                <!-- 9. Sektor, Bentuk Perusahaan & Jumlah Pegawai (Khusus Admin) -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                        <label class="mb-1 block font-semibold text-slate-700">Sektor Industri / Usaha</label>
+                        <input v-model="createForm.sektor" type="text" placeholder="Contoh: Teknologi Informasi" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0D542B]" />
+                    </div>
+                    <div>
+                        <label class="mb-1 block font-semibold text-slate-700">Bentuk Perusahaan</label>
+                        <select v-model="createForm.bentuk_perusahaan" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0D542B] cursor-pointer">
+                            <option v-for="opt in bentukPerusahaanStandardOptions" :key="opt" :value="opt">{{ opt }}</option>
+                            <option value="Lainnya">Lainnya</option>
+                        </select>
+                        <input
+                            v-if="createForm.bentuk_perusahaan === 'Lainnya'"
+                            v-model="createForm.bentuk_perusahaan_lainnya"
+                            type="text"
+                            maxlength="60"
+                            placeholder="Sebutkan bentuk perusahaan (mis. Perguruan Tinggi)"
+                            class="mt-2 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0D542B]"
+                        />
+                    </div>
+                    <div>
+                        <label class="mb-1 block font-semibold text-slate-700">Jumlah Pegawai</label>
+                        <select v-model="createForm.jumlah_pegawai" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0D542B] cursor-pointer">
+                            <option value="">-- Pilih Rentang Pegawai --</option>
+                            <option value="< 50 Orang">&lt; 50 Orang</option>
+                            <option value="51 - 200 Orang">51 - 200 Orang</option>
+                            <option value="201 - 500 Orang">201 - 500 Orang</option>
+                            <option value="501 - 1000 Orang">501 - 1000 Orang</option>
+                            <option value="> 1000 Orang">&gt; 1000 Orang</option>
+                        </select>
                     </div>
                 </div>
 
@@ -2880,7 +3208,7 @@ const handleVerificationAction = (company, event) => {
                         class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0D542B] cursor-pointer"
                     >
                         <option value="">-- Pilih Negara di Luar Negeri --</option>
-                        <option v-for="n in negaras" :key="n.kode_negara" :value="n.kode_negara">
+                        <option v-for="n in negaras.filter(item => item.kode_negara !== 'ID')" :key="n.kode_negara" :value="n.kode_negara">
                             {{ n.nama_negara }}
                         </option>
                     </select>
@@ -2937,6 +3265,40 @@ const handleVerificationAction = (company, event) => {
                     <div>
                         <label class="mb-1 block font-semibold text-slate-700">Website / Homepage Perusahaan</label>
                         <input v-model="editForm.homepage" type="url" placeholder="Contoh: https://perusahaan.com" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0D542B]" />
+                    </div>
+                </div>
+
+                <!-- 9. Sektor, Bentuk Perusahaan & Jumlah Pegawai (Khusus Admin) -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                        <label class="mb-1 block font-semibold text-slate-700">Sektor Industri / Usaha</label>
+                        <input v-model="editForm.sektor" type="text" placeholder="Contoh: Teknologi Informasi" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0D542B]" />
+                    </div>
+                    <div>
+                        <label class="mb-1 block font-semibold text-slate-700">Bentuk Perusahaan</label>
+                        <select v-model="editForm.bentuk_perusahaan" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0D542B] cursor-pointer">
+                            <option v-for="opt in bentukPerusahaanStandardOptions" :key="opt" :value="opt">{{ opt }}</option>
+                            <option value="Lainnya">Lainnya</option>
+                        </select>
+                        <input
+                            v-if="editForm.bentuk_perusahaan === 'Lainnya'"
+                            v-model="editForm.bentuk_perusahaan_lainnya"
+                            type="text"
+                            maxlength="60"
+                            placeholder="Sebutkan bentuk perusahaan (mis. Perguruan Tinggi)"
+                            class="mt-2 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#0D542B]"
+                        />
+                    </div>
+                    <div>
+                        <label class="mb-1 block font-semibold text-slate-700">Jumlah Pegawai</label>
+                        <select v-model="editForm.jumlah_pegawai" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#0D542B] cursor-pointer">
+                            <option value="">-- Pilih Rentang Pegawai --</option>
+                            <option value="< 50 Orang">&lt; 50 Orang</option>
+                            <option value="51 - 200 Orang">51 - 200 Orang</option>
+                            <option value="201 - 500 Orang">201 - 500 Orang</option>
+                            <option value="501 - 1000 Orang">501 - 1000 Orang</option>
+                            <option value="> 1000 Orang">&gt; 1000 Orang</option>
+                        </select>
                     </div>
                 </div>
 
@@ -3009,6 +3371,110 @@ const handleVerificationAction = (company, event) => {
                         class="px-4 py-2 bg-[#0D542B] hover:bg-[#08381c] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
                     >
                         Tutup
+                    </button>
+                </div>
+            </div>
+        </div>
+    </Teleport>
+
+    <!-- ======================================================== -->
+    <!-- MODAL VUE: TINJAU USULAN PEMBARUAN DATA PERUSAHAAN       -->
+    <!-- ======================================================== -->
+    <Teleport to="body">
+        <div
+            v-if="showUpdateRequestModal && activeUpdateCompany && activeUpdateRequest"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+        >
+            <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-100 flex items-start justify-between gap-4">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Tinjau Usulan Pembaruan Data</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            {{ activeUpdateCompany.nama_perusahaan }} &mdash; diusulkan oleh
+                            <strong class="text-slate-700">{{ activeUpdateRequest.user?.name || 'Alumni' }}</strong>
+                            <span v-if="activeUpdateRequest.user?.username"> ({{ activeUpdateRequest.user.username }})</span>
+                            pada {{ formatDate(activeUpdateRequest.created_at) }}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        @click="closeUpdateRequestModal"
+                        class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                        aria-label="Tutup modal"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Pilihan tab kecil jika ada lebih dari 1 usulan pending pada perusahaan yang sama -->
+                <div
+                    v-if="(activeUpdateCompany.pending_update_requests || []).length > 1"
+                    class="px-6 py-2.5 bg-slate-50 border-b border-slate-100 flex items-center gap-2 overflow-x-auto text-xs"
+                >
+                    <span class="text-slate-500 font-medium shrink-0">Antrean Usulan:</span>
+                    <button
+                        v-for="(reqItem, idx) in activeUpdateCompany.pending_update_requests"
+                        :key="reqItem.id"
+                        type="button"
+                        @click="selectedUpdateRequestIndex = idx"
+                        class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold shrink-0 cursor-pointer transition-colors"
+                        :class="selectedUpdateRequestIndex === idx ? 'border-[#0D542B] bg-emerald-50 text-[#0D542B]' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'"
+                    >
+                        #{{ idx + 1 }} {{ reqItem.user?.name || 'Alumni' }}
+                    </button>
+                </div>
+
+                <div class="overflow-y-auto px-6 py-4">
+                    <table class="w-full text-left border-collapse text-xs border border-slate-200 rounded-xl overflow-hidden">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold">
+                                <th class="px-3.5 py-2.5 border-r border-slate-200 w-44">Atribut</th>
+                                <th class="px-3.5 py-2.5 border-r border-slate-200">Data Master Saat Ini</th>
+                                <th class="px-3.5 py-2.5">Usulan Alumni</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr v-if="updateDiffRows.length === 0">
+                                <td colspan="3" class="px-4 py-6 text-center text-slate-400 italic">
+                                    Tidak ada perubahan atribut terstruktur yang tercatat pada usulan ini.
+                                </td>
+                            </tr>
+                            <tr v-for="row in updateDiffRows" :key="row.field" class="align-top">
+                                <td class="px-3.5 py-2.5 border-r border-slate-100 font-semibold text-slate-700 bg-slate-50/50">
+                                    {{ row.label }}
+                                </td>
+                                <td class="px-3.5 py-2.5 border-r border-slate-100 text-slate-500 break-words">
+                                    {{ row.currentValue }}
+                                </td>
+                                <td
+                                    class="px-3.5 py-2.5 break-words"
+                                    :class="row.isChanged ? 'font-semibold text-slate-900 bg-slate-50/60' : 'text-slate-600'"
+                                >
+                                    {{ row.proposedValue }}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="px-6 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2.5">
+                    <button
+                        type="button"
+                        @click="rejectActiveUpdateRequest"
+                        :disabled="isSubmittingUpdateDecision"
+                        class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                        Tolak Usulan
+                    </button>
+                    <button
+                        type="button"
+                        @click="approveActiveUpdateRequest"
+                        :disabled="isSubmittingUpdateDecision"
+                        class="px-4 py-2 rounded-xl bg-[#0D542B] hover:bg-[#08381c] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                        {{ isSubmittingUpdateDecision ? 'Memproses...' : 'Terapkan Pembaruan' }}
                     </button>
                 </div>
             </div>

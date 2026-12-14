@@ -333,6 +333,42 @@ class VerifikasiPerusahaanFakultasController extends Controller
             'total_pending_all' => (int) ($counts->total_pending_all ?? 0),
             'total_verified' => (int) ($counts->total_verified ?? 0),
             'total_rejected' => (int) ($counts->total_rejected ?? 0),
+            'total_update_requests' => $this->companiesInScopeQuery($prodiIds)->whereHas('pendingUpdateRequests')->count(),
         ];
+    }
+
+    /**
+     * Menyetujui dan menerapkan usulan pembaruan data perusahaan dari alumni dalam lingkup fakultas.
+     */
+    public function approveUpdateRequest(Request $request, int $id, int $logId): RedirectResponse
+    {
+        $company = $this->findCompanyInScope($id);
+        $selectedFields = $request->input('fields');
+
+        $updated = $this->verificationService->approveUpdateRequest(
+            $company,
+            $logId,
+            (int) Auth::id(),
+            is_array($selectedFields) ? $selectedFields : null
+        );
+
+        return redirect()->back()->with('success', "Usulan pembaruan untuk \"{$updated->nama_perusahaan}\" berhasil diterapkan.");
+    }
+
+    /**
+     * Menolak usulan pembaruan data perusahaan dari alumni dalam lingkup fakultas.
+     */
+    public function rejectUpdateRequest(Request $request, int $id, int $logId): RedirectResponse
+    {
+        $company = $this->findCompanyInScope($id);
+
+        $this->verificationService->rejectUpdateRequest(
+            $company,
+            $logId,
+            (int) Auth::id(),
+            $request->input('reason')
+        );
+
+        return redirect()->back()->with('success', "Usulan pembaruan untuk \"{$company->nama_perusahaan}\" telah ditolak.");
     }
 }

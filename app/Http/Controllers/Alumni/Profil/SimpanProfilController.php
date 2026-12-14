@@ -461,7 +461,9 @@ class SimpanProfilController extends Controller
             'kode_pos' => 'nullable|string|max:15',
             'alamat' => 'nullable|string',
             'skala' => 'nullable|string',
+            'sektor' => 'nullable|string|max:100',
             'bentuk_perusahaan' => 'nullable|string|max:100',
+            'jumlah_pegawai' => 'nullable|string|max:60',
             'no_telp_fax' => 'nullable|string|max:100',
             'homepage' => 'nullable|string|max:150',
             'jenis_perusahaan' => 'nullable|string|max:50',
@@ -495,7 +497,9 @@ class SimpanProfilController extends Controller
             'alamat' => $validated['alamat'] ?? null,
             'kode_pos' => $validated['kode_pos'] ?? null,
             'skala' => $validated['skala'] ?? ($jenisLokasi === 'Luar Negeri' ? 'Internasional' : 'Lokal'),
+            'sektor' => $validated['sektor'] ?? null,
             'bentuk_perusahaan' => $validated['bentuk_perusahaan'] ?? $validated['jenis_perusahaan'] ?? null,
+            'jumlah_pegawai' => $validated['jumlah_pegawai'] ?? null,
             'no_telp_fax' => $validated['no_telp_fax'] ?? null,
             'homepage' => $validated['homepage'] ?? null,
             'jenis_perusahaan' => $validated['jenis_perusahaan'] ?? null,
@@ -561,10 +565,17 @@ class SimpanProfilController extends Controller
             'homepage' => $validated['homepage'] ?? null,
         ], fn ($val) => ! is_null($val) && $val !== '');
 
+        $oldSnapshot = $perusahaan->only(array_keys($detailUsulan));
+
         LogActivity::record(
             'REQUEST_UPDATE_PERUSAHAAN',
-            "Alumni '{$user->name}' ({$user->username}) mengusulkan pembaruan data kantor pusat '{$perusahaan->nama_perusahaan}': ".json_encode($detailUsulan, JSON_UNESCAPED_UNICODE),
-            $perusahaan
+            "Alumni '{$user->name}' ({$user->username}) mengusulkan pembaruan data kantor pusat '{$perusahaan->nama_perusahaan}'.",
+            $perusahaan,
+            $oldSnapshot,
+            [
+                'status' => 'pending',
+                'changes' => $detailUsulan,
+            ]
         );
 
         return response()->json([

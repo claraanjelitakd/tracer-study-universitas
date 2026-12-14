@@ -84,6 +84,7 @@ class PerusahaanVerificationService
                 'creator.biodata.dataAkademik:nim,nama,tahun_lulus,angkatan_masuk',
                 'createdProdi:kode_prodi,nama_prodi',
                 'latestVerificationLog.user:id,name,role,username',
+                'pendingUpdateRequests',
                 'biodata' => function ($q) {
                     $q->select('id', 'user_id', 'nim', 'kode_prodi', 'posisi_jabatan', 'kategori_pekerjaan', 'perusahaan_id')
                         ->with(['dataAkademik:nim,nama,tahun_lulus,angkatan_masuk', 'prodi:kode_prodi,nama_prodi']);
@@ -92,7 +93,9 @@ class PerusahaanVerificationService
             ->withCount('biodata');
 
         $status = $filters['status'] ?? 'all';
-        if ($status !== 'all') {
+        if ($status === 'update_request') {
+            $query->whereHas('pendingUpdateRequests');
+        } elseif ($status !== 'all') {
             $query->where('status_verifikasi', $status);
         }
 
@@ -183,6 +186,7 @@ class PerusahaanVerificationService
                 'creator.biodata.prodi:kode_prodi,nama_prodi',
                 'createdProdi:kode_prodi,nama_prodi',
                 'latestVerificationLog.user:id,name,role,username',
+                'pendingUpdateRequests',
                 'biodata' => function ($q) {
                     $q->select('id', 'user_id', 'nim', 'kode_prodi', 'posisi_jabatan', 'kategori_pekerjaan', 'perusahaan_id')
                         ->with(['dataAkademik:nim,nama,tahun_lulus', 'prodi:kode_prodi,nama_prodi']);
@@ -190,7 +194,9 @@ class PerusahaanVerificationService
             ]);
 
         $status = $filters['status'] ?? 'all';
-        if ($status !== 'all') {
+        if ($status === 'update_request') {
+            $query->whereHas('pendingUpdateRequests');
+        } elseif ($status !== 'all') {
             $query->where('status_verifikasi', $status);
         }
 
@@ -1019,5 +1025,121 @@ class PerusahaanVerificationService
         }
 
         return array_values(array_unique(array_filter($acronyms)));
+    }
+
+    /**
+     * Menyetujui dan menerapkan usulan pembaruan data master perusahaan dari alumni.
+     *
+     * @param  array<int, string>|null  $selectedFields
+     */
+    public function approveUpdateRequest(Perusahaan $company, int $logId, int $reviewerId, ?array $selectedFields = null): Perusahaan
+    {
+        $log = LogActivity::query()
+            ->where('id', $logId)
+            ->where('model_type', Perusahaan::class)
+            ->where('model_id', (string) $company->id)
+            ->where('action', 'REQUEST_UPDATE_PERUSAHAAN')
+            ->where('new_values->status', 'pending')
+            ->firstOrFail();
+
+        $payload = is_array($log->new_values) ? $log->new_values : [];
+        $proposed = is_array($payload['changes'] ?? null) ? $payload['changes'] : [];
+
+        $allowedFields = [
+            'nama_perusahaan',
+            'jenis_lokasi',
+            'kode_negara',
+            'kode_provinsi',
+            'kode_kabupaten',
+            'jenis_perusahaan',
+            'jenis_perusahaan_lainnya',
+            'bentuk_perusahaan',
+            'skala',
+            'alamat',
+            'kode_pos',
+            'no_telp_fax',
+            'homepage',
+        ];
+
+        $updates = [];
+        foreach ($allowedFields as $field) {
+            if (! array_key_exists($field, $proposed)) {
+                continue;
+            }
+            if ($selectedFields !== null && ! in_array($field, $selectedFields, true)) {
+                continue;
+            }
+            $updates[$field] = $proposed[$field];
+        }
+
+        if (($updates['jenis_lokasi'] ?? $company->jenis_lokasi) === 'Luar Negeri') {
+            $updates['kode_provinsi'] = null;
+            $updates['kode_kabupaten'] = null;
+        } elseif (($updates['jenis_lokasi'] ?? null) === 'Dalam Negeri' && empty($updates['kode_negara'])) {
+            $updates['kode_negara'] = 'ID';
+        }
+
+        if (isset($updates['jenis_perusahaan']) && empty($updates['bentuk_perusahaan'])) {
+            $updates['bentuk_perusahaan'] = $updates['jenis_perusahaan'];
+        }
+
+        return DB::transaction(function () use ($company, $log, $payload, $updates, $reviewerId): Perusahaan {
+            $before = $company->only(array_keys($updates));
+
+            if (! empty($updates)) {
+                $company->update($updates);
+                self::flushCache();
+            }
+
+            $payload['status'] = 'approved';
+            $payload['reviewed_by'] = $reviewerId;
+            $payload['reviewed_at'] = now()->toIso8601String();
+            $payload['applied_changes'] = $updates;
+            $log->update(['new_values' => $payload]);
+
+            LogActivity::record(
+                'APPROVE_UPDATE_PERUSAHAAN',
+                "Admin menyetujui usulan pembaruan data perusahaan '{$company->nama_perusahaan}'.",
+                $company,
+                $before,
+                $updates
+            );
+
+            return $company->fresh();
+        });
+    }
+
+    /**
+     * Menolak usulan pembaruan data master perusahaan dari alumni tanpa mengubah data master.
+     */
+    public function rejectUpdateRequest(Perusahaan $company, int $logId, int $reviewerId, ?string $reason = null): void
+    {
+        $log = LogActivity::query()
+            ->where('id', $logId)
+            ->where('model_type', Perusahaan::class)
+            ->where('model_id', (string) $company->id)
+            ->where('action', 'REQUEST_UPDATE_PERUSAHAAN')
+            ->where('new_values->status', 'pending')
+            ->firstOrFail();
+
+        $payload = is_array($log->new_values) ? $log->new_values : [];
+
+        DB::transaction(function () use ($company, $log, $payload, $reviewerId, $reason): void {
+            $payload['status'] = 'rejected';
+            $payload['reviewed_by'] = $reviewerId;
+            $payload['reviewed_at'] = now()->toIso8601String();
+            if ($reason !== null && trim($reason) !== '') {
+                $payload['reject_reason'] = trim($reason);
+            }
+            $log->update(['new_values' => $payload]);
+
+            LogActivity::record(
+                'REJECT_UPDATE_PERUSAHAAN',
+                "Admin menolak usulan pembaruan data perusahaan '{$company->nama_perusahaan}'.",
+                $company,
+                null,
+                ['request_log_id' => $log->id, 'reason' => $reason]
+            );
+        });
     }
 }

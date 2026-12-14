@@ -74,8 +74,8 @@ const formatStackPercentageLabel = ({ data }) => {
         return '';
     }
 
-    // Jika segmen cukup lebar (>= 14% lebar chart dan >= 15% dari total baris), tampilkan persentase dan rasio jumlah
-    if (widthRatio >= 0.14 && percentage >= 15 && total > 0) {
+    // Jika segmen cukup lebar (>= 8% lebar chart dan >= 12% dari total baris), tampilkan persentase dan rasio jumlah
+    if (widthRatio >= 0.08 && percentage >= 12 && total > 0) {
         return `${formatPercentage(percentage)} (${formatNumber(count, 0)}/${formatNumber(total, 0)})`;
     }
 
@@ -127,8 +127,8 @@ const umpCompositionOption = computed(() => {
         grid: { left: 24, right: 80, top: 20, bottom: 44, containLabel: true },
         // Sumbu X (horizontal): nilai jumlah alumni dari 0 hingga axisMax.
         xAxis: { type: 'value', min: 0, max: axisMax, name: 'Jumlah alumni (orang)', nameLocation: 'middle', nameGap: 30, axisLabel: { formatter: (value) => formatNumber(value, 0), color: '#64748B' }, splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } } },
-        // Sumbu Y (vertikal): daftar role karier (inverse: true agar role pertama di atas), lebar label maks 190px.
-        yAxis: { type: 'category', inverse: true, data: rows.map((item) => item.role), axisLabel: { color: '#334155', fontWeight: 500, width: 190, overflow: 'truncate' }, axisTick: { show: false } },
+        // Sumbu Y (vertikal): daftar role karier beserta n (inverse: true agar role pertama di atas), lebar label maks 235px.
+        yAxis: { type: 'category', inverse: true, data: rows.map((item) => `${item.role} (n = ${formatNumber(item.count || 0, 0)})`), axisLabel: { color: '#334155', fontWeight: 500, width: 235, overflow: 'truncate' }, axisTick: { show: false } },
         // Tooltip saat kursor diarahkan ke batang role: menampilkan jumlah dan persentase ketiga status UMP.
         tooltip: {
             ...baseOption().tooltip,
@@ -233,8 +233,8 @@ const waitTimeOption = computed(() => {
         grid: { left: 24, right: 80, top: 20, bottom: 44, containLabel: true },
         // Sumbu X (horizontal): jumlah alumni dari 0 hingga axisMax.
         xAxis: { type: 'value', min: 0, max: axisMax, name: 'Jumlah alumni (orang)', nameLocation: 'middle', nameGap: 30, axisLabel: { formatter: (value) => formatNumber(value, 0), color: '#64748B' }, splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } } },
-        // Sumbu Y (vertikal): daftar role karier (inverse: true agar role pertama di atas).
-        yAxis: { type: 'category', inverse: true, data: rows.map((item) => item.role), axisLabel: { color: '#334155', fontWeight: 500, width: 190, overflow: 'truncate' }, axisTick: { show: false } },
+        // Sumbu Y (vertikal): daftar role karier beserta n (inverse: true agar role pertama di atas), lebar label maks 235px.
+        yAxis: { type: 'category', inverse: true, data: rows.map((item) => `${item.role} (n = ${formatNumber(item.total || 0, 0)})`), axisLabel: { color: '#334155', fontWeight: 500, width: 235, overflow: 'truncate' }, axisTick: { show: false } },
         // Tooltip saat hover: menampilkan rincian 5 kategori masa tunggu asli dari backend beserta persentasenya.
         tooltip: {
             ...baseOption().tooltip,

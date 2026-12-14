@@ -258,6 +258,7 @@ class EvaluasiAtasanController extends Controller
                 'homepage' => $homepagePerusahaan,
                 'bentuk' => $bentukPerusahaan,
                 'skala' => $skalaPerusahaan,
+                'jumlah_pegawai' => $perusahaan?->jumlah_pegawai ?? '',
                 'status_verifikasi' => $perusahaan?->status_verifikasi ?? '',
                 'nama_atasan' => $atasan?->nama ?? '',
                 'email_atasan' => $atasan?->email ?? '',

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Biodata;
 use App\Models\DataAkademik;
+use App\Models\LogActivity;
 use App\Models\Perusahaan;
 use App\Models\Prodi;
 use App\Models\RefFakultas;
@@ -185,11 +186,128 @@ class AlumniPerusahaanHeadOfficeProtectionTest extends TestCase
         $masterCompany->refresh();
         $this->assertNull($masterCompany->homepage);
 
-        // Pastikan usulan tercatat di audit log activities
+        // Pastikan usulan tercatat di audit log activities dengan status pending terstruktur
         $this->assertDatabaseHas('log_activities', [
             'action' => 'REQUEST_UPDATE_PERUSAHAAN',
             'model_id' => $masterCompany->id,
             'user_id' => $user->id,
         ]);
+
+        $log = LogActivity::where('action', 'REQUEST_UPDATE_PERUSAHAAN')
+            ->where('model_id', (string) $masterCompany->id)
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->assertSame('pending', $log->new_values['status'] ?? null);
+        $this->assertSame('https://teknojogja.co.id', $log->new_values['changes']['homepage'] ?? null);
+    }
+
+    /**
+     * Memastikan Super Admin dapat memfilter dan menyetujui usulan pembaruan data perusahaan dari alumni.
+     */
+    public function test_superadmin_can_filter_and_approve_company_update_request(): void
+    {
+        [$alumni] = $this->createAlumniUser('72220010');
+
+        $superadmin = User::create([
+            'name' => 'Super Admin',
+            'username' => 'superadmin_test',
+            'email' => 'superadmin_test@ukdw.ac.id',
+            'password' => Hash::make('password'),
+            'role' => 'superadmin',
+            'must_change_password' => false,
+        ]);
+
+        $masterCompany = Perusahaan::create([
+            'nama_perusahaan' => 'PT Mitra Mandiri',
+            'status_verifikasi' => 'Terverifikasi',
+            'alamat' => 'Jl. Lama No. 1',
+            'homepage' => null,
+            'no_telp_fax' => null,
+        ]);
+
+        $this->actingAs($alumni)->postJson('/alumni/company/request-update', [
+            'perusahaan_id' => $masterCompany->id,
+            'alamat' => 'Jl. Baru No. 99',
+            'homepage' => 'https://mitramandiri.co.id',
+            'no_telp_fax' => '0274-555123',
+        ])->assertOk();
+
+        $log = LogActivity::where('action', 'REQUEST_UPDATE_PERUSAHAAN')
+            ->where('model_id', (string) $masterCompany->id)
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->actingAs($superadmin)
+            ->get('/superadmin/perusahaan?status=update_request')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('stats.total_update_requests', 1)
+                ->has('companies.data', 1)
+                ->where('companies.data.0.id', $masterCompany->id)
+                ->has('companies.data.0.pending_update_requests', 1)
+            );
+
+        $this->actingAs($superadmin)
+            ->post("/superadmin/perusahaan/{$masterCompany->id}/update-requests/{$log->id}/approve")
+            ->assertRedirect();
+
+        $masterCompany->refresh();
+        $this->assertSame('Jl. Baru No. 99', $masterCompany->alamat);
+        $this->assertSame('https://mitramandiri.co.id', $masterCompany->homepage);
+        $this->assertSame('0274-555123', $masterCompany->no_telp_fax);
+
+        $log->refresh();
+        $this->assertSame('approved', $log->new_values['status'] ?? null);
+        $this->assertSame(0, $masterCompany->pendingUpdateRequests()->count());
+    }
+
+    /**
+     * Memastikan Super Admin dapat menolak usulan pembaruan data perusahaan tanpa mengubah data master.
+     */
+    public function test_superadmin_can_reject_company_update_request(): void
+    {
+        [$alumni] = $this->createAlumniUser('72220011');
+
+        $superadmin = User::create([
+            'name' => 'Super Admin',
+            'username' => 'superadmin_reject_test',
+            'email' => 'superadmin_reject_test@ukdw.ac.id',
+            'password' => Hash::make('password'),
+            'role' => 'superadmin',
+            'must_change_password' => false,
+        ]);
+
+        $masterCompany = Perusahaan::create([
+            'nama_perusahaan' => 'PT Tetap Asli',
+            'status_verifikasi' => 'Terverifikasi',
+            'alamat' => 'Jl. Asli No. 5',
+            'homepage' => 'https://asli.co.id',
+        ]);
+
+        $this->actingAs($alumni)->postJson('/alumni/company/request-update', [
+            'perusahaan_id' => $masterCompany->id,
+            'alamat' => 'Jl. Palsu No. 999',
+            'homepage' => 'https://tidak-valid.example',
+        ])->assertOk();
+
+        $log = LogActivity::where('action', 'REQUEST_UPDATE_PERUSAHAAN')
+            ->where('model_id', (string) $masterCompany->id)
+            ->latest('id')
+            ->firstOrFail();
+
+        $this->actingAs($superadmin)
+            ->post("/superadmin/perusahaan/{$masterCompany->id}/update-requests/{$log->id}/reject", [
+                'reason' => 'Website tidak valid.',
+            ])
+            ->assertRedirect();
+
+        $masterCompany->refresh();
+        $this->assertSame('Jl. Asli No. 5', $masterCompany->alamat);
+        $this->assertSame('https://asli.co.id', $masterCompany->homepage);
+
+        $log->refresh();
+        $this->assertSame('rejected', $log->new_values['status'] ?? null);
+        $this->assertSame(0, $masterCompany->pendingUpdateRequests()->count());
     }
 }

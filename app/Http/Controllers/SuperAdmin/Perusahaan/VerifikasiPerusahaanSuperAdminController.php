@@ -281,6 +281,42 @@ class VerifikasiPerusahaanSuperAdminController extends Controller
             'total_pending_all' => (int) $counts->total_pending_all,
             'total_verified' => (int) $counts->total_verified,
             'total_rejected' => (int) $counts->total_rejected,
+            'total_update_requests' => Perusahaan::whereHas('pendingUpdateRequests')->count(),
         ];
+    }
+
+    /**
+     * Menyetujui dan menerapkan usulan pembaruan data perusahaan dari alumni.
+     */
+    public function approveUpdateRequest(Request $request, int $id, int $logId): RedirectResponse
+    {
+        $company = Perusahaan::findOrFail($id);
+        $selectedFields = $request->input('fields');
+
+        $updated = $this->verificationService->approveUpdateRequest(
+            $company,
+            $logId,
+            (int) Auth::id(),
+            is_array($selectedFields) ? $selectedFields : null
+        );
+
+        return redirect()->back()->with('success', "Usulan pembaruan untuk \"{$updated->nama_perusahaan}\" berhasil diterapkan.");
+    }
+
+    /**
+     * Menolak usulan pembaruan data perusahaan dari alumni.
+     */
+    public function rejectUpdateRequest(Request $request, int $id, int $logId): RedirectResponse
+    {
+        $company = Perusahaan::findOrFail($id);
+
+        $this->verificationService->rejectUpdateRequest(
+            $company,
+            $logId,
+            (int) Auth::id(),
+            $request->input('reason')
+        );
+
+        return redirect()->back()->with('success', "Usulan pembaruan untuk \"{$company->nama_perusahaan}\" telah ditolak.");
     }
 }

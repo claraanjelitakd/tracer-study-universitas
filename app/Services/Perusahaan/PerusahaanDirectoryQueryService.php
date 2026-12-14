@@ -3,6 +3,7 @@
 namespace App\Services\Perusahaan;
 
 use App\Models\Biodata;
+use App\Models\LogActivity;
 use App\Models\Perusahaan;
 use App\Models\Prodi;
 use App\Models\RefNegara;
@@ -83,12 +84,14 @@ class PerusahaanDirectoryQueryService
             }
         };
 
-        // Query dasar dengan seluruh filter aktif KECUALI status verifikasi (agar 4 card statistik sinkron).
-        $statsBaseQuery = $this->buildFilteredQuery($user, $filters, applyStatusFilter: false);
-        $stats = $this->buildStats(clone $statsBaseQuery);
+        $pendingUpdateCompanyIds = $this->getPendingUpdateCompanyIds();
+
+        // Query dasar dengan seluruh filter aktif KECUALI status verifikasi (agar 5 card statistik sinkron).
+        $statsBaseQuery = $this->buildFilteredQuery($user, $filters, applyStatusFilter: false, pendingUpdateCompanyIds: $pendingUpdateCompanyIds);
+        $stats = $this->buildStats(clone $statsBaseQuery, $pendingUpdateCompanyIds);
 
         // Query tabel utama dengan menerapkan filter status verifikasi juga.
-        $tableQuery = $this->buildFilteredQuery($user, $filters, applyStatusFilter: true);
+        $tableQuery = $this->buildFilteredQuery($user, $filters, applyStatusFilter: true, pendingUpdateCompanyIds: $pendingUpdateCompanyIds);
 
         // Ambil dataset ringan untuk menyusun opsi dropdown cascading dari hasil filter aktif.
         // Relasi `biodata` dibatasi sesuai scope prodi/fakultas agar Bidang & Unit tidak bocor dari prodi lain.
@@ -105,21 +108,27 @@ class PerusahaanDirectoryQueryService
 
         $filterOptions = $this->buildCascadingFilterOptions($matchedCompanies);
 
+        $relations = [
+            'propinsi',
+            'kabupaten',
+            'creator:id,name,role,username',
+            'creator.biodata.prodi:kode_prodi,nama_prodi',
+            'creator.biodata.dataAkademik:nim,nama,tahun_lulus,angkatan_masuk',
+            'createdProdi:kode_prodi,nama_prodi',
+            'latestVerificationLog.user:id,name,role,username',
+            'biodata' => function ($q) use ($biodataScopeConstraint): void {
+                $q->select('id', 'user_id', 'nim', 'kode_prodi', 'posisi_jabatan', 'kategori_pekerjaan', 'perusahaan_id')
+                    ->with(['dataAkademik:nim,nama,tahun_lulus,angkatan_masuk', 'prodi:kode_prodi,nama_prodi']);
+                $biodataScopeConstraint($q);
+            },
+        ];
+
+        if (! empty($pendingUpdateCompanyIds)) {
+            $relations[] = 'pendingUpdateRequests';
+        }
+
         $perusahaanQuery = (clone $tableQuery)
-            ->with([
-                'propinsi',
-                'kabupaten',
-                'creator:id,name,role,username',
-                'creator.biodata.prodi:kode_prodi,nama_prodi',
-                'creator.biodata.dataAkademik:nim,nama,tahun_lulus,angkatan_masuk',
-                'createdProdi:kode_prodi,nama_prodi',
-                'latestVerificationLog.user:id,name,role,username',
-                'biodata' => function ($q) use ($biodataScopeConstraint): void {
-                    $q->select('id', 'user_id', 'nim', 'kode_prodi', 'posisi_jabatan', 'kategori_pekerjaan', 'perusahaan_id')
-                        ->with(['dataAkademik:nim,nama,tahun_lulus,angkatan_masuk', 'prodi:kode_prodi,nama_prodi']);
-                    $biodataScopeConstraint($q);
-                },
-            ])
+            ->with($relations)
             ->withCount(['biodata' => $biodataScopeConstraint]);
 
         // Terapkan pengurutan sesuai pilihan pengguna (terbaru, alumni terbanyak, paling sedikit, atau A-Z).
@@ -164,7 +173,7 @@ class PerusahaanDirectoryQueryService
      * @param  bool  $applyStatusFilter  Apakah filter status_verifikasi diterapkan.
      * @return Builder<Perusahaan>
      */
-    private function buildFilteredQuery(User $user, array $filters, bool $applyStatusFilter = true): Builder
+    private function buildFilteredQuery(User $user, array $filters, bool $applyStatusFilter = true, array $pendingUpdateCompanyIds = []): Builder
     {
         $query = Perusahaan::query();
 
@@ -230,9 +239,16 @@ class PerusahaanDirectoryQueryService
             }
         }
 
-        // 3. Filter Status Verifikasi (dilewati saat menghitung breakdown 4 card statistik).
-        if ($applyStatusFilter && ($filters['status'] ?? 'all') !== 'all') {
-            $query->where('status_verifikasi', $filters['status']);
+        // 3. Filter Status Verifikasi (dilewati saat menghitung breakdown 5 card statistik).
+        $statusFilter = $filters['status'] ?? 'all';
+        if ($applyStatusFilter && $statusFilter === 'update_request') {
+            if (empty($pendingUpdateCompanyIds)) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $query->whereIn('id', $pendingUpdateCompanyIds);
+            }
+        } elseif ($applyStatusFilter && $statusFilter !== 'all') {
+            $query->where('status_verifikasi', $statusFilter);
         }
 
         // 4. Filter Wilayah: Negara, Provinsi, Kabupaten / Kota.
@@ -315,8 +331,38 @@ class PerusahaanDirectoryQueryService
      * @param  Builder<Perusahaan>  $query  Query perusahaan tanpa filter status_verifikasi.
      * @return array{total_all: int, total_pending_all: int, total_verified: int, total_rejected: int}
      */
-    private function buildStats(Builder $query): array
+    /**
+     * Mengambil ID perusahaan yang memiliki usulan pembaruan berstatus pending dalam 1 query ringan.
+     *
+     * @return array<int, int>
+     */
+    private function getPendingUpdateCompanyIds(): array
     {
+        return LogActivity::query()
+            ->where('model_type', Perusahaan::class)
+            ->where('action', 'REQUEST_UPDATE_PERUSAHAAN')
+            ->where('new_values->status', 'pending')
+            ->distinct()
+            ->pluck('model_id')
+            ->map(fn ($id): int => (int) $id)
+            ->filter(fn (int $id): bool => $id > 0)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Menghitung 5 kartu statistik verifikasi perusahaan berdasarkan himpunan filter aktif.
+     *
+     * @param  Builder<Perusahaan>  $query  Query perusahaan tanpa filter status_verifikasi.
+     * @param  array<int, int>  $pendingUpdateCompanyIds
+     * @return array{total_all: int, total_pending_all: int, total_verified: int, total_rejected: int, total_update_requests: int}
+     */
+    private function buildStats(Builder $query, array $pendingUpdateCompanyIds = []): array
+    {
+        $pendingUpdateCount = empty($pendingUpdateCompanyIds)
+            ? 0
+            : (clone $query)->whereIn('id', $pendingUpdateCompanyIds)->count();
+
         $counts = $query
             ->selectRaw('COUNT(*) as total_all')
             ->selectRaw("SUM(CASE WHEN status_verifikasi = 'Menunggu Verifikasi' THEN 1 ELSE 0 END) as total_pending_all")
@@ -329,6 +375,7 @@ class PerusahaanDirectoryQueryService
             'total_pending_all' => (int) ($counts->total_pending_all ?? 0),
             'total_verified' => (int) ($counts->total_verified ?? 0),
             'total_rejected' => (int) ($counts->total_rejected ?? 0),
+            'total_update_requests' => (int) $pendingUpdateCount,
         ];
     }
 

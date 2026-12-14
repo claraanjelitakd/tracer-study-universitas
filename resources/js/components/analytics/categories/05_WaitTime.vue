@@ -121,9 +121,19 @@ const prodiChartOption = computed(() => {
     const labels = data.map((item) => `${item.prodi}\n(n=${item.count})`);
 
     // Membentuk array titik data untuk masing-masing garis seri kuartil; properti `name` dan `prodi` dipakai saat event klik/tooltip.
-    const q1Values = data.map((item) => ({ value: item.q1, name: item.prodi, prodi: item.prodi, category: 'Q1' }));
-    const medianValues = data.map((item) => ({ value: item.median, name: item.prodi, prodi: item.prodi, category: 'Median' }));
-    const q3Values = data.map((item) => ({ value: item.q3, name: item.prodi, prodi: item.prodi, category: 'Q3' }));
+    // Kuartil Q1/Q3 hanya ditampilkan untuk prodi dengan sampel >= 4 agar kuartil bermakna secara statistik.
+    const q1Values = data.map((item) => ({ value: item.count >= 4 ? item.q1 : null, name: item.prodi, prodi: item.prodi, category: 'Q1' }));
+    const medianValues = data.map((item) => {
+        const nearUpper = item.count >= 4 && (item.q3 - item.median) <= 0.8;
+        return {
+            value: item.median,
+            name: item.prodi,
+            prodi: item.prodi,
+            category: 'Median',
+            label: nearUpper ? { position: 'right', distance: 6 } : { position: 'top', distance: 6 },
+        };
+    });
+    const q3Values = data.map((item) => ({ value: item.count >= 4 ? item.q3 : null, name: item.prodi, prodi: item.prodi, category: 'Q3' }));
 
     return {
         ...baseOption(records.value.length), // Mewarisi konfigurasi dasar ECharts dari `analyticsChartOptions.js`.
@@ -165,6 +175,11 @@ const prodiChartOption = computed(() => {
             trigger: 'axis', // Memicu tooltip untuk seluruh seri (Q1, Q2, Q3) sekaligus pada prodi yang disentuh.
             formatter: (params) => {
                 const item = data[params[0]?.dataIndex ?? 0] || {}; // Mengambil objek statistik lengkap prodi berdasarkan indeks titik yang disentuh.
+                if (Number(item.count || 0) < 4) {
+                    return `<strong>${escapeHtml(item.prodi)}</strong> (n=${item.count})<br>` +
+                        `Median (Q2): <strong class="text-emerald-400">${formatNumber(item.median, 1)} bulan</strong><br>` +
+                        `<span style="color:#94A3B8;">Kuartil (Q1/Q3/IQR) tidak ditampilkan karena jumlah responden (n=${item.count}) &lt; 4.</span>`;
+                }
                 const q1Dist = (item.median - item.q1).toFixed(1); // Selisih jarak dari Q1 ke Median.
                 const q3Dist = (item.q3 - item.median).toFixed(1); // Selisih jarak dari Median ke Q3.
                 return `<strong>${escapeHtml(item.prodi)}</strong> (n=${item.count})<br>` +
@@ -187,11 +202,14 @@ const prodiChartOption = computed(() => {
                 label: {
                     show: true, // Tampilkan angka Q1 di dekat titik.
                     position: 'bottom', // Letakkan label Q1 di bawah titik agar tidak bertabrakan dengan label Median.
-                    distance: 4, // Jarak label dari titik (px).
+                    distance: 5, // Jarak label dari titik (px).
                     color: '#64748B', // Warna teks label Q1; ganti hex di sini untuk ubah warna teks Q1.
                     fontSize: 10, // Ukuran font label Q1 (px).
-                    formatter: ({ value }) => `Q1: ${formatNumber(value, 1)}`, // Format teks label titik Q1.
+                    textBorderColor: '#FFFFFF',
+                    textBorderWidth: 3,
+                    formatter: ({ value }) => (value === null || value === undefined ? '' : `Q1: ${formatNumber(value, 1)}`), // Format teks label titik Q1.
                 },
+                labelLayout: { hideOverlap: true },
             },
             {
                 name: 'Median (Q2: Titik Tengah)', // Nama seri utama Median Q2.
@@ -202,13 +220,16 @@ const prodiChartOption = computed(() => {
                 symbol: 'circle', // Bentuk titik simpul lingkaran.
                 symbolSize: 9, // Ukuran titik simpul lebih besar (9px) dibanding Q1/Q3 agar menonjol.
                 label: {
-                    show: true, // Tampilkan angka Median di atas titik.
-                    position: 'top', // Letakkan label di atas titik simpul.
+                    show: true, // Tampilkan angka Median di atas atau kanan titik.
+                    position: 'top', // Posisi default di atas titik simpul (di-override ke 'right' bila dekat Q3).
                     color: '#0D542B', // Warna teks label Median: Hijau UKDW.
                     fontWeight: 700, // Cetak tebal agar menonjol.
                     fontSize: 11, // Ukuran font label Median (px).
+                    textBorderColor: '#FFFFFF',
+                    textBorderWidth: 3,
                     formatter: ({ value }) => `${formatNumber(value, 1)} bln`, // Format teks label Median.
                 },
+                labelLayout: { hideOverlap: true },
             },
             {
                 name: 'Kuartil 3 (Q3: 75% Ambang Atas)', // Nama seri Q3.
@@ -221,10 +242,14 @@ const prodiChartOption = computed(() => {
                 label: {
                     show: true, // Tampilkan angka Q3 di atas titik.
                     position: 'top', // Letakkan label di atas titik simpul Q3.
+                    distance: 5,
                     color: '#475569', // Warna teks label Q3; ganti hex di sini untuk ubah warna teks Q3.
                     fontSize: 10, // Ukuran font label Q3 (px).
-                    formatter: ({ value }) => `Q3: ${formatNumber(value, 1)}`, // Format teks label titik Q3.
+                    textBorderColor: '#FFFFFF',
+                    textBorderWidth: 3,
+                    formatter: ({ value }) => (value === null || value === undefined ? '' : `Q3: ${formatNumber(value, 1)}`), // Format teks label titik Q3.
                 },
+                labelLayout: { hideOverlap: true },
             },
         ],
     };
@@ -242,10 +267,10 @@ const prodiTable = computed(() => ({
     ],
     rows: prodiStats.value.map((item) => ({
         prodi: item.prodi, // Nama program studi.
-        q1: `${formatNumber(item.q1, 1)} bln`, // Nilai Q1 dengan satuan bulan.
+        q1: item.count >= 4 ? `${formatNumber(item.q1, 1)} bln` : '-', // Nilai Q1 (hanya untuk n >= 4).
         median: `${formatNumber(item.median, 1)} bln`, // Nilai Median dengan satuan bulan.
-        q3: `${formatNumber(item.q3, 1)} bln`, // Nilai Q3 dengan satuan bulan.
-        iqr: `${formatNumber(item.iqr, 1)} bln`, // Nilai IQR dengan satuan bulan.
+        q3: item.count >= 4 ? `${formatNumber(item.q3, 1)} bln` : '-', // Nilai Q3 (hanya untuk n >= 4).
+        iqr: item.count >= 4 ? `${formatNumber(item.iqr, 1)} bln` : '-', // Nilai IQR (hanya untuk n >= 4).
         count: formatNumber(item.count, 0), // Jumlah responden valid prodi.
     })),
 }));

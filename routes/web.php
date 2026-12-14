@@ -467,6 +467,8 @@ Route::middleware('auth')->group(function () {
             Route::delete('/prodi/perusahaan/{id}', [VerifikasiPerusahaanProdiController::class, 'destroy'])->name('prodi.perusahaan.destroy');
             Route::get('/prodi/perusahaan/search-verified', [VerifikasiPerusahaanProdiController::class, 'searchVerified'])->name('prodi.perusahaan.search-verified');
             Route::get('/prodi/perusahaan/{id}/recommendations', [VerifikasiPerusahaanProdiController::class, 'recommendations'])->name('prodi.perusahaan.recommendations');
+            Route::post('/prodi/perusahaan/{id}/update-requests/{logId}/approve', [VerifikasiPerusahaanProdiController::class, 'approveUpdateRequest'])->name('prodi.perusahaan.update-requests.approve');
+            Route::post('/prodi/perusahaan/{id}/update-requests/{logId}/reject', [VerifikasiPerusahaanProdiController::class, 'rejectUpdateRequest'])->name('prodi.perusahaan.update-requests.reject');
 
             // Sinkronisasi Profil LinkedIn Khusus Program Studi
             Route::get('/prodi/linkedin-sync', [LinkedInSyncController::class, 'index'])->name('prodi.linkedin-sync.index');
@@ -540,6 +542,8 @@ Route::middleware('auth')->group(function () {
             Route::delete('/fakultas/perusahaan/{id}', [VerifikasiPerusahaanFakultasController::class, 'destroy'])->name('fakultas.perusahaan.destroy');
             Route::get('/fakultas/perusahaan/search-verified', [VerifikasiPerusahaanFakultasController::class, 'searchVerified'])->name('fakultas.perusahaan.search-verified');
             Route::get('/fakultas/perusahaan/{id}/recommendations', [VerifikasiPerusahaanFakultasController::class, 'recommendations'])->name('fakultas.perusahaan.recommendations');
+            Route::post('/fakultas/perusahaan/{id}/update-requests/{logId}/approve', [VerifikasiPerusahaanFakultasController::class, 'approveUpdateRequest'])->name('fakultas.perusahaan.update-requests.approve');
+            Route::post('/fakultas/perusahaan/{id}/update-requests/{logId}/reject', [VerifikasiPerusahaanFakultasController::class, 'rejectUpdateRequest'])->name('fakultas.perusahaan.update-requests.reject');
 
             // Sinkronisasi Profil LinkedIn Khusus Lingkup Fakultas
             Route::get('/fakultas/linkedin-sync', [LinkedInSyncController::class, 'index'])->name('fakultas.linkedin-sync.index');
@@ -637,6 +641,8 @@ Route::middleware('auth')->group(function () {
             Route::delete('/superadmin/perusahaan/{id}', [VerifikasiPerusahaanSuperAdminController::class, 'destroy'])->name('superadmin.perusahaan.destroy');
             Route::get('/superadmin/perusahaan/search-verified', [VerifikasiPerusahaanSuperAdminController::class, 'searchVerified'])->name('superadmin.perusahaan.search-verified');
             Route::get('/superadmin/perusahaan/{id}/recommendations', [VerifikasiPerusahaanSuperAdminController::class, 'recommendations'])->name('superadmin.perusahaan.recommendations');
+            Route::post('/superadmin/perusahaan/{id}/update-requests/{logId}/approve', [VerifikasiPerusahaanSuperAdminController::class, 'approveUpdateRequest'])->name('superadmin.perusahaan.update-requests.approve');
+            Route::post('/superadmin/perusahaan/{id}/update-requests/{logId}/reject', [VerifikasiPerusahaanSuperAdminController::class, 'rejectUpdateRequest'])->name('superadmin.perusahaan.update-requests.reject');
 
             // Master Data Wilayah Administrasi & Regulasi Standar UMP (Provinsi, Kabupaten/Kota, UMP Daerah)
             Route::get('/superadmin/master-wilayah', [MasterWilayahController::class, 'index'])->name('superadmin.master-wilayah.index');
