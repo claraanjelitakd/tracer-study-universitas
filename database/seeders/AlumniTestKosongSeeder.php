@@ -34,11 +34,11 @@ class AlumniTestKosongSeeder extends Seeder
         $passwordPlain = '22112005';
 
         $accounts = [
-            ['nim' => '72230901', 'nama' => 'Test Alumni Kosong 1', 'must_change' => true, 'gender' => 'Perempuan'],
-            ['nim' => '72230902', 'nama' => 'Test Alumni Kosong 2', 'must_change' => true, 'gender' => 'Laki-laki'],
-            ['nim' => '72230903', 'nama' => 'Test Alumni Kosong 3', 'must_change' => true, 'gender' => 'Perempuan'],
-            ['nim' => '72230904', 'nama' => 'Test Alumni Kosong 4', 'must_change' => false, 'gender' => 'Laki-laki'],
-            ['nim' => '72230905', 'nama' => 'Test Alumni Kosong 5', 'must_change' => false, 'gender' => 'Perempuan'],
+            ['nim' => '72230901', 'nama' => 'Clara Angelita Karunia Dewi', 'must_change' => true, 'gender' => 'Perempuan'],
+            ['nim' => '72230902', 'nama' => 'Joshua Andrean M', 'must_change' => true, 'gender' => 'Laki-laki'],
+            ['nim' => '72230903', 'nama' => 'Raven Ezra Angkoso', 'must_change' => true, 'gender' => 'Laki-laki'],
+            ['nim' => '72230904', 'nama' => 'Yesha Victoria Atmaja', 'must_change' => false, 'gender' => 'Perempuan'],
+            ['nim' => '72230905', 'nama' => 'Rafael Evan K', 'must_change' => false, 'gender' => 'Laki-laki'],
         ];
 
         foreach ($accounts as $index => $account) {
