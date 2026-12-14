@@ -1594,11 +1594,11 @@ class TracerAnalyticsService
                     'ipk' => $row['ipk'],
                     'tahap_awal' => $firstValue,
                     'tahap_akhir' => $secondValue,
-                    'persentase' => $firstValue > 0 ? round(($secondValue / $firstValue) * 100, 1) : null,
+                    'persentase' => $firstValue > 0 ? (int) ceil(($secondValue / $firstValue) * 100) : null,
                 ];
             })->sortByDesc(fn (array $row): float => $row['persentase'] ?? -1)->values();
 
-        // 1. Pivot per Program Studi (Menggunakan metrik Median sesuai visualisasi grafik)
+        // 1. Pivot per Program Studi (Menggunakan metrik Median sesuai visualisasi grafik, dibulatkan ke atas)
         $pivot = $detail->groupBy('prodi')->map(function (Collection $rows, string $prodi): array {
             $validPercentages = $rows->pluck('persentase')->filter(fn (mixed $value): bool => $value !== null)->all();
 
@@ -1609,9 +1609,9 @@ class TracerAnalyticsService
             return [
                 'prodi' => $prodi,
                 'alumni_valid' => $rows->count(),
-                'rata_awal' => $medAwal !== null ? (int) round($medAwal) : null,
-                'rata_akhir' => $medAkhir !== null ? (int) round($medAkhir) : null,
-                'rata_persentase' => $medPersentase !== null ? round($medPersentase, 1) : null,
+                'rata_awal' => $medAwal !== null ? (int) ceil($medAwal) : null,
+                'rata_akhir' => $medAkhir !== null ? (int) ceil($medAkhir) : null,
+                'rata_persentase' => $medPersentase !== null ? (int) ceil($medPersentase).'%' : null,
             ];
         })->sortByDesc('alumni_valid')->values()->all();
 
@@ -1624,9 +1624,9 @@ class TracerAnalyticsService
         $totalProdiRow = [
             'prodi' => 'Semua Program Studi (Universitas)',
             'alumni_valid' => $detail->count(),
-            'rata_awal' => $allMedAwal !== null ? (int) round($allMedAwal) : null,
-            'rata_akhir' => $allMedAkhir !== null ? (int) round($allMedAkhir) : null,
-            'rata_persentase' => $allMedPersentase !== null ? round($allMedPersentase, 1) : null,
+            'rata_awal' => $allMedAwal !== null ? (int) ceil($allMedAwal) : null,
+            'rata_akhir' => $allMedAkhir !== null ? (int) ceil($allMedAkhir) : null,
+            'rata_persentase' => $allMedPersentase !== null ? (int) ceil($allMedPersentase).'%' : null,
             'is_total' => true,
         ];
 

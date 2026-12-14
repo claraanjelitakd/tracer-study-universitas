@@ -161,10 +161,10 @@ const pipelineStackedBarOption = computed(() => {
         return { ...item, total };
     });
 
-    // Fungsi helper memformat angka tanpa desimal jika bilangan bulat, atau 1 desimal jika pecahan.
+    // Fungsi helper memformat angka bulat ke atas.
     const fmtCount = (val) => {
         if (val === null || val === undefined) return '0';
-        return val % 1 === 0 ? formatNumber(val, 0) : formatNumber(val, 1);
+        return formatNumber(Math.ceil(Number(val)), 0);
     };
 
     // Mengembalikan objek konfigurasi lengkap ECharts stacked bar.
@@ -247,7 +247,7 @@ const pipelineStackedBarOption = computed(() => {
                         const pct = data?.percentage;
                         const count = data?.count;
                         if (!pct || pct < 8) return '';
-                        return `${Math.round(pct)}% (${fmtCount(count)})`;
+                        return `${Math.ceil(pct)}% (${fmtCount(count)})`;
                     },
                     color: labelColors[index],
                     fontWeight: 700,
@@ -799,7 +799,7 @@ const conversionBarOption = computed(() => {
                     show: true,
                     position: 'inside',
                     // Sembunyikan teks persentase di dalam batang jika lebarnya < 10% agar tidak bertumpuk.
-                    formatter: ({ value }) => value >= 10 ? `${formatNumber(value, 1)}%` : '',
+                    formatter: ({ value, data }) => value >= 10 ? `${Math.ceil(value)}% (${formatNumber(data?.count || 0, 0)})` : '',
                     color: '#1E293B',
                     fontWeight: 600,
                     fontSize: 11,
@@ -822,7 +822,7 @@ const conversionBarOption = computed(() => {
                 label: {
                     show: true,
                     position: 'inside',
-                    formatter: ({ value }) => value >= 10 ? `${formatNumber(value, 1)}%` : '',
+                    formatter: ({ value, data }) => value >= 10 ? `${Math.ceil(value)}% (${formatNumber(data?.count || 0, 0)})` : '',
                     color: '#FFFFFF',
                     fontWeight: 600,
                     fontSize: 11,
@@ -882,19 +882,24 @@ const conversionBarTable = computed(() => {
 // Konfigurasi ECharts grafik batang horizontal untuk median jumlah perusahaan per tahapan lamaran tingkat universitas.
 const stagesBarOption = computed(() => {
     // Memetakan setiap tahapan dari series backend menjadi item batang berwarna hijau UKDW (#0D542B).
-    const list = series.value.map((item) => ({
-        name: seriesLabel(item),
-        value: Number(item.median || 0),
-        count: item.count,
-        // Ubah kode hex '#0D542B' di baris ini jika ingin mengganti warna batang Median Universitas.
-        itemStyle: { color: '#0D542B', borderRadius: [0, 4, 4, 0] },
-    }));
+    const baseMedian = Math.max(1, Number(series.value[0]?.median || 0));
+    const list = series.value.map((item) => {
+        const med = Number(item.median || 0);
+        return {
+            name: seriesLabel(item),
+            value: Math.ceil(med),
+            pct: Math.ceil((med / baseMedian) * 100),
+            count: item.count,
+            // Ubah kode hex '#0D542B' di baris ini jika ingin mengganti warna batang Median Universitas.
+            itemStyle: { color: '#0D542B', borderRadius: [0, 4, 4, 0] },
+        };
+    });
 
     return {
         // Mewarisi opsi dasar ECharts dengan jumlah responden valid.
         ...baseOption(validResponses.value),
-        // Margin area plot grafik; right: 130 memberi ruang cukup untuk label "10 perusahaan" di kanan batang terpanjang.
-        grid: { left: 24, right: 130, top: 20, bottom: 44, containLabel: true },
+        // Margin area plot grafik; right: 210 memberi ruang cukup untuk label "10 perusahaan (100%, n=88)".
+        grid: { left: 24, right: 210, top: 20, bottom: 44, containLabel: true },
         // Sumbu X (horizontal): skala median jumlah perusahaan dengan judul terpusat di bawah agar tidak terpotong di tepi kanan.
         xAxis: {
             type: 'value',
@@ -933,7 +938,7 @@ const stagesBarOption = computed(() => {
                 fontWeight: 'bold',
                 // Warna teks label angka kanan (#0D542B); ubah kode hex ini untuk mengganti warna label.
                 color: '#0D542B',
-                formatter: ({ value }) => `${formatNumber(value, 1)} perusahaan`,
+                formatter: ({ value, data }) => `${formatNumber(Math.ceil(value), 0)} perusahaan (${data?.pct ?? 0}%, n=${formatNumber(data?.count || 0, 0)})`,
             },
         }],
     };
@@ -948,7 +953,7 @@ const stagesBarTable = computed(() => ({
     ],
     rows: series.value.map((item) => ({
         name: seriesLabel(item),
-        medianDisplay: formatNumber(item.median, 1),
+        medianDisplay: formatNumber(Math.ceil(Number(item.median || 0)), 0),
         countDisplay: formatNumber(item.count, 0),
     })),
 }));
