@@ -183,8 +183,8 @@ const getCategoryTierDesc = (category, tierKey) => {
 
 // Computed utama pembentuk opsi ECharts untuk grafik batang bertumpuk horizontal per kategori karier.
 const stackedOption = computed(() => {
-    // Mengambil daftar nama kategori karier dari series backend untuk label sumbu Y.
-    const categories = series.value.map((catItem) => catItem.label);
+    // Mengambil daftar nama kategori karier beserta jumlah responden (n) untuk label sumbu Y.
+    const categories = series.value.map((catItem) => `${catItem.label} (n = ${formatNumber(catItem.count || 0, 0)})`);
 
     // Mencari jumlah alumni terbanyak pada satu kategori untuk menentukan batas kanan sumbu X.
     const maxVal = Math.max(1, ...series.value.map((item) => item.count || 0));
@@ -227,8 +227,8 @@ const stackedOption = computed(() => {
             inverse: true,
             // Daftar nama kategori karier.
             data: categories,
-            // Warna, ketebalan, dan batas lebar label kategori 190px (dipotong jika terlalu panjang).
-            axisLabel: { color: '#334155', fontWeight: 500, width: 190, overflow: 'truncate' },
+            // Warna, ketebalan, dan batas lebar label kategori 235px agar kategori + (n = ...) tidak terpotong.
+            axisLabel: { color: '#334155', fontWeight: 500, width: 235, overflow: 'truncate' },
             // Menyembunyikan garis kecil tick di sumbu Y.
             axisTick: { show: false },
         },
@@ -323,8 +323,8 @@ const stackedOption = computed(() => {
                         return '';
                     }
 
-                    // Tampilkan persentase dan rasio jumlah jika segmen cukup lebar
-                    if (widthRatio >= 0.14 && percentage >= 15 && total > 0) {
+                    // Tampilkan persentase dan rasio jumlah jika segmen cukup lebar.
+                    if (widthRatio >= 0.08 && percentage >= 12 && total > 0) {
                         return `${formatPercentage(percentage)} (${formatNumber(count, 0)}/${formatNumber(total, 0)})`;
                     }
 
