@@ -898,8 +898,8 @@ const stagesBarOption = computed(() => {
     return {
         // Mewarisi opsi dasar ECharts dengan jumlah responden valid.
         ...baseOption(validResponses.value),
-        // Margin area plot grafik; right: 210 memberi ruang cukup untuk label "10 perusahaan (100%, n=88)".
-        grid: { left: 24, right: 210, top: 20, bottom: 44, containLabel: true },
+        // Margin area plot grafik; right: 110 memberi ruang cukup untuk label "100% (10)" di kanan batang terpanjang.
+        grid: { left: 24, right: 110, top: 20, bottom: 44, containLabel: true },
         // Sumbu X (horizontal): skala median jumlah perusahaan dengan judul terpusat di bawah agar tidak terpotong di tepi kanan.
         xAxis: {
             type: 'value',
@@ -908,11 +908,11 @@ const stagesBarOption = computed(() => {
             nameGap: 28,
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
-        // Sumbu Y (vertikal): daftar nama tahapan lamaran dari atas ke bawah.
+        // Sumbu Y (vertikal): daftar nama tahapan lamaran beserta jumlah responden valid (n).
         yAxis: {
             type: 'category',
             inverse: true,
-            data: list.map((i) => i.name),
+            data: list.map((i) => `${i.name} (n = ${formatNumber(i.count || 0, 0)})`),
             axisLabel: { color: '#334155', fontWeight: 600, fontSize: 12 },
         },
         // Tooltip HTML menampilkan nilai median dan jumlah responden valid saat kursor diarahkan ke batang.
@@ -938,7 +938,7 @@ const stagesBarOption = computed(() => {
                 fontWeight: 'bold',
                 // Warna teks label angka kanan (#0D542B); ubah kode hex ini untuk mengganti warna label.
                 color: '#0D542B',
-                formatter: ({ value, data }) => `${formatNumber(Math.ceil(value), 0)} perusahaan (${data?.pct ?? 0}%, n=${formatNumber(data?.count || 0, 0)})`,
+                formatter: ({ value, data }) => `${data?.pct ?? 0}% (${formatNumber(Math.ceil(value), 0)})`,
             },
         }],
     };
