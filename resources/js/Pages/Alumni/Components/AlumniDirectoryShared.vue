@@ -1220,7 +1220,7 @@ const formatTanggal = (dateStr) => {
 </script>
 
 <template>
-    <Head :title="`Direktori Mahasiswa & Tracer Study - ${roleTitle}`" />
+    <Head :title="`Direktori Alumni & Tracer Study - ${roleTitle}`" />
 
     <div class="min-h-screen bg-[#F8FAFC] text-slate-800 font-sans flex min-w-[1280px]">
         <!-- Sidebar Terpadu dengan Kontrak Peran -->
