@@ -701,6 +701,61 @@ const kpiCards = computed(() => {
         ];
     }
 
+    // Kasus 10: Indikator Waktu Mulai Mencari Pekerjaan (F3) -> tampilkan fase sebelum lulus, sesudah lulus, dan tidak mencari kerja.
+    if (chart.value.key === 'job_search_start') {
+        const seriesList = chart.value.series || [];
+        const totalResponses = Number(summary.response_count ?? records.value.length);
+        const answeredCount = Number(summary.answered_count ?? totalResponses);
+        const beforeCount = Number(summary.before_count ?? 0);
+        const afterCount = Number(summary.after_count ?? 0);
+        const notSearchingCount = Number(summary.not_searching_count ?? 0);
+        const beforePct = Number(summary.before_percentage ?? 0);
+        const afterPct = Number(summary.after_percentage ?? 0);
+        const notSearchingPct = totalResponses > 0 ? (notSearchingCount / totalResponses) * 100 : 0;
+
+        const topAfter = seriesList
+            .filter((item) => item.phase_key === 'after_graduation')
+            .sort((a, b) => Number(b.count || 0) - Number(a.count || 0))[0];
+
+        return [
+            {
+                key: 'f3_valid',
+                action: 'data',
+                label: 'Responden valid',
+                value: formatNumber(answeredCount, 0),
+                note: 'Alumni dengan jawaban F3 terverifikasi',
+                hint: 'Klik untuk melihat daftar responden F3',
+            },
+            {
+                key: 'f3_before',
+                action: 'highlight',
+                target: 'Sebelum lulus',
+                label: 'Mulai sebelum lulus',
+                value: `${formatNumber(beforeCount, 0)} (${formatPercentage(beforePct)})`,
+                note: 'Proaktif mencari kerja sebelum wisuda',
+                hint: 'Klik untuk menyorot fase Sebelum lulus',
+            },
+            {
+                key: 'f3_after',
+                action: 'highlight',
+                target: topAfter?.label || '',
+                label: 'Mulai sesudah lulus',
+                value: `${formatNumber(afterCount, 0)} (${formatPercentage(afterPct)})`,
+                note: topAfter ? `Terbanyak: ${topAfter.label} (${formatNumber(topAfter.count, 0)})` : 'Mencari kerja setelah kelulusan',
+                hint: 'Klik untuk menyorot rentang terbanyak sesudah lulus',
+            },
+            {
+                key: 'f3_not_searching',
+                action: 'highlight',
+                target: 'Tidak mencari kerja',
+                label: 'Tidak mencari kerja',
+                value: `${formatNumber(notSearchingCount, 0)} (${formatPercentage(notSearchingPct)})`,
+                note: 'Studi lanjut atau wirausaha mandiri',
+                hint: 'Klik untuk menyorot Tidak mencari kerja',
+            },
+        ];
+    }
+
     // Fallback Generik untuk indikator kategori lainnya (F3, F4, F8, F10, F11, F12, F14, F15, F16, dll).
     const seriesList = chart.value.series || [];
     const dominantCategory = summary.leading_category || seriesList[0]?.label || ''; // Kategori dengan nilai/frekuensi tertinggi.
