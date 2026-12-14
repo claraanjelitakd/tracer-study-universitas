@@ -55,18 +55,23 @@ class IkuS1AnalyticsTest extends TestCase
             'angkatan_masuk' => 2022, 'tahun_akademik_masuk' => '2022/2023 (Semester Ganjil)',
             'status_mahasiswa' => 'Lulus', 'tahun_akademik_lulus' => 'Genap 2025/2026', 'tahun_lulus' => 2026,
         ]);
+        Biodata::create(['nim' => '71180001', 'kode_prodi' => $prodi->kode_prodi]);
+
         DataAkademik::create([
             'nim' => '71180002', 'nama' => 'Lulus Tidak Tepat Waktu', 'kode_prodi' => $prodi->kode_prodi,
             'angkatan_masuk' => 2022, 'tahun_akademik_masuk' => '2022/2023 (Semester Ganjil)',
             'status_mahasiswa' => 'Lulus', 'tahun_akademik_lulus' => 'Genap 2026/2027', 'tahun_lulus' => 2027,
         ]);
+        Biodata::create(['nim' => '71180002', 'kode_prodi' => $prodi->kode_prodi]);
 
         foreach (['Drop Out', 'Pindah', 'Cuti'] as $index => $status) {
+            $nim = '7118000'.($index + 3);
             DataAkademik::create([
-                'nim' => '7118000'.($index + 3), 'nama' => $status, 'kode_prodi' => $prodi->kode_prodi,
+                'nim' => $nim, 'nama' => $status, 'kode_prodi' => $prodi->kode_prodi,
                 'angkatan_masuk' => 2022, 'tahun_akademik_masuk' => '2022/2023 (Semester Ganjil)',
                 'status_mahasiswa' => $status,
             ]);
+            Biodata::create(['nim' => $nim, 'kode_prodi' => $prodi->kode_prodi]);
         }
 
         $chart = app(TracerAnalyticsService::class)->buildUniversityChart('iku_s1_aee', 'ALL');
@@ -98,16 +103,19 @@ class IkuS1AnalyticsTest extends TestCase
             'angkatan_masuk' => 2022, 'tahun_akademik_masuk' => '2022/2023 (Semester Ganjil)',
             'status_mahasiswa' => 'Lulus', 'tahun_akademik_lulus' => 'Genap 2025/2026', 'tahun_lulus' => 2026,
         ]);
+        Biodata::create(['nim' => '73180001', 'kode_prodi' => $prodi->kode_prodi]);
         DataAkademik::create([
             'nim' => '73180002', 'nama' => 'Lulus Terlambat', 'kode_prodi' => $prodi->kode_prodi,
             'angkatan_masuk' => 2022, 'tahun_akademik_masuk' => '2022/2023 (Semester Ganjil)',
             'status_mahasiswa' => 'Lulus', 'tahun_akademik_lulus' => 'Genap 2026/2027', 'tahun_lulus' => 2027,
         ]);
+        Biodata::create(['nim' => '73180002', 'kode_prodi' => $prodi->kode_prodi]);
         DataAkademik::create([
             'nim' => '73180003', 'nama' => 'Status Belum Teridentifikasi', 'kode_prodi' => $prodi->kode_prodi,
             'angkatan_masuk' => 2022, 'tahun_akademik_masuk' => '2022/2023 (Semester Ganjil)',
             'status_mahasiswa' => 'Aktif',
         ]);
+        Biodata::create(['nim' => '73180003', 'kode_prodi' => $prodi->kode_prodi]);
 
         $chart = app(TracerAnalyticsService::class)->buildUniversityChart('iku_s1_aee', 'ALL');
         $series = $chart['chart']['series'][0];
@@ -220,7 +228,7 @@ class IkuS1AnalyticsTest extends TestCase
     }
 
     /**
-     * Owner tidak boleh berubah menjadi Founder; kategori mengikuti role master.
+     * Owner diklasifikasikan sebagai Founder / Co-Founder sesuai aturan terbaru IKU S1.
      */
     public function test_outcome_chart_keeps_owner_as_other_entrepreneur_role(): void
     {
@@ -234,7 +242,7 @@ class IkuS1AnalyticsTest extends TestCase
         $chart = app(TracerAnalyticsService::class)->buildUniversityChart('iku_s1_outcomes', 'ALL', 2026);
         $record = collect($chart['chart']['records'])->firstWhere('nim', $owner->nim);
 
-        $this->assertSame('Wirausaha Lainnya', $record['career_category']);
+        $this->assertSame('Founder / Co-Founder', $record['career_category']);
         $this->assertSame('Owner', $record['career_role']);
     }
 
@@ -434,11 +442,13 @@ class IkuS1AnalyticsTest extends TestCase
             'angkatan_masuk' => 2022, 'tahun_akademik_masuk' => '2022/2023 (Semester Ganjil)',
             'status_mahasiswa' => 'Lulus', 'tahun_akademik_lulus' => 'Gasal 2025/2026', 'tahun_lulus' => 2026,
         ]);
+        Biodata::create(['nim' => '72220901', 'kode_prodi' => $prodi->kode_prodi]);
         DataAkademik::create([
             'nim' => '72220902', 'nama' => 'Lulus Gasal Terlambat', 'kode_prodi' => $prodi->kode_prodi,
             'angkatan_masuk' => 2022, 'tahun_akademik_masuk' => '2022/2023 (Semester Ganjil)',
             'status_mahasiswa' => 'Lulus', 'tahun_akademik_lulus' => 'Gasal 2026/2027', 'tahun_lulus' => 2027,
         ]);
+        Biodata::create(['nim' => '72220902', 'kode_prodi' => $prodi->kode_prodi]);
 
         $chart = app(TracerAnalyticsService::class)->buildUniversityChart('iku_s1_aee', 'ALL');
 

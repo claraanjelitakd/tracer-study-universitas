@@ -760,12 +760,8 @@ class AlumniProfileEnhancementTest extends TestCase
         $this->assertEquals('Universitas Gadjah Mada', $this->biodata->perguna_tinggi ?? $this->biodata->perguruan_tinggi);
         $this->assertEquals('Magister Ilmu Komputer', $this->biodata->pendidikan_prodi);
 
-        // Pastikan atasan/dosen pembimbing tetap tersimpan dengan baik
-        $this->assertNotNull($this->biodata->atasan_id);
-        $atasan = Atasan::find($this->biodata->atasan_id);
-        $this->assertEquals('Prof. Dr. Ir. Pembimbing Utama', $atasan->nama);
-        $this->assertEquals('pembimbing@ugm.ac.id', $atasan->email);
-        $this->assertEquals('081234567899', $atasan->telepon);
+        // Kategori non-bekerja tidak menyimpan relasi atasan perusahaan
+        $this->assertNull($this->biodata->atasan_id);
 
         // Pastikan sinkronisasi ke tracer F18b dan F18c berjalan
         $tracerF18b = KuesionerJawaban::where('biodata_id', $this->biodata->id)->where('kode_pertanyaan', 'F18b')->first();
@@ -812,11 +808,17 @@ class AlumniProfileEnhancementTest extends TestCase
 
         $this->biodata->update([
             'alamat_saat_ini' => 'Jl. Timoho No. 45, Yogyakarta',
+            'kode_provinsi' => '34',
+            'kode_kabupaten' => '3404',
+            'kecamatan' => 'Depok',
+            'kelurahan' => 'Caturtunggal',
+            'kode_pos' => '55281',
             'nomor_telepon' => '081234567890',
             'email_pribadi' => 'clara@studiokreatif.com',
             'kategori_pekerjaan' => 'Wiraswasta',
             'posisi_jabatan' => null, // Posisi jabatan karyawan sengaja null
             'posisi_wiraswasta' => 'Pendiri / Pemilik Usaha',
+            'gaji' => 5000000,
             'perusahaan_id' => $perusahaan->id,
             'atasan_id' => $atasan->id,
             'skills' => 'Graphic Design, UI/UX, Brand Identity',
