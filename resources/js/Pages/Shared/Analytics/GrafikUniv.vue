@@ -565,22 +565,39 @@ const kpiCards = computed(() => {
         ];
     }
 
-    // Kasus 8: Indikator Metode Pembelajaran (F21-F27) -> tampilkan metode tertinggi, terendah, dan rerata skor.
+    // Kasus 8: Indikator Metode Pembelajaran (F21-F27) -> tampilkan metode tertinggi, terendah, n, dan rerata skor.
     if (chart.value.type === 'learning_methods') {
         const topMethod = summary.leading_category || seriesList[0]?.label || '';
-        const topScore = summary.leading_score !== undefined && summary.leading_score !== null ? summary.leading_score : (seriesList[0]?.score ?? 2);
+        const topItem = seriesList.find((item) => item.label === topMethod) || seriesList[0] || {};
+        const topScore = summary.leading_score !== undefined && summary.leading_score !== null ? summary.leading_score : (topItem.score ?? 3);
+        const topAvg = Number(topItem.average ?? topScore);
+        const topCount = Number(topItem.count ?? 0);
+        const topHighCount = (topItem.distribution || [])
+            .filter((d) => Number(d.score) >= 4)
+            .reduce((acc, d) => acc + Number(d.count || 0), 0);
+        const topHighPct = topCount > 0 ? (topHighCount / topCount) * 100 : 0;
+
         const leastMethod = summary.least_category || seriesList[seriesList.length - 1]?.label || '';
-        const leastScore = summary.least_score !== undefined && summary.least_score !== null ? summary.least_score : (seriesList[seriesList.length - 1]?.score ?? 3);
-        const overallInt = summary.overall_score_int ?? 2;
-        const overallLabel = summary.overall_score_label ?? 'Besar';
+        const leastItem = seriesList.find((item) => item.label === leastMethod) || seriesList[seriesList.length - 1] || {};
+        const leastScore = summary.least_score !== undefined && summary.least_score !== null ? summary.least_score : (leastItem.score ?? 3);
+        const leastAvg = Number(leastItem.average ?? leastScore);
+        const leastCount = Number(leastItem.count ?? 0);
+        const leastHighCount = (leastItem.distribution || [])
+            .filter((d) => Number(d.score) >= 4)
+            .reduce((acc, d) => acc + Number(d.count || 0), 0);
+        const leastHighPct = leastCount > 0 ? (leastHighCount / leastCount) * 100 : 0;
+
+        const overallAvg = Number(summary.overall_score ?? summary.overall_score_int ?? 3);
+        const overallLabel = summary.overall_score_label ?? 'Cukup Besar';
+        const answeredCount = Number(summary.answered_count ?? records.value.length);
 
         return [
             {
                 key: 'learning_valid',
                 action: 'data',
                 label: 'Responden valid',
-                value: formatNumber(summary.answered_count ?? records.value.length, 0),
-                note: 'Alumni mengevaluasi 7 metode',
+                value: formatNumber(answeredCount, 0),
+                note: `Alumni mengevaluasi ${formatNumber(seriesList.length || 7, 0)} metode (${formatNumber(records.value.length, 0)} penilaian)`,
                 hint: 'Klik untuk melihat data responden',
             },
             {
@@ -589,7 +606,7 @@ const kpiCards = computed(() => {
                 target: topMethod,
                 label: 'Penekanan tertinggi',
                 value: topMethod || '-',
-                note: `Skor ${topScore} (${summary.leading_score_label || 'Sangat Besar'})`,
+                note: `Rerata ${formatNumber(topAvg, 2)} / 5 (n = ${formatNumber(topCount, 0)}) · Skala 4-5: ${formatNumber(topHighCount, 0)} (${formatPercentage(topHighPct)})`,
                 hint: topMethod ? `Klik untuk melihat rincian ${topMethod}` : 'Penekanan tertinggi',
             },
             {
@@ -598,15 +615,15 @@ const kpiCards = computed(() => {
                 target: leastMethod,
                 label: 'Penekanan terendah',
                 value: leastMethod || '-',
-                note: `Skor ${leastScore} (${summary.least_score_label || 'Cukup Besar'})`,
+                note: `Rerata ${formatNumber(leastAvg, 2)} / 5 (n = ${formatNumber(leastCount, 0)}) · Skala 4-5: ${formatNumber(leastHighCount, 0)} (${formatPercentage(leastHighPct)})`,
                 hint: leastMethod ? `Klik untuk melihat rincian ${leastMethod}` : 'Penekanan terendah',
             },
             {
                 key: 'learning_overall',
                 action: 'chart',
                 label: 'Rerata skor universitas',
-                value: `Skor ${overallInt} (${overallLabel})`,
-                note: 'Skor pembulatan Likert (1 - 5)',
+                value: `${formatNumber(overallAvg, 2)} / 5`,
+                note: `Kategori: ${overallLabel} (Likert 1 - 5)`,
                 hint: 'Klik untuk fokus ke visualisasi',
             },
         ];
