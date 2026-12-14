@@ -50,8 +50,8 @@ const records = computed(() => props.chart?.records || []);
 // Mengambil jumlah total responden valid dari summary backend, atau menghitung panjang records jika summary kosong.
 const validResponses = computed(() => props.chart?.summary?.answered_count || records.value.length);
 
-// Menyaring hanya opsi jawaban yang memiliki jumlah > 0 agar grafik tidak menampilkan batang kosong bernilai nol.
-const filledSeries = computed(() => series.value.filter((item) => seriesMetric(item) > 0));
+// Menampilkan seluruh kategori opsi F10 dan mengurutkannya dari jumlah pemilih terbanyak ke paling sedikit.
+const filledSeries = computed(() => [...series.value].sort((a, b) => seriesMetric(b) - seriesMetric(a)));
 
 // -----------------------------------------------------------------------------
 // HORIZONTAL BAR: Distribusi Keaktifan Mencari Kerja (F10)
@@ -66,12 +66,10 @@ const barOption = computed(() => {
         const count = seriesMetric(item);
         // Mengecek apakah opsi ini aktif dipilih (atau belum ada filter sama sekali).
         const selected = !props.selectedLabel || props.selectedLabel === label;
-        // Mengambil kode nomor opsi resmi dari backend, atau memakai nomor urut indeks + 1.
-        const optNum = item.kode_opsi || (idx + 1);
-        // Mengembalikan objek data batang lengkap dengan gaya visual per item.
+        // Menggunakan label bersih tanpa prefix nomor duplikat.
         return {
-            // Menggabungkan nomor opsi dan label agar sesuai urutan kuesioner F10 Dikti.
-            name: `${optNum} - ${label}`,
+            // Menampilkan teks kategori opsi F10 yang sudah terurut dari terbanyak.
+            name: label,
             // Menyimpan label asli tanpa nomor untuk keperluan pencocokan jika dibutuhkan.
             rawLabel: label,
             // Nilai numerik panjang batang (jumlah alumni).

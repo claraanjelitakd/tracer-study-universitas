@@ -1048,10 +1048,8 @@ class TracerAnalyticsService
                     ]);
                 }
             }
-            // Untuk F10 pertahankan urutan instrumen; selain itu urutkan dari jumlah pemilih terbanyak.
-            $series = $chartKey === 'job_search_activity'
-                ? $seriesCollection->values()->all()
-                : $seriesCollection->sortByDesc('count')->values()->all();
+            // Urutkan seluruh kategori dari jumlah pemilih terbanyak ke paling sedikit.
+            $series = $seriesCollection->sortByDesc('count')->values()->all();
         } else {
             // Jika tidak ada master opsi resmi, bangun seri langsung dari pengelompokan jawaban.
             $series = $grouped->map(fn (Collection $group, string $label): array => [
@@ -1106,8 +1104,8 @@ class TracerAnalyticsService
             'summary' => [
                 'answered_count' => $records->pluck('biodata_id')->unique()->count(), // Jumlah alumni unik yang menjawab.
                 'response_count' => $records->count(), // Total pilihan jawaban (bisa > answered_count untuk pilihan jamak F4/F16).
-                'leading_category' => $series[0]['label'] ?? null, // Kategori dengan jumlah pemilih terbanyak.
-                'leading_percentage' => $series[0]['percentage'] ?? 0, // Persentase kategori teratas.
+                'leading_category' => collect($series)->sortByDesc('count')->first()['label'] ?? null, // Kategori dengan jumlah pemilih terbanyak.
+                'leading_percentage' => collect($series)->sortByDesc('count')->first()['percentage'] ?? 0, // Persentase kategori teratas.
             ],
             'series' => $series, // Array seri utama: [{label, short_label, full_label, count, percentage}].
             'prodi_series' => $prodiSeries, // Agregasi per program studi untuk perbandingan antar prodi.
