@@ -365,6 +365,16 @@ class SimpanJawabanController extends Controller
                 ?? $activeKuesionerId;
 
             $existing = $existingAnswers->get($pertanyaan->id);
+
+            // Jika jawaban kosong (misal dibersihkan karena percabangan F504/F8), hapus record lama jika ada dan jangan simpan baris kosong.
+            if ($answerText === null && $answerJson === null) {
+                if ($existing) {
+                    $existing->delete();
+                }
+
+                continue;
+            }
+
             $payloadJawaban = [
                 'kuesioner_id' => $targetKuesionerId,
                 'section_id' => $targetSectionId,

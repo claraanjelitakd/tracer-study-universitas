@@ -560,6 +560,32 @@ const isQuestionVisible = (questionId) => {
     return !hiddenQuestionIds.value.has(questionId);
 };
 
+// Bersihkan jawaban untuk pertanyaan yang disembunyikan oleh percabangan (misal F502 <-> F506 pada F504)
+// agar tidak ikut terkirim dan tersimpan ganda ke database.
+watch(
+    hiddenQuestionIds,
+    (hiddenSet) => {
+        if (!hiddenSet || hiddenSet.size === 0) {
+            return;
+        }
+
+        hiddenSet.forEach((qId) => {
+            const currentVal = form.answers[qId];
+            const isAlreadyEmpty = currentVal === '' || currentVal === null || currentVal === undefined
+                || (Array.isArray(currentVal) && currentVal.length === 0);
+
+            if (!isAlreadyEmpty) {
+                form.answers[qId] = '';
+            }
+
+            if (form.answers[`${qId}_custom`] !== undefined) {
+                delete form.answers[`${qId}_custom`];
+            }
+        });
+    },
+    { immediate: true }
+);
+
 // Pemeriksa visibilitas section
 const isSectionVisible = (section) => {
     if (!section) return false;
