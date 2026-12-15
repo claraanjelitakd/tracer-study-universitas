@@ -84,12 +84,12 @@ const isOptionChecked = (qId, opt) => {
             <table class="w-full text-left border-collapse min-w-[620px]">
                 <thead>
                     <tr class="bg-gray-50/90 border-b border-gray-200/80 text-gray-700 text-xs sm:text-sm">
-                        <th class="py-3.5 px-4 font-black uppercase text-gray-600 text-center w-12">No</th>
-                        <th class="py-3.5 px-4 font-black text-gray-800 min-w-[220px]">Metode Pembelajaran</th>
+                        <th class="py-3.5 px-4 align-top font-black uppercase text-gray-600 text-center w-12">No</th>
+                        <th class="py-3.5 px-4 align-top font-black text-gray-800 min-w-[220px]">Metode Pembelajaran</th>
                         <th 
                             v-for="opt in scaleOptions" 
                             :key="opt.score"
-                            class="py-3.5 px-2 text-center font-black text-xs min-w-[85px]"
+                            class="py-3.5 px-2 align-top text-center font-black text-xs w-24 sm:w-28 whitespace-nowrap"
                         >
                             <div class="font-extrabold text-gray-900">{{ opt.score }}</div>
                             <div class="text-[10px] sm:text-[11px] font-medium text-gray-500 leading-tight mt-0.5">
