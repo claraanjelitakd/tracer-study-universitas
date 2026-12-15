@@ -695,12 +695,13 @@ class KelolaKuesionerProdiController extends Controller
                 ]);
                 $canManageMaster = true;
             } elseif ($master->pemilik_kode_prodi === $prodiId) {
-                // Pemilik boleh memperbarui master miliknya saat memakai kembali kode yang sama.
+                // Pemilik boleh memperbarui master miliknya saat memakai kembali kode yang sama, sekaligus mengaktifkannya kembali.
                 $master->update([
                     'teks_pertanyaan' => trim($validated['question_text']),
                     'label_pertanyaan' => filled($validated['label'] ?? null) ? trim($validated['label']) : null,
                     'tipe' => $validated['type'],
                     'is_reusable' => $request->boolean('is_reusable', true),
+                    'is_active' => true,
                 ]);
                 $canManageMaster = true;
             } elseif (! $master->is_reusable || ! $master->is_active) {

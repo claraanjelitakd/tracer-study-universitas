@@ -651,22 +651,22 @@ const exportUrl = computed(() => {
             <main class="-mt-10 w-full space-y-6 px-4 pb-12 sm:px-6 lg:px-8">
                 <!-- Ringkasan data mengikuti konteks satu baris per alumni. -->
                 <div class="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
-                    <div class="rounded-xl border border-slate-200 bg-white p-4.5 shadow-2xs">
+                    <div class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4.5 shadow-2xs">
                         <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Data Atasan</p>
                         <p class="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{{ formatNumber(stats.total_data_atasan) }}</p>
                         <p class="mt-1 text-xs text-slate-500">Satu data per alumni</p>
                     </div>
-                    <div class="rounded-xl border border-slate-200 bg-white p-4.5 shadow-2xs">
+                    <div class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4.5 shadow-2xs">
                         <p class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Alumni Terhubung</p>
                         <p class="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-800 sm:text-3xl">{{ formatNumber(stats.alumni_terhubung) }}</p>
                         <p class="mt-1 text-xs text-slate-500">Profil alumni terisi atasan</p>
                     </div>
-                    <div class="rounded-xl border border-slate-200 bg-white p-4.5 shadow-2xs">
+                    <div class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4.5 shadow-2xs">
                         <p class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Atasan Unik</p>
                         <p class="mt-1.5 text-2xl font-extrabold tracking-tight text-[#0D542B] sm:text-3xl">{{ formatNumber(stats.atasan_unik) }}</p>
                         <p class="mt-1 text-xs text-slate-500">Nilai nama/email yang tersimpan</p>
                     </div>
-                    <div class="rounded-xl border border-slate-200 bg-white p-4.5 shadow-2xs">
+                    <div class="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4.5 shadow-2xs">
                         <p class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Evaluasi Selesai</p>
                         <p class="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-800 sm:text-3xl">{{ formatNumber(stats.evaluasi_selesai) }}</p>
                         <p class="mt-1 text-xs text-slate-500">Evaluasi dari relasi aktif</p>

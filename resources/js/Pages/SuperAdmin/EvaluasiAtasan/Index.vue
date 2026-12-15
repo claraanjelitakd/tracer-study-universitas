@@ -868,6 +868,7 @@ const handleDeleteQuestion = (question) => {
 
                     <!-- Tabel Section (Identik Gambar 1) -->
                     <div class="bg-white rounded-xl border border-gray-300 shadow-2xs overflow-hidden">
+                        <div class="overflow-x-auto">
                         <table class="w-full text-xs text-left">
                             <thead class="bg-gray-100 text-gray-800 font-semibold border-b border-gray-300 text-[11px]">
                                 <tr>
@@ -951,6 +952,7 @@ const handleDeleteQuestion = (question) => {
                                 </tr>
                             </tbody>
                         </table>
+                        </div>
                     </div>
                 </div>
 
@@ -1026,6 +1028,7 @@ const handleDeleteQuestion = (question) => {
 
                     <!-- Tabel Pertanyaan (Identik Gambar 3) -->
                     <div class="bg-white rounded-xl border border-gray-300 shadow-2xs overflow-hidden">
+                        <div class="overflow-x-auto">
                         <table class="w-full text-xs text-left">
                             <thead class="bg-gray-100 text-gray-800 font-semibold border-b border-gray-300 text-[11px]">
                                 <tr>
@@ -1179,6 +1182,7 @@ const handleDeleteQuestion = (question) => {
                                 </tr>
                             </tbody>
                         </table>
+                        </div>
                     </div>
                 </div>
             </main>

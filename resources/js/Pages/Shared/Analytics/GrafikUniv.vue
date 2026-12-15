@@ -1793,7 +1793,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
             <div class="mt-5 space-y-5 px-5 pb-8 sm:px-8 w-full">
                 <!-- Global filter bar: memilih indikator dan menyaring data secara asinkron tanpa reload halaman penuh. -->
                 <section class="bg-white p-5 shadow-lg shadow-slate-900/5">
-                    <div class="grid gap-4 xl:grid-cols-[minmax(18rem,2fr)_10rem_11rem_minmax(13rem,1fr)_auto] xl:items-end">
+                    <div class="grid gap-4 xl:grid-cols-[minmax(18rem,2fr)_9rem_10.5rem_minmax(12rem,1fr)_auto] xl:items-end">
                         <!-- Dropdown 1: Pemilih Indikator Analisis Utama (kustom agar indikator aktif ditandai highlight abu-abu) -->
                         <div ref="chartDropdownRef" class="relative block min-w-0">
                             <span class="block text-xs font-bold uppercase tracking-wide text-slate-500">
@@ -1802,6 +1802,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                             <button
                                 id="select-chart-key"
                                 type="button"
+                                :title="`${String(activeChartOption.number).padStart(2, '0')} · ${activeChartOption.label}`"
                                 class="mt-2 flex w-full items-center justify-between gap-2 rounded bg-slate-100 px-3 py-3 text-left text-sm font-bold text-slate-900 outline-none transition-colors hover:bg-slate-200/70 focus:bg-white focus:ring-2 focus:ring-[#0D542B] cursor-pointer"
                                 :aria-expanded="chartDropdownOpen"
                                 @click="chartDropdownOpen = !chartDropdownOpen"
@@ -1815,7 +1816,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                             <!-- Panel Daftar Indikator: item aktif ditandai highlight abu-abu + garis kiri hijau UKDW -->
                             <div
                                 v-if="chartDropdownOpen"
-                                class="absolute left-0 right-0 z-50 mt-1.5 max-h-80 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1.5 shadow-xl"
+                                class="absolute left-0 z-50 mt-1.5 max-h-80 min-w-full w-max max-w-[calc(100vw-2.5rem)] sm:max-w-[36rem] overflow-y-auto rounded-lg border border-slate-200 bg-white py-1.5 shadow-xl"
                             >
                                 <div class="px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 border-b border-slate-100">
                                     {{ mandatoryOptions.length }} indikator evaluasi wajib
@@ -1830,7 +1831,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                         : 'text-slate-700 hover:bg-slate-100 font-medium'"
                                     @click="selectChartOption(option.key)"
                                 >
-                                    <span class="truncate">{{ String(option.number).padStart(2, '0') }} &middot; {{ option.label }}</span>
+                                    <span class="whitespace-normal leading-snug">{{ String(option.number).padStart(2, '0') }} &middot; {{ option.label }}</span>
                                 </button>
                             </div>
                         </div>
@@ -1857,7 +1858,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                             </select>
                         </label>
                         <!-- Tombol Reset Filter: mengembalikan prodi dan angkatan ke seluruh universitas -->
-                        <button type="button" class="rounded bg-slate-100 px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors" @click="resetGlobalFilters">Reset filter</button>
+                        <button type="button" class="whitespace-nowrap rounded bg-slate-100 px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors" @click="resetGlobalFilters">Reset filter</button>
                     </div>
                     <!-- Indikator status loading request JSON atau pesan error jaringan -->
                     <div v-if="analyticsRequest.processing || loadError" class="mt-4 border-t border-slate-100 pt-3 text-sm">
