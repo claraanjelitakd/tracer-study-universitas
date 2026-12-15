@@ -1509,7 +1509,7 @@ const rejectActiveUpdateRequest = () => {
                     <!-- 2. Menunggu Peninjauan (Filter: Menunggu Verifikasi) -->
                     <div
                         @click="filterByStatus('Menunggu Verifikasi')"
-                        class="bg-white rounded-xl p-4.5 border cursor-pointer transition-all select-none"
+                        class="bg-white rounded-xl p-4.5 border cursor-pointer transition-all select-none flex flex-col justify-between"
                         :class="statusFilter === 'Menunggu Verifikasi' ? 'border-[#0D542B] ring-1 ring-[#0D542B] shadow-xs' : 'border-slate-200 hover:border-slate-300 shadow-2xs'"
                         title="Klik untuk memfilter perusahaan yang menunggu verifikasi"
                     >
@@ -1524,7 +1524,7 @@ const rejectActiveUpdateRequest = () => {
                     <!-- 3. Master Terverifikasi (Filter: Terverifikasi) -->
                     <div
                         @click="filterByStatus('Terverifikasi')"
-                        class="bg-white rounded-xl p-4.5 border cursor-pointer transition-all select-none"
+                        class="bg-white rounded-xl p-4.5 border cursor-pointer transition-all select-none flex flex-col justify-between"
                         :class="statusFilter === 'Terverifikasi' ? 'border-[#0D542B] ring-1 ring-[#0D542B] shadow-xs' : 'border-slate-200 hover:border-slate-300 shadow-2xs'"
                         title="Klik untuk memfilter master perusahaan resmi terverifikasi"
                     >
@@ -1539,7 +1539,7 @@ const rejectActiveUpdateRequest = () => {
                     <!-- 4. Usulan Ditolak (Filter: Ditolak) -->
                     <div
                         @click="filterByStatus('Ditolak')"
-                        class="bg-white rounded-xl p-4.5 border cursor-pointer transition-all select-none"
+                        class="bg-white rounded-xl p-4.5 border cursor-pointer transition-all select-none flex flex-col justify-between"
                         :class="statusFilter === 'Ditolak' ? 'border-[#0D542B] ring-1 ring-[#0D542B] shadow-xs' : 'border-slate-200 hover:border-slate-300 shadow-2xs'"
                         title="Klik untuk memfilter pengajuan yang ditolak"
                     >
@@ -1554,7 +1554,7 @@ const rejectActiveUpdateRequest = () => {
                     <!-- 5. Usulan Pembaruan Data Alumni (Filter: update_request) -->
                     <div
                         @click="filterByStatus('update_request')"
-                        class="bg-white rounded-xl p-4.5 border cursor-pointer transition-all select-none"
+                        class="bg-white rounded-xl p-4.5 border cursor-pointer transition-all select-none flex flex-col justify-between"
                         :class="statusFilter === 'update_request' ? 'border-[#0D542B] ring-1 ring-[#0D542B] shadow-xs' : 'border-slate-200 hover:border-slate-300 shadow-2xs'"
                         title="Klik untuk memfilter perusahaan dengan usulan pembaruan data dari alumni"
                     >

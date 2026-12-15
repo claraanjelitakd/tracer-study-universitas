@@ -178,33 +178,39 @@ const detailUrl = (record) => {
 const kpiCards = computed(() => {
     const activeItem = activeQuestionContext.value || visualizations.value[0] || {}; // Pertanyaan aktif dari panel grafik atau item pertama.
     const activeStat = activeItem.stat || {}; // Statistik khusus pertanyaan pilihan yang sedang disorot.
+    const totalRespondents = Number(summary.value.total_respondents || 0);
+    const populationCount = Number(summary.value.population_count || 0);
+    const responsePct = populationCount > 0 ? ((totalRespondents / populationCount) * 100).toFixed(1).replace('.', ',') : '0';
 
     // Kasus 1: Bagian bertipe skala Likert (1-5).
     if (chart.value.type === 'likert') {
         return [
-            { label: 'Responden Evaluasi', value: formatNumber(summary.value.total_respondents, 0), note: `Dari ${formatNumber(summary.value.population_count, 0)} alumni terdata` },
+            { label: 'Responden Evaluasi', value: formatNumber(totalRespondents, 0), note: `${responsePct}% dari ${formatNumber(populationCount, 0)} alumni terdata` },
             { label: 'Jawaban Valid', value: formatNumber(summary.value.valid_answers, 0), note: `${summary.value.total_questions || 0} butir pada bagian aktif` },
-            { label: 'Rata-rata Skor (Mean)', value: `${summary.value.average_score || 0} / 5`, note: 'Rata-rata seluruh skor valid (skala 1-5)' },
-            { label: 'Tingkat Kepuasan', value: `${summary.value.satisfaction_rate || 0}%`, note: 'Persentase skor 4 (Setuju) dan 5 (Sangat Setuju)' },
+            { label: 'Rata-rata Skor (Mean)', value: `${summary.value.average_score || 0} / 5`, note: 'Rerata seluruh skor valid (skala 1-5)' },
+            { label: 'Tingkat Kepuasan', value: `${summary.value.satisfaction_rate || 0}%`, note: 'Proporsi skor 4 (Setuju) & 5 (Sangat Setuju)' },
         ];
     }
 
     // Kasus 2: Bagian bertipe pertanyaan pilihan (single/multiple choice).
     if (chart.value.type === 'choice') {
+        const validCount = Number(activeStat.valid_count || 0);
+        const topCount = Number(activeStat.top_count || 0);
+        const topPct = validCount > 0 ? ((topCount / validCount) * 100).toFixed(1).replace('.', ',') : '0';
         return [
-            { label: 'Responden Evaluasi', value: formatNumber(summary.value.total_respondents, 0), note: `Dari ${formatNumber(summary.value.population_count, 0)} alumni terdata` },
+            { label: 'Responden Evaluasi', value: formatNumber(totalRespondents, 0), note: `${responsePct}% dari ${formatNumber(populationCount, 0)} alumni terdata` },
             { label: 'Pertanyaan Aktif', value: activeItem.title || '-', note: `${formatNumber(summary.value.total_questions, 0)} pertanyaan pilihan pada bagian aktif` },
-            { label: 'Pilihan Terbanyak', value: activeStat.top_choice || '-', note: `${activeStat.top_count || 0} jawaban pada pertanyaan aktif` },
-            { label: 'Jawaban Valid', value: formatNumber(activeStat.valid_count, 0), note: 'Jawaban pada pertanyaan aktif' },
+            { label: 'Pilihan Terbanyak', value: activeStat.top_choice || '-', note: `${formatNumber(topCount, 0)} (${topPct}%) dari ${formatNumber(validCount, 0)} jawaban` },
+            { label: 'Jawaban Valid', value: formatNumber(validCount, 0), note: `Dari ${formatNumber(totalRespondents, 0)} responden bagian aktif` },
         ];
     }
 
     // Kasus 3: Fallback untuk bagian bertipe pertanyaan terbuka / isian bebas.
     return [
-        { label: 'Responden Evaluasi', value: formatNumber(summary.value.total_respondents, 0), note: `Dari ${formatNumber(summary.value.population_count, 0)} alumni terdata` },
+        { label: 'Responden Evaluasi', value: formatNumber(totalRespondents, 0), note: `${responsePct}% dari ${formatNumber(populationCount, 0)} alumni terdata` },
         { label: 'Pertanyaan Aktif', value: formatNumber(summary.value.total_questions, 0), note: 'Pertanyaan terbuka pada bagian aktif' },
-        { label: 'Jawaban Terisi', value: formatNumber(summary.value.total_feedbacks, 0), note: 'Masukan yang dapat dibaca' },
-        { label: 'Tingkat Respons', value: `${summary.value.response_rate || 0}%`, note: 'Responden dibanding populasi terpilih' },
+        { label: 'Jawaban Terisi', value: formatNumber(summary.value.total_feedbacks, 0), note: 'Masukan tekstual yang dapat dibaca' },
+        { label: 'Tingkat Respons', value: `${summary.value.response_rate || 0}%`, note: `${formatNumber(totalRespondents, 0)} dari ${formatNumber(populationCount, 0)} alumni` },
     ];
 });
 

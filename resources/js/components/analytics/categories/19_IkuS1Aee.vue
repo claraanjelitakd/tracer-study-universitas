@@ -188,12 +188,12 @@ const chartOption = computed(() => {
                     show: true,
                     // Posisi teks di tengah dalam segmen batang.
                     position: 'inside',
-                    // Sembunyikan label jika persentase < 7% agar tidak bertumpuk; tampilkan rasio jika >= 16%.
+                    // Sembunyikan label jika persentase < 8% agar tidak bertumpuk; tampilkan rasio lengkap hanya jika >= 28% agar teks tidak meluber keluar segmen sempit.
                     formatter: ({ data }) => {
-                        if (!data?.value || data.percentage < 7) return '';
+                        if (!data?.value || data.percentage < 8) return '';
 
-                        // Tampilkan rasio jumlah jika segmen cukup lebar (>= 16%), atau persentase saja jika sedang
-                        return data.percentage >= 16
+                        // Tampilkan rasio jumlah jika segmen cukup lebar (>= 28%), atau persentase saja jika segmen sempit.
+                        return data.percentage >= 28
                             ? `${formatPercentage(data.percentage)} (${data.count}/${data.total})`
                             : `${formatPercentage(data.percentage)}`;
                     },

@@ -10,6 +10,7 @@ use App\Models\KuesionerPertanyaan;
 use App\Models\LogActivity;
 use App\Models\Perusahaan;
 use App\Services\Kuesioner\KuesionerSyncService;
+use Carbon\Carbon;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -61,7 +62,7 @@ class AdminAlumniProfileService
             // 1. Identitas Pribadi (Diutamakan dari view v_alumni_profile_summary)
             'nim' => $summary?->nim ?? ($alumni->nim ?? ($dataAkademik?->nim ?? '')),
             'nama' => $summary?->nama ?? ($alumni->nama ?? ($dataAkademik?->nama ?? '')),
-            'tanggal_lahir' => $summary?->tanggal_lahir ?? ($alumni->tanggal_lahir ?? ($dataAkademik?->tanggal_lahir ?? '')),
+            'tanggal_lahir' => self::formatBirthDate($summary?->tanggal_lahir ?? ($alumni->tanggal_lahir ?? $dataAkademik?->tanggal_lahir)),
             'jenis_kelamin' => $summary?->jenis_kelamin ?? ($alumni->jenis_kelamin ?? ($dataAkademik?->jenis_kelamin ?? '')),
             'warga_negara' => $summary?->warga_negara ?? ($alumni->warga_negara ?? ($dataAkademik?->warga_negara ?? 'WNI')),
             'foto' => $alumni->foto ?? '',
@@ -187,6 +188,22 @@ class AdminAlumniProfileService
             ->get()
             ->groupBy(fn ($item) => strtoupper($item->kode_pertanyaan))
             ->toArray();
+    }
+
+    /**
+     * Memformat tanggal lahir akademik ke format standar database YYYY-MM-DD tanpa jam 00:00:00.
+     */
+    public static function formatBirthDate(mixed $value): string
+    {
+        if (blank($value)) {
+            return '';
+        }
+
+        try {
+            return Carbon::parse($value)->format('Y-m-d');
+        } catch (\Throwable) {
+            return (string) $value;
+        }
     }
 
     /**

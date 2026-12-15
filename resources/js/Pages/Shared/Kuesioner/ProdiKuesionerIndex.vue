@@ -662,6 +662,8 @@ const isEditingQuestion = ref(false);
 
 // Menyimpan ID butir pertanyaan yang sedang disunting
 const editingQuestionId = ref(null);
+// Menandai apakah pertanyaan yang disunting berkode kanonik sehingga kodenya dikunci
+const editingIsCanonical = ref(false);
 
 // Status loading request pengiriman form pertanyaan
 const isSubmittingQuestion = ref(false);
@@ -839,6 +841,7 @@ const openQuestionModal = (questionToEdit = null) => {
 
     isEditingQuestion.value = !!questionToEdit;
     editingQuestionId.value = questionToEdit ? questionToEdit.id : null;
+    editingIsCanonical.value = Boolean(questionToEdit?.is_canonical);
     questionFormErrors.value = {};
 
     if (questionToEdit) {
@@ -1896,9 +1899,14 @@ const handleDeleteOption = (opt) => {
                             <input
                                 v-model="questionForm.code"
                                 type="text"
+                                :disabled="editingIsCanonical"
                                 placeholder="Contoh: P01"
-                                class="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs font-mono uppercase font-bold focus:outline-none focus:ring-1 focus:ring-[#0D542B]"
+                                class="w-full px-3 py-2 border rounded-lg text-xs font-mono uppercase font-bold focus:outline-none focus:ring-1 focus:ring-[#0D542B]"
+                                :class="editingIsCanonical ? 'border-gray-200 bg-gray-100 text-gray-500 cursor-not-allowed' : 'border-gray-300'"
                             />
+                            <p v-if="editingIsCanonical" class="text-[11px] text-slate-500 mt-1">
+                                Kode kanonik dikunci karena terhubung ke sistem analitik &amp; profil.
+                            </p>
                             <p v-if="questionFormErrors.code" class="text-red-600 text-xs mt-1">
                                 {{ questionFormErrors.code }}
                             </p>

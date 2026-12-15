@@ -932,38 +932,38 @@ const confirmDeleteNegara = (item) => {
                 <!-- KARTU STATISTIK RINGKASAN: Formal, Flat, 2-Tone -->
                 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
                     <!-- Kartu 1: Total Provinsi -->
-                    <div class="bg-white rounded-xl p-4.5 border border-slate-200 shadow-2xs">
+                    <div class="flex flex-col justify-between bg-white rounded-xl p-4.5 border border-slate-200 shadow-2xs">
                         <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Master Provinsi</p>
                         <p class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1.5">{{ stats.total_provinsi }}</p>
                         <p class="text-xs text-slate-500 mt-1">Wilayah Tingkat I</p>
                     </div>
 
                     <!-- Kartu 2: Total Kabupaten/Kota -->
-                    <div class="bg-white rounded-xl p-4.5 border border-slate-200 shadow-2xs">
+                    <div class="flex flex-col justify-between bg-white rounded-xl p-4.5 border border-slate-200 shadow-2xs">
                         <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Master Kabupaten / Kota</p>
                         <p class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1.5">{{ stats.total_kabupaten }}</p>
                         <p class="text-xs text-slate-500 mt-1">Wilayah Tingkat II</p>
                     </div>
 
                     <!-- Kartu 3: Total Master Negara -->
-                    <div class="bg-white rounded-xl p-4.5 border border-slate-200 shadow-2xs">
+                    <div class="flex flex-col justify-between bg-white rounded-xl p-4.5 border border-slate-200 shadow-2xs">
                         <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Master Negara</p>
                         <p class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1.5">{{ stats.total_negara || 0 }}</p>
                         <p class="text-xs text-slate-500 mt-1">Referensi Global ISO</p>
                     </div>
 
                     <!-- Kartu 4: Regulasi UMP Tahun Ini -->
-                    <div class="bg-white rounded-xl p-4.5 border border-slate-200 shadow-2xs">
+                    <div class="flex flex-col justify-between bg-white rounded-xl p-4.5 border border-slate-200 shadow-2xs">
                         <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Ketetapan UMP {{ selectedYear }}</p>
                         <p class="text-2xl sm:text-3xl font-extrabold text-[#0D542B] tracking-tight mt-1.5">{{ stats.total_ump_configured }} / {{ stats.total_provinsi }}</p>
-                        <p class="text-xs text-slate-500 mt-1">{{ stats.total_ump_configured === stats.total_provinsi ? '100% Seluruh Provinsi Terdata' : `${stats.total_provinsi - stats.total_ump_configured} Provinsi Belum Diatur` }}</p>
+                        <p class="text-xs text-slate-500 mt-1">{{ stats.total_ump_configured === stats.total_provinsi ? 'Seluruh provinsi terdata' : `${stats.total_provinsi - stats.total_ump_configured} provinsi belum diatur` }}</p>
                     </div>
 
                     <!-- Kartu 5: Rentang UMP Nasional -->
-                    <div class="bg-white rounded-xl p-4.5 border border-slate-200 shadow-2xs">
+                    <div class="flex flex-col justify-between bg-white rounded-xl p-4.5 border border-slate-200 shadow-2xs">
                         <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Rata-rata UMP Nasional</p>
-                        <p class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1.5">{{ formatRupiah(stats.avg_ump) }}</p>
-                        <p class="text-xs text-slate-500 mt-1">Min: {{ formatRupiah(stats.min_ump.besaran) }} &bull; Max: {{ formatRupiah(stats.max_ump.besaran) }}</p>
+                        <p class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight mt-1.5 whitespace-nowrap">{{ formatRupiah(Math.round(Number(stats.avg_ump || 0))) }}</p>
+                        <p class="text-[11px] text-slate-500 mt-1 leading-relaxed"><span class="whitespace-nowrap">Min: {{ formatRupiah(stats.min_ump.besaran) }}</span> &bull; <span class="whitespace-nowrap">Max: {{ formatRupiah(stats.max_ump.besaran) }}</span></p>
                     </div>
                 </div>
 

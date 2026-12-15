@@ -649,11 +649,15 @@ const participationBarOption = computed(() => {
                         const unans = Number(data.value);
                         const pop = Number(data.population || 0);
                         const rate = pop > 0 ? formatNumber((unans / pop) * 100, 1) : '0';
-                        // Jika segmen cukup lebar terhadap skala sumbu X (>= 10% maxPopulation), tampilkan persentase + jumlah; jika sangat sempit, tampilkan jumlah saja.
-                        if (pop > 0 && maxPopulation > 0 && (unans / maxPopulation) >= 0.10) {
+                        const ratio = maxPopulation > 0 ? (unans / maxPopulation) : 0;
+                        // Sesuaikan panjang label dengan lebar visual segmen terhadap sumbu X agar teks tidak meluber keluar batang.
+                        if (ratio >= 0.20) {
                             return `${rate}% (${unans})`;
                         }
-                        return `${unans}`;
+                        if (ratio >= 0.09) {
+                            return `${rate}%`;
+                        }
+                        return ratio >= 0.04 ? `${unans}` : '';
                     },
                 },
                 data: list.map((item) => ({
@@ -697,10 +701,20 @@ const participationBarOption = computed(() => {
                     fontSize: 11,
                     formatter: ({ data }) => {
                         if (!data) return '';
+                        const rawResp = Number(data.respondents || 0);
+                        if (rawResp <= 0) return '';
                         const rate = formatNumber(data.response_rate, 1);
-                        const resp = formatNumber(data.respondents, 0);
+                        const resp = formatNumber(rawResp, 0);
                         const pop = formatNumber(data.population, 0);
-                        return `${rate}% (${resp}/${pop})`; // Menampilkan persentase dan rasio responden/populasi.
+                        const ratio = maxPopulation > 0 ? (rawResp / maxPopulation) : 0;
+                        // Tampilkan rasio lengkap hanya jika segmen cukup lebar (>= 24% sumbu X); jika sempit, tampilkan persentase atau angka saja agar tidak meluber.
+                        if (ratio >= 0.24) {
+                            return `${rate}% (${resp}/${pop})`;
+                        }
+                        if (ratio >= 0.10) {
+                            return `${rate}%`;
+                        }
+                        return ratio >= 0.04 ? `${resp}` : '';
                     },
                 },
                 data: list.map((item) => ({

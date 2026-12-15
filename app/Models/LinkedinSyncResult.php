@@ -518,7 +518,8 @@ class LinkedinSyncResult extends Model
         }
 
         // 9. Keahlian (Skills):
-        // Prioritas utama menggunakan 'topSkills' sesuai permintaan pengguna ("yang skills pakai top skills")
+        // Memprioritaskan field 'topSkills' dari payload Apify dan memecah string berpemisah koma/bullet/pipe menjadi array bersih untuk modal preview.
+        // Penggabungan kembali menjadi string dipisah koma (maksimal 15 item) ke biodata.skills dilakukan pada LinkedInSyncController::approveResult().
         $rawTopSkills = $item['topSkills'] ?? [];
         $rawAllSkills = $item['skills']
             ?? $item['skill']

@@ -70,7 +70,7 @@ onMounted(() => {
         ref="stepperContainerRef"
         class="w-full bg-white/95 backdrop-blur-md border-b border-gray-200 overflow-x-auto py-2 sm:py-3 custom-scrollbar"
     >
-        <div class="flex items-center justify-between px-3 sm:px-4 md:px-8 min-w-max max-w-6xl xl:max-w-7xl mx-auto">
+        <div class="flex items-start justify-between px-3 sm:px-4 md:px-8 min-w-max max-w-6xl xl:max-w-7xl mx-auto">
             <template v-for="(section, index) in sections" :key="section.id">
                 
                 <!-- Bulatan & Label Tahapan Seksi -->
@@ -93,9 +93,9 @@ onMounted(() => {
                                 'bg-slate-100 text-slate-500 group-hover:bg-slate-200 group-hover:text-slate-700')
                         ]"
                     >
-                        <!-- Tanda centang putih jika seksi sudah lengkap dan tidak sedang dibuka -->
-                        <svg 
-                            v-if="isSectionCompleted(index) && activeIndex !== index" 
+                        <!-- Tanda centang putih jika seksi sudah lengkap terisi -->
+                        <svg
+                            v-if="isSectionCompleted(index)"
                             class="w-4 h-4 sm:w-5 sm:h-5 md:w-6 md:h-6 text-white" 
                             fill="none" 
                             stroke="currentColor" 
@@ -104,17 +104,8 @@ onMounted(() => {
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path>
                         </svg>
                         
-                        <!-- Angka urutan (1, 2, 3..) -->
+                        <!-- Angka urutan (1, 2, 3..) jika belum lengkap -->
                         <span v-else>{{ index + 1 }}</span>
-
-                        <!-- Badge mini centang di sudut kanan atas jika tahapan aktif ini sudah lengkap -->
-                        <span 
-                            v-if="activeIndex === index && isSectionCompleted(index)" 
-                            class="absolute -top-1 -right-1 w-3.5 h-3.5 sm:w-4 sm:h-4 bg-emerald-600 text-white rounded-full flex items-center justify-center text-[8px] sm:text-[10px] font-bold shadow-xs ring-1.5 sm:ring-2 ring-white"
-                            title="Bagian ini sudah lengkap"
-                        >
-                            ✓
-                        </span>
                     </div>
                     
                     <!-- Judul section ditampilkan utuh dan boleh membungkus beberapa baris. -->
@@ -135,7 +126,7 @@ onMounted(() => {
                 <!-- Garis Penghubung Antar Lingkaran Stepper -->
                 <div 
                     v-if="index < sections.length - 1" 
-                    class="flex-1 h-1 sm:h-1.5 rounded-full transition-colors duration-300 mx-1 md:mx-2 min-w-[14px] sm:min-w-[20px]" 
+                    class="flex-1 h-1 sm:h-1.5 rounded-full transition-colors duration-300 mx-1 md:mx-2 min-w-[14px] sm:min-w-[20px] mt-[18px] sm:mt-6 md:mt-7"
                     :class="isLineCompleted(index) ? 'bg-[#0D542B]' : 'bg-slate-200'"
                 ></div>
             </template>

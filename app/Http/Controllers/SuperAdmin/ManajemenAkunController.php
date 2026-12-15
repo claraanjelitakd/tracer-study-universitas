@@ -10,6 +10,7 @@ use App\Models\Prodi;
 use App\Models\RefFakultas;
 use App\Models\User;
 use App\Models\Yudisium;
+use App\Services\Alumni\AdminAlumniProfileService;
 use App\Services\Otentikasi\PasswordResetNotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -109,7 +110,7 @@ class ManajemenAkunController extends Controller
                     'email_pribadi' => $row->email_pribadi,
                     'tahun_lulus' => $row->tahun_lulus ? (string) $row->tahun_lulus : '-',
                     'tahun_akademik_lulus' => $row->tahun_akademik_lulus ?: '-',
-                    'tanggal_lahir' => $row->tanggal_lahir,
+                    'tanggal_lahir' => AdminAlumniProfileService::formatBirthDate($row->tanggal_lahir) ?: '-',
                     'prodi_nama' => $prodi?->nama_prodi ?: 'Tidak Terdefinisi',
                 ];
             });
