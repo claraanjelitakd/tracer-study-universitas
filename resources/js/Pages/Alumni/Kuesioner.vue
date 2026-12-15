@@ -910,10 +910,24 @@ const prevSection = () => {
     }
 };
 
-// Menentukan batas maksimum angka untuk pipeline lamaran kerja (F7 <= F6 dan F7A <= F7).
+// Menentukan batas minimum angka untuk durasi tunggu kerja > 6 bulan (F506 >= 7).
+const getMinNumberForQuestion = (question) => {
+    const code = (question?.kode_pertanyaan || question?.code || '').toUpperCase();
+    if (code === 'F506') {
+        return 7;
+    }
+
+    return 0;
+};
+
+// Menentukan batas maksimum angka untuk waktu tunggu <= 6 bulan (F502 <= 6) dan pipeline lamaran kerja (F7 <= F6, F7A <= F7).
 const getMaxNumberForQuestion = (question) => {
     const code = (question?.kode_pertanyaan || question?.code || '').toUpperCase();
     const allQuestions = orderedQuestionsList.value || [];
+
+    if (code === 'F502') {
+        return 6;
+    }
 
     if (code === 'F7') {
         const qF6 = allQuestions.find((q) => (q.kode_pertanyaan || q.code || '').toUpperCase() === 'F6');
@@ -1188,6 +1202,7 @@ watch(() => form.answers, (newAnswers) => {
                                     :form="form"
                                     :is-visible="isQuestionVisible(q.id)"
                                     :is-paired="true"
+                                    :min-number="getMinNumberForQuestion(q)"
                                     :max-number="getMaxNumberForQuestion(q)"
                                 />
                             </div>
@@ -1201,6 +1216,7 @@ watch(() => form.answers, (newAnswers) => {
                                     :form="form"
                                     :is-visible="isQuestionVisible(q.id)"
                                     :is-paired="true"
+                                    :min-number="getMinNumberForQuestion(q)"
                                     :max-number="getMaxNumberForQuestion(q)"
                                 />
                             </div>
@@ -1214,6 +1230,7 @@ watch(() => form.answers, (newAnswers) => {
                                     :form="form"
                                     :is-visible="isQuestionVisible(q.id)"
                                     :is-paired="false"
+                                    :min-number="getMinNumberForQuestion(q)"
                                     :max-number="getMaxNumberForQuestion(q)"
                                 />
                             </template>

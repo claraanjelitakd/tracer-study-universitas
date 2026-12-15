@@ -132,6 +132,28 @@ class SimpanJawabanController extends Controller
             }
         }
 
+        // Validasi rentang waktu memperoleh pekerjaan: F502 maksimal 6 bulan dan F506 minimal 7 bulan.
+        $pertanyaanF502 = $pertanyaanModels->first(fn ($p) => strtoupper((string) $p->kode_pertanyaan) === 'F502');
+        $pertanyaanF506 = $pertanyaanModels->first(fn ($p) => strtoupper((string) $p->kode_pertanyaan) === 'F506');
+
+        if ($pertanyaanF502 && isset($jawabanMasuk[$pertanyaanF502->id]) && is_numeric($jawabanMasuk[$pertanyaanF502->id])) {
+            $f502Val = (float) $jawabanMasuk[$pertanyaanF502->id];
+            if ($f502Val < 0 || $f502Val > 6) {
+                return redirect()->back()->withErrors([
+                    'answers.'.$pertanyaanF502->id => 'Waktu memperoleh pekerjaan (F502) harus berada di rentang 0 sampai 6 bulan.',
+                ])->withInput();
+            }
+        }
+
+        if ($pertanyaanF506 && isset($jawabanMasuk[$pertanyaanF506->id]) && is_numeric($jawabanMasuk[$pertanyaanF506->id])) {
+            $f506Val = (float) $jawabanMasuk[$pertanyaanF506->id];
+            if ($f506Val < 7) {
+                return redirect()->back()->withErrors([
+                    'answers.'.$pertanyaanF506->id => 'Waktu memperoleh pekerjaan lebih dari 6 bulan (F506) minimal 7 bulan.',
+                ])->withInput();
+            }
+        }
+
         $hasProfileFieldChanges = false;
 
         foreach ($jawabanMasuk as $idPertanyaan => $jawaban) {

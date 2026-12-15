@@ -38,6 +38,10 @@ const props = defineProps({
         type: Number,
         default: null,
     },
+    minNumber: {
+        type: Number,
+        default: 0,
+    },
 });
 
 // Mengecek apakah butir pertanyaan merupakan F8 yang jawabannya disinkronkan dari profil alumni.
@@ -393,17 +397,22 @@ const getNumberUnit = (q) => {
     return '';
 };
 
-// Helper stepper increment/decrement angka dengan batas bawah 0 dan batas atas opsional (F7 <= F6, F7A <= F7).
+// Helper stepper increment/decrement angka dengan batas bawah (minNumber) dan batas atas opsional (F502 <= 6, F7 <= F6, F7A <= F7).
 const stepNumberInput = (qId, delta) => {
-    const current = Number(props.form.answers[qId]) || 0;
-    let updated = Math.max(0, current + delta);
+    const minBound = props.minNumber !== null && !Number.isNaN(props.minNumber) ? props.minNumber : 0;
+    const rawCurrent = props.form.answers[qId];
+    const hasValue = rawCurrent !== '' && rawCurrent !== null && rawCurrent !== undefined && !Number.isNaN(Number(rawCurrent));
+    const current = hasValue ? Number(rawCurrent) : minBound;
+
+    let updated = hasValue ? current + delta : minBound;
+    updated = Math.max(minBound, updated);
     if (props.maxNumber !== null && !Number.isNaN(props.maxNumber)) {
         updated = Math.min(updated, props.maxNumber);
     }
     props.form.answers[qId] = updated;
 };
 
-// Menjaga input angka manual tetap berada dalam rentang 0..maxNumber saat diketik.
+// Menjaga input angka manual tidak negatif dan tidak melebihi maxNumber saat diketik.
 const handleNumberInput = (qId, rawValue) => {
     if (rawValue === '' || rawValue === null || rawValue === undefined) {
         props.form.answers[qId] = '';
@@ -416,6 +425,25 @@ const handleNumberInput = (qId, rawValue) => {
     }
 
     let clamped = Math.max(0, parsed);
+    if (props.maxNumber !== null && !Number.isNaN(props.maxNumber) && clamped > props.maxNumber) {
+        clamped = props.maxNumber;
+    }
+    props.form.answers[qId] = clamped;
+};
+
+// Memastikan angka memenuhi batas bawah (minNumber, misal F506 >= 7) setelah selesai mengetik (blur).
+const handleNumberBlur = (qId, rawValue) => {
+    if (rawValue === '' || rawValue === null || rawValue === undefined) {
+        return;
+    }
+
+    const parsed = Number(rawValue);
+    if (Number.isNaN(parsed)) {
+        return;
+    }
+
+    const minBound = props.minNumber !== null && !Number.isNaN(props.minNumber) ? props.minNumber : 0;
+    let clamped = Math.max(minBound, parsed);
     if (props.maxNumber !== null && !Number.isNaN(props.maxNumber) && clamped > props.maxNumber) {
         clamped = props.maxNumber;
     }
@@ -510,7 +538,8 @@ const handleNumberInput = (qId, rawValue) => {
                     <button
                         type="button"
                         @click="stepNumberInput(subpertanyaan.id, -1)"
-                        class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-white hover:bg-gray-100 text-gray-700 font-black text-base flex items-center justify-center transition-all shadow-2xs active:scale-95 border border-gray-200/80 cursor-pointer"
+                        :disabled="form.answers[subpertanyaan.id] !== '' && form.answers[subpertanyaan.id] !== undefined && Number(form.answers[subpertanyaan.id]) <= minNumber"
+                        class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-white hover:bg-gray-100 text-gray-700 font-black text-base flex items-center justify-center transition-all shadow-2xs active:scale-95 border border-gray-200/80 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                         title="Kurang 1"
                     >
                         &minus;
@@ -521,12 +550,13 @@ const handleNumberInput = (qId, rawValue) => {
                         type="number"
                         :value="form.answers[subpertanyaan.id]"
                         @input="handleNumberInput(subpertanyaan.id, $event.target.value)"
+                        @blur="handleNumberBlur(subpertanyaan.id, $event.target.value)"
                         :required="subpertanyaan.wajib && isVisible"
                         @keydown="filterNumberInput"
-                        min="0"
+                        :min="minNumber"
                         :max="maxNumber !== null ? maxNumber : undefined"
                         class="w-16 sm:w-20 bg-transparent py-1 px-2 text-gray-900 font-black font-mono text-center text-base sm:text-lg border-0 focus:ring-0 placeholder-gray-400 outline-none"
-                        placeholder="0"
+                        :placeholder="String(minNumber || 0)"
                     >
 
                     <!-- Tombol Tambah (+) -->
@@ -545,8 +575,10 @@ const handleNumberInput = (qId, rawValue) => {
                     {{ getNumberUnit(subpertanyaan) }}
                 </span>
             </div>
-            <p v-if="isPaired || maxNumber !== null" class="mt-2 min-h-[18px] text-[11px] font-medium text-slate-500">
-                <template v-if="maxNumber !== null">Maksimal {{ maxNumber }} (tidak melebihi tahap sebelumnya).</template>
+            <p v-if="isPaired || maxNumber !== null || minNumber > 0" class="mt-2 min-h-[18px] text-[11px] font-medium text-slate-500">
+                <template v-if="(subpertanyaan.kode_pertanyaan || subpertanyaan.code || '').toUpperCase() === 'F502'">Maksimal 6 bulan (sesuai pilihan Ya pada F504).</template>
+                <template v-else-if="minNumber > 0 && maxNumber === null">Minimal {{ minNumber }} bulan (sesuai pilihan Tidak pada F504).</template>
+                <template v-else-if="maxNumber !== null">Maksimal {{ maxNumber }} (tidak melebihi tahap sebelumnya).</template>
             </p>
         </div>
 
