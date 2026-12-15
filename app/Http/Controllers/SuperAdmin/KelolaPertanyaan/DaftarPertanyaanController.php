@@ -8,6 +8,7 @@ use App\Models\KuesionerPertanyaan;
 use App\Models\KuesionerSection;
 use App\Models\KuesionerSectionPertanyaan;
 use App\Models\Prodi;
+use App\Services\Kuesioner\CanonicalQuestionRegistry;
 use App\Services\Kuesioner\KelengkapanTracerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -93,6 +94,7 @@ class DaftarPertanyaanController extends Controller
                 'profil_step' => $sp->profil_step !== null ? (int) $sp->profil_step : null,
                 'keterangan' => $p->keterangan,
                 'is_active' => (bool) $p->is_active,
+                'is_canonical' => CanonicalQuestionRegistry::isCanonicalCode($p->kode_pertanyaan),
                 'section' => $sec ? [
                     'id' => $sec->id,
                     'title' => $sec->judul,

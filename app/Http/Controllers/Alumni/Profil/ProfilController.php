@@ -46,7 +46,7 @@ class ProfilController extends Controller
             // Identitas Pribadi (Prioritaskan nilai di tabel biodata, fallback ke data_akademik)
             'nim' => $biodata?->nim ?? '',
             'nama' => $biodata?->nama ?? ($dataAkademik?->nama ?? ''),
-            'tanggal_lahir' => $biodata?->tanggal_lahir ?? ($dataAkademik?->tanggal_lahir ?? ''),
+            'tanggal_lahir' => AdminAlumniProfileService::formatBirthDate($biodata?->tanggal_lahir ?? $dataAkademik?->tanggal_lahir),
             'jenis_kelamin' => $biodata?->jenis_kelamin ?? ($dataAkademik?->jenis_kelamin ?? ''),
             'warga_negara' => $biodata?->warga_negara ?? ($dataAkademik?->warga_negara ?? 'WNI'),
             'foto' => $biodata?->foto ?? '',

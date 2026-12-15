@@ -10,6 +10,7 @@ use App\Models\KuesionerSectionPertanyaan;
 use App\Models\LogActivity;
 use App\Models\Prodi;
 use App\Models\User;
+use App\Services\Kuesioner\CanonicalQuestionRegistry;
 use App\Services\Kuesioner\QuestionDefaultOptionsService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -259,6 +260,7 @@ class KelolaKuesionerProdiController extends Controller
                 'tampil_di' => $placement->tampil_di ?: 'kuesioner',
                 'is_active' => (bool) $master->is_active,
                 'is_placement_active' => (bool) $placement->is_active,
+                'is_canonical' => CanonicalQuestionRegistry::isCanonicalCode($master->kode_pertanyaan),
                 'is_reusable' => (bool) $master->is_reusable,
                 'pemilik_kode_prodi' => $master->pemilik_kode_prodi,
                 'can_edit' => $user->role === 'superadmin'

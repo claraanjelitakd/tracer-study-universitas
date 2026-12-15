@@ -461,6 +461,8 @@ const isQuestionModalOpen = ref(false);
 const isEditingQuestion = ref(false);
 // State untuk menyimpan ID butir pertanyaan yang sedang disunting.
 const editingQuestionId = ref(null);
+// State penanda apakah pertanyaan yang sedang disunting berkode kanonik (dikunci kodenya).
+const editingIsCanonical = ref(false);
 // State untuk menyimpan judul dinamis pada modal form pertanyaan.
 const questionModalTitle = ref('Tambah Pertanyaan');
 // State objek penampung nilai input form butir pertanyaan beserta opsinya.
@@ -882,7 +884,10 @@ const openQuestionModal = (questionToEdit = null, defaultTarget = 'kuesioner') =
         // Mode Sunting
         isEditingQuestion.value = true;
         editingQuestionId.value = questionToEdit.id;
-        questionModalTitle.value = `Sunting Pertanyaan [${questionToEdit.kode_pertanyaan}]`;
+        editingIsCanonical.value = Boolean(questionToEdit.is_canonical);
+        questionModalTitle.value = editingIsCanonical.value
+            ? `Detail Pertanyaan [${questionToEdit.kode_pertanyaan}] (Terkunci)`
+            : `Sunting Pertanyaan [${questionToEdit.kode_pertanyaan}]`;
 
         const target = isProfileTarget(questionToEdit.tampil_di)
             ? 'profil'
@@ -909,6 +914,7 @@ const openQuestionModal = (questionToEdit = null, defaultTarget = 'kuesioner') =
         // Mode Tambah Baru
         isEditingQuestion.value = false;
         editingQuestionId.value = null;
+        editingIsCanonical.value = false;
         questionModalTitle.value = defaultTarget === 'profil'
             ? 'Tambah Pertanyaan Profil Alumni'
             : 'Tambah Pertanyaan Kuesioner Tracer';
@@ -1762,7 +1768,7 @@ const handleDeleteKuesioner = (k) => {
                                         Belum ada butir pertanyaan kuesioner tracer ditemukan yang sesuai filter.
                                     </td>
                                 </tr>
-                                <tr v-for="(q, idx) in filteredTracerQuestions" :key="q.id" class="hover:bg-gray-50/80 transition-colors">
+                                <tr v-for="(q, idx) in filteredTracerQuestions" :key="q.id" :class="q.is_canonical ? 'bg-slate-50/80 text-slate-600' : 'hover:bg-gray-50/80'" class="transition-colors">
                                     <td class="px-3 py-3.5 text-center">
                                         <div class="flex items-center justify-center gap-1 font-bold text-gray-700">
                                             <span>#{{ q.order }}</span>
@@ -1770,9 +1776,9 @@ const handleDeleteKuesioner = (k) => {
                                                 <button
                                                     type="button"
                                                     @click="handleReorderQuestion(q.id, 'up')"
-                                                    :disabled="idx === 0"
-                                                    class="p-0.5 text-gray-400 hover:text-emerald-700 disabled:opacity-30 cursor-pointer"
-                                                    title="Naikkan Urutan"
+                                                    :disabled="idx === 0 || q.is_canonical"
+                                                    class="p-0.5 text-gray-400 hover:text-emerald-700 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                                                    :title="q.is_canonical ? 'Urutan pertanyaan kanonik dikunci' : 'Naikkan Urutan'"
                                                 >
                                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" />
@@ -1781,9 +1787,9 @@ const handleDeleteKuesioner = (k) => {
                                                 <button
                                                     type="button"
                                                     @click="handleReorderQuestion(q.id, 'down')"
-                                                    :disabled="idx === filteredTracerQuestions.length - 1"
-                                                    class="p-0.5 text-gray-400 hover:text-emerald-700 disabled:opacity-30 cursor-pointer"
-                                                    title="Turunkan Urutan"
+                                                    :disabled="idx === filteredTracerQuestions.length - 1 || q.is_canonical"
+                                                    class="p-0.5 text-gray-400 hover:text-emerald-700 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                                                    :title="q.is_canonical ? 'Urutan pertanyaan kanonik dikunci' : 'Turunkan Urutan'"
                                                 >
                                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -1792,8 +1798,9 @@ const handleDeleteKuesioner = (k) => {
                                             </div>
                                         </div>
                                     </td>
-                                    <td class="px-3 py-3.5 font-mono font-bold text-gray-900">
-                                        {{ q.kode_pertanyaan }}
+                                    <td class="px-3 py-3.5 font-mono font-bold" :class="q.is_canonical ? 'text-slate-600' : 'text-gray-900'">
+                                        <span>{{ q.kode_pertanyaan }}</span>
+                                        <span v-if="q.is_canonical" class="mt-1 inline-block rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-slate-500">Terkunci</span>
                                     </td>
                                     <td class="px-4 py-3.5">
                                         <p class="font-bold text-gray-900 leading-snug">
@@ -1830,7 +1837,7 @@ const handleDeleteKuesioner = (k) => {
                                                         &rarr; Lompat ke: [{{ opt.jump_to }}]
                                                     </span>
                                                 </div>
-                                                <div class="flex items-center gap-2 shrink-0">
+                                                <div v-if="!q.is_canonical" class="flex items-center gap-2 shrink-0">
                                                     <button
                                                         type="button"
                                                         @click="openOptionModal(q, opt)"
@@ -1850,6 +1857,7 @@ const handleDeleteKuesioner = (k) => {
                                             </div>
 
                                             <button
+                                                v-if="!q.is_canonical"
                                                 type="button"
                                                 @click="openOptionModal(q, null)"
                                                 class="px-2.5 py-1 text-[11px] font-semibold text-gray-700 bg-white hover:bg-gray-50 rounded border border-gray-300 flex items-center gap-1 cursor-pointer transition-colors mt-1"
@@ -1878,13 +1886,18 @@ const handleDeleteKuesioner = (k) => {
                                                 type="button"
                                                 @click="openQuestionModal(q, 'kuesioner')"
                                                 class="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
-                                                title="Edit Pertanyaan"
+                                                :title="q.is_canonical ? 'Lihat Detail Pertanyaan (Read-Only)' : 'Edit Pertanyaan'"
                                             >
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <svg v-if="q.is_canonical" class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                                </svg>
+                                                <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                                                 </svg>
                                             </button>
                                             <button
+                                                v-if="!q.is_canonical"
                                                 type="button"
                                                 @click="handleDeleteQuestion(q)"
                                                 class="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
@@ -1894,6 +1907,15 @@ const handleDeleteKuesioner = (k) => {
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                                 </svg>
                                             </button>
+                                            <span
+                                                v-else
+                                                class="p-1.5 text-slate-300 cursor-not-allowed"
+                                                title="Pertanyaan kanonik terkunci dan tidak dapat dihapus"
+                                            >
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                                </svg>
+                                            </span>
                                         </div>
                                     </td>
                                 </tr>
@@ -1974,7 +1996,7 @@ const handleDeleteKuesioner = (k) => {
                                         Belum ada butir pertanyaan profil alumni ditemukan yang sesuai filter.
                                     </td>
                                 </tr>
-                                <tr v-for="(q, idx) in filteredProfileQuestions" :key="q.id" class="hover:bg-gray-50/80 transition-colors">
+                                <tr v-for="(q, idx) in filteredProfileQuestions" :key="q.id" :class="q.is_canonical ? 'bg-slate-50/80 text-slate-600' : 'hover:bg-gray-50/80'" class="transition-colors">
                                     <td class="px-3 py-3.5 text-center">
                                         <div class="flex items-center justify-center gap-1 font-bold text-gray-700">
                                             <span>#{{ q.order }}</span>
@@ -1982,9 +2004,9 @@ const handleDeleteKuesioner = (k) => {
                                                 <button
                                                     type="button"
                                                     @click="handleReorderQuestion(q.id, 'up')"
-                                                    :disabled="idx === 0"
-                                                    class="p-0.5 text-gray-400 hover:text-emerald-700 disabled:opacity-30 cursor-pointer"
-                                                    title="Naikkan Urutan"
+                                                    :disabled="idx === 0 || q.is_canonical"
+                                                    class="p-0.5 text-gray-400 hover:text-emerald-700 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                                                    :title="q.is_canonical ? 'Urutan pertanyaan profil kanonik dikunci' : 'Naikkan Urutan'"
                                                 >
                                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7" />
@@ -1993,9 +2015,9 @@ const handleDeleteKuesioner = (k) => {
                                                 <button
                                                     type="button"
                                                     @click="handleReorderQuestion(q.id, 'down')"
-                                                    :disabled="idx === filteredProfileQuestions.length - 1"
-                                                    class="p-0.5 text-gray-400 hover:text-emerald-700 disabled:opacity-30 cursor-pointer"
-                                                    title="Turunkan Urutan"
+                                                    :disabled="idx === filteredProfileQuestions.length - 1 || q.is_canonical"
+                                                    class="p-0.5 text-gray-400 hover:text-emerald-700 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                                                    :title="q.is_canonical ? 'Urutan pertanyaan profil kanonik dikunci' : 'Turunkan Urutan'"
                                                 >
                                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -2004,8 +2026,9 @@ const handleDeleteKuesioner = (k) => {
                                             </div>
                                         </div>
                                     </td>
-                                    <td class="px-3 py-3.5 font-mono font-bold text-gray-900">
-                                        {{ q.kode_pertanyaan }}
+                                    <td class="px-3 py-3.5 font-mono font-bold" :class="q.is_canonical ? 'text-slate-600' : 'text-gray-900'">
+                                        <span>{{ q.kode_pertanyaan }}</span>
+                                        <span v-if="q.is_canonical" class="mt-1 inline-block rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-slate-500">Terkunci</span>
                                     </td>
                                     <td class="px-4 py-3.5">
                                         <p class="font-bold text-gray-900 leading-snug">
@@ -2052,7 +2075,7 @@ const handleDeleteKuesioner = (k) => {
                                                     <span class="font-mono text-gray-500 font-bold shrink-0">[{{ opt.code || `${q.kode_pertanyaan}-${opt.order}` }}]</span>
                                                     <span class="text-gray-800 font-medium truncate">{{ opt.option_text || opt.opsi }}</span>
                                                 </div>
-                                                <div class="flex items-center gap-2 shrink-0">
+                                                <div v-if="!q.is_canonical" class="flex items-center gap-2 shrink-0">
                                                     <button
                                                         type="button"
                                                         @click="openOptionModal(q, opt)"
@@ -2072,6 +2095,7 @@ const handleDeleteKuesioner = (k) => {
                                             </div>
 
                                             <button
+                                                v-if="!q.is_canonical"
                                                 type="button"
                                                 @click="openOptionModal(q, null)"
                                                 class="px-2.5 py-1 text-[11px] font-semibold text-gray-700 bg-white hover:bg-gray-50 rounded border border-gray-300 flex items-center gap-1 cursor-pointer transition-colors mt-1"
@@ -2100,13 +2124,18 @@ const handleDeleteKuesioner = (k) => {
                                                 type="button"
                                                 @click="openQuestionModal(q, 'profil')"
                                                 class="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
-                                                title="Edit Pertanyaan"
+                                                :title="q.is_canonical ? 'Lihat Detail Pertanyaan Profil (Read-Only)' : 'Edit Pertanyaan'"
                                             >
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <svg v-if="q.is_canonical" class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                                </svg>
+                                                <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                                                 </svg>
                                             </button>
                                             <button
+                                                v-if="!q.is_canonical"
                                                 type="button"
                                                 @click="handleDeleteQuestion(q)"
                                                 class="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
@@ -2116,6 +2145,15 @@ const handleDeleteKuesioner = (k) => {
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                                 </svg>
                                             </button>
+                                            <span
+                                                v-else
+                                                class="p-1.5 text-slate-300 cursor-not-allowed"
+                                                title="Pertanyaan profil kanonik terkunci dan tidak dapat dihapus"
+                                            >
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                                                </svg>
+                                            </span>
                                         </div>
                                     </td>
                                 </tr>
@@ -2369,6 +2407,14 @@ const handleDeleteKuesioner = (k) => {
                     </div>
 
                     <form @submit.prevent="submitQuestionForm" class="min-h-0 flex-1 space-y-4 overflow-y-auto p-6 text-xs">
+                        <!-- Banner Read-Only untuk Pertanyaan Kanonik -->
+                        <div v-if="editingIsCanonical" class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+                            <p class="font-bold text-slate-800">Pertanyaan Kanonik (Read-Only)</p>
+                            <p class="mt-0.5 text-slate-600 leading-snug">
+                                Butir pertanyaan ini merupakan kode baku sistem yang terhubung langsung ke analitik, database view, dan sinkronisasi profil sehingga hanya dapat dilihat detailnya.
+                            </p>
+                        </div>
+
                         <!-- Banner Anti-Double Detection -->
                         <div v-if="duplicateMasterWarning && !isEditingQuestion" class="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
                             <div class="font-bold flex items-center gap-1.5">
@@ -2379,6 +2425,8 @@ const handleDeleteKuesioner = (k) => {
                             </p>
                         </div>
 
+                        <fieldset :disabled="editingIsCanonical" class="space-y-4 disabled:opacity-80">
+
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
                                 <label class="block font-bold text-gray-700 mb-1">
@@ -2387,10 +2435,14 @@ const handleDeleteKuesioner = (k) => {
                                 <input
                                     type="text"
                                     v-model="questionFormData.kode_pertanyaan"
+                                    :disabled="editingIsCanonical"
                                     placeholder="Contoh: F301, F13, BIO_BIDANG"
                                     class="w-full px-3 py-2 border rounded-lg text-xs font-mono font-bold uppercase focus:outline-none focus:ring-1 focus:ring-[#0D542B]"
-                                    :class="questionFormErrors.kode_pertanyaan ? 'border-rose-400 bg-rose-50/30' : 'border-gray-300'"
+                                    :class="questionFormErrors.kode_pertanyaan ? 'border-rose-400 bg-rose-50/30' : (editingIsCanonical ? 'border-gray-200 bg-gray-100 text-gray-500 cursor-not-allowed' : 'border-gray-300')"
                                 />
+                                <p v-if="editingIsCanonical" class="text-[11px] text-slate-500 mt-1">
+                                    Kode kanonik dikunci karena terhubung langsung ke analitik &amp; profil.
+                                </p>
                                 <p v-if="questionFormErrors.kode_pertanyaan" class="text-rose-600 text-[11px] mt-1 font-medium">
                                     {{ questionFormErrors.kode_pertanyaan }}
                                 </p>
@@ -2569,6 +2621,8 @@ const handleDeleteKuesioner = (k) => {
                             </label>
                         </div>
 
+                        </fieldset>
+
                         <div class="flex items-center justify-end gap-2 border-t border-gray-200 pt-4">
                             <button
                                 type="button"
@@ -2576,9 +2630,10 @@ const handleDeleteKuesioner = (k) => {
                                 :disabled="isSubmittingQuestion"
                                 class="px-3.5 py-2 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
                             >
-                                Batal
+                                {{ editingIsCanonical ? 'Tutup' : 'Batal' }}
                             </button>
                             <button
+                                v-if="!editingIsCanonical"
                                 type="submit"
                                 :disabled="isSubmittingQuestion"
                                 class="px-4 py-2 text-xs font-semibold text-white bg-[#0D542B] hover:bg-[#08381c] rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50 shadow-xs"
