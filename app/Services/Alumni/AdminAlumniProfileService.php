@@ -191,7 +191,7 @@ class AdminAlumniProfileService
     }
 
     /**
-     * Memformat tanggal lahir akademik ke format standar tampilan dd-mm-yyyy tanpa jam 00:00:00.
+     * Memformat tanggal lahir akademik ke format standar database YYYY-MM-DD tanpa jam 00:00:00.
      */
     public static function formatBirthDate(mixed $value): string
     {
@@ -200,7 +200,7 @@ class AdminAlumniProfileService
         }
 
         try {
-            return Carbon::parse($value)->format('d-m-Y');
+            return Carbon::parse($value)->format('Y-m-d');
         } catch (\Throwable) {
             return (string) $value;
         }
