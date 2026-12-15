@@ -70,7 +70,7 @@ onMounted(() => {
         ref="stepperContainerRef"
         class="w-full bg-white/95 backdrop-blur-md border-b border-gray-200 overflow-x-auto py-2 sm:py-3 custom-scrollbar"
     >
-        <div class="flex items-center justify-between px-3 sm:px-4 md:px-8 min-w-max max-w-6xl xl:max-w-7xl mx-auto">
+        <div class="flex items-start justify-between px-3 sm:px-4 md:px-8 min-w-max max-w-6xl xl:max-w-7xl mx-auto">
             <template v-for="(section, index) in sections" :key="section.id">
                 
                 <!-- Bulatan & Label Tahapan Seksi -->
@@ -126,7 +126,7 @@ onMounted(() => {
                 <!-- Garis Penghubung Antar Lingkaran Stepper -->
                 <div 
                     v-if="index < sections.length - 1" 
-                    class="flex-1 h-1 sm:h-1.5 rounded-full transition-colors duration-300 mx-1 md:mx-2 min-w-[14px] sm:min-w-[20px]" 
+                    class="flex-1 h-1 sm:h-1.5 rounded-full transition-colors duration-300 mx-1 md:mx-2 min-w-[14px] sm:min-w-[20px] mt-[18px] sm:mt-6 md:mt-7"
                     :class="isLineCompleted(index) ? 'bg-[#0D542B]' : 'bg-slate-200'"
                 ></div>
             </template>
