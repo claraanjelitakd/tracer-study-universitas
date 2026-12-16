@@ -82,7 +82,7 @@ const openSyncModal = () => {
         Swal.fire({
             icon: 'info',
             title: 'Semua Akun Sudah Sinkron',
-            text: 'Seluruh data mahasiswa berstatus Lulus di data akademik sudah memiliki akun pengguna dan profil biodata.',
+            text: 'Seluruh data alumni berstatus Lulus di data akademik sudah memiliki akun pengguna dan profil biodata.',
             confirmButtonColor: '#0D542B',
         });
         return;
@@ -126,8 +126,8 @@ const submitSyncCandidates = () => {
     if (selectedCandidateNims.value.length === 0) {
         Swal.fire({
             icon: 'warning',
-            title: 'Pilih Mahasiswa',
-            text: 'Silakan centang setidaknya satu mahasiswa yang ingin disinkronkan akunnya.',
+            title: 'Pilih Alumni',
+            text: 'Silakan centang setidaknya satu alumni yang ingin disinkronkan akunnya.',
             confirmButtonColor: '#0D542B',
         });
         return;
@@ -137,7 +137,7 @@ const submitSyncCandidates = () => {
 
     Swal.fire({
         title: 'Konfirmasi Sinkronisasi',
-        text: `Apakah Anda yakin ingin menyinkronkan ${count} akun mahasiswa lulusan terpilih?`,
+        text: `Apakah Anda yakin ingin menyinkronkan ${count} akun alumni lulusan terpilih?`,
         icon: 'question',
         showCancelButton: true,
         confirmButtonText: 'Ya, Sinkronkan',
@@ -388,7 +388,7 @@ const handleSendPasswordResetLink = (userData) => {
                         <div class="w-px h-8 bg-white/20"></div>
                         <div>
                             <div class="text-2xl font-black text-[#FDC700] leading-none mb-1">{{ stats?.total_alumni || 0 }}</div>
-                            <div class="text-[10px] font-bold text-emerald-100/80 tracking-wide uppercase">MAHASISWA &amp; ALUMNI</div>
+                            <div class="text-[10px] font-bold text-emerald-100/80 tracking-wide uppercase">AKUN ALUMNI</div>
                         </div>
                     </div>
                 </div>
@@ -742,10 +742,10 @@ const handleSendPasswordResetLink = (userData) => {
                     <div class="px-6 py-4 bg-[#0D542B] text-white flex items-center justify-between border-b border-emerald-900/40">
                         <div>
                             <h3 class="text-base font-bold text-white tracking-tight">
-                                Sinkronisasi Akun Mahasiswa Lulusan
+                                Sinkronisasi Akun Alumni Lulusan
                             </h3>
                             <p class="text-xs text-emerald-100/90 mt-0.5">
-                                Pilih mahasiswa dari Data Akademik untuk dibuatkan akun pengguna dan profil biodata alumni.
+                                Pilih alumni dari Data Akademik untuk dibuatkan akun pengguna dan profil biodata alumni.
                             </p>
                         </div>
                         <button
@@ -780,7 +780,7 @@ const handleSendPasswordResetLink = (userData) => {
                         </div>
 
                         <div class="text-xs text-gray-600 font-medium">
-                            Terpilih <span class="font-bold text-[#0D542B]">{{ selectedCandidateNims.length }}</span> dari {{ unsynced_candidates?.length || 0 }} mahasiswa
+                            Terpilih <span class="font-bold text-[#0D542B]">{{ selectedCandidateNims.length }}</span> dari {{ unsynced_candidates?.length || 0 }} alumni
                         </div>
                     </div>
 
@@ -808,7 +808,7 @@ const handleSendPasswordResetLink = (userData) => {
                                 <tbody class="divide-y divide-gray-200 bg-white">
                                     <tr v-if="filteredCandidates.length === 0">
                                         <td colspan="6" class="p-8 text-center text-gray-400 italic">
-                                            Tidak ada data mahasiswa yang sesuai dengan pencarian atau filter tahun.
+                                            Tidak ada data alumni yang sesuai dengan pencarian atau filter tahun.
                                         </td>
                                     </tr>
                                     <tr

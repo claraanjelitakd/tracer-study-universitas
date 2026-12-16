@@ -685,9 +685,9 @@ const filteredTraceMapping = computed(() => {
                                     </td>
                                 </tr>
 
-                                <!-- 3b. Bidang Pekerjaan / Divisi -->
+                                <!-- 3b. Bidang Pekerjaan -->
                                 <tr class="divide-x divide-slate-100">
-                                    <td class="py-3 px-4 font-semibold text-slate-900 bg-slate-50/50">Bidang Pekerjaan / Divisi</td>
+                                    <td class="py-3 px-4 font-semibold text-slate-900 bg-slate-50/50">Bidang Pekerjaan</td>
                                     <td class="py-3 px-4 font-medium">{{ alumni.bidang_pekerjaan || '- Belum diisi -' }}</td>
                                     <td class="py-3 px-4 text-slate-700">
                                         {{ linkedinSyncResult.preview?.bidang_pekerjaan || linkedinSyncResult.preview?.industry || '-' }}
@@ -704,7 +704,7 @@ const filteredTraceMapping = computed(() => {
 
                                 <!-- 3c. Unit kerja dipisahkan agar tidak tercampur dengan bidang industri. -->
                                 <tr class="divide-x divide-slate-100">
-                                    <td class="py-3 px-4 font-semibold text-slate-900 bg-slate-50/50">Divisi / Unit Kerja</td>
+                                    <td class="py-3 px-4 font-semibold text-slate-900 bg-slate-50/50">Divisi</td>
                                     <td class="py-3 px-4 font-medium">{{ alumni.divisi || '- Belum diisi -' }}</td>
                                     <td class="py-3 px-4 text-slate-700">
                                         {{ linkedinSyncResult.preview?.current_divisi || '-' }}

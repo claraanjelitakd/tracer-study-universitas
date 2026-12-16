@@ -1308,7 +1308,7 @@ const automaticInsights = computed(() => {
 
     // Insight khusus indikator IKU S1 AEE.
     if (chart.value.type === 'iku_s1_aee') {
-        insights.push(`AEE realisasi S1 tercatat ${formatPercentage(summary.aee_realization)} atau ${formatNumber(summary.on_time_count, 0)} dari ${formatNumber(summary.eligible_count, 0)} mahasiswa yang dihitung.`);
+        insights.push(`AEE realisasi S1 tercatat ${formatPercentage(summary.aee_realization)} atau ${formatNumber(summary.on_time_count, 0)} dari ${formatNumber(summary.eligible_count, 0)} lulusan yang dihitung.`);
         insights.push(`Capaian normalisasi AEE PT adalah ${formatPercentage(summary.aee_pt)} dari ideal S1 ${formatPercentage(summary.aee_ideal)}.`);
         return insights;
     }
@@ -1377,7 +1377,7 @@ const tableColumns = computed(() => {
     if (chart.value.type === 'salary') return ['Nama', 'NIM', 'Program studi', 'Perusahaan', 'Provinsi', 'Gaji', 'Ambang 1,2 × UMP', 'Status'];
     if (chart.value.type === 'wait_time') return ['Nama', 'NIM', 'Program studi', 'Perusahaan', 'Bulan', 'Perbandingan'];
     if (chart.value.type === 'location') return ['Nama', 'NIM', 'Program studi', 'Perusahaan', 'Provinsi kerja'];
-    if (chart.value.type === 'response_rate') return ['NIM', 'Nama Mahasiswa / Alumni', 'Program Studi', 'Tahun Lulus', 'Status Kuesioner', 'Waktu Respons', 'Perusahaan & Lokasi', 'Pekerjaan & Posisi', 'Skills'];
+    if (chart.value.type === 'response_rate') return ['NIM', 'Nama Alumni', 'Program Studi', 'Tahun Lulus', 'Status Kuesioner', 'Waktu Respons', 'Perusahaan & Lokasi', 'Pekerjaan & Posisi', 'Skills'];
     if (chart.value.type === 'iku_s1_aee') return ['NIM', 'Nama', 'Program studi', 'Angkatan', 'Periode Masuk', 'Status', 'Dikecualikan', 'Lulus Tepat Waktu'];
     if (chart.value.type === 'iku_s1_outcomes') return ['NIM', 'Nama', 'Program studi', 'Kategori Karier', 'Sebelum Lulus', 'Masa Tunggu', 'Gaji', 'UMP', 'Bobot', 'Memenuhi'];
     if (chart.value.type === 'iku_s1_ump_weighted') return ['NIM', 'Nama', 'Program studi', 'Role Karier', 'Sebelum Lulus', 'Masa Tunggu', 'Gaji', 'Ambang 1,2× UMP', 'Bobot', 'Memenuhi'];
@@ -2082,7 +2082,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                             NIM <span v-if="sortColumn === 0">{{ sortDirection === 'asc' ? '↑' : '↓' }}</span>
                                         </th>
                                         <th class="px-3 py-3 cursor-pointer hover:bg-slate-200" @click="sortTable(1)">
-                                            Nama Mahasiswa / Alumni <span v-if="sortColumn === 1">{{ sortDirection === 'asc' ? '↑' : '↓' }}</span>
+                                            Nama Alumni <span v-if="sortColumn === 1">{{ sortDirection === 'asc' ? '↑' : '↓' }}</span>
                                         </th>
                                         <th class="px-3 py-3 cursor-pointer hover:bg-slate-200" @click="sortTable(2)">
                                             Program Studi <span v-if="sortColumn === 2">{{ sortDirection === 'asc' ? '↑' : '↓' }}</span>

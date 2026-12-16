@@ -2,7 +2,9 @@
 
 namespace App\Services\Perusahaan;
 
+use App\Models\Atasan;
 use App\Models\Biodata;
+use App\Models\EvaluasiAtasan;
 use App\Models\LinkedinSyncResult;
 use App\Models\LogActivity;
 use App\Models\Perusahaan;
@@ -153,17 +155,6 @@ class PerusahaanVerificationService
 
         $companies = $query->latest('updated_at')->paginate($perPage)->withQueryString();
 
-        $companies->getCollection()->transform(function ($company) {
-            if ($company->biodata->isEmpty() && $company->creator && $company->creator->biodata) {
-                $company->setRelation('biodata', collect([$company->creator->biodata]));
-                if (($company->biodata_count ?? 0) === 0) {
-                    $company->biodata_count = 1;
-                }
-            }
-
-            return $company;
-        });
-
         $this->attachLinkedInReference($companies->getCollection());
 
         return $companies;
@@ -258,17 +249,6 @@ class PerusahaanVerificationService
         $perPage = (int) ($filters['per_page'] ?? 10);
 
         $companies = $query->latest('updated_at')->paginate($perPage)->withQueryString();
-
-        $companies->getCollection()->transform(function ($company) {
-            if ($company->biodata->isEmpty() && $company->creator && $company->creator->biodata) {
-                $company->setRelation('biodata', collect([$company->creator->biodata]));
-                if (($company->biodata_count ?? 0) === 0) {
-                    $company->biodata_count = 1;
-                }
-            }
-
-            return $company;
-        });
 
         $this->attachLinkedInReference($companies->getCollection());
 
@@ -857,23 +837,57 @@ class PerusahaanVerificationService
     }
 
     /**
-     * Menolak pengajuan perusahaan.
+     * Menolak pengajuan perusahaan dan melepas tautannya dari profil alumni agar tidak menyangkut.
      */
     public function rejectCompany(Perusahaan $company, ?string $alasan = null): bool
     {
         self::flushCache();
-        $res = $company->update([
-            'status_verifikasi' => 'Ditolak',
-        ]);
 
-        // Catat ke Audit Trail log_activities
-        LogActivity::record(
-            'REJECT_PERUSAHAAN',
-            "Menolak pengajuan perusahaan '{$company->nama_perusahaan}'.".($alasan ? " Alasan: {$alasan}" : ''),
-            $company
-        );
+        return DB::transaction(function () use ($company, $alasan): bool {
+            $res = $company->update([
+                'status_verifikasi' => 'Ditolak',
+            ]);
 
-        return $res;
+            // Lepaskan tautan perusahaan yang ditolak dari biodata alumni agar tidak tetap terpilih di profil.
+            Biodata::where('perusahaan_id', $company->id)->update(['perusahaan_id' => null]);
+
+            // Catat ke Audit Trail log_activities
+            LogActivity::record(
+                'REJECT_PERUSAHAAN',
+                "Menolak pengajuan perusahaan '{$company->nama_perusahaan}'.".($alasan ? " Alasan: {$alasan}" : ''),
+                $company
+            );
+
+            return $res;
+        });
+    }
+
+    /**
+     * Menghapus kandidat perusahaan berstatus Menunggu Verifikasi yang sudah ditinggalkan
+     * (tidak lagi dipakai oleh biodata, atasan, atau evaluasi atasan mana pun).
+     *
+     * @param  int|null  $oldCompanyId  ID perusahaan lama sebelum alumni pindah/diplotting.
+     * @param  int|null  $newCompanyId  ID perusahaan baru yang sedang dipakai.
+     */
+    public static function cleanupAbandonedPendingCompany(?int $oldCompanyId, ?int $newCompanyId = null): void
+    {
+        if (! $oldCompanyId || $oldCompanyId === $newCompanyId) {
+            return;
+        }
+
+        $oldCompany = Perusahaan::find($oldCompanyId);
+        if (! $oldCompany || $oldCompany->status_verifikasi !== 'Menunggu Verifikasi') {
+            return;
+        }
+
+        $stillReferenced = Biodata::where('perusahaan_id', $oldCompanyId)->exists()
+            || Atasan::where('perusahaan_id', $oldCompanyId)->exists()
+            || EvaluasiAtasan::where('perusahaan_id', $oldCompanyId)->exists();
+
+        if (! $stillReferenced) {
+            self::flushCache();
+            $oldCompany->delete();
+        }
     }
 
     /**

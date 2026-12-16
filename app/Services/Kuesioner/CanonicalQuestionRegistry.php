@@ -55,7 +55,7 @@ class CanonicalQuestionRegistry
         'F5D' => 'Tingkat tempat kerja alumni (Lokal / Nasional / Multinasional)',
         'F11' => 'Jenis perusahaan / instansi / institusi tempat bekerja',
         'F505' => 'Rata-rata pendapatan / gaji per bulan (take home pay)',
-        'BIO_BIDANG_DIVISI' => 'Bidang pekerjaan / divisi / sektor industri',
+        'BIO_BIDANG_DIVISI' => 'Bidang Pekerjaan',
         'BIO_INST_BENTUK' => 'Bentuk lembaga / perusahaan tempat bekerja',
         'BIO_INST_LOKASI' => 'Wilayah penempatan kerja',
         'BIO_INST_NEGARA' => 'Negara tempat alumni bekerja',

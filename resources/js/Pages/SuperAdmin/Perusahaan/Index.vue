@@ -358,19 +358,16 @@ const getRoleLabel = (role) => {
     }
 };
 
-// Mengambil daftar biodata alumni yang terhubung dengan perusahaan atau pengusulnya.
+// Mengambil daftar biodata alumni yang benar-benar tertaut ke perusahaan ini.
 const getCompanyAlumniList = (company) => {
     if (!company) return [];
     if (company.biodata && company.biodata.length > 0) {
         return company.biodata;
     }
-    if (company.creator && company.creator.biodata) {
-        return [company.creator.biodata];
-    }
     return [];
 };
 
-// Menyajikan jumlah alumni yang terlihat pengguna, termasuk fallback relasi pengaju usulan alumni.
+// Menyajikan jumlah alumni yang saat ini tertaut pada perusahaan ini.
 const getCompanyAlumniCount = (company) => {
     const list = getCompanyAlumniList(company);
     return Math.max(company?.biodata_count ?? 0, list.length);
@@ -2181,7 +2178,7 @@ const rejectActiveUpdateRequest = () => {
                     <thead>
                         <tr class="bg-slate-50 text-slate-800 font-bold border-b border-slate-200 text-[11px]">
                             <th class="border border-slate-200 px-3 py-2 text-center w-10">No</th>
-                            <th class="border border-slate-200 px-3 py-2 min-w-[180px]">Nama Mahasiswa / Alumni</th>
+                            <th class="border border-slate-200 px-3 py-2 min-w-[180px]">Nama Alumni</th>
                             <th class="border border-slate-200 px-3 py-2 w-28">NIM</th>
                             <th class="border border-slate-200 px-3 py-2 min-w-[150px]">Program Studi</th>
                             <th class="border border-slate-200 px-3 py-2 w-28 text-center">Tahun Lulus</th>

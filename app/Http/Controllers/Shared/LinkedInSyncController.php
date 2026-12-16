@@ -14,6 +14,7 @@ use App\Services\LinkedIn\LinkedInProfileService;
 use App\Services\LinkedIn\Mappers\LinkedInProfileMapper;
 use App\Services\LinkedIn\Providers\ApifyLinkedInProvider;
 use App\Services\LinkedIn\Providers\MockApifyLinkedInProvider;
+use App\Services\Perusahaan\PerusahaanVerificationService;
 use Database\Seeders\LinkedinSyncResultSeeder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -682,9 +683,15 @@ class LinkedInSyncController extends Controller
                 $changesSummary[] = 'Pengalaman Kerja (Experience) disimpan dari profil LinkedIn';
             }
 
+            $oldPerusahaanId = $biodata->perusahaan_id;
+
             // 7. Perbarui data utama biodata jika ada perubahan
             if (! empty($updates)) {
                 $biodata->update($updates);
+            }
+
+            if (array_key_exists('perusahaan_id', $updates)) {
+                PerusahaanVerificationService::cleanupAbandonedPendingCompany($oldPerusahaanId, $updates['perusahaan_id']);
             }
 
             // Approval pertama mengubah staging menjadi approved. Plot ulang mempertahankan snapshot dan status audit yang sudah ada.

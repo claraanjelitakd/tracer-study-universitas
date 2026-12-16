@@ -210,7 +210,7 @@ const lockedInputClass = "block w-full border border-gray-200 bg-gray-100 text-g
                 <div class="flex-1 text-center sm:text-left space-y-2">
                     <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                         <h3 class="text-sm font-bold text-gray-900">
-                            Foto Profil Mahasiswa / Alumni <span v-if="isQuestionRequired('BIO_FOTO', false)" class="text-rose-500 font-bold">*</span>
+                            Foto Profil Alumni <span v-if="isQuestionRequired('BIO_FOTO', false)" class="text-rose-500 font-bold">*</span>
                         </h3>
                         <span v-if="form.foto && typeof form.foto === 'string' && form.foto.includes('uploads/profile')" class="px-2 py-0.5 bg-emerald-100 text-[#0D542B] text-[10px] font-bold rounded-md">
                             Tersinkron LinkedIn / Terverifikasi

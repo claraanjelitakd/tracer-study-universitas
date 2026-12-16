@@ -908,8 +908,8 @@ watch(() => props.analytics, (newAnalytics) => {
                                 </ul>
                             </section>
 
-                            <!-- Seamless Inline Context: Rincian Data Responden Drill-Down Lengkap ala Response Rate -->
-                            <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+                            <!-- Seamless Inline Context: Rincian Data Responden Drill-Down Lengkap (disembunyikan pada tipe teks karena sudah ada daftar kartu di HopesAndFeedback) -->
+                            <section v-if="chart.type !== 'text'" class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
                                 <!-- Header Banner Fokus Analisis / Status Drill-Down -->
                                 <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center border-b border-slate-100 pb-4">
                                     <div class="min-w-0">

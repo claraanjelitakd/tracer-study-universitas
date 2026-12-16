@@ -339,7 +339,7 @@ const rataRataSkorKinerja = computed(() => {
                             <span class="font-bold text-slate-900">{{ alumniPlacement.posisi_jabatan }}</span>
                         </div>
                         <div>
-                            <span class="text-[10px] uppercase font-semibold text-slate-400 block">Bidang Pekerjaan / Divisi</span>
+                            <span class="text-[10px] uppercase font-semibold text-slate-400 block">Bidang Pekerjaan</span>
                             <span class="font-medium text-slate-700">{{ alumniPlacement.bidang_pekerjaan }}</span>
                         </div>
                         <div class="sm:col-span-2">

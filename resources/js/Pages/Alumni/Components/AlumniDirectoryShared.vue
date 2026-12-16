@@ -1292,7 +1292,7 @@ const formatTanggal = (dateStr) => {
                         :class="status === 'all' && linkedinStatus === 'all' ? 'border-[#0D542B] ring-2 ring-[#0D542B]/10' : 'border-slate-200/80 hover:border-slate-300'"
                     >
                         <div class="flex items-center justify-between">
-                            <span class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-600">Total Mahasiswa</span>
+                            <span class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-600">Total Alumni</span>
                             <span v-if="status === 'all' && linkedinStatus === 'all'" class="text-[9px] font-bold bg-[#0D542B] text-white px-2 py-0.5 rounded-full">Aktif</span>
                         </div>
                         <div class="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
@@ -1373,7 +1373,7 @@ const formatTanggal = (dateStr) => {
                 <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-4">
                     <div class="flex items-center justify-between gap-4">
                         <div class="flex items-center gap-2">
-                            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Filter &amp; Pencarian Mahasiswa</h2>
+                            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Filter &amp; Pencarian Alumni</h2>
                             <span v-if="tahun" class="px-2 py-0.5 bg-slate-100 text-slate-600 text-[11px] font-semibold rounded-md">
                                 Tahun: {{ tahun }}
                             </span>
@@ -1725,13 +1725,13 @@ const formatTanggal = (dateStr) => {
 
                             <!-- Filter unit atau divisi tempat alumni bekerja. -->
                             <div>
-                                <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Unit / Divisi</label>
+                                <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Divisi</label>
                                 <select
                                     v-model="unit"
                                     @change="applyFilters(1)"
                                     class="w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0D542B]/20 focus:border-[#0D542B] transition-all cursor-pointer"
                                 >
-                                    <option value="all">Semua Unit / Divisi</option>
+                                    <option value="all">Semua Divisi</option>
                                     <option v-for="option in filterOptions.unit" :key="option" :value="option">
                                         {{ option }}
                                     </option>
@@ -1759,7 +1759,7 @@ const formatTanggal = (dateStr) => {
                         </div>
 
                         <div class="text-xs font-semibold text-slate-600">
-                            Menampilkan <span class="font-bold text-slate-900">{{ paginationFrom }} – {{ paginationTo }}</span> dari <span class="font-bold text-slate-900">{{ paginationTotal }}</span> total mahasiswa (Tahun {{ tahun }})
+                            Menampilkan <span class="font-bold text-slate-900">{{ paginationFrom }} – {{ paginationTo }}</span> dari <span class="font-bold text-slate-900">{{ paginationTotal }}</span> total alumni (Tahun {{ tahun }})
                         </div>
                     </div>
 
@@ -1772,7 +1772,7 @@ const formatTanggal = (dateStr) => {
                         <table class="directory-table min-w-[1620px] w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-200/80 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-                                    <th class="py-3 px-4 min-w-[200px]">Mahasiswa / Alumni</th>
+                                    <th class="py-3 px-4 min-w-[200px]">Alumni</th>
                                     <th class="py-3 px-4 min-w-[150px]">Program Studi</th>
                                     <th class="py-3 px-4 min-w-[230px]">Perusahaan &amp; Lokasi</th>
                                     <th class="py-3 px-4 min-w-[220px]">Pekerjaan &amp; Posisi</th>
@@ -1815,7 +1815,7 @@ const formatTanggal = (dateStr) => {
                                                     :href="`/${prefix}/alumni/${item.id}`"
                                                     class="font-bold text-slate-900 hover:text-[#0D542B] transition-colors truncate block text-xs"
                                                 >
-                                                    {{ item.nama || 'Mahasiswa' }}
+                                                    {{ item.nama || 'Alumni' }}
                                                 </Link>
                                                 <div class="text-[11px] text-slate-600 font-mono tracking-tight mt-0.5">
                                                     <span>{{ item.nim }}</span>
@@ -2066,7 +2066,7 @@ const formatTanggal = (dateStr) => {
                                 <!-- Empty State -->
                                 <tr v-if="paginatedAlumnis.length === 0">
                                     <td colspan="9" class="py-12 text-center text-slate-600">
-                                        <p class="font-bold text-sm text-slate-700">Tidak ada data mahasiswa atau alumni</p>
+                                        <p class="font-bold text-sm text-slate-700">Tidak ada data alumni</p>
                                         <p class="text-xs text-slate-600 mt-1">Coba sesuaikan kata kunci pencarian atau parameter filter tahun kelulusan.</p>
                                         <div v-if="hasActiveSecondaryFilters" class="mt-3">
                                             <button
@@ -2294,11 +2294,11 @@ const formatTanggal = (dateStr) => {
 
                     <div class="grid gap-3 md:grid-cols-2">
                         <div>
-                            <label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500" for="linkedin-review-field">Bidang pekerjaan</label>
+                            <label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500" for="linkedin-review-field">Bidang Pekerjaan</label>
                             <input id="linkedin-review-field" v-model="linkedInReviewForm.bidang_pekerjaan" type="text" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-[#0D542B] focus:bg-white focus:ring-2 focus:ring-[#0D542B]/10" />
                         </div>
                         <div>
-                            <label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500" for="linkedin-review-unit">Unit / divisi</label>
+                            <label class="mb-1 block text-[10px] font-bold uppercase tracking-wide text-slate-500" for="linkedin-review-unit">Divisi</label>
                             <input id="linkedin-review-unit" v-model="linkedInReviewForm.divisi" type="text" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-[#0D542B] focus:bg-white focus:ring-2 focus:ring-[#0D542B]/10" />
                         </div>
                         <div class="md:col-span-2">

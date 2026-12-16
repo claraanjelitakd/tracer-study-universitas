@@ -98,7 +98,7 @@ const labelClass = "block text-sm font-semibold text-gray-700 mb-1.5";
                 </div>
 
                 <div>
-                    <label :class="labelClass">Status Mahasiswa</label>
+                    <label :class="labelClass">Status Akademik</label>
                     <input type="text" :value="form.status_mahasiswa || 'Lulus'" disabled :class="lockedInputClass" />
                 </div>
 

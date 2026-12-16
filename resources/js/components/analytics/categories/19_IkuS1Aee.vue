@@ -132,7 +132,7 @@ const chartOption = computed(() => {
             // Batas atas otomatis hasil pembulatan kelipatan 10.
             max: axisMax,
             // Judul sumbu X di bagian bawah tengah.
-            name: 'Jumlah mahasiswa (orang)',
+            name: 'Jumlah lulusan (orang)',
             // Posisi judul sumbu di tengah.
             nameLocation: 'middle',
             // Jarak judul sumbu dari garis sumbu X (dalam piksel).
@@ -302,7 +302,7 @@ const views = computed(() => [{
     analysis: analysis.value,
     // Daftar kolom yang muncul pada tabel detail mahasiswa saat user mengklik salah satu batang prodi.
     drillDownColumns: [
-        { key: 'nama', label: 'Nama Mahasiswa' },
+        { key: 'nama', label: 'Nama Alumni' },
         { key: 'nim', label: 'NIM' },
         { key: 'nama_prodi', label: 'Program Studi' },
         { key: 'angkatan_masuk', label: 'Angkatan Masuk' },

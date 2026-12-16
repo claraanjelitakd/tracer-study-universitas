@@ -884,10 +884,14 @@ const showNegaraDropdown = ref(false);
 // Kata kunci pencarian pada dropdown daftar negara luar negeri.
 const searchNegaraQuery = ref('');
 
-// Mengambil kode/nama negara luar negeri yang sedang dipilih selain Indonesia.
+// Mengambil nama negara luar negeri (fallback ke kode negara jika belum ada di referensi) selain Indonesia.
 const selectedNegaraName = computed(() => {
-    if (!props.form.company_kode_negara || props.form.company_kode_negara === 'ID') return '';
-    return props.form.company_kode_negara;
+    const code = String(props.form.company_kode_negara || '').trim();
+    if (!code || code.toUpperCase() === 'ID') return '';
+    const matched = (props.negaras || []).find(
+        (n) => String(n.kode_negara || '').toUpperCase() === code.toUpperCase()
+    );
+    return matched?.nama_negara || code;
 });
 
 // Menyaring daftar negara selain Indonesia berdasarkan nama, benua, ibu kota, atau kode.
@@ -1698,14 +1702,14 @@ onUnmounted(() => {
 
                 <div v-if="['Pekerja', 'Wiraswasta'].includes(form.kategori_pekerjaan)" class="md:col-span-2 space-y-2">
                     <label class="block text-xs sm:text-sm font-bold text-gray-700">
-                        {{ getQuestionLabel('BIO_BIDANG_DIVISI', 'Bidang Pekerjaan / Sektor Industri') }} <span v-if="isQuestionRequired('BIO_BIDANG_DIVISI', false)" class="text-rose-500 font-bold">*</span>
+                        {{ getQuestionLabel('BIO_BIDANG_DIVISI', 'Bidang Pekerjaan') }} <span v-if="isQuestionRequired('BIO_BIDANG_DIVISI', false)" class="text-rose-500 font-bold">*</span>
                     </label>
                     <select
                         v-model="bidangPekerjaanSelection"
                         @change="syncBidangPekerjaan"
                         class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
                     >
-                        <option value="">-- Pilih Sektor / Bidang Industri --</option>
+                        <option value="">-- Pilih Bidang Pekerjaan --</option>
                         <option v-for="opt in bidangPekerjaanOptions" :key="opt.value" :value="opt.value">
                             {{ opt.label }}
                         </option>
@@ -1715,18 +1719,18 @@ onUnmounted(() => {
                         v-model="form.bidang_pekerjaan_lainnya"
                         @input="syncBidangPekerjaan"
                         type="text"
-                        placeholder="Tuliskan sektor atau bidang industri pekerjaan Anda"
+                        placeholder="Tuliskan bidang pekerjaan Anda"
                         class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
                     />
                     <p class="text-[11px] text-gray-400">
-                        {{ getQuestionHint('BIO_BIDANG_DIVISI', 'Pilih sektor atau rumpun industri tempat Anda bekerja (misal: Teknologi Informasi, Keuangan, Kesehatan).') }}
+                        {{ getQuestionHint('BIO_BIDANG_DIVISI', 'Pilihan bidang pekerjaan pada profil alumni.') }}
                     </p>
                 </div>
 
                 <!-- Input divisi terpisah dari rumpun bidang pekerjaan untuk kebutuhan direktori dan analitik. -->
                 <div v-if="['Pekerja', 'Wiraswasta'].includes(form.kategori_pekerjaan)" class="md:col-span-2 space-y-2">
                     <label for="divisi" class="block text-xs sm:text-sm font-bold text-gray-700">
-                        Divisi / Departemen Kantor
+                        Divisi
                     </label>
                     <input
                         id="divisi"
@@ -1734,11 +1738,11 @@ onUnmounted(() => {
                         type="text"
                         autocomplete="organization"
                         maxlength="150"
-                        placeholder="Contoh: Divisi IT Support, Human Capital (HR), Accounting, Marketing"
+                        placeholder="Contoh: IT Support, Human Capital (HR), Accounting, Marketing"
                         class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
                     />
                     <p class="text-[11px] text-gray-400">
-                        Tuliskan nama divisi, seksi, atau unit departemen tempat Anda bertugas di kantor saat ini.
+                        Tuliskan nama divisi, seksi, atau unit departemen tempat Anda bertugas saat ini.
                     </p>
                 </div>
 
@@ -2289,6 +2293,9 @@ onUnmounted(() => {
                                 <span v-if="company.status_verifikasi === 'Terverifikasi'" class="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded font-semibold shrink-0 ml-2 border border-emerald-200">
                                     Terverifikasi Resmi
                                 </span>
+                                <span v-else-if="company.status_verifikasi === 'Ditolak'" class="text-xs text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded font-semibold shrink-0 ml-2 border border-rose-200">
+                                    Ditolak
+                                </span>
                                 <span v-else class="text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded font-semibold shrink-0 ml-2 border border-amber-200">
                                     Menunggu Verifikasi
                                 </span>
@@ -2319,10 +2326,16 @@ onUnmounted(() => {
                             <span v-if="form.company_status_verifikasi === 'Terverifikasi'" class="px-2.5 py-0.5 rounded-md bg-emerald-100 text-[#0D542B] font-bold text-[10px] border border-emerald-300">
                                 Terverifikasi Resmi
                             </span>
+                            <span v-else-if="form.company_status_verifikasi === 'Ditolak'" class="px-2.5 py-0.5 rounded-md bg-rose-100 text-rose-800 font-bold text-[10px] border border-rose-300">
+                                Ditolak Admin
+                            </span>
                             <span v-else class="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-800 font-bold text-[10px] border border-amber-300">
                                 Menunggu Verifikasi
                             </span>
                         </div>
+                        <p v-if="form.company_status_verifikasi === 'Ditolak'" class="mb-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+                            Pengajuan perusahaan ini ditolak oleh Admin. Silakan klik "Kosongkan" lalu pilih perusahaan master yang terverifikasi atau ajukan perusahaan baru dengan data yang benar.
+                        </p>
                         Data di bawah ini merupakan identitas kantor pusat (Head Office) resmi dari pangkalan data universitas dan dikunci secara otomatis demi konsistensi data institusi. Jika Anda bertugas di kantor cabang atau bekerja secara remote, wilayah penugasan operasional Anda dicatat pada bagian <strong>Kontak & Alamat Domisili</strong>.
                     </div>
 

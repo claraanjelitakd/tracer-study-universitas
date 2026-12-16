@@ -143,18 +143,6 @@ class PerusahaanDirectoryQueryService
             ->paginate($filters['per_page'])
             ->withQueryString();
 
-        // Normalisasi relasi pengusul biodata tanpa kalkulasi kemiripan berat per muat halaman.
-        $companies->getCollection()->transform(function (Perusahaan $company): Perusahaan {
-            if ($company->biodata->isEmpty() && $company->creator && $company->creator->biodata) {
-                $company->setRelation('biodata', collect([$company->creator->biodata]));
-                if (($company->biodata_count ?? 0) === 0) {
-                    $company->biodata_count = 1;
-                }
-            }
-
-            return $company;
-        });
-
         $this->verificationService->attachLinkedInReference($companies->getCollection());
 
         return [

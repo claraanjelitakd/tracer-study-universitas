@@ -22,7 +22,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * DaftarAlumniController (Biro 3)
  *
  * Fungsi:
- * Menampilkan direktori seluruh mahasiswa & alumni UKDW untuk Biro 3
+ * Menampilkan direktori seluruh alumni & alumni UKDW untuk Biro 3
  * dengan filter Program Studi, Tahun Kelulusan (default terplot ke tahun terbaru), Target Kelulusan, Semester Lulus,
  * Pencarian Nama/NIM, serta fitur unduh ZIP Excel per Prodi, kirim email pengingat instan, dan blast email massal.
  */

@@ -179,7 +179,7 @@ const handleWordReset = () => {
         <div>
             <div class="mb-3 flex items-center justify-between">
                 <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">
-                    Daftar {{ activeTab === 'harapan' ? 'Harapan' : (activeTab === 'saran' ? 'Saran & Masukan' : 'Masukan & Harapan') }} Lengkap ({{ filteredResponses.length }} alumni)
+                    Daftar {{ activeTab === 'harapan' ? 'Harapan' : (activeTab === 'saran' ? 'Saran & Masukan' : 'Masukan & Harapan') }} Lengkap ({{ filteredResponses.length }} respon)
                 </h4>
             </div>
 

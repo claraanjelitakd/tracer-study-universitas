@@ -10,6 +10,7 @@ use App\Models\EvaluasiAtasan;
 use App\Models\LogActivity;
 use App\Models\Perusahaan;
 use App\Services\Kuesioner\KuesionerSyncService;
+use App\Services\Perusahaan\PerusahaanVerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -91,6 +92,7 @@ class SimpanProfilController extends Controller
         // =========================================================================================
         // 2. TANGANI PERUSAHAAN (DALAM NEGERI VS LUAR NEGERI)
         // =========================================================================================
+        $oldPerusahaanId = $biodata->perusahaan_id;
         $idPerusahaan = null;
 
         // Cek apakah alumni mengisi nama perusahaan pada FormKarier (hanya diproses jika status bekerja/wiraswasta)
@@ -299,6 +301,8 @@ class SimpanProfilController extends Controller
             'perusahaan_id' => $idPerusahaan,
             'atasan_id' => $idAtasan,
         ]);
+
+        PerusahaanVerificationService::cleanupAbandonedPendingCompany($oldPerusahaanId, $idPerusahaan);
 
         // Tangani unggah foto profil mandiri (jika ada file diunggah)
         // TODO: Migrasi penyimpanan foto dari public_path ke storage disk agar bisa dikontrol aksesnya
@@ -510,7 +514,9 @@ class SimpanProfilController extends Controller
         ]);
 
         if ($user?->role === 'alumni' && $biodata) {
+            $oldPerusahaanId = $biodata->perusahaan_id;
             $biodata->update(['perusahaan_id' => $perusahaan->id]);
+            PerusahaanVerificationService::cleanupAbandonedPendingCompany($oldPerusahaanId, $perusahaan->id);
         }
 
         return response()->json([

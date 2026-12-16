@@ -146,9 +146,10 @@ class ProfilController extends Controller
         // Konfigurasi dinamis butir pertanyaan profil dari Super Admin (label, keterangan, status wajib, tipe)
         $profileQuestionConfigs = AdminAlumniProfileService::getProfileQuestionConfigs();
 
-        // Alumni hanya boleh memilih master terverifikasi atau kandidat yang memang
-        // diajukan olehnya; kandidat pending milik pengguna lain tidak ditampilkan.
+        // Alumni hanya boleh memilih master terverifikasi atau kandidat Menunggu Verifikasi
+        // yang diajukan olehnya; kandidat milik pengguna lain atau yang sudah Ditolak tidak masuk daftar pilihan.
         $perusahaans = Perusahaan::select('id', 'nama_perusahaan', 'kode_provinsi', 'kode_kabupaten', 'alamat', 'kode_pos', 'skala', 'bentuk_perusahaan', 'no_telp_fax', 'homepage', 'jenis_perusahaan', 'jenis_perusahaan_lainnya', 'jenis_lokasi', 'kode_negara', 'status_verifikasi')
+            ->where('status_verifikasi', '!=', 'Ditolak')
             ->where(function ($query) use ($pengguna, $biodata): void {
                 $query->where('status_verifikasi', 'Terverifikasi')
                     ->orWhere('created_by_user_id', $pengguna->id)
