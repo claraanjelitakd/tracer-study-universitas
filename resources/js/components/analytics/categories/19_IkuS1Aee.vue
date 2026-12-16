@@ -1,12 +1,19 @@
 <!-- Komponen Indikator IKU S1 AEE (Rasio Kelulusan Tepat Waktu Maks. 4 Tahun). -->
 <script setup>
 /**
- * Komponen indikator IKU Rasio Kelulusan Tepat Waktu S1 (Maks. 4 Tahun).
+ * Komponen Grafik Universitas GU02 - Indikator IKU S1 AEE (Rasio Kelulusan Tepat Waktu Maks. 4 Tahun).
  *
- * Data merupakan read-model lulusan S1 dan tidak menyediakan aksi perubahan.
- * Grafik memakai jumlah denominator lulusan sebagai panjang batang horizontal,
- * dengan segmen hijau menampilkan kelulusan tepat waktu (<= 4 tahun) beserta
- * label persentase langsung di dalam batang.
+ * Jenis visualisasi & tab yang tersedia:
+ * - Stacked Horizontal Bar Chart: Tab tunggal "AEE: Kelulusan Tepat Waktu (Maks. 4 Thn)"
+ *   beserta tabel ringkasan per program studi dan tabel drill-down mahasiswa S1.
+ *
+ * Inti perhitungan:
+ * - Data merupakan read-model lulusan S1 dari backend (`series`, `records`, `summary`).
+ * - Rumus AEE Realisasi per prodi = (lulusan tepat waktu <= 4 tahun / total lulusan eligible atau denominator) * 100%.
+ * - Status capaian dibandingkan terhadap ambang target universitas (`status_target`, default 60%):
+ *   Hijau (>= target), Kuning (75% - <100% target), Merah (<75% target).
+ * - Panjang batang horizontal merepresentasikan total denominator lulusan, dengan segmen merah
+ *   (> 4 tahun) di kiri dan segmen hijau (<= 4 tahun) di kanan beserta persentase di dalam batang.
  */
 // Mengimpor computed (nilai reaktif otomatis) dan ref (state lokal untuk tombol urutan) dari Vue.
 import { computed, ref } from 'vue';
@@ -80,6 +87,7 @@ const chartRows = computed(() => [...series.value]
     })
     // Mengurutkan berdasarkan persentase AEE; jika seri sama, urutkan berdasarkan jumlah denominator.
     .sort((left, right) => {
+        // Selisih persentase AEE antara dua prodi sesuai arah urutan (sortAsc).
         const percentageDifference = sortAsc.value
             ? left.percentage - right.percentage
             : right.percentage - left.percentage;
@@ -155,6 +163,7 @@ const chartOption = computed(() => {
             axisPointer: { type: 'shadow' },
             // Fungsi pembentuk isi HTML tooltip: menampilkan nama prodi, realisasi AEE, jumlah terlambat, dan status target.
             formatter: (params) => {
+                // Mengambil baris data prodi sesuai indeks batang yang disorot kursor.
                 const item = rows[params?.[0]?.dataIndex];
                 if (!item) return '';
 
@@ -175,9 +184,10 @@ const chartOption = computed(() => {
                 // Ketebalan maksimal batang 26px; ubah angka ini jika ingin batang lebih tebal atau tipis.
                 barMaxWidth: 26,
                 // Gaya batang: warna sesuai definition.color dan opacity meredup jadi 0.22 jika prodi lain sedang dipilih.
-                itemStyle: {
+                    itemStyle: {
                     color: definition.color,
                     opacity: (params) => {
+                        // Mengambil data baris prodi untuk mengecek apakah prodi tersebut sedang dipilih.
                         const row = rows[params.dataIndex];
                         return !props.selectedLabel || props.selectedLabel === row?.nama_prodi ? 1 : 0.22;
                     },
@@ -245,15 +255,24 @@ const tableData = computed(() => ({
 
 // Menyusun narasi ringkas "Kilas AEE S1" dari data summary universitas dan perbandingannya dengan target.
 const analysis = computed(() => {
+    // Persentase realisasi AEE tingkat universitas (lulusan <= 4 tahun / lulusan eligible).
     const realization = Number(summary.value.aee_realization || 0);
+    // Jumlah total lulusan S1 yang lulus tepat waktu (<= 4 tahun).
     const onTime = Number(summary.value.on_time_count || 0);
+    // Jumlah total lulusan S1 yang masuk denominator perhitungan AEE.
     const eligible = Number(summary.value.eligible_count || 0);
+    // Capaian AEE PT (perbandingan realisasi terhadap target ideal).
     const aeePt = Number(summary.value.aee_pt || 0);
+    // Nilai target ideal AEE (default 100%).
     const aeeIdeal = Number(summary.value.aee_ideal || 100);
 
+    // Nilai ambang target universitas untuk penentuan status capaian (default 60%).
     const target = Number(statusTarget.value || 60);
+    // Penanda boolean apakah realisasi universitas sudah memenuhi/melampaui target.
     const meetsTarget = realization >= target;
+    // Selisih persentase kekurangan terhadap target jika belum tercapai (minimal 0).
     const gap = Math.max(target - realization, 0);
+    // Kalimat ringkasan pemenuhan target untuk ditampilkan pada teks lead Kilas Indikator.
     const targetPhrase = meetsTarget
         ? `memenuhi target universitas ${formatPercentage(target)}`
         : `belum mencapai target universitas ${formatPercentage(target)} (selisih ${formatPercentage(gap)})`;
@@ -294,7 +313,11 @@ const views = computed(() => [{
 </script>
 
 <template>
-    <!-- Kontainer tab terpadu yang merender grafik AEE dan meneruskan event klik (@select/@reset) ke induk. -->
+    <!-- Kontainer tab terpadu yang merender:
+         - Header indikator & switcher tab ("AEE: Kelulusan Tepat Waktu (Maks. 4 Thn)")
+         - Kartu ringkasan / Kilas Indikator (analysis)
+         - Area grafik ECharts (stacked horizontal bar) serta event klik (@select) dan reset (@reset)
+         - Panel/tabel Data ringkasan per prodi dan tabel drill-down inline mahasiswa S1 -->
     <AnalyticsTabbedContainer
         :views="views"
         :rows="records"
@@ -304,10 +327,10 @@ const views = computed(() => [{
         @select="emit('select', $event)"
         @reset="emit('reset')"
     >
-        <!-- Slot di atas kanvas grafik untuk tombol kontrol urutan dan legenda warna manual. -->
+        <!-- Slot di atas area grafik ECharts: berisi filter urutan capaian dan legenda status warna. -->
         <template #before-chart>
             <div class="mb-3 space-y-2.5">
-                <!-- Toolbar Kontrol: Toggle Urutan Capaian -->
+                <!-- Filter / Pemilihan Sub-bagian: Toggle Urutan Capaian Prodi (Tertinggi <-> Terendah) -->
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <!-- Tombol klik untuk membalik urutan batang prodi (Tertinggi -> Terendah atau sebaliknya). -->
                     <button

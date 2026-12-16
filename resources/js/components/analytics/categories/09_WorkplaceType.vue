@@ -1,12 +1,23 @@
 <script setup>
 /**
- * Komponen Indikator 09: Jenis Tempat Bekerja (Instrumen F11).
+ * Komponen Indikator GU12 (Indikator 12): Jenis Tempat Bekerja (Instrumen F11).
  *
- * Mengelola visualisasi sektor/badan usaha tempat alumni bekerja:
- * 1. Horizontal Bar: Proporsi Jenis Instansi Tingkat Universitas
- * 2. Matriks Heatmap: Sebaran Jenis Tempat Kerja per Program Studi (mengadopsi matriks perbandingan prodi Indikator 02)
- * 3. Stacked Bar: Komposisi Sektor per Program Studi (100% horizontal dengan batas ambang >= 10%)
- * Isian teks bebas Lainnya dipisahkan menjadi awan kata agar tidak mencampuri klasifikasi baku F11.
+ * Jenis visualisasi:
+ * - Grafik batang horizontal (Proporsi Universitas).
+ * - Grafik batang bertumpuk 100% horizontal dengan legenda kategori vertikal kustom (Komposisi Bertumpuk).
+ * - Awan kata (Awan Kata Lainnya, muncul kondisional bila ada isian jenis tempat kerja lainnya yang valid).
+ * - Opsi konfigurasi matriks heatmap cadangan (`heatmapOption`) untuk sebaran sektor per prodi.
+ *
+ * Tab yang tersedia di AnalyticsTabbedContainer:
+ * 1. Proporsi Universitas
+ * 2. Komposisi Bertumpuk
+ * 3. Awan Kata Lainnya (opsional jika lainnyaRecords.length > 0)
+ *
+ * Inti perhitungan:
+ * Menyaring dan mengurutkan distribusi sektor kerja F11 tingkat universitas,
+ * menghitung persentase komposisi tiap sektor per program studi (count / total * 100),
+ * menormalisasi intensitas sel matriks skala 1-5 untuk heatmap, serta memisahkan
+ * isian teks bebas Lainnya dari distribusi utama.
  */
 // Mengimpor fungsi computed dari Vue untuk membangun properti turunan reaktif.
 import { computed } from 'vue';
@@ -822,6 +833,7 @@ const views = computed(() => {
                 statusBadge: 'Sebaran Program Studi',
                 badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
                 lead: `Komposisi sektor kerja bervariasi sesuai profil lulusan di ${prodis.value.length} program studi yang berpartisipasi.`,
+                // Menghitung total jumlah alumni sektor utama untuk narasi Kilas Pola Sektor Antarjurusan.
                 detail: (() => {
                     const totalSwasta = records.value.filter((r) => String(r.category || r.answer || '').includes('swasta')).length;
                     const totalWiraswasta = records.value.filter((r) => String(r.category || r.answer || '').toLowerCase().includes('wiraswasta')).length;
@@ -874,7 +886,7 @@ const views = computed(() => {
 </script>
 
 <template>
-    <!-- Kontainer tab terpadu untuk grafik jenis tempat bekerja, tabel data, dan analisis -->
+    <!-- Kontainer tab terpadu (AnalyticsTabbedContainer): merender header & switcher tab, kartu ringkasan Kilas Indikator, area grafik ECharts/Awan Kata, dan tab Tabel Data -->
     <!-- Event @select meneruskan klik batang/segmen grafik ke komponen induk untuk cross-filtering -->
     <!-- Event @reset meneruskan permintaan hapus filter ke komponen induk -->
     <AnalyticsTabbedContainer

@@ -4,11 +4,17 @@
 /**
  * Komponen Indikator 18: Sebaran Wilayah Kerja Alumni.
  *
- * Mengelola seluruh visualisasi dan data tabel secara mandiri dalam kontainer terpadu:
- * 1. Horizontal Bar: Distribusi Provinsi Utama Tempat Bekerja
- * 2. Treemap: Komposisi Wilayah Kerja
- * 3. Heatmap: Pola Antarprogram Studi
- * 4. Peta Interaktif MapLibre: Sebaran Geografis Provinsi
+ * Jenis visualisasi & tab yang tersedia:
+ * 1. Horizontal Bar: Distribusi Provinsi Utama Tempat Bekerja (tab "Distribusi Provinsi")
+ * 2. Treemap: Komposisi Wilayah Kerja (tab "Komposisi Bidang")
+ * 3. Heatmap: Pola Antarprogram Studi (tab "Antar Prodi")
+ * 4. Peta Interaktif MapLibre: Sebaran Geografis Provinsi (tab "Peta Wilayah")
+ *
+ * Inti perhitungan:
+ * - Grafik distribusi provinsi dan treemap menggunakan agregasi jumlah alumni per provinsi
+ *   pada `series` terhadap total responden valid (`validResponses`).
+ * - Heatmap mengelompokkan `records` individu alumni berdasarkan `nama_prodi` dan provinsi kerja.
+ * - Peta interaktif memetakan data `chart.regions` ke wilayah provinsi Indonesia.
  */
 // Mengimpor computed dan defineAsyncComponent agar komponen peta dimuat hanya saat dibutuhkan.
 import { computed, defineAsyncComponent } from 'vue';
@@ -201,7 +207,11 @@ const views = computed(() => [
 </script>
 
 <template>
-    <!-- Kontainer tab terpadu yang menangani event klik grafik (@select) dan reset filter (@reset). -->
+    <!-- Kontainer tab terpadu yang merender:
+         - Header indikator & switcher tab (Distribusi Provinsi, Komposisi Bidang, Antar Prodi, Peta Wilayah)
+         - Kartu ringkasan / Kilas Indikator dari properti `analysis` tiap view
+         - Area grafik ECharts (bar, treemap, heatmap) serta event klik (@select) dan reset (@reset)
+         - Panel/tabel Data ringkasan dan tabel drill-down inline dari `rows` (records) -->
     <AnalyticsTabbedContainer
         :views="views"
         :rows="records"
@@ -211,7 +221,7 @@ const views = computed(() => [
         @select="emit('select', $event)"
         @reset="emit('reset')"
     >
-        <!-- Slot khusus untuk merender peta interaktif saat tab 'Peta Wilayah' aktif. -->
+        <!-- Area Peta Interaktif (pengganti kanvas ECharts): merender slot khusus saat tab 'Peta Wilayah' aktif. -->
         <template #map>
             <!-- Komponen peta MapLibre; menerima data regions dari backend dan memancarkan 'select-province' saat wilayah diklik. -->
             <AnalyticsMap

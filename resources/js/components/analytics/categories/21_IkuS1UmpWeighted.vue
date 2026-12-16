@@ -1,10 +1,20 @@
 <!-- Komponen Indikator IKU S1 Audit UMP, Masa Tunggu, dan Bobot IKU. -->
 <script setup>
 /**
- * Menampilkan audit UMP, masa tunggu, dan bobot IKU S1.
+ * Komponen Grafik Universitas GU04 - Indikator IKU S1 Audit UMP, Masa Tunggu, dan Bobot IKU.
  *
- * Seluruh klasifikasi, agregasi, persentase, dan bobot berasal dari backend.
- * Komponen ini hanya memetakan payload final ke grafik, tabel, dan drill-down.
+ * Jenis visualisasi & tab yang tersedia:
+ * 1. Stacked Horizontal Bar: Komposisi Status Pendapatan terhadap 1,2x UMP (tab "Status UMP")
+ * 2. Stacked Horizontal Bar: Distribusi Masa Tunggu per Role Karier (tab "Masa Tunggu")
+ *
+ * Inti perhitungan:
+ * - Seluruh klasifikasi, agregasi, persentase, dan bobot berasal dari backend (`role_stats`, `wait_stats`, `summary`).
+ * - Tab "Status UMP" membandingkan pendapatan/gaji alumni terhadap ambang batas 1,2x UMP provinsi
+ *   (Di atas 1,2x UMP, Di bawah 1,2x UMP, dan Belum dapat dibandingkan).
+ * - Tab "Masa Tunggu" mengelompokkan durasi tunggu kerja menjadi 4 segmen
+ *   (<6 bulan / Sebelum Lulus, 6–<12 bulan, >=12 bulan, dan Belum Tersedia).
+ * - Tabel dan Kilas Indikator merangkum jumlah responden terbandingkan, tingkat pemenuhan 1,2x UMP,
+ *   akumulasi Sigma Bobot, serta rata-rata bobot IKU S1.
  */
 // Mengimpor computed dari Vue untuk menghitung opsi grafik dan tabel secara reaktif saat props berubah.
 import { computed } from 'vue';
@@ -55,18 +65,24 @@ const CANONICAL_ROLE_ORDER = [
 
 // Fungsi helper untuk mencari indeks urutan role karier di CANONICAL_ROLE_ORDER (role tak dikenal ditaruh di urutan 99).
 const getRoleSortIndex = (role) => {
+    // Mencari posisi role pada daftar urutan baku.
     const idx = CANONICAL_ROLE_ORDER.indexOf(role);
     return idx === -1 ? 99 : idx;
 };
 
 // Fungsi formatter label di dalam segmen batang bertumpuk; menyembunyikan label jika segmen terlalu sempit agar tidak tumpang tindih.
 const formatStackPercentageLabel = ({ data }) => {
+    // Jumlah alumni pada segmen batang.
     const count = Number(data?.count || 0);
+    // Total responden pada baris role karier terkait.
     const total = Number(data?.total || 0);
+    // Persentase segmen terhadap total role karier.
     const percentage = Number(data?.percentage || 0);
+    // Batas maksimum sumbu X untuk mengukur proporsi lebar segmen.
     const axisMax = Number(data?.axisMax || 0);
     if (!count || percentage < 7) return '';
 
+    // Rasio lebar segmen relatif terhadap sumbu X grafik.
     const widthRatio = axisMax > 0 ? (count / axisMax) : (percentage / 100);
 
     // Jika segmen terlalu sempit (< 6% lebar chart atau kurang dari 3 responden pada skala besar), sembunyikan label
@@ -135,6 +151,7 @@ const umpCompositionOption = computed(() => {
             trigger: 'axis',
             axisPointer: { type: 'shadow' },
             formatter: (params) => {
+                // Mengambil baris roleStats sesuai indeks batang yang disorot kursor.
                 const item = rows[params?.[0]?.dataIndex];
                 if (!item) return '';
 
@@ -241,8 +258,10 @@ const waitTimeOption = computed(() => {
             trigger: 'axis',
             axisPointer: { type: 'shadow' },
             formatter: (params) => {
+                // Mengambil baris waitStats sesuai indeks batang yang disorot kursor.
                 const item = rows[params?.[0]?.dataIndex];
                 if (!item) return '';
+                // Daftar 5 kategori masa tunggu asli dari backend untuk ditampilkan di tooltip.
                 const rawCategories = ['Sebelum Lulus', '<6 bulan', '6–<12 bulan', '≥12 bulan', 'Masa Tunggu Tidak Tersedia'];
 
                 return `${item.role}<br/>${rawCategories.map((category) => `${category}: ${item.counts[category]} (${formatPercentage(item.percentages?.[category] || 0)})`).join('<br/>')}<br/>Total responden: ${item.total}`;
@@ -266,8 +285,11 @@ const waitTimeOption = computed(() => {
             label: { show: true, position: 'inside', formatter: formatStackPercentageLabel, color: seg.textColor, fontWeight: 700, fontSize: 10 },
             // Memetakan jumlah dan persentase masa tunggu per role untuk tiap segmen.
             data: rows.map((item) => {
+                // Jumlah alumni pada segmen masa tunggu ini.
                 const count = seg.getCount(item);
+                // Total responden pada role karier terkait.
                 const total = Number(item.total || 0);
+                // Persentase segmen terhadap total role karier (1 desimal).
                 const pct = total > 0 ? Number(((count / total) * 100).toFixed(1)) : 0;
 
                 return {
@@ -319,10 +341,13 @@ const waitTableData = computed(() => ({
         { key: 'unavailable', label: 'Tidak Tersedia', align: 'right' },
     ],
     rows: waitStats.value.map((item) => {
+        // Total responden pada role karier terkait.
         const total = Number(item.total || 0);
         // Helper untuk memformat sel masa tunggu: menampilkan jumlah dan persentase, atau '0' jika kosong.
         const fmt = (cat) => {
+            // Jumlah alumni pada kategori masa tunggu `cat`.
             const cnt = Number(item.counts?.[cat] || 0);
+            // Persentase kategori masa tunggu `cat` dari backend.
             const pct = Number(item.percentages?.[cat] || 0);
             return cnt > 0 ? `${formatNumber(cnt, 0)} (${formatPercentage(pct)})` : '0';
         };
@@ -341,11 +366,17 @@ const waitTableData = computed(() => ({
 
 // Menyusun kartu narasi ringkas "Kilas Pendapatan, Masa Tunggu, dan Bobot IKU S1" dari summary backend.
 const analysis = computed(() => {
+    // Total seluruh record alumni yang ditampilkan.
     const totalRecords = records.value.length;
+    // Jumlah alumni yang gajinya dapat dibandingkan dengan ambang 1,2x UMP provinsi.
     const comparable = Number(summary.value.comparable_count || 0);
+    // Jumlah alumni dengan pendapatan >= 1,2x UMP.
     const above = Number(summary.value.above_threshold_count || 0);
+    // Jumlah alumni dengan pendapatan < 1,2x UMP.
     const below = Number(summary.value.below_threshold_count || 0);
+    // Jumlah alumni yang datanya belum dapat dibandingkan dengan 1,2x UMP.
     const unavailable = Math.max(0, totalRecords - comparable);
+    // Persentase pemenuhan ambang >= 1,2x UMP dari summary backend.
     const pct = summary.value.above_threshold_percentage || 0;
 
     return {
@@ -411,7 +442,11 @@ const views = computed(() => [
 </script>
 
 <template>
-    <!-- Kontainer tab terpadu yang merender grafik Status UMP / Masa Tunggu dan meneruskan event klik (@select/@reset). -->
+    <!-- Kontainer tab terpadu yang merender:
+         - Header indikator & switcher tab (Status UMP, Masa Tunggu)
+         - Kartu ringkasan / Kilas Indikator (analysis)
+         - Area grafik ECharts (stacked horizontal bar) serta event klik (@select) dan reset (@reset)
+         - Panel/tabel Data ringkasan per role dan tabel drill-down inline alumni -->
     <AnalyticsTabbedContainer
         :views="views"
         :rows="records"
@@ -421,7 +456,7 @@ const views = computed(() => [
         @select="emit('select', $event)"
         @reset="emit('reset')"
     >
-        <!-- Slot di atas grafik yang menampilkan legenda warna dinamis sesuai tab aktif (view.key). -->
+        <!-- Slot di atas area grafik ECharts: legenda warna dinamis sesuai tab aktif (view.key). -->
         <template #before-chart="{ view }">
             <div class="mb-3">
                 <!-- Legenda Status UMP jika tab aktif adalah Status UMP (Urutan Kiri ke Kanan: Abu-abu -> Merah -> Hijau) -->

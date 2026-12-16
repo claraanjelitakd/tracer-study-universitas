@@ -84,7 +84,7 @@ class ResponseRateExcelExporter
             }
         }
 
-        // Ambil data ringkasan jika status 'all'
+        // Hitung ringkasan capaian per program studi (populasi, sudah, belum, dan persentase) saat ekspor status 'all'.
         $summaryRows = collect();
         if ($status === 'all') {
             $summaryQuery = DB::table('v_analytics_response_rate')
@@ -96,6 +96,7 @@ class ResponseRateExcelExporter
                 $pop = $prodiList->count();
                 $sudah = $prodiList->where('answered', '>', 0)->count();
                 $belum = max($pop - $sudah, 0);
+                // Persentase capaian per prodi: (jumlah / populasi) * 100 dibulatkan 1 desimal.
                 $pctSudah = $pop > 0 ? round(($sudah / $pop) * 100, 1) : 0;
                 $pctBelum = $pop > 0 ? round(($belum / $pop) * 100, 1) : 0;
 
@@ -110,9 +111,11 @@ class ResponseRateExcelExporter
             })->sortByDesc('pct_sudah')->values();
         }
 
+        // Ambil daftar alumni yang sudah dan belum mengisi untuk dipisahkan ke masing-masing worksheet.
         $sudahList = $records->where('answered', '>', 0)->values();
         $belumList = $records->where('answered', 0)->values();
 
+        // Mulai output buffering untuk menyusun XML SpreadsheetML (Excel 2003) secara streaming.
         ob_start();
         echo '<?xml version="1.0" encoding="UTF-8"?>'."\n";
         echo '<?mso-application progid="Excel.Sheet"?>'."\n";
@@ -122,10 +125,12 @@ class ResponseRateExcelExporter
  xmlns:x="urn:schemas-microsoft-com:office:excel"
  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"
  xmlns:html="http://www.w3.org/TR/REC-html40">
+ <!-- Properti dokumen Excel (penulis & waktu pembuatan UTC) -->
  <DocumentProperties xmlns="urn:schemas-microsoft-com:office:office">
   <Author>Tracer Study UKDW</Author>
   <Created><?= now()->utc()->format('Y-m-d\\TH:i:s\\Z') ?></Created>
  </DocumentProperties>
+ <!-- Definisi gaya sel Excel (header hijau UKDW, badge status hijau/kuning, dan baris total) -->
  <Styles>
   <Style ss:ID="Default" ss:Name="Normal">
    <Alignment ss:Vertical="Center"/>

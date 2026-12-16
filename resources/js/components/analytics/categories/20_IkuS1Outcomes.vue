@@ -1,13 +1,19 @@
 <!-- Komponen Indikator IKU S1 Outcomes: Distribusi Bobot Karier Lulusan S1. -->
 <script setup>
 /**
- * Komponen indikator capaian karier lulusan S1 (IKU Outcomes).
+ * Komponen Grafik Universitas GU03 - Indikator IKU S1 Outcomes (Distribusi Bobot Karier Lulusan S1).
  *
- * Menampilkan distribusi perolehan bobot IKU per kategori karier dalam bentuk
- * horizontal stacked bar chart. Tiap kategori karier memuat jumlah responden (n)
- * pada label sumbu kiri, dengan segmen bertumpuk yang menampilkan jumlah dan
- * persentase perolehan bobot (1.2, 1.0, 0.8, 0.6, 0.2-0.5, dan 0.0).
- * Sesuai standar Kepmendikbudristek No. 210/M/2023.
+ * Jenis visualisasi & tab yang tersedia:
+ * - Stacked Horizontal Bar Chart: Tab tunggal "Distribusi Bobot Karier"
+ *   beserta tabel ringkasan perolehan bobot per kategori karier dan tabel drill-down alumni.
+ *
+ * Inti perhitungan:
+ * - Mengacu pada standar Kepmendikbudristek No. 210/M/2023.
+ * - Setiap alumni diklasifikasikan ke dalam tier bobot (1.2, 1.0, 0.8, 0.6, 0.2–0.5, atau 0.0)
+ *   berdasarkan kategori karier, masa tunggu kerja/studi, serta perbandingan gaji/omzet terhadap 1,2x UMP.
+ * - Rumus Skor Akhir IKU = (Sigma Poin Bobot Seluruh Responden / Total Responden Valid IKU) x 100%.
+ * - Untuk status kombinasi (bekerja/wirausaha sekaligus studi lanjut), diterapkan prinsip
+ *   single counting dan highest valid weight = max(bobot_kerja, bobot_studi).
  */
 // Mengimpor computed dan ref (untuk state buka/tutup panel panduan bobot) dari Vue.
 import { computed, ref } from 'vue';
@@ -135,10 +141,15 @@ const CHART_COLOR_TIERS = [
 
 // Fungsi helper untuk mengambil deskripsi syarat bobot spesifik sesuai kategori karier (Karyawan, Founder, Studi, Freelancer).
 const getCategoryTierDesc = (category, tierKey) => {
+    // Normalisasi nama kategori ke huruf kecil untuk pencocokan kata kunci.
     const catLower = (category || '').toLowerCase();
+    // Penanda kategori Karyawan / Bekerja.
     const isKaryawan = catLower.includes('karyawan') || catLower.includes('bekerja');
+    // Penanda kategori Wirausaha / Founder.
     const isFounder = catLower.includes('founder') || catLower.includes('wirausaha');
+    // Penanda kategori Melanjutkan Studi.
     const isStudi = catLower.includes('studi') || catLower.includes('pendidikan');
+    // Penanda kategori Freelancer / Pekerja Lepas.
     const isFreelance = catLower.includes('freelancer') || catLower.includes('lepas');
 
     if (isKaryawan) {
@@ -240,21 +251,31 @@ const stackedOption = computed(() => {
             axisPointer: { type: 'shadow' },
             // Formatter HTML: memecah tiap tier bobot (1.2 s.d. 0.0), jumlah alumni memenuhi IKU, total poin, dan kontribusi.
             formatter: (params) => {
+                // Mengambil indeks kategori karier yang disorot kursor dan objek ringkasannya.
                 const catIdx = params?.[0]?.dataIndex;
                 const catItem = series.value[catIdx];
                 if (!catItem) return '';
 
+                // Mengambil baris alumni pada kategori terkait untuk menghitung rincian per tier bobot.
                 const catRows = records.value.filter((r) => r.career_category === catItem.label);
+                // Total responden pada kategori karier ini (minimal 1 untuk mencegah pembagian nol).
                 const total = catItem.count || catRows.length || 1;
+                // Jumlah alumni yang memperoleh bobot > 0 (memenuhi kriteria IKU).
                 const valid = catItem.valid_count || catRows.filter((r) => Number(r.weight || 0) > 0).length;
+                // Persentase alumni berbobot terhadap total kategori.
                 const validPct = Number(((valid / total) * 100).toFixed(1));
+                // Rata-rata bobot per alumni yang memenuhi kriteria IKU (weighted_score / valid).
                 const avgWeight = valid > 0 ? (catItem.weighted_score / valid).toFixed(2) : '0';
 
+                // Menyusun baris HTML untuk setiap tier bobot yang memiliki jumlah > 0.
                 let tierRowsHtml = '';
                 WEIGHT_TIERS.forEach((tier) => {
+                    // Jumlah alumni pada tier bobot ini.
                     const count = catRows.filter((r) => tier.match(r.weight)).length;
                     if (count > 0) {
+                        // Persentase tier terhadap total alumni pada kategori karier.
                         const pct = ((count / total) * 100).toFixed(1);
+                        // Keterangan syarat bobot khusus untuk kategori karier ini.
                         const desc = getCategoryTierDesc(catItem.label, tier.key);
                         tierRowsHtml += `<div class="py-1 border-b border-slate-100 last:border-b-0">`
                             + `<div class="flex items-center justify-between gap-3 text-xs">`
@@ -310,12 +331,17 @@ const stackedOption = computed(() => {
                 fontSize: 10,
                 // Formatter adaptif: sembunyikan label pada segmen sempit agar tidak bertabrakan dengan segmen sebelah.
                 formatter: ({ value, data }) => {
+                    // Jumlah alumni pada segmen tier bobot ini.
                     const count = Number(data?.count || value || 0);
+                    // Total alumni pada kategori karier terkait.
                     const total = Number(data?.total || 0);
+                    // Persentase segmen terhadap total kategori.
                     const percentage = Number(data?.percentage || 0);
+                    // Batas maksimum sumbu X untuk menghitung rasio lebar segmen terhadap lebar kanvas.
                     const axisMax = Number(data?.axisMax || 0);
                     if (!count || percentage < 7) return '';
 
+                    // Rasio lebar segmen relatif terhadap sumbu X grafik.
                     const widthRatio = axisMax > 0 ? (count / axisMax) : (percentage / 100);
 
                     // Sembunyikan label jika segmen terlalu sempit agar tidak menabrak segmen sebelah
@@ -333,10 +359,15 @@ const stackedOption = computed(() => {
             },
             // Menghitung jumlah alumni yang masuk tier bobot ini untuk setiap kategori karier.
             data: series.value.map((catItem) => {
+                // Menyaring records milik kategori karier terkait.
                 const catRows = records.value.filter((r) => r.career_category === catItem.label);
+                // Menyaring alumni yang bobotnya cocok dengan tier warna saat ini.
                 const tierRows = catRows.filter((r) => tier.match(r.weight));
+                // Jumlah alumni dalam tier ini.
                 const count = tierRows.length;
+                // Total alumni pada kategori karier (minimal 1 agar aman dari pembagian nol).
                 const total = catItem.count || catRows.length || 1;
+                // Persentase alumni dalam tier ini terhadap total kategori (1 desimal).
                 const pct = Number(((count / total) * 100).toFixed(1));
 
                 return {
@@ -372,16 +403,23 @@ const tableData = computed(() => ({
         { key: 'percentage', label: 'Kontribusi IKU (%)', align: 'right' },
     ],
     rows: series.value.map((catItem) => {
+        // Menyaring data individu alumni per kategori karier.
         const catRows = records.value.filter((r) => r.career_category === catItem.label);
+        // Total responden pada kategori karier ini.
         const total = catItem.count || catRows.length || 1;
+        // Jumlah alumni berbobot (> 0) pada kategori karier ini.
         const valid = catItem.valid_count || catRows.filter((r) => Number(r.weight || 0) > 0).length;
+        // Rasio persentase alumni berbobot terhadap total kategori.
         const validPct = Number(((valid / total) * 100).toFixed(1));
 
         // Helper untuk memformat isi sel tabel: jumlah alumni dan persentasenya pada tier bobot tertentu.
         const getTierCell = (tierKey) => {
+            // Mencari definisi tier bobot berdasarkan key.
             const tier = WEIGHT_TIERS.find((t) => t.key === tierKey);
+            // Menghitung jumlah alumni yang masuk tier tersebut.
             const count = catRows.filter((r) => tier.match(r.weight)).length;
             if (count === 0) return '-';
+            // Persentase kontribusi tier dalam kategori karier.
             const pct = ((count / total) * 100).toFixed(1);
             return `${formatNumber(count, 0)} (${formatPercentage(pct)})`;
         };
@@ -445,7 +483,11 @@ const views = computed(() => [
 </script>
 
 <template>
-    <!-- Kontainer tab terpadu yang merender grafik bobot IKU dan meneruskan event klik (@select/@reset) ke induk. -->
+    <!-- Kontainer tab terpadu yang merender:
+         - Header indikator & switcher tab ("Distribusi Bobot Karier")
+         - Kartu ringkasan / Kilas Indikator (weightAnalysis)
+         - Area grafik ECharts (stacked horizontal bar) serta event klik (@select) dan reset (@reset)
+         - Panel/tabel Data ringkasan tier bobot dan tabel drill-down inline alumni -->
     <AnalyticsTabbedContainer
         :views="views"
         :rows="records"
@@ -455,7 +497,7 @@ const views = computed(() => [
         @select="emit('select', $event)"
         @reset="emit('reset')"
     >
-        <!-- Slot di atas grafik untuk legenda warna bobot dan panel panduan formula IKU S1. -->
+        <!-- Slot di atas area grafik ECharts: legenda warna bobot, tombol filter panduan, dan panel formula IKU S1. -->
         <template #before-chart>
             <div class="mb-3 space-y-2.5">
                 <!-- Legenda Keterangan Warna di Atas Grafik (Konsisten dengan Response Rate) -->

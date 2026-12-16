@@ -1,14 +1,14 @@
 <script setup>
 /**
- * Komponen Indikator 16: Gap Kompetensi Lulusan (F17).
+ * Komponen Indikator GU18: Gap Kompetensi Lulusan (F17).
  *
- * Mengelola visualisasi gap kompetensi lulusan dalam 2 mode perspektif:
- * 1. Gap Analysis Diagram per Dimensi (Satu per satu: Etika, Keahlian Bidang Ilmu, dsb.)
- *    Model visual segitiga area "THE GAP" antara garis Potential (Where We Want To Be)
- *    dan Performance (Where We Are) sesuai standar presentasi analitik bisnis / PowerPoint.
- * 2. Peta Komparasi Seluruh Dimensi (Kombinasi Bar & Line 7 Aspek F17 sekaligus).
+ * Jenis visualisasi & tab yang tersedia:
+ * 1. Tab "Diagram Gap per Dimensi": Diagram garis dan area segitiga "THE GAP" per dimensi kompetensi (dengan selector 7 aspek).
+ * 2. Tab "Komparasi Seluruh Dimensi": Grafik batang berpasangan (grouped bar) membandingkan skor saat lulus vs kebutuhan kerja pada 7 aspek F17.
  *
- * Dilengkapi narasi analisis mendalam berstandar laporan resmi Tracer Study UKDW Subbab 4.17.
+ * Inti perhitungan:
+ * - Membandingkan skor Performance (bekal kompetensi saat lulus) terhadap Potential (tuntutan kompetensi dunia kerja) pada skala Likert 1-5.
+ * - Rumus Gap Selisih: Performance - Potential (bernilai negatif jika defisit, 0 jika selaras, dan positif jika surplus).
  */
 // Mengimpor helper computed dan ref dari Vue untuk nilai turunan reaktif dan state dimensi kompetensi terpilih.
 import { computed, ref } from 'vue';
@@ -667,7 +667,7 @@ const views = computed(() => [
 </script>
 
 <template>
-    <!-- Kontainer tab terpadu yang merender grafik, tabel, analisis, serta meneruskan event klik (@select) dan reset (@reset) ke induk -->
+    <!-- Kontainer tab terpadu (GU18): merender header & switcher tab, Kilas Indikator, area grafik ECharts, dan panel/tabel Data serta meneruskan event klik (@select) dan reset (@reset) ke induk -->
     <AnalyticsTabbedContainer
         :views="views"
         :rows="records"

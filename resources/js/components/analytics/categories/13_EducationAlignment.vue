@@ -1,10 +1,15 @@
 <script setup>
 /**
- * Komponen Indikator 13: Keselarasan Tingkat Pendidikan Sesuai Pekerjaan per Prodi (Vertical Match - F15).
+ * Komponen Indikator GU16: Keselarasan Tingkat Pendidikan Sesuai Pekerjaan per Prodi (Vertical Match - F15).
  *
- * Mengadopsi Gambar 4.14 Laporan Tracer Study UKDW:
- * 1. Bar Chart: Respon Keselarasan Tingkat Pendidikan yang Sama per Program Studi (Gambar 4.14)
- * 2. Stacked Bar: Komposisi Lengkap Kualifikasi Pendidikan per Program Studi
+ * Jenis visualisasi & tab yang tersedia:
+ * 1. Tab "Vertical Match Garis": Grafik garis persentase keselarasan tingkat pendidikan yang sama per program studi.
+ * 2. Tab "Komposisi Kualifikasi": Grafik batang bertumpuk 100% komposisi 4 kategori kualifikasi pendidikan per program studi.
+ * (Tersedia pula konfigurasi pendukung matriks heatmap sebaran kualifikasi).
+ *
+ * Inti perhitungan:
+ * - Rumus Vertical Match: (Jumlah alumni dengan tingkat pendidikan "Sama" atau "Setingkat" / Total Responden Prodi) x 100%.
+ * - Proporsi sebaran 4 tingkat kualifikasi kerja (Setingkat lebih tinggi, Sama, Setingkat lebih rendah, Tidak perlu pendidikan tinggi).
  */
 // Mengimpor helper computed dari Vue untuk menghitung properti turunan secara reaktif saat props berubah.
 import { computed } from 'vue';
@@ -704,7 +709,7 @@ const views = computed(() => [
 </script>
 
 <template>
-    <!-- Kontainer tab terpadu yang merender grafik, tabel, dan analisis serta meneruskan event klik (@select) dan reset (@reset) ke induk -->
+    <!-- Kontainer tab terpadu (GU16): merender header & switcher tab, Kilas Indikator, area grafik ECharts, dan panel/tabel Data serta meneruskan event klik (@select) dan reset (@reset) ke induk -->
     <AnalyticsTabbedContainer
         :views="views"
         :rows="records"

@@ -1,10 +1,20 @@
 <script setup>
 /**
- * Komponen Indikator 03: Waktu Mulai Mencari Pekerjaan (F3).
+ * Komponen Grafik Universitas GU06 (Indikator 06): Waktu Mulai Mencari Pekerjaan (Instrumen F3).
  *
- * Mengelola visualisasi waktu mulai mencari kerja secara mandiri:
- * 1. Stacked Bar Chart: Komposisi jumlah fase sebelum, setelah, atau tidak mencari kerja.
- * Dilengkapi narasi analisis komprehensif berstandar laporan resmi Tracer Study UKDW.
+ * Jenis visualisasi:
+ * - Horizontal Stacked Bar Chart berbasis jumlah alumni pada 3 fase pencarian kerja
+ *   (`Sebelum lulus`, `Setelah lulus`, `Tidak mencari kerja`) dengan 4 segmen kanonik masa tunggu.
+ *
+ * Tab / mode yang tersedia:
+ * - Dikelola melalui `AnalyticsTabbedContainer` dengan tab `Rentang Waktu Bertumpuk` (`timing_stacked`),
+ *   switcher mode `Grafik` dan `Data`, serta panel Drill-Down Inline alumni.
+ *
+ * Inti perhitungan:
+ * - Mengagregasi jumlah alumni per fase dan segmen masa tunggu (`after_unavailable`, `after_over_12` +
+ *   `not_searching`, `after_6_to_12`, serta `after_under_6` + `before_graduation`).
+ * - Menghitung persentase tiap segmen terhadap total alumni pada fase terkait dan membulatkan batas
+ *   maksimum sumbu X ke kelipatan 10 terdekat.
  */
 // Mengimpor helper reaktif `computed` dari Vue agar nilai olahan otomatis diperbarui saat props berubah.
 import { computed } from 'vue';

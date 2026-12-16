@@ -1,14 +1,20 @@
 <script setup>
 /**
- * Komponen Indikator 01: Response Rate Universitas dan Program Studi.
+ * Komponen Grafik Universitas GU01 (Indikator 01): Response Rate Universitas dan Program Studi.
  *
- * Mengimplementasikan satu visualisasi response rate dengan panjang batang proporsional
- * terhadap persentase capaian, garis target, jumlah responden, dan inline drill-down.
- * Kartu Kilas Indikator menyajikan narasi ringkas dan manusiawi yang terinspirasi dari
- *    Daily Summary Apple iOS Weather (bebas dari AI slop).
- * Inline Data Table Drill-Down ("Don't Make Me Think"): Saat batang grafik diklik,
- *    daftar data responden langsung muncul secara mulus di bawah grafik lengkap
- *    dengan filter status, pencarian, aksi kontak (WhatsApp/Email), dan unduh Excel.
+ * Jenis visualisasi:
+ * - Stacked Horizontal Bar Chart partisipasi alumni per program studi (panjang batang = total populasi,
+ *   segmen abu-abu = belum mengisi, segmen berwarna = sudah mengisi sesuai status target).
+ * - Dilengkapi mode tabulasi Data dan panel Drill-Down Inline responden alumni di bawah grafik.
+ *
+ * Tab / mode yang tersedia:
+ * - Mode utama: `Grafik` (visualisasi ECharts interaktif) dan `Data` (tabel ringkasan capaian per prodi).
+ * - Filter inline drill-down: `Semua`, `Sudah Mengisi`, dan `Belum Mengisi` beserta pencarian nama/NIM.
+ *
+ * Inti perhitungan:
+ * - Persentase response rate dihitung dari `(respondents / population) * 100` dan selisih target dari
+ *   `response_rate - target` (ambang default 60%, kategori >= target, 30%-<target, dan <30%).
+ * - Pengurutan prodi dapat dibalik (tertinggi ke terendah atau sebaliknya) melalui state `sortAsc`.
  */
 // Mengimpor helper reaktif Vue (`computed`, `ref`, `watch`) untuk mengelola state lokal dan data turunan grafik.
 import { computed, ref, watch } from 'vue';
@@ -1093,7 +1099,7 @@ const downloadAllDataExcel = () => {
                             Partisipasi alumni per program studi. Segmen abu-abu di sisi kiri menunjukkan alumni yang belum mengisi kuesioner (beserta jumlahnya), sedangkan segmen berwarna di sisi kanan menunjukkan alumni yang sudah mengisi (persentase dan rasio responden terhadap total alumni).
                         </p>
 
-                        <!-- Kotak ringkasan partisipasi -->
+                        <!-- Kartu Ringkasan / Kilas Indikator Partisipasi -->
                         <div class="rounded-lg border border-slate-200 bg-slate-50/70 p-4">
                             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 pb-2">
                                 <span class="text-xs font-bold uppercase tracking-wider text-slate-700">

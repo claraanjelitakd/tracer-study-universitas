@@ -1,11 +1,16 @@
 <script setup>
 /**
- * Komponen Indikator 11: Pendapatan per Bulan dan Ambang 1,2× UMP Provinsi.
+ * Komponen Indikator GU14: Pendapatan per Bulan dan Ambang 1,2x UMP Provinsi.
  *
- * Mengelola visualisasi pendapatan alumni dengan standar analitik mendalam:
- * 1. Line/Bar: Median Gaji per Program Studi (Lengkap dengan Min, Q1, Median, Q3, Max, nama tidak terpotong)
- * 2. Bar per Prodi: Pemenuhan Ambang 1,2× UMP per Jurusan beserta daftar alumni belum memenuhi ambang
- * 3. Peta Spasial Interaktif: Sebaran provinsi kerja, jumlah alumni, dan perbandingan UMP
+ * Jenis visualisasi & tab yang tersedia:
+ * 1. Tab "Median & Kuartil Prodi": Grafik garis 3 kuartil (Q1, Median Q2, Q3) beserta min-max per program studi.
+ * 2. Tab "Gaji vs Ambang UMP": Grafik batang bertumpuk 100% pemenuhan ambang 1,2x UMP per program studi.
+ * 3. Tab "Status per Provinsi": Grafik batang bertumpuk 100% status pemenuhan ambang 1,2x UMP per provinsi penempatan.
+ *
+ * Inti perhitungan:
+ * - Statistik lima angka pendapatan (Min, Q1, Median, Q3, Max) per program studi dari backend.
+ * - Evaluasi kelayakan pendapatan alumni terhadap ambang batas 1,2x UMP provinsi tempat bekerja,
+ *   termasuk daftar alumni yang belum memenuhi ambang beserta selisih kekurangan gaji (threshold - salary).
  */
 // Mengimpor helper computed dan ref dari Vue untuk state reaktif dan nilai turunan otomatis.
 import { computed, ref } from 'vue';
@@ -683,9 +688,9 @@ const views = computed(() => [
 </script>
 
 <template>
-    <!-- Wadah utama halaman indikator pendapatan: menumpuk kontainer grafik dan tabel alumni di bawah ambang UMP -->
+    <!-- Wadah utama halaman indikator GU14: menumpuk kontainer grafik bertab dan tabel telusur alumni di bawah ambang UMP -->
     <div class="space-y-6">
-        <!-- Kontainer Tabbed Terpadu yang merender 3 tab grafik/tabel dan meneruskan event klik (@select) serta reset (@reset) -->
+        <!-- Kontainer Tabbed Terpadu: merender header & switcher tab, kartu Kilas Indikator, area grafik ECharts, serta panel/tabel Data & drill-down -->
         <AnalyticsTabbedContainer
             :views="views"
             :rows="records"

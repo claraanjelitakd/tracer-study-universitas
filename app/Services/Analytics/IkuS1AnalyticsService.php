@@ -55,6 +55,9 @@ class IkuS1AnalyticsService
      * Hanya mahasiswa dengan status akademik Lulus yang masuk populasi. Status
      * aktif, AR, AK, Drop Out, Pindah, dan Cuti tidak ikut dalam denominator.
      *
+     * @param  string|null  $selectedYear  Filter tahun kelulusan atau 'ALL'.
+     * @param  string|null  $prodiId  Filter kode program studi opsional.
+     * @param  string|null  $selectedAngkatan  Filter tahun angkatan masuk atau 'ALL'.
      * @return array<string, mixed> Payload chart, tabel, ringkasan, dan metodologi.
      */
     public function buildAeeChart(?string $selectedYear = null, ?string $prodiId = null, ?string $selectedAngkatan = null): array
@@ -113,16 +116,17 @@ class IkuS1AnalyticsService
             ];
         })->sortByDesc('achievement')->values(); // Urutkan prodi dari capaian AEE tertinggi.
 
+        // Hitung ringkasan AEE agregat seluruh prodi yang lolos filter.
         $eligibleRows = $records->where('is_excluded', 0);
         $eligible = $eligibleRows->count();
-        $onTime = $eligibleRows->where('is_lulus_tepat_waktu', 1)->count();
+        $onTime = $eligibleRows->where('is_lulus_tepat_waktu', 1)->count(); // Total lulusan tepat waktu (masa studi <= 4 tahun).
         $late = $eligibleRows
             ->where('status_mahasiswa', 'Lulus')
             ->where('is_lulus_tepat_waktu', 0)
             ->count();
         $unidentified = $eligible - $onTime - $late;
-        $aeeRealization = $this->percentage($onTime, $eligible);
-        $programAchievements = $series->where('eligible', '>', 0)->pluck('achievement');
+        $aeeRealization = $this->percentage($onTime, $eligible); // Realisasi agregat: (total tepat waktu / total denominator) * 100%.
+        $programAchievements = $series->where('eligible', '>', 0)->pluck('achievement'); // Ambil capaian tiap prodi yang memiliki denominator > 0 untuk rata-rata AEE PT.
         $topProgram = $series->first();
         $overallAeeIdeal = (float) config('iku.s1.aee_ideal', self::DEFAULT_AEE_IDEAL_S1);
 
@@ -177,14 +181,17 @@ class IkuS1AnalyticsService
      * Membuat payload persentase lulusan S1 yang bekerja, berwirausaha, atau studi lanjut.
      *
      * @param  int|null  $umpYear  Tahun UMP yang dipakai sebagai ambang gaji.
+     * @param  string|null  $selectedYear  Filter tahun kelulusan atau 'ALL'.
+     * @param  string|null  $prodiId  Filter kode program studi opsional.
+     * @param  string|null  $selectedAngkatan  Filter tahun angkatan masuk atau 'ALL'.
      * @return array<string, mixed> Payload chart bobot karier dan rincian responden.
      */
     public function buildOutcomeChart(?int $umpYear = null, ?string $selectedYear = null, ?string $prodiId = null, ?string $selectedAngkatan = null): array
     {
-        // Klasifikasikan seluruh lulusan S1 sekaligus agar konsisten dengan grafik UMP berbobot.
+        // Klasifikasikan seluruh lulusan S1 sekaligus dengan prinsip single counting (satu alumni satu kategori utama).
         $classified = $this->classifiedOutcomes($umpYear, $selectedYear, $prodiId, $selectedAngkatan);
-        // Penyebut t mencakup seluruh responden bekerja, berwirausaha, atau studi lanjut,
-        // termasuk yang bobotnya 0; baris berbobot 0 tidak menambah pembilang.
+        // Penyebut t mencakup seluruh responden bekerja, berwirausaha, atau studi lanjut (single counting),
+        // termasuk yang bobotnya 0; baris berbobot 0 tetap masuk t tetapi tidak menambah pembilang.
         $valid = $classified->whereIn('career_category', self::VALID_CAREER_CATEGORIES);
         $weightedRespondentCount = $valid->filter(fn (array $row): bool => $row['weight'] > 0)->count(); // Jumlah alumni yang mendapat bobot > 0.
         $weightedScore = round($valid->sum('weight'), 4); // Total poin pembilang Σ(n_i * k_i).
@@ -255,6 +262,9 @@ class IkuS1AnalyticsService
      * status sebelum/sesudah lulus, dan bobot yang kemudian direkap oleh IKU.
      *
      * @param  int|null  $umpYear  Tahun UMP yang dipakai sebagai ambang.
+     * @param  string|null  $selectedYear  Filter tahun kelulusan atau 'ALL'.
+     * @param  string|null  $prodiId  Filter kode program studi opsional.
+     * @param  string|null  $selectedAngkatan  Filter tahun angkatan masuk atau 'ALL'.
      * @return array<string, mixed> Payload perbandingan UMP berbobot.
      */
     public function buildUmpWeightedChart(?int $umpYear = null, ?string $selectedYear = null, ?string $prodiId = null, ?string $selectedAngkatan = null): array
@@ -398,6 +408,9 @@ class IkuS1AnalyticsService
 
     /**
      * Mengambil tahun UMP aktif yang benar-benar tersedia.
+     *
+     * @param  int|null  $umpYear  Tahun UMP pilihan caller (opsional).
+     * @return int|null Tahun UMP terpilih atau tahun terbaru di database.
      */
     private function resolveUmpYear(?int $umpYear): ?int
     {
@@ -411,6 +424,12 @@ class IkuS1AnalyticsService
     /**
      * Mengklasifikasikan seluruh lulusan S1 sekali untuk dipakai oleh dua
      * grafik IKU agar formula dan rincian individu tidak bercabang berbeda.
+     *
+     * @param  int|null  $umpYear  Tahun UMP acuan opsional.
+     * @param  string|null  $selectedYear  Filter tahun kelulusan atau 'ALL'.
+     * @param  string|null  $prodiId  Filter kode program studi opsional.
+     * @param  string|null  $selectedAngkatan  Filter tahun angkatan masuk atau 'ALL'.
+     * @return Collection<int, array<string, mixed>> Koleksi hasil klasifikasi individu lulusan.
      */
     private function classifiedOutcomes(?int $umpYear, ?string $selectedYear = null, ?string $prodiId = null, ?string $selectedAngkatan = null): Collection
     {
@@ -499,12 +518,13 @@ class IkuS1AnalyticsService
      */
     private function classifyOutcome(object $row, Collection $umpRows): array
     {
-        $category = $this->careerCategory($row); // Tentukan kategori karier kanonik (Karyawan, Founder, Freelancer, Studi, dll).
+        // Aturan single counting: tentukan tepat satu kategori karier kanonik per alumni.
+        $category = $this->careerCategory($row);
         $ump = $umpRows->get($row->kode_provinsi); // Ambil nominal UMP provinsi tempat kerja alumni.
-        $threshold = $ump === null ? null : $ump * (float) config('iku.s1.ump_multiplier', 1.2); // Hitung ambang batas 1,2x UMP.
+        $threshold = $ump === null ? null : $ump * (float) config('iku.s1.ump_multiplier', 1.2); // Hitung ambang batas gaji = 1,2x UMP provinsi.
         $salary = $row->gaji === null ? null : (float) $row->gaji; // Nominal gaji alumni dari biodata/kuesioner.
         $isFurtherStudy = $category === 'Melanjutkan Pendidikan';
-        // Bandingkan apakah gaji alumni berada di atas ambang 1,2x UMP (null jika gaji/UMP belum tersedia).
+        // Bandingkan apakah gaji alumni secara ketat di atas ambang 1,2x UMP (null jika gaji/UMP belum tersedia).
         $salaryAboveThreshold = ($salary !== null && $threshold !== null)
             ? $salary > $threshold
             : null;
@@ -528,7 +548,7 @@ class IkuS1AnalyticsService
             }
         }
         $months = $this->resolveWaitMonths($row, $beforeGraduation); // Hitung masa tunggu dalam bulan.
-        $weight = $this->resolveWeight($category, $beforeGraduation, $months, $salaryAboveThreshold, $row); // Hitung bobot IKU S1.
+        $weight = $this->resolveWeight($category, $beforeGraduation, $months, $salaryAboveThreshold, $row); // Hitung bobot IKU S1 dengan prinsip highest valid weight.
 
         return [
             'academic_id' => (int) $row->academic_id,
@@ -800,6 +820,7 @@ class IkuS1AnalyticsService
      * sehingga harus disaring sebelum pencocokan kategori Karyawan.
      *
      * @param  string  $status  Status karier dalam huruf kecil.
+     * @return bool True jika status menyatakan tidak/belum bekerja.
      */
     private function isNotWorkingStatus(string $status): bool
     {
@@ -858,7 +879,7 @@ class IkuS1AnalyticsService
      * @param  string  $category  Kategori karier kanonik.
      * @param  bool|null  $beforeGraduation  Status pekerjaan sebelum lulus.
      * @param  float|null  $months  Masa tunggu setelah atau sebelum lulus.
-     * @param  bool  $salaryAboveThreshold  Gaji di atas 1,2× UMP.
+     * @param  bool|null  $salaryAboveThreshold  Gaji di atas 1,2× UMP (null jika data gaji/UMP tidak tersedia).
      * @param  object  $row  Baris view lulusan untuk tanggal studi lanjut.
      * @return float Bobot, nol berarti tidak memenuhi kriteria.
      */
@@ -890,7 +911,7 @@ class IkuS1AnalyticsService
             $weights = config('iku.s1.weights', []);
 
             if ($beforeGraduation) {
-                // Bekerja sebelum lulus: bobot 1.0 jika gaji >= 1,2x UMP, atau 0.6 jika < 1,2x UMP.
+                // Bekerja sebelum lulus: bobot 1.0 jika gaji > 1,2x UMP, atau 0.6 jika <= 1,2x UMP.
                 $workWeight = $salaryAboveThreshold
                     ? (float) ($weights['before_graduation_above_ump'] ?? 1.0)
                     : (float) ($weights['before_graduation_below_ump'] ?? 0.6);
@@ -899,7 +920,7 @@ class IkuS1AnalyticsService
                 $high = $salaryAboveThreshold; // Gaji memenuhi ambang (> 1,2x UMP).
 
                 if ($category === 'Founder / Co-Founder') {
-                    // Founder: tunggu <6 bln & >=1,2x UMP = 1.2; >=6 bln & >=1,2x UMP = 1.0; <6 bln & <UMP = 0.8; >=6 bln & <UMP = 0.6.
+                    // Founder: tunggu <6 bln & >1,2x UMP = 1.2; >=6 bln & >1,2x UMP = 1.0; <6 bln & <=UMP = 0.8; >=6 bln & <=UMP = 0.6.
                     $workWeight = $short && $high
                         ? (float) ($weights['founder_after_under_6_above_ump'] ?? 1.2)
                         : (! $short && $high
@@ -908,7 +929,7 @@ class IkuS1AnalyticsService
                                 ? (float) ($weights['founder_after_under_6_below_ump'] ?? 0.8)
                                 : (float) ($weights['founder_after_6_plus_below_ump'] ?? 0.6)));
                 } elseif ($category === 'Freelancer') {
-                    // Freelancer: bobot proporsional 0.5 / 0.4 / 0.3 / 0.2 sesuai masa tunggu & ambang UMP.
+                    // Freelancer: bobot proporsional 0.5 / 0.4 / 0.3 / 0.2 sesuai masa tunggu (<6 vs >=6 bln) & ambang 1,2x UMP.
                     $workWeight = $short && $high
                         ? (float) ($weights['freelancer_after_under_6_above_ump'] ?? 0.5)
                         : (! $short && $high
@@ -920,7 +941,7 @@ class IkuS1AnalyticsService
                     // Wirausaha tanpa role terstruktur tidak diberi bobot otomatis (0.0).
                     $workWeight = 0.0;
                 } else {
-                    // Kategori Karyawan: <6 bln & >=1,2x UMP = 1.0; 6-<12 bln & >=1,2x UMP = 0.8; <1,2x UMP = 0.6.
+                    // Kategori Karyawan: <6 bln & >1,2x UMP = 1.0; 6-<12 bln & >1,2x UMP = 0.8; <=1,2x UMP = 0.6.
                     if ($short && $high) {
                         $workWeight = (float) ($weights['employee_after_under_6_above_ump'] ?? 1.0);
                     } elseif ($high) {
@@ -932,7 +953,7 @@ class IkuS1AnalyticsService
             }
         }
 
-        // Ambil bobot tertinggi antara pekerjaan vs studi lanjut (jika alumni bekerja sambil studi lanjut).
+        // Aturan highest valid weight: ambil bobot tertinggi antara pekerjaan vs studi lanjut (untuk kasus bekerja sambil studi lanjut).
         return max($workWeight, $studyWeight);
     }
 

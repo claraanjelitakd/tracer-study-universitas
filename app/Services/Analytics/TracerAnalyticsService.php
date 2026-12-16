@@ -1192,7 +1192,7 @@ class TracerAnalyticsService
                     'range' => $first['range'],
                     'segment_key' => $segmentKey,
                     'count' => $count,
-                    'percentage' => $this->percentage($count, max($records->count(), 1)),
+                    'percentage' => $this->percentage($count, max($records->count(), 1)), // Persentase segmen terhadap total F3 valid.
                 ];
             })
             ->filter()
@@ -1227,6 +1227,7 @@ class TracerAnalyticsService
                 'phase' => $group['phase'],
                 'counts' => $counts,
                 'total' => array_sum($counts),
+                // Hitung persentase masing-masing segmen relatif terhadap total di dalam fase ini.
                 'percentages' => collect($counts)->mapWithKeys(fn (int $count, string $key): array => [$key => $this->percentage($count, array_sum($counts))])->all(),
             ];
         })->all();
@@ -1339,7 +1340,7 @@ class TracerAnalyticsService
                 'label' => $label,
                 'count' => count($values),
                 'median' => $this->median($values),
-                'percentage' => $this->percentage(count($values), $records->where('kode_pertanyaan', 'F6')->count()),
+                'percentage' => $this->percentage(count($values), $records->where('kode_pertanyaan', 'F6')->count()), // Persentase relatif terhadap total responden F6.
             ];
         })->values()->all();
 
@@ -2275,6 +2276,7 @@ class TracerAnalyticsService
         $records = $records->map(function (array $record) use ($median): array {
             $record['comparison'] = $median === null
                 ? 'Belum dapat dibandingkan'
+                // Gunakan toleransi epsilon untuk perbandingan float agar nilai yang setara median tidak meleset karena pembulatan.
                 : (abs($record['months'] - $median) <= self::WAIT_TIME_MEDIAN_EPSILON
                     ? 'Sama dengan median'
                     : ($record['months'] < $median ? 'Lebih cepat' : 'Lebih lama'));
@@ -2432,6 +2434,7 @@ class TracerAnalyticsService
             $salary = $this->numericValue($row->gaji);
             $ump = $this->numericValue($row->ump);
             $threshold = $this->numericValue($row->threshold);
+            // Alumni dapat dibandingkan jika gaji > 0 serta nilai UMP dan ambang 1,2x UMP tersedia.
             $isComparable = $salary !== null
                 && $salary > 0
                 && $ump !== null
@@ -2467,11 +2470,10 @@ class TracerAnalyticsService
     }
 
     /**
-     * Menyusun grafik sebaran lokasi kerja dari alamat perusahaan.
+     * Menyusun grafik sebaran lokasi kerja dari alamat perusahaan (belum digunakan).
      *
      * @return array<string, mixed>
      */
-    // (belum digunakan)
     private function workLocationChart(Collection $rows): array
     {
         // Agregasi jumlah alumni per provinsi tempat kerja dan ambil daftar record individunya.
@@ -2877,11 +2879,10 @@ class TracerAnalyticsService
     }
 
     /**
-     * Menyusun grafik audit kelengkapan profil alumni.
+     * Menyusun grafik audit kelengkapan profil alumni (belum digunakan).
      *
      * @return array<string, mixed>
      */
-    // (belum digunakan)
     private function profileCompletionChart(Collection $rows): array
     {
         // Hitung jumlah alumni dengan profil lengkap vs belum lengkap.

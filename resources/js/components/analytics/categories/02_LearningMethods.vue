@@ -1,16 +1,21 @@
 <script setup>
 /**
- * Komponen Indikator 02: Penekanan Metode Pembelajaran.
+ * Komponen Grafik Universitas GU05 (Indikator 05): Penekanan Metode Pembelajaran (Instrumen F21-F27).
  *
- * Mengimplementasikan visualisasi analitik terpadu (Unified Visual + Inline Data Drill-Down):
- * 1. Visualisasi 1 (Utama): Radar Chart (Jaring Laba-laba) profil penekanan 7 metode belajar
- *    bersih, formal, elegan, tanpa warna biru atau teks dekoratif yang membingungkan.
- * 2. Visualisasi 2: Line Chart Penekanan Metode Belajar Rata-rata Skor INT (Gambar 4.3 Laporan Resmi UKDW).
- * 3. Visualisasi 3: Distribusi Pilihan Skala Responden (100% Horizontal Stacked Bar) label utuh tanpa terpotong.
- * 4. Visualisasi 4: Perbandingan Metode per Program Studi (matriks ECharts dengan gradasi monokromatik hijau UKDW).
- * 5. Kartu Kilas Indikator Alami: Narasi 100% dinamis terhitung dari data aktif (bebas hardcode).
- * 6. Inline Data Drill-Down ("Don't Make Me Think"): Rincian distribusi skala (1 warna konsisten hijau UKDW)
- *    dan ranking prodi terbuka mulus saat metode diklik.
+ * Jenis visualisasi:
+ * 1. Diagram Radar (Jaring Laba-laba): Profil keseimbangan penekanan 7 metode belajar pada skala Likert 1-5.
+ * 2. Distribusi Skala (100% Horizontal Stacked Bar): Proporsi pilihan jawaban alumni dari skala 1 s.d. 5.
+ * 3. Perbandingan Prodi (Heatmap Matriks): Intensitas skor penekanan 7 metode pada tiap program studi.
+ *
+ * Tab / mode yang tersedia:
+ * - Switcher mode utama: `Grafik` dan `Data` (tabel ringkasan rerata skor & predikat).
+ * - Switcher tab grafik: `Diagram Radar` (`radar`), `Distribusi Skala` (`stacked`), dan `Perbandingan Prodi` (`heatmap`).
+ * - Dilengkapi pill selector Rincian Cepat dan panel Drill-Down Inline per metode.
+ *
+ * Inti perhitungan:
+ * - Rerata keseluruhan dihitung dari rata-rata skor `average` seluruh metode aktif, lalu dibulatkan ke
+ *   skor integer (`score_int`) 1-5 untuk penempatan simpul Radar dan warna sel Heatmap.
+ * - Persentase distribusi skala 1-5 dan pengurutan metode/prodi tertinggi-terendah dihitung dinamis dari payload.
  */
 // Mengimpor helper reaktif Vue (`computed`, `ref`, `watch`) untuk mengelola state tab, seleksi metode, dan data olahan grafik.
 import { computed, ref, watch } from 'vue';
@@ -208,6 +213,7 @@ const analysisContext = computed(() => {
         return null;
     }
 
+    // Menghitung rata-rata skor keseluruhan dari seluruh metode pembelajaran aktif.
     const scores = list.map((s) => Number(s.average || s.score || 0)).filter((v) => v > 0);
     const overallAvgNum = scores.length > 0
         ? scores.reduce((a, b) => a + b, 0) / scores.length
@@ -215,6 +221,7 @@ const analysisContext = computed(() => {
     const overallInt = Math.round(overallAvgNum);
     const overallLabel = scaleDescriptions[overallInt] || 'Besar';
 
+    // Mengurutkan metode pembelajaran dari skor rata-rata tertinggi ke terendah.
     const sorted = [...list].sort((a, b) => {
         const valA = Number(a.average ?? a.score ?? 5);
         const valB = Number(b.average ?? b.score ?? 5);
@@ -1576,6 +1583,7 @@ const paginatedMethodRecords = computed(() => {
                 </p>
             </div>
 
+            <!-- Panel Rincian Distribusi Skala dan Skor per Program Studi -->
             <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
                 <!-- 1. Distribusi Pilihan Skala Responden (1 WARNA KONSISTEN HIJAU UKDW) -->
                 <div class="rounded-lg border border-slate-200 p-4 bg-white">

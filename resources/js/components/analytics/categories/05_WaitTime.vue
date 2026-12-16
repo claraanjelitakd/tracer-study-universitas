@@ -1,13 +1,20 @@
 <script setup>
 /**
- * Komponen Indikator 05: Waktu Memperoleh Pekerjaan (F502 / F506).
+ * Komponen Grafik Universitas GU08 (Indikator 08): Waktu Memperoleh Pekerjaan (Instrumen F502 / F506).
  *
- * Mengelola visualisasi masa tunggu lulusan per program studi dengan statistik kuartil lengkap:
- * - Kuartil 1 (Q1, 25% tercepat)
- * - Median / Kuartil 2 (Q2, 50% titik tengah)
- * - Kuartil 3 (Q3, 75% ambang atas)
- * - Rentang Interkuartil (IQR = Q3 - Q1) untuk mengukur dispersi ke median.
- * Dilengkapi narasi analisis mendalam berstandar laporan resmi Tracer Study UKDW.
+ * Jenis visualisasi:
+ * - Multi-Line Quartile Chart (3 garis statistik: Kuartil 1 Q1, Median Q2, dan Kuartil 3 Q3) per program studi.
+ *
+ * Tab / mode yang tersedia:
+ * - Dikelola melalui `AnalyticsTabbedContainer` dengan tab `Waktu Tunggu per Prodi` (`prodi_quartiles`),
+ *   switcher mode `Grafik` dan `Data`, serta panel Drill-Down Inline alumni.
+ *
+ * Inti perhitungan:
+ * - Mengelompokkan data waktu tunggu (bulan) per program studi, menyaring nilai valid >= 0, lalu
+ *   menghitung Q1 (persentil ke-25), Median/Q2 (persentil ke-50), Q3 (persentil ke-75) dengan interpolasi
+ *   linear, serta Rentang Interkuartil (`IQR = Q3 - Q1`).
+ * - Garis Q1/Q3 dan kolom kuartil pada tabel hanya ditampilkan untuk prodi dengan sampel `n >= 4`.
+ * - Program studi diurutkan dari median tercepat ke terlama (jika sama, jumlah responden terbanyak lebih dulu).
  */
 // Mengimpor helper reaktif `computed` dari Vue agar data olahan otomatis diperbarui saat props berubah.
 import { computed } from 'vue';

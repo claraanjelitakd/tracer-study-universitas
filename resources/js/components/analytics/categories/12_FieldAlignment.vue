@@ -1,11 +1,15 @@
 <script setup>
 /**
- * Komponen Indikator 12: Hubungan Bidang Studi dengan Pekerjaan (Horizontal Match - F14).
+ * Komponen Indikator GU15: Hubungan Bidang Studi dengan Pekerjaan (Horizontal Match - F14).
  *
- * Mengelola visualisasi keselarasan kurikulum bidang studi dengan pekerjaan alumni:
- * 1. Stacked Bar Antarprodi: Komposisi kategori keselarasan dengan pemisah visual yang ringan.
- * 2. Line Chart: Tren Persentase Horizontal Match (Sangat Erat + Erat) per Program Studi
- * 3. Donut Chart: Distribusi Jawaban Kuesioner Universitas
+ * Jenis visualisasi & tab yang tersedia:
+ * 1. Tab "Komposisi Antarprodi": Grafik batang bertumpuk 100% komposisi keselarasan bidang (skala 1-5) per program studi.
+ * 2. Tab "Horizontal Match Garis": Grafik garis tren persentase Horizontal Match per program studi.
+ * (Tersedia pula konfigurasi pendukung heatmap dan donat tingkat universitas).
+ *
+ * Inti perhitungan:
+ * - Pemetaan jawaban kuesioner F14 ke skala Likert 1-5 (1 = Tidak Sama Sekali s.d. 5 = Sangat Erat).
+ * - Rumus Horizontal Match (IKU 1): ((Jumlah "Sangat Erat" + Jumlah "Erat") / Total Responden Prodi) x 100%.
  */
 // Mengimpor helper computed dari Vue untuk menghitung nilai turunan secara reaktif saat props berubah.
 import { computed } from 'vue';
@@ -646,6 +650,7 @@ const heatmapTable = computed(() => {
 // Menghitung persentase Horizontal Match (akumulasi "Sangat Erat" + "Erat" dibagi total responden) per program studi.
 const prodiMatchLineData = computed(() => {
     if (props.chart?.prodi_series) {
+        // Memetakan agregat dari backend dan menghitung rumus persentase Horizontal Match (Sangat Erat + Erat) / Total.
         return props.chart.prodi_series.map((item) => {
             const sangatErat = item.items?.find((i) => String(i.label).toLowerCase().includes('sangat erat'))?.count || 0;
             const erat = item.items?.find((i) => {
@@ -668,6 +673,7 @@ const prodiMatchLineData = computed(() => {
         });
     }
 
+    // Fallback: hitung manual Horizontal Match dari records jika prodi_series backend tidak tersedia.
     return prodis.value.map((prodi) => {
         const rows = records.value.filter((r) => (r.nama_prodi || 'Tanpa prodi') === prodi);
         const total = rows.length;
@@ -919,7 +925,7 @@ const views = computed(() => [
 </script>
 
 <template>
-    <!-- Kontainer tab terpadu yang merender grafik, tabel, dan analisis serta meneruskan event klik (@select) dan reset (@reset) ke induk -->
+    <!-- Kontainer tab terpadu (GU15): merender header & switcher tab, Kilas Indikator, area grafik ECharts, dan panel/tabel Data serta meneruskan event klik (@select) dan reset (@reset) ke induk -->
     <AnalyticsTabbedContainer
         :views="views"
         :rows="records"

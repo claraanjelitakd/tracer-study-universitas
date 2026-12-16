@@ -138,26 +138,26 @@ const dataAvailability = computed(() => chart.value.data_availability || {
 // Menentukan apakah indikator aktif memiliki data valid yang siap ditampilkan ke layar.
 const hasChartData = computed(() => dataAvailability.value.status === 'available');
 
-// Daftar indikator laporan universitas, termasuk indikator IKU S1 dan rincian UMP.
+// Daftar indikator laporan universitas (GU01-GU18), termasuk indikator IKU S1 dan rincian UMP.
 const mandatoryChartKeys = [
-    'response_rate',
-    'iku_s1_aee',
-    'iku_s1_outcomes',
-    'iku_s1_ump_weighted',
-    'learning_methods',
-    'job_search_start',
-    'job_search_methods',
-    'wait_time',
-    'application_pipeline',
-    'employment_status',
-    'job_search_activity',
-    'workplace_type',
-    'further_study',
-    'salary_vs_ump',
-    'field_alignment',
-    'education_alignment',
-    'mismatch_reasons',
-    'competency_gap',
+    'response_rate',        // GU01: Partisipasi Tracer Study per Program Studi
+    'iku_s1_aee',           // GU02: Angka Efisiensi Edukasi (AEE) Kelulusan Tepat Waktu S1
+    'iku_s1_outcomes',      // GU03: Capaian Bobot Lulusan IKU S1 per Kategori Karier
+    'iku_s1_ump_weighted',  // GU04: Audit Pendapatan Alumni terhadap 1,2x UMP & Bobot IKU
+    'learning_methods',     // GU05: Penekanan Metode Pembelajaran (F21-F27)
+    'job_search_start',     // GU06: Waktu Mulai Mencari Pekerjaan (F3)
+    'job_search_methods',   // GU07: Saluran dan Metode Pencarian Kerja (F4)
+    'wait_time',            // GU08: Waktu Tunggu Mendapatkan Pekerjaan Pertama (F502-F506)
+    'application_pipeline', // GU09: Pipeline Lamaran, Respons, dan Wawancara (F6, F7, F7A)
+    'employment_status',    // GU10: Status Pekerjaan Terkini (F8)
+    'job_search_activity',  // GU11: Keaktifan Mencari Pekerjaan 4 Minggu Terakhir (F10)
+    'workplace_type',       // GU12: Tipe dan Sektor Tempat Kerja (F11)
+    'further_study',        // GU13: Profil Studi Lanjut & Sumber Pembiayaan (F12, F18)
+    'salary_vs_ump',        // GU14: Perbandingan Gaji Pertama terhadap 1,2x UMP (F505)
+    'field_alignment',      // GU15: Keselarasan Horizontal Bidang Studi (F14)
+    'education_alignment',  // GU16: Keselarasan Vertikal Tingkat Pendidikan (F15)
+    'mismatch_reasons',     // GU17: Alasan Ketidaksesuaian Pekerjaan (F16)
+    'competency_gap',       // GU18: Gap Analysis Kompetensi Lulusan (F17)
 ];
 
 // Opsi dropdown indikator laporan dengan nomor urut yang stabil.
@@ -782,7 +782,7 @@ const kpiCards = computed(() => {
         const sortedDesc = [...seriesList].filter((s) => Number(s.count || 0) > 0).sort((a, b) => Number(b.count || 0) - Number(a.count || 0));
         const topItem = sortedDesc[0] || {};
         const lowItem = sortedDesc[sortedDesc.length - 1] || {};
-        const avgChannels = answeredCount > 0 ? responseCount / answeredCount : 0;
+        const totalChannelsCount = seriesList.length;
 
         return [
             {
@@ -812,11 +812,13 @@ const kpiCards = computed(() => {
                 hint: lowItem.label ? `Klik untuk menyorot ${lowItem.label}` : 'Saluran paling sedikit',
             },
             {
-                key: 'f4_avg',
+                key: 'f4_coverage',
                 action: 'chart',
-                label: 'Rerata saluran / alumni',
-                value: `${formatNumber(avgChannels, 1)} saluran`,
-                note: `Dari ${formatNumber(sortedDesc.length, 0)} saluran F4 yang terisi`,
+                label: 'Cakupan saluran F4',
+                value: `${formatNumber(sortedDesc.length, 0)} saluran`,
+                note: totalChannelsCount > 0 && sortedDesc.length === totalChannelsCount
+                    ? 'Seluruh opsi saluran F4 terisi alumni'
+                    : `Dari ${formatNumber(totalChannelsCount, 0)} opsi saluran F4 tersedia`,
                 hint: 'Klik untuk fokus ke grafik saluran',
             },
         ];
@@ -1604,6 +1606,7 @@ const scheduleLoad = (chartKey = selectedChartKey.value, immediate = false) => {
 
 // State buka/tutup dropdown kustom Indikator Analisis.
 const chartDropdownOpen = ref(false);
+// Referensi elemen DOM dropdown indikator untuk mendeteksi klik di luar menu.
 const chartDropdownRef = ref(null);
 
 // Memilih indikator dari dropdown kustom, menutup menu, dan memuat grafik.
@@ -1613,24 +1616,27 @@ const selectChartOption = (key) => {
     scheduleLoad(key, true);
 };
 
-// Menutup dropdown kustom saat user klik di luar area pemilih indikator atau menekan tombol Escape.
+// Menutup dropdown kustom saat user klik di luar area pemilih indikator.
 const handleChartDropdownOutside = (event) => {
     if (chartDropdownOpen.value && chartDropdownRef.value && !chartDropdownRef.value.contains(event.target)) {
         chartDropdownOpen.value = false;
     }
 };
 
+// Menutup dropdown kustom indikator ketika pengguna menekan tombol Escape.
 const handleChartDropdownEscape = (event) => {
     if (event.key === 'Escape' && chartDropdownOpen.value) {
         chartDropdownOpen.value = false;
     }
 };
 
+// Mendaftarkan listener klik luar dan tombol Escape saat halaman selesai dipasang.
 onMounted(() => {
     document.addEventListener('click', handleChartDropdownOutside);
     document.addEventListener('keydown', handleChartDropdownEscape);
 });
 
+// Membersihkan listener global saat komponen dilepas untuk mencegah kebocoran memori.
 onBeforeUnmount(() => {
     document.removeEventListener('click', handleChartDropdownOutside);
     document.removeEventListener('keydown', handleChartDropdownEscape);

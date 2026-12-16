@@ -1,12 +1,19 @@
 <script setup>
 /**
- * Komponen Indikator 08: Keaktifan Mencari Pekerjaan (Instrumen F10).
+ * Komponen Indikator GU11 (Indikator 11): Keaktifan Mencari Pekerjaan (Instrumen F10).
  *
- * Mengelola visualisasi keaktifan pencarian pekerjaan alumni dalam 4 minggu terakhir:
- * - Sesuai kuesioner resmi Tracer Study Dikti (Instrumen F10):
- *   "Apakah anda aktif mencari pekerjaan dalam 4 minggu terakhir? Pilihlah Satu Jawaban. KEMUDIAN LANJUT KE F17"
- * - Hanya menampilkan opsi jawaban yang memiliki respons.
- * - Menyediakan awan kata untuk penjelasan bebas pada opsi Lainnya.
+ * Jenis visualisasi:
+ * - Grafik batang horizontal (Keaktifan 4 Minggu Terakhir).
+ * - Awan kata / word cloud (Awan Kata Lainnya, muncul kondisional bila ada isian teks bebas).
+ *
+ * Tab yang tersedia di AnalyticsTabbedContainer:
+ * 1. Keaktifan 4 Minggu Terakhir
+ * 2. Awan Kata Lainnya (opsional jika lainnyaRecords.length > 0)
+ *
+ * Inti perhitungan:
+ * Menyaring opsi jawaban F10 yang memiliki respons > 0 dan mengurutkannya menurun
+ * berdasarkan jumlah pemilih, serta mengekstrak record kategori 'Lainnya'/'Other'
+ * yang memiliki teks penjelasan bebas untuk analisis awan kata dan tabel rincian.
  */
 // Mengimpor fungsi computed dari Vue untuk membuat nilai reaktif yang otomatis dihitung ulang saat data berubah.
 import { computed } from 'vue';
@@ -348,7 +355,7 @@ const views = computed(() => {
 </script>
 
 <template>
-    <!-- Komponen kontainer tab terpadu untuk merender grafik ECharts, tabel data, dan panel analisis -->
+    <!-- Komponen kontainer tab terpadu (AnalyticsTabbedContainer): merender header & switcher tab, kartu ringkasan Kilas Indikator, area grafik ECharts/Awan Kata, dan tab Tabel Data -->
     <!-- Event @select meneruskan klik batang/kategori dari grafik ke komponen induk untuk cross-filtering -->
     <!-- Event @reset meneruskan permintaan hapus filter kembali ke komponen induk -->
     <AnalyticsTabbedContainer

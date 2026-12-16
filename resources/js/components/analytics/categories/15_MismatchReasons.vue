@@ -1,10 +1,14 @@
 <script setup>
 /**
- * Komponen Indikator 15: Alasan Mengambil Pekerjaan Tidak Sesuai Pendidikan (F16).
+ * Komponen Indikator GU17: Alasan Mengambil Pekerjaan Tidak Sesuai Pendidikan (F16).
  *
- * Mengadopsi Gambar 4.16 Laporan Tracer Study UKDW:
- * 1. Horizontal Bar: Opsi instrumen kuesioner F16 yang benar-benar memiliki data
- * 2. Tabel Lengkap Tabulasi Alasan & Isian Lainnya
+ * Jenis visualisasi & tab yang tersedia:
+ * 1. Tab "Distribusi Alasan": Grafik batang horizontal proporsi opsi alasan kuesioner F16.
+ * 2. Tab "Awan Kata Lainnya" (kondisional): Visualisasi Word Cloud dari isian teks bebas opsi "Lainnya" beserta tabel rinciannya.
+ *
+ * Inti perhitungan:
+ * - Tabulasi frekuensi dan persentase pilihan ganda responden pada instrumen F16.
+ * - Penyaringan isian teks bebas ("detail" atau pola "Lainnya: ...") untuk menghasilkan dataset Word Cloud.
  */
 // Mengimpor helper computed dari Vue untuk membuat data reaktif yang otomatis berubah saat props berubah.
 import { computed } from 'vue';
@@ -317,7 +321,7 @@ const views = computed(() => {
 </script>
 
 <template>
-    <!-- Kontainer tab terpadu yang merender grafik ECharts, tabel, analisis, serta meneruskan event klik batang (@select) dan reset (@reset) ke induk -->
+    <!-- Kontainer tab terpadu (GU17): merender header & switcher tab, Kilas Indikator, area grafik ECharts / Word Cloud, dan panel/tabel Data serta meneruskan event klik (@select) dan reset (@reset) -->
     <AnalyticsTabbedContainer
         :views="views"
         :rows="records"

@@ -1,13 +1,20 @@
 <script setup>
 /**
- * Komponen Indikator 10: Studi Lanjut dan Pembiayaan (Instrumen F12, F18).
+ * Komponen Indikator GU13 (Indikator 13): Studi Lanjut dan Pembiayaan (Instrumen F12, F18).
  *
- * Mengelola visualisasi studi lanjut alumni secara terpadu:
- * 1. Jenjang Studi Lanjut: Grafik jenjang pendidikan (S1, S2, S3, Profesi) dengan drill-down
- *    daftar perguruan tinggi tujuan dan jumlah mahasiswa di bawah grafik.
- * 2. Sumber Pembiayaan: Grafik skema pendanaan studi (Beasiswa Pemerintah, Mandiri, Swasta).
- * 3. Tabel Detail Responden: Tabulasi lengkap nama alumni, prodi lanjut, PT, dan sumber biaya.
- * Dilengkapi narasi analisis komprehensif mengadopsi format laporan resmi Tracer Study UKDW.
+ * Jenis visualisasi:
+ * - Grafik batang horizontal (Jenjang Studi Lanjut & Sumber Pembiayaan F12).
+ * - Panel drill-down inline interaktif di bawah grafik (Daftar Perguruan Tinggi Tujuan per Jenjang).
+ *
+ * Tab yang tersedia di AnalyticsTabbedContainer:
+ * 1. Jenjang Studi Lanjut
+ * 2. Sumber Pembiayaan
+ *
+ * Inti perhitungan:
+ * Menyaring jenjang pendidikan dengan responden > 0, mengurutkan distribusi jenjang
+ * dan sumber pembiayaan F12, menyinkronkan jenjang aktif (`activeSelectedDegree`)
+ * untuk memfilter daftar perguruan tinggi tujuan (`universityByDegree`) secara inline,
+ * serta menyusun narasi dinamis perbandingan kategori tertinggi dan terendah.
  */
 // Mengimpor computed (nilai turunan reaktif), ref (state lokal), dan watch (pemantau perubahan data) dari Vue.
 import { computed, ref, watch } from 'vue';
@@ -556,7 +563,7 @@ const views = computed(() => [
 <template>
     <!-- Pembungkus utama menjaga jarak vertikal antara kontainer grafik dan panel drill-down perguruan tinggi -->
     <div class="space-y-4">
-        <!-- Kontainer Navigasi Tab Grafik & Analisis Utama -->
+        <!-- Kontainer Navigasi Tab Grafik & Analisis Utama (AnalyticsTabbedContainer): merender header & switcher tab, kartu ringkasan Kilas Indikator, area grafik ECharts, dan tab Tabel Data -->
         <!-- Event @select memanggil handleDegreeSelect agar klik batang grafik langsung memperbarui tabel PT tujuan di bawah -->
         <!-- Event @reset meneruskan permintaan hapus filter ke komponen induk -->
         <AnalyticsTabbedContainer

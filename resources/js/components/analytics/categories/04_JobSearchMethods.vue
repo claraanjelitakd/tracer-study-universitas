@@ -1,11 +1,20 @@
 <script setup>
 /**
- * Komponen Indikator 04: Cara Mencari Pekerjaan (F4).
+ * Komponen Grafik Universitas GU07 (Indikator 07): Cara Mencari Pekerjaan (Instrumen F4).
  *
- * Mengelola visualisasi saluran pencarian pekerjaan resmi Tracer Study UKDW:
- * 1. Horizontal Bar: Opsi instrumen F4 yang benar-benar terisi, tanpa menampilkan kategori nol.
- * 2. Tabel Isian Saluran Lainnya: Transparansi data isian teks bebas responden.
- * Dilengkapi narasi analisis mendalam mencakup tinjauan universitas dan variasi antarprogram studi.
+ * Jenis visualisasi:
+ * - Horizontal Bar Chart distribusi saluran pencarian pekerjaan resmi yang benar-benar terisi (> 0).
+ * - Word Cloud (Awan Kata) untuk memvisualisasikan isian teks bebas saluran "Lainnya".
+ *
+ * Tab / mode yang tersedia:
+ * - Dikelola melalui `AnalyticsTabbedContainer` dengan tab `Distribusi Saluran` (`distribution`),
+ *   tab kondisional `Awan Kata Lainnya` (`lainnya_detail` bila ada isian "Lainnya"), serta mode `Grafik` dan `Data`.
+ *
+ * Inti perhitungan:
+ * - Menyaring saluran F4 dengan jumlah responden > 0 dan membalik urutan array agar saluran terbesar
+ *   tampil di bagian paling atas sumbu Y.
+ * - Mengurutkan saluran menurun berdasarkan `count` untuk menyusun narasi otomatis saluran peringkat 1
+ *   dan peringkat 2 (termasuk deteksi seri/berimbang), serta menyaring `records` kategori "Lainnya".
  */
 // Mengimpor helper reaktif `computed` dari Vue untuk nilai turunan yang otomatis terbarui saat props berubah.
 import { computed } from 'vue';
@@ -39,6 +48,8 @@ const series = computed(() => props.chart?.series || []);
 const records = computed(() => props.chart?.records || []);
 // Mengambil jumlah total responden valid dari `props.chart.summary.answered_count`, atau menghitung panjang `records` jika kosong.
 const validResponses = computed(() => props.chart?.summary?.answered_count || records.value.length);
+// Mengambil jumlah total seluruh pilihan saluran F4 (bisa > validResponses karena pilihan jamak).
+const totalChoices = computed(() => props.chart?.summary?.response_count || records.value.length);
 
 // -----------------------------------------------------------------------------
 // 1. HORIZONTAL BAR: Distribusi Seluruh Saluran (Opsi Terisi)
@@ -69,6 +80,18 @@ const barOption = computed(() => {
 
     return {
         ...baseOption(validResponses.value), // Mewarisi konfigurasi dasar ECharts (font, animasi, tooltip dasar) dari `analyticsChartOptions.js`.
+        // Menampilkan jumlah responden unik sekaligus total pilihan saluran F4 agar penyebut persentase (96) jelas terbaca.
+        graphic: validResponses.value > 0 ? [{
+            type: 'text',
+            right: 8,
+            bottom: 0,
+            silent: true,
+            style: {
+                text: `N valid: ${formatNumber(validResponses.value, 0)} · Total pilihan: ${formatNumber(totalChoices.value, 0)}`,
+                fill: '#64748B',
+                fontSize: 11,
+            },
+        }] : [],
         // Mengatur jarak tepi area plot grafik di dalam kanvas; `right: 130` memberi ruang luas agar label angka di kanan batang tidak terpotong.
         grid: {
             left: 20, // Jarak dari tepi kiri kanvas ke area grafik (px).
@@ -209,11 +232,11 @@ const views = computed(() => {
         if (secondTies.length > 1) {
             // Narasi jika peringkat kedua ditempati oleh lebih dari satu saluran secara berimbang.
             leadText = `Saluran terbanyak yang digunakan alumni adalah "${topMethod.label}" (${topMethod.count} alumni · ${formatPercentage(topMethod.percentage)}), disusul oleh ${secondTies.length} saluran yang masing-masing memperoleh ${secondCount} alumni (${formatPercentage(secondTies[0].percentage)}).`;
-            detailText = `Saluran dengan perolehan berimbang tersebut mencakup: ${secondTies.map((m) => `"${m.label}"`).join(', ')}. Responden dapat memilih lebih dari satu saluran pada instrumen F4.`;
+            detailText = `Saluran dengan perolehan berimbang tersebut mencakup: ${secondTies.map((m) => `"${m.label}"`).join(', ')}. Responden dapat memilih lebih dari satu saluran pada instrumen F4 (tercatat ${formatNumber(totalChoices.value, 0)} total pilihan dari ${formatNumber(validResponses.value, 0)} responden).`;
         } else if (secondTies.length === 1) {
             // Narasi standar jika ada satu saluran peringkat pertama dan satu saluran peringkat kedua.
             leadText = `Saluran paling dominan yang digunakan alumni adalah "${topMethod.label}" (${topMethod.count} alumni · ${formatPercentage(topMethod.percentage)}), disusul oleh "${secondTies[0].label}" (${secondTies[0].count} alumni · ${formatPercentage(secondTies[0].percentage)}).`;
-            detailText = `Responden dapat memilih lebih dari satu saluran pada instrumen F4. Seluruh pilihan saluran dihimpun untuk mengevaluasi efektivitas kanal transisi kerja lulusan.`;
+            detailText = `Responden dapat memilih lebih dari satu saluran pada instrumen F4 (tercatat ${formatNumber(totalChoices.value, 0)} total pilihan dari ${formatNumber(validResponses.value, 0)} responden).`;
         } else {
             // Narasi jika hanya ada satu saluran yang terisi.
             leadText = `Saluran yang tercatat adalah "${topMethod.label}" (${topMethod.count} alumni · ${formatPercentage(topMethod.percentage)}).`;

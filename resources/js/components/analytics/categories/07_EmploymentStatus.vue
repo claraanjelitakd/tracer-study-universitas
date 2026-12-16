@@ -1,15 +1,21 @@
 <script setup>
 /**
- * Komponen Indikator 07: Status Pekerjaan Alumni & IKU 1 (F8).
+ * Komponen Indikator GU10 (Indikator 10): Status Pekerjaan Alumni & IKU 1 (F8).
  *
- * Mengelola visualisasi status pekerjaan alumni dengan palet elegan UKDW:
- * 1. Donut Chart: Proporsi Status Pekerjaan Universitas (Warna UKDW)
- * 2. Stacked Bar: Komposisi Status per Program Studi (Lengkap dengan n & persentase)
- * 3. Sankey Diagram: Alur Program Studi ke Status Pekerjaan (Rapi, tanpa clipping)
- * Serta dilengkapi tabel drill-down cerdas yang berubah sesuai kategori yang dipilih:
- * - Melanjutkan Pendidikan: Sebaran universitas, prodi lanjut, jenjang
- * - Bekerja: Nama perusahaan, posisi/jabatan, provinsi lokasi kerja
- * - Wiraswasta: Nama usaha/startup, jenis usaha, peran/jabatan
+ * Jenis visualisasi:
+ * - Grafik batang horizontal (Proporsi Universitas).
+ * - Grafik batang bertumpuk 100% horizontal dengan legenda skala 1-5 (Komposisi Prodi).
+ * - Opsi konfigurasi diagram Sankey cadangan (`sankeyOption`) untuk alur prodi ke status.
+ *
+ * Tab yang tersedia di AnalyticsTabbedContainer:
+ * 1. Proporsi Universitas
+ * 2. Komposisi Prodi
+ *
+ * Inti perhitungan:
+ * Menyaring kategori status aktif (> 0 responden), menghitung persentase tiap status
+ * per prodi (count / total * 100), menentukan urutan tumpukan ordinal 1-5, serta
+ * menyediakan panel drill-down kontekstual (Pendidikan, Bekerja, Wiraswasta, Umum)
+ * yang menyesuaikan kolom tabel berdasarkan kategori yang diklik.
  */
 // Mengimpor computed (nilai turunan reaktif) dan ref dari Vue.
 import { computed, ref } from 'vue';
@@ -407,9 +413,13 @@ const stackedOption = computed(() => {
     const seriesList = cats.map((cat) => {
         // Menyusun data persentase per program studi untuk kategori status ini.
         const catData = listProdis.map((prodi) => {
+            // Mengambil item agregat backend jika tersedia untuk pasangan (prodi, status).
             const backendItem = prodiStatusSeries.value.find((item) => item.prodi === prodi)?.items?.find((item) => item.label === cat);
+            // Menghitung jumlah alumni pada prodi dan kategori terkait (fallback ke filter records).
             const count = backendItem?.count ?? records.value.filter((r) => (r.nama_prodi || 'Tanpa prodi') === prodi && recordCategory(r) === cat).length;
+            // Menghindari pembagian nol dengan batas minimum 1.
             const total = Math.max(prodiTotals[prodi], 1);
+            // Rumus persentase komposisi prodi: (count / total) * 100 dibulatkan 1 desimal.
             const pct = backendItem?.percentage ?? Number(((count / total) * 100).toFixed(1));
             return {
                 value: pct,
@@ -539,12 +549,15 @@ const stackedTable = computed(() => ({
     // Menggunakan prodiStatusSeries backend jika tersedia; jika tidak, menghitung agregat manual dari records.
     rows: prodiStatusSeries.value.length > 0
         ? prodiStatusSeries.value.map((item) => {
+            // Helper pembaca jumlah responden per label status dari item prodi.
             const getCount = (label) => item.items.find((status) => status.label === label)?.count || 0;
+            // Mengambil jumlah masing-masing kategori utama dan sisa kategori lainnya.
             const countBek = getCount('Bekerja');
             const countWir = getCount('Wiraswasta');
             const countStu = getCount('Melanjutkan pendidikan');
             const countLain = Math.max(0, item.total - countBek - countWir - countStu);
 
+            // Rumus persentase masing-masing status terhadap total responden prodi.
             const pctBek = item.total > 0 ? (countBek / item.total) * 100 : 0;
             const pctWir = item.total > 0 ? (countWir / item.total) * 100 : 0;
             const pctStu = item.total > 0 ? (countStu / item.total) * 100 : 0;
@@ -714,6 +727,7 @@ const views = computed(() => [
             badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
             lead: `Tercatat variasi komposisi serapan alumni pada ${prodis.value.length} program studi yang berpartisipasi.`,
             detail: (() => {
+                // Mengagregasi data per prodi dari backend atau menghitung manual dari records.
                 const rows = prodiSeries.value.length > 0
                     ? prodiSeries.value
                     : prodis.value.map((prodi) => {
@@ -728,12 +742,14 @@ const views = computed(() => [
                         };
                     });
                 if (rows.length === 0) return 'Data komposisi status pekerjaan per program studi sedang dimuat.';
+                // Menghitung persentase bekerja dan wiraswasta tiap prodi untuk mencari capaian tertinggi.
                 const withPct = rows.map((p) => {
                     const total = p.total || 1;
                     const bek = p.items?.find((i) => i.label === 'Bekerja')?.count || 0;
                     const wir = p.items?.find((i) => i.label === 'Wiraswasta')?.count || 0;
                     return { prodi: p.prodi, total, bekPct: (bek / total) * 100, wirPct: (wir / total) * 100 };
                 });
+                // Menentukan prodi dengan persentase bekerja tertinggi dan wiraswasta tertinggi.
                 const highestBek = [...withPct].sort((a, b) => b.bekPct - a.bekPct)[0];
                 const highestWir = [...withPct].sort((a, b) => b.wirPct - a.wirPct)[0];
                 return `Sebaran memperlihatkan karakteristik serapan tiap program studi, dengan proporsi alumni bekerja tertinggi di ${highestBek?.prodi || '-'} (${formatPercentage(highestBek?.bekPct || 0)}) dan wirausaha tertinggi di ${highestWir?.prodi || '-'} (${formatPercentage(highestWir?.wirPct || 0)}). Klik segmen batang untuk meninjau rincian alumni.`;
@@ -764,7 +780,7 @@ const drillDownType = computed(() => {
 <template>
     <!-- Pembungkus vertikal untuk kontainer grafik tab dan panel tabel drill-down di bawahnya -->
     <div class="space-y-6">
-        <!-- Kontainer tab terpadu untuk grafik status pekerjaan dan tabel ringkasan -->
+        <!-- Kontainer tab terpadu (AnalyticsTabbedContainer): merender header & switcher tab, kartu ringkasan Kilas Indikator, area grafik ECharts, dan tab Tabel Data -->
         <!-- Event @select meneruskan kategori yang diklik ke komponen induk sehingga selectedLabel aktif dan memunculkan panel drill-down -->
         <!-- Event @reset menghapus seleksi kategori aktif -->
         <AnalyticsTabbedContainer

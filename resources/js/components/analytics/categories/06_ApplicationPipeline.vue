@@ -1,9 +1,25 @@
 <script setup>
 /**
- * Komponen Indikator 06: Lamaran, Respons, dan Wawancara (F6, F7, F7a).
+ * Komponen Indikator GU09 (Indikator 09): Lamaran, Respons, dan Wawancara (F6, F7, F7a).
  *
- * Mengelola pipeline lamaran per prodi, tabel audit individu, konversi tahapan,
- * dan median tahapan lamaran tingkat universitas.
+ * Jenis visualisasi:
+ * - Grafik batang bertumpuk 100% horizontal (Pipeline per Prodi).
+ * - Grafik batang bertumpuk 2-bar (Konversi Tahapan Rekrutmen).
+ * - Grafik batang horizontal (Median Pipeline Universitas).
+ * - Tabel pivot hubungan F6 vs F7, F7 vs F7a, dan F6 vs F7a.
+ *
+ * Tab yang tersedia di AnalyticsTabbedContainer:
+ * 1. Pipeline per Prodi
+ * 2. Konversi Tahapan
+ * 3. Median Universitas
+ * 4. Pivot Lamaran vs Respons
+ * 5. Pivot Respons vs Wawancara
+ * 6. Pivot Lamaran vs Wawancara
+ *
+ * Inti perhitungan:
+ * Menghitung proporsi 100% stacked bar dari median F6/F7/F7a per prodi, rasio konversi
+ * berbobot antar-tahap, median agregat universitas, serta statistik korelasi Spearman
+ * dan regresi linier OLS pada tabel/scatter pendukung.
  */
 // Mengimpor fungsi computed dari Vue untuk menghitung nilai turunan reaktif.
 import { computed } from 'vue';
@@ -285,13 +301,16 @@ const pipelineLineTable = computed(() => ({
         { key: 'rasio_wawancara', label: 'Tingkat Wawancara (%)', align: 'right' },
     ],
     rows: prodiPipelineData.value.map((item) => {
+        // Fungsi pemformat nilai median agar bilangan bulat tampil tanpa desimal.
         const fmt = (val) => {
             if (val === null || val === undefined) return '-';
             return val % 1 === 0 ? formatNumber(val, 0) : formatNumber(val, 1);
         };
+        // Mengambil nilai median jumlah dilamar, direspons, dan wawancara per prodi.
         const dilamar = Number(item.dilamar || 0);
         const merespon = Number(item.merespon || 0);
         const wawancara = Number(item.wawancara || 0);
+        // Rumus rasio konversi: tingkat respons = (merespon / dilamar) * 100%, tingkat wawancara = (wawancara / merespon) * 100%.
         const rasioResp = dilamar > 0 ? `${formatNumber((merespon / dilamar) * 100, 1)}%` : '-';
         const rasioIntv = merespon > 0 ? `${formatNumber((wawancara / merespon) * 100, 1)}%` : '-';
 
@@ -423,10 +442,12 @@ const scatter1Option = computed(() => {
 
 // Menyusun tabel ringkasan statistik korelasi Spearman dan regresi OLS lamaran terhadap respons.
 const legacyScatter1Table = computed(() => {
+    // Mengambil data ringkasan, statistik korelasi, dan garis tren OLS untuk F6 vs F7.
     const s1 = scatter1.value;
     const summary = s1.summary || {};
     const stats = s1.stats || {};
     const trendline = s1.trendline;
+    // Menentukan tanda operator (+ atau -) pada persamaan garis regresi y = mx + c.
     const sign = trendline?.intercept >= 0 ? '+' : '-';
 
     return {
@@ -591,10 +612,12 @@ const scatter2Option = computed(() => {
 
 // Menyusun tabel ringkasan statistik korelasi dan regresi respons terhadap wawancara.
 const legacyScatter2Table = computed(() => {
+    // Mengambil data ringkasan, statistik korelasi, dan garis tren OLS untuk F7 vs F7a.
     const s2 = scatter2.value;
     const summary = s2.summary || {};
     const stats = s2.stats || {};
     const trendline = s2.trendline;
+    // Menentukan tanda operator (+ atau -) pada persamaan garis regresi y = mx + c.
     const sign = trendline?.intercept >= 0 ? '+' : '-';
 
     return {
@@ -669,6 +692,7 @@ const scatter3Table = computed(() => props.chart?.relation_tables?.applications_
 // -----------------------------------------------------------------------------
 // Mengambil array tahapan konversi dari backend, atau mengembalikan 3 tahapan default bernilai nol jika belum ada data.
 const conversionStagesData = computed(() => {
+    // Memeriksa ketersediaan array tahapan konversi dari payload backend.
     const st = props.chart?.conversion_stages?.stages;
     if (Array.isArray(st) && st.length > 0) {
         return st;
@@ -838,10 +862,12 @@ const conversionBarOption = computed(() => {
 
 // Menyusun data tabel rincian angka konversi tahapan rekrutmen universitas.
 const conversionBarTable = computed(() => {
+    // Mengambil data konversi tahap 1 (Melamar -> Direspons) dan tahap 2 (Respons -> Diwawancara).
     const stages = conversionStagesData.value;
     const st1 = stages.find((s) => s.key === 'app_to_resp') || { from_count: 0, to_count: 0, percentage: 0 };
     const st2 = stages.find((s) => s.key === 'resp_to_intv') || { from_count: 0, to_count: 0, percentage: 0 };
 
+    // Definisi kolom tabel rincian konversi rekrutmen.
     const columns = [
         { key: 'tahapan', label: 'Tahapan Proses Rekrutmen' },
         { key: 'tahap_awal', label: 'Basis Awal (Penyebut)', align: 'right' },
@@ -881,9 +907,11 @@ const conversionBarTable = computed(() => {
 // -----------------------------------------------------------------------------
 // Konfigurasi ECharts grafik batang horizontal untuk median jumlah perusahaan per tahapan lamaran tingkat universitas.
 const stagesBarOption = computed(() => {
-    // Memetakan setiap tahapan dari series backend menjadi item batang berwarna hijau UKDW (#0D542B).
+    // Mengambil median tahap awal (lamaran F6) sebagai basis 100% (minimal 1 agar aman dari pembagian nol).
     const baseMedian = Math.max(1, Number(series.value[0]?.median || 0));
+    // Memetakan setiap tahapan dari series backend menjadi item batang berwarna hijau UKDW (#0D542B).
     const list = series.value.map((item) => {
+        // Menghitung pembulatan ke atas untuk nilai median dan persentasenya terhadap basis F6.
         const med = Number(item.median || 0);
         return {
             name: seriesLabel(item),
@@ -962,7 +990,32 @@ const stagesBarTable = computed(() => ({
 // Konfigurasi Views untuk Kontainer Terpadu (Stay & Zero Layout Shift)
 // -----------------------------------------------------------------------------
 // Menyusun 6 tab tampilan untuk komponen AnalyticsTabbedContainer (3 tab grafik + 3 tab tabel pivot).
+// Membentuk ringkasan teks korelasi Spearman (rho dan p-value) tanpa menampilkan grafik scatter.
+const formatSpearmanNote = (scatterObj) => {
+    const stats = scatterObj?.stats || {};
+    const summary = scatterObj?.summary || {};
+    const rho = summary.rho ?? stats.rho;
+    const pValue = summary.p_value ?? stats.p_value;
+
+    if (rho === null || rho === undefined) {
+        return 'Korelasi Spearman belum dapat dihitung karena pasangan data belum mencukupi.';
+    }
+
+    const absRho = Math.abs(Number(rho));
+    const direction = Number(rho) >= 0 ? 'positif' : 'negatif';
+    const strength = absRho >= 0.7 ? 'sangat kuat' : (absRho >= 0.5 ? 'kuat' : (absRho >= 0.3 ? 'moderat' : 'lemah'));
+    const pLabel = pValue !== null && pValue !== undefined
+        ? (Number(pValue) < 0.001 ? 'p < 0,001' : `p = ${formatNumber(pValue, 4)}`)
+        : 'p = -';
+    const sigLabel = pValue !== null && pValue !== undefined && Number(pValue) < 0.05
+        ? 'signifikan secara statistik'
+        : 'belum signifikan secara statistik';
+
+    return `Korelasi Spearman ρ = ${formatNumber(rho, 4)} (${direction} ${strength}; ${pLabel}, ${sigLabel}).`;
+};
+
 const views = computed(() => {
+    // Mengambil referensi ringkasan scatter dan 3 tahap konversi untuk narasi Kilas Indikator.
     const s1 = scatter1.value;
     const s2 = scatter2.value;
     const st0 = conversion.value?.stages?.[0] || {};
@@ -1005,7 +1058,7 @@ const views = computed(() => {
                 statusBadge: 'Konversi Berbobot',
                 badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
                 lead: `Sebanyak ${formatNumber(st0.percentage, 1)}% lamaran berhasil memperoleh respons (${formatNumber(st0.to_count, 0)} dari ${formatNumber(st0.from_count, 0)} lamaran), dan ${formatNumber(st1.percentage, 1)}% dari respons tersebut berlanjut ke wawancara (${formatNumber(st1.to_count, 0)} dari ${formatNumber(st1.from_count, 0)} respons).`,
-                detail: `Secara menyeluruh, rasio konversi lamaran langsung hingga wawancara adalah ${formatNumber(st2.percentage, 1)}% (${formatNumber(st2.to_count, 0)} dari ${formatNumber(st2.from_count, 0)} total lamaran).`,
+                detail: `Secara menyeluruh, rasio konversi lamaran langsung hingga wawancara adalah ${formatNumber(st2.percentage, 1)}% (${formatNumber(st2.to_count, 0)} dari ${formatNumber(st2.from_count, 0)} total lamaran). Lamaran vs Respons: ${formatSpearmanNote(s1)} Respons vs Wawancara: ${formatSpearmanNote(s2)}`,
             },
         },
         {
@@ -1027,6 +1080,9 @@ const views = computed(() => {
                 detail: 'Median wawancara yang mendekati respons menunjukkan probabilitas tinggi berlanjut ke tahap wawancara.',
             },
         },
+        /*
+         * Tab 4-6 (Pivot) dinonaktifkan sementara untuk presentasi.
+         *
         {
             // Tab 4: Tabel Pivot Lamaran vs Respons (tanpa grafik).
             key: 'scatter_applications_responses',
@@ -1042,7 +1098,7 @@ const views = computed(() => {
                 statusBadge: `N = ${formatNumber(s1.summary?.valid_n || 0, 0)}`,
                 badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
                 lead: 'Perbandingan agregat lamaran terkirim dan respons perusahaan yang diterima alumni.',
-                detail: 'Tabel pivot menyajikan distribusi rata-rata per program studi.',
+                detail: `${formatSpearmanNote(s1)} Tabel pivot di bawah menyajikan distribusi per program studi.`,
             },
         },
         {
@@ -1060,7 +1116,7 @@ const views = computed(() => {
                 statusBadge: `N = ${formatNumber(s2.summary?.valid_n || 0, 0)}`,
                 badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
                 lead: 'Perbandingan agregat respons perusahaan terhadap undangan wawancara kerja yang diperoleh alumni.',
-                detail: 'Tabel pivot menyajikan distribusi rata-rata per program studi.',
+                detail: `${formatSpearmanNote(s2)} Tabel pivot di bawah menyajikan distribusi per program studi.`,
             },
         },
         {
@@ -1081,12 +1137,13 @@ const views = computed(() => {
                 detail: 'Tabel pivot menyajikan distribusi median per program studi.',
             },
         },
+        */
     ];
 });
 </script>
 
 <template>
-    <!-- Kontainer tab terpadu untuk merender grafik pipeline, tabel pivot, dan ringkasan analisis -->
+    <!-- Kontainer tab terpadu (AnalyticsTabbedContainer): merender header & switcher 6 tab, kartu ringkasan Kilas Indikator, area grafik ECharts, dan tab Tabel Data / Pivot -->
     <!-- Event @select meneruskan klik batang grafik ke komponen induk untuk cross-filtering -->
     <!-- Event @reset meneruskan permintaan hapus filter kembali ke komponen induk -->
     <AnalyticsTabbedContainer

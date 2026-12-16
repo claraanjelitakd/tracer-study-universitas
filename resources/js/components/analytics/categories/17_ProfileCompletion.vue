@@ -4,10 +4,16 @@
 /**
  * Komponen Indikator 17: Kelengkapan Profil Alumni.
  *
- * Mengelola seluruh visualisasi dan data tabel secara mandiri dalam kontainer terpadu:
- * 1. Donut Chart: Proporsi Kelengkapan Profil Universitas
- * 2. Stacked Bar: Komposisi per Program Studi (100%)
- * 3. Heatmap: Pola Antarprogram Studi
+ * Jenis visualisasi & tab yang tersedia:
+ * 1. Donut Chart: Proporsi Kelengkapan Profil Universitas (tab "Proporsi Donut")
+ * 2. Stacked Bar 100% Horizontal: Komposisi per Program Studi (tab "Komposisi Prodi")
+ * 3. Heatmap: Pola Antarprogram Studi (tab "Antar Prodi")
+ *
+ * Inti perhitungan:
+ * - Proporsi donat dihitung dari agregasi status kelengkapan profil pada `series`
+ *   dengan total penyebut `validResponses` (diambil dari `answered_count` / `response_count`).
+ * - Komposisi 100% dan matriks heatmap antarprodi diolah dari `records` individu alumni
+ *   yang dikelompokkan per `nama_prodi` dan status kelengkapan profil.
  */
 // Mengimpor computed dari Vue untuk membuat properti reaktif yang otomatis menghitung ulang saat props berubah.
 import { computed } from 'vue';
@@ -173,7 +179,11 @@ const views = computed(() => [
 </script>
 
 <template>
-    <!-- Kontainer terpadu yang merender tab grafik, tabel, dan meneruskan event klik segmen/sel ke parent. -->
+    <!-- Kontainer tab terpadu yang merender:
+         - Header indikator & switcher tab (Proporsi Donut, Komposisi Prodi, Antar Prodi)
+         - Kartu ringkasan / Kilas Indikator dari properti `analysis` pada masing-masing view
+         - Area grafik ECharts sesuai tab aktif dan meneruskan event klik (@select) / reset (@reset)
+         - Panel/tabel Data ringkasan dan tabel drill-down inline dari `rows` (records) -->
     <AnalyticsTabbedContainer
         :views="views"
         :rows="records"
