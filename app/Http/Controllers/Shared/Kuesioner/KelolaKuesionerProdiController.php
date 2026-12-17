@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -230,12 +231,22 @@ class KelolaKuesionerProdiController extends Controller
         // Ambil butir pertanyaan yang terhubung ke section-section prodi ini via kuesioner_section_pertanyaan
         $placementItems = KuesionerSectionPertanyaan::whereIn('section_id', $sectionIds)
             ->with([
-                'pertanyaan.opsi' => fn ($q) => $q->orderBy('order'),
-                'pertanyaan.pemilikProdi:kode_prodi,nama_prodi',
+                'pertanyaan' => fn ($q) => $q->withCount('jawaban')->with([
+                    'opsi' => fn ($oq) => $oq->orderBy('order'),
+                    'pemilikProdi:kode_prodi,nama_prodi',
+                ]),
                 'section:id,judul,order',
             ])
             ->orderBy('order', 'asc')
             ->get();
+
+        $totalPlacementsByQuestion = KuesionerSectionPertanyaan::whereIn(
+            'pertanyaan_id',
+            $placementItems->pluck('pertanyaan_id')->unique()->values()
+        )
+            ->selectRaw('pertanyaan_id, COUNT(*) as total')
+            ->groupBy('pertanyaan_id')
+            ->pluck('total', 'pertanyaan_id');
 
         $placementSectionIdsByQuestion = $placementItems
             ->groupBy('pertanyaan_id')
@@ -245,7 +256,7 @@ class KelolaKuesionerProdiController extends Controller
                 ->values()
                 ->all());
 
-        $questions = $placementItems->map(function (KuesionerSectionPertanyaan $placement) use ($selectedProdiId, $user, $placementSectionIdsByQuestion) {
+        $questions = $placementItems->map(function (KuesionerSectionPertanyaan $placement) use ($selectedProdiId, $user, $placementSectionIdsByQuestion, $totalPlacementsByQuestion) {
             $master = $placement->pertanyaan;
 
             return [
@@ -262,6 +273,8 @@ class KelolaKuesionerProdiController extends Controller
                 'is_placement_active' => (bool) $placement->is_active,
                 'is_canonical' => CanonicalQuestionRegistry::isCanonicalCode($master->kode_pertanyaan),
                 'is_reusable' => (bool) $master->is_reusable,
+                'answers_count' => (int) ($master->jawaban_count ?? 0),
+                'other_placements_count' => max(0, (int) ($totalPlacementsByQuestion->get($master->id, 1)) - 1),
                 'pemilik_kode_prodi' => $master->pemilik_kode_prodi,
                 'can_edit' => $user->role === 'superadmin'
                     || $master->pemilik_kode_prodi === $selectedProdiId,
@@ -382,6 +395,12 @@ class KelolaKuesionerProdiController extends Controller
             'questions' => $questions,
             'allSections' => $allSections,
             'bankQuestions' => $bankQuestions,
+            'allQuestionCodes' => KuesionerPertanyaan::query()
+                ->pluck('kode_pertanyaan')
+                ->map(fn (string $code): string => strtoupper(trim($code)))
+                ->filter()
+                ->values()
+                ->all(),
             'availableJumpTargets' => $availableJumpTargets,
             'stats' => [
                 'total_prodis' => $prodis->count(),
@@ -654,6 +673,14 @@ class KelolaKuesionerProdiController extends Controller
         }
 
         $code = trim($validated['code']);
+
+        // Tolak pembuatan baru jika kode sudah terdaftar di master dan sudah memiliki jawaban atau milik prodi lain.
+        $existingMaster = KuesionerPertanyaan::whereRaw('LOWER(kode_pertanyaan) = ?', [strtolower($code)])->first();
+        if ($existingMaster && ($existingMaster->jawaban()->exists() || $existingMaster->pemilik_kode_prodi !== $prodiId)) {
+            throw ValidationException::withMessages([
+                'code' => "Kode pertanyaan [{$code}] sudah terdaftar di database dan tidak dapat ditimpa. Gunakan kode baru atau pilih dari Bank Soal.",
+            ]);
+        }
 
         // Resolusi Bagian (Section) Terpadu
         $rawSectionId = $validated['section_id'] ?? null;
@@ -995,19 +1022,34 @@ class KelolaKuesionerProdiController extends Controller
         $placement->delete();
 
         // Master milik sendiri baru boleh dibersihkan jika sudah tidak dipakai dan belum memiliki jawaban.
+        $answersCount = $master->jawaban()->count();
+        $isUsedElsewhere = KuesionerSectionPertanyaan::where('pertanyaan_id', $master->id)->exists();
+        $isMasterDeleted = false;
+
         if ($master->pemilik_kode_prodi === $prodiId
-            && ! KuesionerSectionPertanyaan::where('pertanyaan_id', $master->id)->exists()
-            && $master->jawaban()->count() === 0) {
+            && ! $isUsedElsewhere
+            && $answersCount === 0) {
             $master->opsi()->delete();
             $master->delete();
+            $isMasterDeleted = true;
         }
 
         LogActivity::record('KUESIONER_PRODI_QUESTION_DETACHED', 'Melepas pertanyaan kuesioner prodi dari section.', $master, null, [
             'placement_id' => $placementId,
             'kode_prodi' => $prodiId,
+            'master_deleted' => $isMasterDeleted,
+            'answers_count' => $answersCount,
         ]);
 
-        return redirect()->back()->with('success', 'Pertanyaan kuesioner berhasil dihapus dari instrumen.');
+        if ($isMasterDeleted) {
+            $message = 'Pertanyaan dan data masternya berhasil dihapus permanen karena belum memiliki jawaban.';
+        } elseif ($answersCount > 0) {
+            $message = 'Pertanyaan dilepas dari section ini. Data master dan '.$answersCount.' riwayat jawaban alumni tetap disimpan di database.';
+        } else {
+            $message = 'Pertanyaan dilepas dari section ini. Data master tetap dipertahankan karena masih digunakan pada bagian atau program studi lain.';
+        }
+
+        return redirect()->back()->with('success', $message);
     }
 
     /**

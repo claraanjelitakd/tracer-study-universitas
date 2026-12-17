@@ -67,6 +67,7 @@ class DaftarPertanyaanController extends Controller
 
         $pertanyaanIds = $sectionPertanyaans->pluck('pertanyaan_id')->unique();
         $pertanyaans = KuesionerPertanyaan::whereIn('id', $pertanyaanIds)
+            ->withCount('jawaban')
             ->with(['opsi' => fn ($q) => $q->orderBy('order', 'asc')])
             ->get()
             ->keyBy('id');
@@ -95,6 +96,7 @@ class DaftarPertanyaanController extends Controller
                 'keterangan' => $p->keterangan,
                 'is_active' => (bool) $p->is_active,
                 'is_canonical' => CanonicalQuestionRegistry::isCanonicalCode($p->kode_pertanyaan),
+                'answers_count' => (int) ($p->jawaban_count ?? 0),
                 'section' => $sec ? [
                     'id' => $sec->id,
                     'title' => $sec->judul,

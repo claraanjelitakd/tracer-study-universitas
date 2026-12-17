@@ -207,14 +207,25 @@ class SimpanPertanyaanController extends Controller
 
         KuesionerSectionPertanyaan::where('pertanyaan_id', $pertanyaan->id)->delete();
 
-        if ($pertanyaan->jawaban()->count() === 0) {
+        $answersCount = $pertanyaan->jawaban()->count();
+        $isMasterDeleted = false;
+
+        if ($answersCount === 0) {
             $pertanyaan->opsi()->delete();
             $pertanyaan->delete();
+            $isMasterDeleted = true;
         }
 
-        LogActivity::record('KUESIONER_UNIV_QUESTION_DELETED', 'Menghapus pertanyaan kuesioner universitas: '.$pertanyaan->kode_pertanyaan.'.', null, $pertanyaan->toArray());
+        LogActivity::record('KUESIONER_UNIV_QUESTION_DELETED', 'Menghapus pertanyaan kuesioner universitas: '.$pertanyaan->kode_pertanyaan.'.', null, $pertanyaan->toArray(), [
+            'master_deleted' => $isMasterDeleted,
+            'answers_count' => $answersCount,
+        ]);
 
-        return redirect()->back()->with('success', 'Pertanyaan berhasil dihapus.');
+        $message = $isMasterDeleted
+            ? 'Pertanyaan dan data masternya berhasil dihapus permanen karena belum memiliki jawaban.'
+            : 'Pertanyaan dilepas dari kuesioner. Data master dan '.$answersCount.' riwayat jawaban alumni tetap disimpan di database.';
+
+        return redirect()->back()->with('success', $message);
     }
 
     /**

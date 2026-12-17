@@ -1048,27 +1048,34 @@ const handleReorderQuestion = (questionId, direction) => {
     });
 };
 
-// Menampilkan konfirmasi lalu menghapus butir pertanyaan beserta semua opsi jawabannya.
+// Menampilkan konfirmasi yang membedakan lepas kuesioner (sudah ada jawaban) vs hapus master permanen.
 const handleDeleteQuestion = (question) => {
+    const answersCount = Number(question.answers_count || 0);
+    const hasAnswers = answersCount > 0;
+    const previewText = question.subpertanyaan?.substring(0, 45) || '';
+
     Swal.fire({
-        title: 'Hapus Pertanyaan?',
-        text: `Apakah Anda yakin ingin menghapus pertanyaan [${question.kode_pertanyaan}] "${question.subpertanyaan?.substring(0, 45)}..." beserta seluruh opsi jawabannya?`,
+        title: hasAnswers ? 'Lepas Pertanyaan dari Kuesioner?' : 'Hapus Pertanyaan?',
+        text: hasAnswers
+            ? `Pertanyaan [${question.kode_pertanyaan}] "${previewText}..." sudah memiliki ${answersCount} jawaban alumni. Jika dilanjutkan, pertanyaan hanya dilepas dari kuesioner, sedangkan data master dan riwayat jawaban tetap disimpan di database.`
+            : `Apakah Anda yakin ingin menghapus pertanyaan [${question.kode_pertanyaan}] "${previewText}..." beserta seluruh opsi jawabannya secara permanen?`,
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#DC2626',
         cancelButtonColor: '#6B7280',
-        confirmButtonText: 'Ya, Hapus Pertanyaan',
+        confirmButtonText: hasAnswers ? 'Ya, Lepas dari Kuesioner' : 'Ya, Hapus Permanen',
         cancelButtonText: 'Batal',
     }).then((res) => {
         if (res.isConfirmed) {
             router.delete(`/superadmin/pertanyaan/${question.id}`, {
                 preserveScroll: true,
-                onSuccess: () => {
+                onSuccess: (page) => {
+                    const message = page?.props?.flash?.success || 'Pertanyaan berhasil dihapus.';
                     Swal.fire({
                         icon: 'success',
-                        title: 'Terhapus',
-                        text: 'Pertanyaan berhasil dihapus.',
-                        timer: 2000,
+                        title: hasAnswers ? 'Dilepas dari Kuesioner' : 'Terhapus',
+                        text: message,
+                        timer: 3200,
                         showConfirmButton: false,
                     });
                 },

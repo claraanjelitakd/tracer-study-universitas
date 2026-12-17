@@ -62,6 +62,10 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    allQuestionCodes: {
+        type: Array,
+        default: () => [],
+    },
     availableJumpTargets: {
         type: Array,
         default: () => [],
@@ -865,8 +869,9 @@ const openQuestionModal = (questionToEdit = null) => {
         };
     } else {
         const defaultSecId = props.sections.length > 0 ? props.sections[0].id : '';
-        // Cari kode pertanyaan default yang belum terdaftar di instrumen aktif maupun Bank Soal
+        // Cari kode pertanyaan default yang belum terdaftar di instrumen aktif, Bank Soal, maupun seluruh master database
         const existingCodes = new Set([
+            ...props.allQuestionCodes.map(c => String(c || '').trim().toUpperCase()),
             ...props.questions.map(q => (q.code || '').trim().toUpperCase()),
             ...props.bankQuestions.map(b => (b.kode || '').trim().toUpperCase()),
         ]);
@@ -914,6 +919,12 @@ const submitQuestionForm = () => {
 
     if (!questionForm.value.code.trim()) {
         errors.code = 'Kode pertanyaan wajib diisi.';
+    } else if (!isEditingQuestion.value) {
+        const normalizedCode = questionForm.value.code.trim().toUpperCase();
+        const usedCodes = new Set(props.allQuestionCodes.map(c => String(c || '').trim().toUpperCase()));
+        if (usedCodes.has(normalizedCode)) {
+            errors.code = `Kode pertanyaan [${normalizedCode}] sudah terdaftar di database. Gunakan kode lain.`;
+        }
     }
     if (!questionForm.value.question_text.trim()) {
         errors.question_text = 'Teks pertanyaan wajib diisi.';
@@ -1004,25 +1015,50 @@ const handleReorderQuestion = (placementId, direction) => {
     });
 };
 
-// Menampilkan dialog konfirmasi sebelum menghapus penempatan pertanyaan prodi.
+// Menampilkan dialog konfirmasi yang membedakan lepas section (riwayat/lintas prodi) vs hapus master permanen.
 const handleDeleteQuestion = (question) => {
+    const answersCount = Number(question.answers_count || 0);
+    const otherPlacements = Number(question.other_placements_count || 0);
+    const currentProdi = props.selectedProdi?.kode_prodi || selectedProdiId.value;
+    const isOwnedByProdi = question.pemilik_kode_prodi === currentProdi;
+
+    let title = 'Hapus Pertanyaan Kuesioner?';
+    let text = `Pertanyaan [${question.code}] "${question.question_text}" belum memiliki jawaban alumni dan akan dihapus permanen dari section beserta data masternya.`;
+    let confirmButtonText = 'Ya, Hapus Permanen';
+    let successTitle = 'Terhapus';
+
+    if (answersCount > 0) {
+        title = 'Lepas Pertanyaan dari Section?';
+        text = `Pertanyaan [${question.code}] "${question.question_text}" sudah memiliki ${answersCount} jawaban alumni. Jika dilanjutkan, pertanyaan hanya dilepas dari section ini, sedangkan data master dan riwayat jawaban alumni tetap disimpan di database.`;
+        confirmButtonText = 'Ya, Lepas dari Section';
+        successTitle = 'Dilepas dari Section';
+    } else if (otherPlacements > 0 || !isOwnedByProdi) {
+        title = 'Lepas Pertanyaan dari Section?';
+        text = `Pertanyaan [${question.code}] "${question.question_text}" masih digunakan pada bagian atau program studi lain. Jika dilanjutkan, pertanyaan hanya dilepas dari section ini dan data masternya tetap dipertahankan.`;
+        confirmButtonText = 'Ya, Lepas dari Section';
+        successTitle = 'Dilepas dari Section';
+    }
+
     Swal.fire({
-        title: 'Hapus Pertanyaan Kuesioner?',
-        text: `Apakah Anda yakin ingin menghapus pertanyaan [${question.code}] "${question.question_text}"?`,
+        title,
+        text,
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#DC2626',
         cancelButtonColor: '#6B7280',
-        confirmButtonText: 'Ya, Hapus Pertanyaan',
+        confirmButtonText,
         cancelButtonText: 'Batal',
     }).then((res) => {
         if (res.isConfirmed) {
             router.delete(`${props.basePath}/pertanyaan/${question.placement_id}`, {
                 data: {
-                    kode_prodi: props.selectedProdi?.kode_prodi || selectedProdiId.value,
+                    kode_prodi: currentProdi,
                 },
                 preserveScroll: true,
-                onSuccess: () => Swal.fire('Terhapus', 'Pertanyaan kuesioner prodi berhasil dihapus.', 'success'),
+                onSuccess: (page) => {
+                    const message = page?.props?.flash?.success || 'Pertanyaan kuesioner prodi berhasil diproses.';
+                    Swal.fire(successTitle, message, 'success');
+                },
             });
         }
     });

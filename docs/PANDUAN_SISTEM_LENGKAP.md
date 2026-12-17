@@ -106,6 +106,9 @@ Aplikasi menggunakan arsitektur **Laravel + Inertia.js (Vue 3) + MySQL**:
      - `POST .../linkedin-sync/results/{id}/reject` → `rejectResult()` (status `rejected`, `biodata` tidak diubah, log: `linkedin_sync_rejected`)
      - `GET .../linkedin-sync/alumni/{id}/history` → `history()` (riwayat 10 tarikan terakhir)
      - `POST .../linkedin-sync/batch` → `syncBatch()` (hanya mode `api`/`mock`; diblokir pada `apify`/`mock_apify`)
+   - **Kenapa Pakai Staging & Anti-Duplikasi `resolveCompany()`**:
+     - Data hasil scraping disimpan dulu di `linkedin_sync_results` (status `pending`) dan **belum menimpa `biodata`** agar admin dapat meninjau akurasi data serta mencegah data profil/perusahaan yang sudah terverifikasi tertimpa secara otomatis.
+     - Saat admin menekan Approve/Plot, `LinkedInProfileMapper::resolveCompany()` mencocokkan nama perusahaan (`LOWER(TRIM(nama_perusahaan))`) ke tabel `perusahaan`—termasuk kandidat yang masih berstatus `Menunggu Verifikasi`. Jika 2 alumni bekerja di perusahaan baru yang sama, Alumni 2 otomatis ditautkan ke record `Menunggu Verifikasi` yang sama (`created = false`), sehingga tidak tercipta baris perusahaan kembar dan admin cukup memverifikasi satu kali.
 
 ---
 
@@ -238,6 +241,16 @@ Aplikasi menggunakan arsitektur **Laravel + Inertia.js (Vue 3) + MySQL**:
    - Pertanyaan disimpan terpisah dari penempatannya di `kuesioner_section_pertanyaan`. Satu butir pertanyaan dari Bank Soal dapat disematkan ulang ke beberapa bagian/kuesioner (universitas, prodi, maupun evaluasi atasan) serta diatur lokasi tampilnya (`tampil_di`: `kuesioner`, `profil`, atau `both`).
 2. **Proteksi Kode Kanonik (`CanonicalQuestionRegistry`)**:
    - Kode pertanyaan standar Dikti/profil (`F1`–`F27`, `BIO_*`) dilindungi agar tidak dapat diubah kodenya atau dihapus secara tidak sengaja, sedangkan teks label dan opsi tetap dapat dikelola.
+3. **Pemisahan Peran Tabel & Konsistensi Analitik (*Single Source of Truth*)**:
+   - Tabel `kuesioner_pertanyaan` berperan murni sebagai Master/Bank Pertanyaan (sehingga tidak memiliki kolom `univ` atau `profil`). Penanda instrumen (`univ`, `prodi`, `atasan`) berada pada `kuesioner_section.target`, sedangkan lokasi tampil (`kuesioner`, `profil`, `both`, `hidden`) dan langkahnya (`profil_step`) berada pada `kuesioner_section_pertanyaan`.
+   - Asal pembuat pertanyaan di Bank Soal dibaca dari `kuesioner_pertanyaan.pemilik_kode_prodi` (atau `EVA_` / `target = 'atasan'`), sedangkan pemakaiannya lintas prodi/universitas dibaca dari relasi `kuesioner_section_pertanyaan` -> `kuesioner_section`.
+   - Data Profil (status kerja `F8`, masa tunggu `F504`/`F502`/`F506`, gaji `F505`) disinkronkan ke `kuesioner_jawaban` menggunakan kode kanonik yang sama sehingga Grafik Analitik & IKU 1 selalu membaca satu sumber kebenaran tanpa data ganda.
+4. **Penghapusan Aman & Perlindungan `ON DELETE CASCADE`**:
+   - Saat admin/SuperAdmin menghapus pertanyaan dari UI (`KelolaKuesionerProdiController::destroyQuestion()` atau `SimpanPertanyaanController::destroy()`), sistem terlebih dahulu menghapus penempatannya di `kuesioner_section_pertanyaan` sehingga pertanyaan langsung hilang dari UI & form alumni.
+   - Master di `kuesioner_pertanyaan` (beserta `kuesioner_opsi`) **hanya dihapus permanen** jika milik prodi tersebut, **tidak sedang dipakai di section/prodi lain**, dan **belum memiliki jawaban alumni** di `kuesioner_jawaban` (`answersCount === 0`). Jika sudah ada jawaban atau masih dipakai tempat lain, master tetap dipertahankan agar riwayat jawaban alumni tidak ikut terhapus oleh foreign key `ON DELETE CASCADE`. Dialog konfirmasi dan flash message di `ProdiKuesionerIndex.vue` dan `SuperAdmin/Pertanyaan/Index.vue` membedakan kedua kondisi ini secara eksplisit.
+5. **Auto-Kode Global & Validasi Anti-Timpa (`storeQuestion()`)**:
+   - Form tambah pertanyaan baru di `ProdiKuesionerIndex.vue` menerima `allQuestionCodes` dari seluruh `kuesioner_pertanyaan` agar kode otomatis (`P{n}`) langsung melompati kode yang sudah ada di database (termasuk yang tidak *reusable* atau sudah dilepas namun masih punya jawaban).
+   - `KelolaKuesionerProdiController::storeQuestion()` menolak kode pertanyaan baru jika sudah ada di database dan telah memiliki jawaban alumni atau dimiliki oleh prodi lain (`ValidationException` pada field `code`), sehingga tidak diam-diam menimpa pertanyaan lama.
 
 ### 6A.3 Master Wilayah, UMP, & Sinkronisasi Akun
 - **Master Wilayah & UMP (`MasterWilayahController`)**:

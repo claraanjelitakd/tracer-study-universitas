@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\KuesionerJawaban;
 use App\Models\KuesionerOpsi;
 use App\Models\KuesionerPertanyaan;
 use App\Models\KuesionerSection;
@@ -358,5 +359,166 @@ class UnifiedKuesionerManagementTest extends TestCase
             ->get(route('superadmin.evaluasi-atasan.index'));
 
         $response->assertStatus(200);
+    }
+
+    /**
+     * Memastikan penghapusan pertanyaan prodi yang sudah memiliki jawaban hanya melepas placement dan memberi pesan jelas.
+     */
+    public function test_superadmin_deleting_prodi_question_with_answers_detaches_placement_and_informs_flash_message(): void
+    {
+        $question = KuesionerPertanyaan::create([
+            'kode_pertanyaan' => 'PRODI_ANS_01',
+            'teks_pertanyaan' => 'Pertanyaan dengan jawaban alumni',
+            'tipe' => 'text',
+            'pemilik_kode_prodi' => $this->prodiA->kode_prodi,
+            'is_active' => true,
+        ]);
+
+        $placement = KuesionerSectionPertanyaan::create([
+            'section_id' => $this->sectionProdiA->id,
+            'pertanyaan_id' => $question->id,
+            'order' => 1,
+            'is_active' => true,
+        ]);
+
+        KuesionerJawaban::create([
+            'responden_type' => 'alumni',
+            'section_id' => $this->sectionProdiA->id,
+            'pertanyaan_id' => $question->id,
+            'kode_pertanyaan' => $question->kode_pertanyaan,
+            'jawaban_teks' => 'Sudah terisi',
+        ]);
+
+        $response = $this->actingAs($this->superadmin)
+            ->delete(route('superadmin.prodi-kuesioner.pertanyaan.destroy', $placement->id), [
+                'kode_prodi' => $this->prodiA->kode_prodi,
+            ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas(
+            'success',
+            'Pertanyaan dilepas dari section ini. Data master dan 1 riwayat jawaban alumni tetap disimpan di database.'
+        );
+        $this->assertDatabaseMissing('kuesioner_section_pertanyaan', ['id' => $placement->id]);
+        $this->assertDatabaseHas('kuesioner_pertanyaan', ['id' => $question->id]);
+    }
+
+    /**
+     * Memastikan penghapusan pertanyaan prodi yang belum memiliki jawaban menghapus master secara permanen.
+     */
+    public function test_superadmin_deleting_prodi_question_without_answers_deletes_master_and_informs_flash_message(): void
+    {
+        $question = KuesionerPertanyaan::create([
+            'kode_pertanyaan' => 'PRODI_EMPTY_01',
+            'teks_pertanyaan' => 'Pertanyaan tanpa jawaban alumni',
+            'tipe' => 'text',
+            'pemilik_kode_prodi' => $this->prodiA->kode_prodi,
+            'is_active' => true,
+        ]);
+
+        $placement = KuesionerSectionPertanyaan::create([
+            'section_id' => $this->sectionProdiA->id,
+            'pertanyaan_id' => $question->id,
+            'order' => 1,
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($this->superadmin)
+            ->delete(route('superadmin.prodi-kuesioner.pertanyaan.destroy', $placement->id), [
+                'kode_prodi' => $this->prodiA->kode_prodi,
+            ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas(
+            'success',
+            'Pertanyaan dan data masternya berhasil dihapus permanen karena belum memiliki jawaban.'
+        );
+        $this->assertDatabaseMissing('kuesioner_section_pertanyaan', ['id' => $placement->id]);
+        $this->assertDatabaseMissing('kuesioner_pertanyaan', ['id' => $question->id]);
+    }
+
+    /**
+     * Memastikan penghapusan pertanyaan universitas yang sudah memiliki jawaban mempertahankan master & memberi pesan jelas.
+     */
+    public function test_superadmin_deleting_univ_question_with_answers_detaches_placement_and_informs_flash_message(): void
+    {
+        $univSection = KuesionerSection::create([
+            'kode_section' => 'SEC_UNIV_DEL',
+            'target' => 'univ',
+            'judul' => 'Bagian Uji Hapus',
+            'order' => 10,
+            'is_active' => true,
+        ]);
+
+        $question = KuesionerPertanyaan::create([
+            'kode_pertanyaan' => 'UNIV_ANS_01',
+            'teks_pertanyaan' => 'Pertanyaan univ dengan jawaban',
+            'tipe' => 'text',
+            'is_active' => true,
+        ]);
+
+        $placement = KuesionerSectionPertanyaan::create([
+            'section_id' => $univSection->id,
+            'pertanyaan_id' => $question->id,
+            'order' => 1,
+            'is_active' => true,
+        ]);
+
+        KuesionerJawaban::create([
+            'responden_type' => 'alumni',
+            'section_id' => $univSection->id,
+            'pertanyaan_id' => $question->id,
+            'kode_pertanyaan' => $question->kode_pertanyaan,
+            'jawaban_teks' => 'Jawaban univ',
+        ]);
+
+        $response = $this->actingAs($this->superadmin)
+            ->delete(route('superadmin.pertanyaan.destroy', $question->id));
+
+        $response->assertRedirect();
+        $response->assertSessionHas(
+            'success',
+            'Pertanyaan dilepas dari kuesioner. Data master dan 1 riwayat jawaban alumni tetap disimpan di database.'
+        );
+        $this->assertDatabaseMissing('kuesioner_section_pertanyaan', ['id' => $placement->id]);
+        $this->assertDatabaseHas('kuesioner_pertanyaan', ['id' => $question->id]);
+    }
+
+    /**
+     * Memastikan pembuatan pertanyaan baru menolak kode pertanyaan yang sudah terdaftar di master database.
+     */
+    public function test_superadmin_cannot_overwrite_existing_question_code_when_creating_new_prodi_question(): void
+    {
+        $existing = KuesionerPertanyaan::create([
+            'kode_pertanyaan' => 'PRODI_LOCKED_44',
+            'teks_pertanyaan' => 'Pertanyaan lama yang tidak boleh tertimpa',
+            'tipe' => 'text',
+            'pemilik_kode_prodi' => $this->prodiA->kode_prodi,
+            'is_active' => true,
+        ]);
+
+        KuesionerJawaban::create([
+            'responden_type' => 'alumni',
+            'section_id' => $this->sectionProdiA->id,
+            'pertanyaan_id' => $existing->id,
+            'kode_pertanyaan' => $existing->kode_pertanyaan,
+            'jawaban_teks' => 'Jawaban lama',
+        ]);
+
+        $response = $this->actingAs($this->superadmin)
+            ->post(route('superadmin.prodi-kuesioner.pertanyaan.store'), [
+                'kode_prodi' => $this->prodiA->kode_prodi,
+                'section_id' => $this->sectionProdiA->id,
+                'code' => 'prodi_locked_44',
+                'question_text' => 'Pertanyaan baru yang mencoba memakai kode sama',
+                'type' => 'textarea',
+                'is_required' => true,
+            ]);
+
+        $response->assertSessionHasErrors('code');
+        $this->assertDatabaseHas('kuesioner_pertanyaan', [
+            'id' => $existing->id,
+            'teks_pertanyaan' => 'Pertanyaan lama yang tidak boleh tertimpa',
+        ]);
     }
 }
