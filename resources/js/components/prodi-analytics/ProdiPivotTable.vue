@@ -92,7 +92,7 @@ const handleCategoryClick = (row, category) => {
                 <div class="border-b border-slate-200 bg-slate-50/80 px-4 py-3">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div class="min-w-0 flex-1">
-                            <span class="inline-block rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-[#0D542B] border border-emerald-200/60 mb-1">
+                            <span class="grafik-status inline-block text-[#0D542B] mb-1">
                                 {{ row.code }} · {{ typeLabel(row.type) }}
                             </span>
                             <h4 class="text-sm font-bold text-slate-900 leading-snug">
@@ -104,12 +104,12 @@ const handleCategoryClick = (row, category) => {
                         <div class="flex flex-wrap items-center gap-2 self-start sm:self-center shrink-0">
                             <!-- Metrik Khusus Skala Likert -->
                             <template v-if="row.type === 'rating_5'">
-                                <span class="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-xs font-bold text-slate-800 border border-slate-200 shadow-2xs">
+                                <span class="grafik-status inline-flex items-center gap-1 text-slate-800">
                                     <span class="text-slate-500 font-normal">Rata-rata:</span>
                                     <span class="text-[#0D542B] font-extrabold">{{ typeof row.average === 'number' ? row.average.toFixed(2) : (row.average || '0') }}</span>
                                     <span class="text-slate-400">/ 5</span>
                                 </span>
-                                <span v-if="row.satisfaction_rate !== undefined" class="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-bold text-[#0D542B] border border-emerald-200/80">
+                                <span v-if="row.satisfaction_rate !== undefined" class="grafik-status inline-flex items-center gap-1 text-[#0D542B]">
                                     <span class="font-normal text-emerald-800">Kepuasan:</span>
                                     {{ row.satisfaction_rate }}%
                                 </span>
@@ -117,14 +117,14 @@ const handleCategoryClick = (row, category) => {
 
                             <!-- Metrik Khusus Pilihan -->
                             <template v-else-if="row.top_choice && row.top_choice !== '-'">
-                                <span class="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-xs text-slate-700 border border-slate-200 shadow-2xs">
+                                <span class="grafik-status inline-flex items-center gap-1 text-slate-700">
                                     <span class="text-slate-500">Terbanyak:</span>
                                     <strong class="text-slate-900 truncate max-w-[180px]">{{ row.top_choice }}</strong>
                                     <span class="text-slate-400">({{ row.top_count }})</span>
                                 </span>
                             </template>
 
-                            <span class="inline-flex items-center rounded-md bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600">
+                            <span class="grafik-status inline-flex items-center text-slate-600">
                                 {{ row.valid_count || 0 }} respons
                             </span>
                         </div>
@@ -134,7 +134,7 @@ const handleCategoryClick = (row, category) => {
                 <!-- Tubuh Tabel Pivot: STRUKTUR KOLOM SPESIFIK & INTERAKTIF -->
                 <div class="overflow-x-auto">
                     <!-- TAMPILAN 1: UNTUK SKALA 1-5 (LIKERT) -->
-                    <table v-if="row.type === 'rating_5'" class="w-full min-w-[640px] text-left text-xs divide-y divide-slate-100">
+                    <table v-if="row.type === 'rating_5'" class="tabel-admin w-full min-w-[640px] text-left text-xs divide-y divide-slate-100">
                         <thead class="bg-slate-50/50 text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
                             <tr>
                                 <th class="w-20 px-4 py-2.5 text-center">Skor</th>
@@ -179,7 +179,7 @@ const handleCategoryClick = (row, category) => {
                                 <td class="px-4 py-2 text-center">
                                     <button
                                         type="button"
-                                        class="inline-flex items-center rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-[#0D542B] hover:bg-[#0D542B] hover:text-white transition-colors shadow-2xs"
+                                        class="grafik-tombol grafik-tombol-kecil"
                                         @click.stop="handleCategoryClick(row, cat)"
                                     >
                                         Filter Responden
@@ -190,7 +190,7 @@ const handleCategoryClick = (row, category) => {
                     </table>
 
                     <!-- TAMPILAN 2: UNTUK PERTANYAAN PILIHAN (CHOICE / MULTIPLE CHOICE) -->
-                    <table v-else-if="row.categories && row.categories.length" class="w-full min-w-[640px] text-left text-xs divide-y divide-slate-100">
+                    <table v-else-if="row.categories && row.categories.length" class="tabel-admin w-full min-w-[640px] text-left text-xs divide-y divide-slate-100">
                         <thead class="bg-slate-50/50 text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
                             <tr>
                                 <th class="w-12 px-4 py-2.5 text-center">No</th>
@@ -233,7 +233,7 @@ const handleCategoryClick = (row, category) => {
                                 <td class="px-4 py-2 text-center">
                                     <button
                                         type="button"
-                                        class="inline-flex items-center rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-[#0D542B] hover:bg-[#0D542B] hover:text-white transition-colors shadow-2xs"
+                                        class="grafik-tombol grafik-tombol-kecil"
                                         @click.stop="handleCategoryClick(row, cat)"
                                     >
                                         Filter Responden

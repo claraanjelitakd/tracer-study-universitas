@@ -209,7 +209,7 @@ const handleLogout = () => {
     <div>
         <header class="lg:hidden sticky top-0 z-40 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-2.5 shadow-2xs">
             <div class="flex items-center gap-3">
-                <button type="button" @click="toggleMobileMenu" class="cursor-pointer rounded-lg p-1.5 text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 focus:outline-none" aria-label="Buka Menu">
+                <button type="button" @click="toggleMobileMenu" class="tombol tombol-ikon tombol-sekunder" aria-label="Buka Menu">
                     <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
                 </button>
                 <Link :href="roleConfig.dashboard" class="flex items-center gap-2">
@@ -217,7 +217,7 @@ const handleLogout = () => {
                     <div><span class="block text-xs font-bold leading-tight tracking-tight text-slate-900">Tracer Study</span><span class="block text-[10px] font-semibold uppercase tracking-wider text-[#0D542B]">{{ roleConfig.roleLabel }}</span></div>
                 </Link>
             </div>
-            <span class="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">{{ userInitials }}</span>
+            <span class="text-xs font-bold text-slate-700">{{ userInitials }}</span>
         </header>
 
         <div v-if="isMobileOpen" class="fixed inset-0 z-50 bg-black/40 transition-opacity duration-200 lg:hidden" @click="closeMobileMenu"></div>
@@ -229,7 +229,7 @@ const handleLogout = () => {
                         <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white p-1 shadow-2xs"><img src="/uploads/logo/logo-ukdw.png" alt="Logo UKDW" class="h-full w-full object-contain" onerror="this.style.display='none'" /></div>
                         <div class="min-w-0 flex-1"><span class="block text-sm font-bold leading-tight tracking-tight text-slate-900">Tracer Study UKDW</span><span class="mt-0.5 block truncate text-[11px] font-semibold uppercase tracking-wider text-[#0D542B]">{{ roleConfig.roleLabel }}</span></div>
                     </Link>
-                    <button type="button" @click="closeMobileMenu" class="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 lg:hidden" aria-label="Tutup Menu"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg></button>
+                    <button type="button" @click="closeMobileMenu" class="tombol tombol-ikon tombol-sekunder lg:hidden" aria-label="Tutup Menu"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg></button>
                 </div>
             </div>
 
@@ -254,7 +254,7 @@ const handleLogout = () => {
                 </div>
             </nav>
 
-            <div class="shrink-0 border-t border-slate-200 bg-white p-3"><div class="flex items-center justify-between gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-2.5"><div class="flex min-w-0 flex-1 items-center gap-2.5"><div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0D542B] text-xs font-bold text-white shadow-2xs">{{ userInitials }}</div><div class="min-w-0 flex-1"><span class="block truncate text-xs font-semibold text-slate-900">{{ currentUser.name }}</span><span class="block truncate text-[10px] text-slate-500">{{ currentScope }}</span></div></div><button type="button" @click="handleLogout" class="shrink-0 cursor-pointer rounded-md border border-transparent p-1.5 text-slate-400 transition-colors hover:border-slate-200 hover:bg-white hover:text-rose-600" title="Keluar dari Sistem" aria-label="Logout"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636a9 9 0 11-12.728 0M12 3v9" /></svg></button></div></div>
+            <div class="shrink-0 border-t border-slate-200 bg-white p-3"><div class="flex items-center justify-between gap-2.5 rounded-lg border border-slate-200 bg-slate-50 p-2.5"><div class="flex min-w-0 flex-1 items-center gap-2.5"><div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0D542B] text-xs font-bold text-white shadow-2xs">{{ userInitials }}</div><div class="min-w-0 flex-1"><span class="block truncate text-xs font-semibold text-slate-900">{{ currentUser.name }}</span><span class="block truncate text-[10px] text-slate-500">{{ currentScope }}</span></div></div><button type="button" @click="handleLogout" class="tombol tombol-ikon tombol-bahaya shrink-0" title="Keluar dari Sistem" aria-label="Logout"><svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 5.636a9 9 0 11-12.728 0M12 3v9" /></svg></button></div></div>
         </aside>
     </div>
 </template>

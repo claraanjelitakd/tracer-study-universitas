@@ -147,13 +147,14 @@ const handleSelect = (params) => {
 <template>
     <!-- Tab pertanyaan memakai metadata instrumen agar tidak ada label hardcode. -->
     <section class="min-w-0 space-y-4">
-        <nav v-if="items.length > 1" class="grid gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1 sm:grid-cols-3" aria-label="Pertanyaan pilihan program studi">
+        <nav v-if="items.length > 1" class="grafik-pilihan-grid grid" :class="[2, 4].includes(items.length) ? 'sm:grid-cols-2' : 'sm:grid-cols-3'" aria-label="Pertanyaan pilihan program studi">
             <button
                 v-for="item in items"
                 :key="item.key"
                 type="button"
-                class="min-h-16 min-w-0 rounded-md px-4 py-3 text-left text-xs font-bold leading-5 transition-colors sm:text-center"
-                :class="activeQuestionKey === item.key ? 'bg-[#0D542B] text-white shadow-sm' : 'text-slate-600 hover:bg-white hover:text-slate-900'"
+                class="grafik-pilihan-item min-h-16 min-w-0 leading-5"
+                :class="{ 'grafik-pilihan-aktif': activeQuestionKey === item.key }"
+                :aria-pressed="activeQuestionKey === item.key"
                 :title="item.title"
                 @click="activeQuestionKey = item.key"
             >
@@ -163,19 +164,21 @@ const handleSelect = (params) => {
 
         <template v-if="activeItem">
             <!-- Word Cloud dipisahkan dari grafik kategori agar halaman tetap ringkas. -->
-            <nav v-if="showOtherWordCloudTab" class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1" aria-label="Tampilan grafik pertanyaan">
+            <nav v-if="showOtherWordCloudTab" class="grafik-pilihan" aria-label="Tampilan grafik pertanyaan">
                 <button
                     type="button"
-                    class="rounded-md px-3 py-1.5 text-xs font-bold transition-colors"
-                    :class="activeVisualization === 'chart' ? 'bg-[#0D542B] text-white shadow-sm' : 'text-slate-600 hover:bg-white hover:text-slate-900'"
+                    class="grafik-pilihan-item"
+                    :class="{ 'grafik-pilihan-aktif': activeVisualization === 'chart' }"
+                    :aria-pressed="activeVisualization === 'chart'"
                     @click="activeVisualization = 'chart'"
                 >
                     Grafik Distribusi
                 </button>
                 <button
                     type="button"
-                    class="rounded-md px-3 py-1.5 text-xs font-bold transition-colors"
-                    :class="activeVisualization === 'word_cloud' ? 'bg-[#0D542B] text-white shadow-sm' : 'text-slate-600 hover:bg-white hover:text-slate-900'"
+                    class="grafik-pilihan-item"
+                    :class="{ 'grafik-pilihan-aktif': activeVisualization === 'word_cloud' }"
+                    :aria-pressed="activeVisualization === 'word_cloud'"
                     @click="activeVisualization = 'word_cloud'"
                 >
                     Word Cloud Isian Lainnya
@@ -232,15 +235,15 @@ const handleSelect = (params) => {
                 />
 
                 <!-- Indikator Filter Kata Aktif -->
-                <div v-if="selectedWordCloudKeyword" class="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50/60 px-4 py-2.5 text-xs">
+                <div v-if="selectedWordCloudKeyword" class="grafik-filter-aktif">
                     <div class="flex items-center gap-2 text-slate-700">
                         <span class="font-semibold text-slate-500">Menyaring respon dengan kata kunci:</span>
-                        <span class="rounded bg-[#0D542B] px-2.5 py-0.5 font-bold text-white">{{ selectedWordCloudKeyword }}</span>
+                        <span class="font-bold text-[#0D542B]">{{ selectedWordCloudKeyword }}</span>
                         <span class="text-slate-500">({{ filteredOtherResponses.length }} alumni ditemukan)</span>
                     </div>
                     <button
                         type="button"
-                        class="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer transition-colors"
+                        class="grafik-tombol grafik-tombol-kecil"
                         @click="handleWordCloudReset"
                     >
                         Tampilkan Semua Respon
@@ -259,7 +262,7 @@ const handleSelect = (params) => {
                     </div>
 
                     <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-                        <table class="min-w-[760px] w-full divide-y divide-slate-200 text-left text-xs">
+                        <table class="tabel-admin min-w-[760px] w-full divide-y divide-slate-200 text-left text-xs">
                             <thead class="bg-slate-50 font-semibold text-slate-700">
                                 <tr>
                                     <th class="w-12 px-3.5 py-2.5 text-center">No</th>

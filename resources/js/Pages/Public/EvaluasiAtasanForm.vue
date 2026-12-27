@@ -288,6 +288,107 @@ const clearJawaban = (kode) => {
     form.jawaban[kode] = '';
 };
 
+// Butir Langkah 1 (field perusahaan + butir evaluasi tambahan dari admin) disatukan agar grid 2 kolom menyesuaikan otomatis.
+const defaultCompanyLabels = {
+    jumlah_pegawai: 'Jumlah Pegawai Keseluruhan di Perusahaan ini',
+    jumlah_alumni_ukdw: 'Jumlah Alumni UKDW yang Bekerja di Perusahaan ini',
+    standar_gaji_pertama: 'Standar Gaji Pertama (per bulan) yang Diberikan ke Alumni UKDW',
+};
+
+const karakteristikItems = computed(() => {
+    const fieldItems = evaluatorCharacteristicCodes
+        .filter((code) => isCompanyQuestionActive(code))
+        .map((code) => {
+            const question = companyQuestion(code);
+            return {
+                key: `field_${code}`,
+                kind: 'field',
+                kode: code,
+                label: question?.aspek || defaultCompanyLabels[code],
+                deskripsi: '',
+                options: question ? optionsForCompanyQuestion(question) : [],
+                locked: code === 'jumlah_pegawai' && isJumlahPegawaiLocked.value,
+            };
+        });
+
+    const jawabanItems = evaluationQuestionsForStep('karakteristik').map((question) => ({
+        key: `jawaban_${question.id}`,
+        kind: 'jawaban',
+        kode: question.kode,
+        label: question.aspek,
+        deskripsi: question.deskripsi || '',
+        options: optionsForEvaluationQuestion(question),
+        locked: false,
+    }));
+
+    return [...fieldItems, ...jawabanItems];
+});
+
+// Butir terakhir pada jumlah ganjil dilebarkan penuh agar tidak ada ruang kosong di grid 2 kolom.
+const isLastOddItem = (index) => {
+    const total = karakteristikItems.value.length;
+    return index === total - 1 && total % 2 === 1;
+};
+
+const selectedValueFor = (item) => (item.kind === 'field' ? form[item.kode] : form.jawaban[item.kode]);
+
+const selectItemOption = (item, option) => {
+    if (item.kind === 'field') {
+        toggleFieldOption(item.kode, option);
+    } else {
+        toggleJawaban(item.kode, option);
+    }
+};
+
+const clearItemOption = (item) => {
+    if (item.kind === 'field') {
+        form[item.kode] = '';
+    } else {
+        clearJawaban(item.kode);
+    }
+};
+
+// Huruf urutan pilihan (A, B, C, ...) seperti format kuesioner kertas.
+const optionLetter = (index) => String.fromCharCode(65 + index);
+
+// Tombol gulir mengambang: saat menggulir ke bawah menampilkan panah ke atas (kembali ke atas), saat menggulir ke atas menampilkan panah ke bawah.
+const scrollButtonDirection = ref('down');
+const isScrollButtonVisible = ref(false);
+let lastScrollY = 0;
+
+const handleScrollButton = () => {
+    const currentY = window.scrollY;
+    const maxY = document.documentElement.scrollHeight - window.innerHeight;
+    isScrollButtonVisible.value = maxY > 200;
+
+    if (currentY <= 80) {
+        scrollButtonDirection.value = 'down';
+    } else if (currentY >= maxY - 80) {
+        scrollButtonDirection.value = 'up';
+    } else if (Math.abs(currentY - lastScrollY) > 4) {
+        scrollButtonDirection.value = currentY > lastScrollY ? 'up' : 'down';
+    }
+    lastScrollY = currentY;
+};
+
+const scrollPage = () => {
+    const target = scrollButtonDirection.value === 'up' ? 0 : document.documentElement.scrollHeight;
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: target, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+};
+
+onMounted(() => {
+    lastScrollY = window.scrollY;
+    handleScrollButton();
+    window.addEventListener('scroll', handleScrollButton, { passive: true });
+    window.addEventListener('resize', handleScrollButton);
+});
+
+onUnmounted(() => {
+    window.removeEventListener('scroll', handleScrollButton);
+    window.removeEventListener('resize', handleScrollButton);
+});
+
 // State penanda apakah formulir evaluasi sudah berhasil dikirim.
 const submitSuccess = ref(props.isSubmitted || false);
 
@@ -421,14 +522,14 @@ const submitForm = () => {
     <Head title="Form Evaluasi Kepuasan & Kinerja Lulusan - UKDW" />
 
     <!-- Kontainer Halaman Utama -->
-    <div class="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900 antialiased selection:bg-emerald-100 selection:text-emerald-900">
+    <div class="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900 antialiased selection:bg-[#D5E6DA] selection:text-[#08381c]">
 
         <!-- Header Resmi UKDW dengan Avatar Dropdown Alumni di Kanan (Seperti Navbar Alumni) -->
         <header class="static z-auto bg-[#0D542B] text-white shadow-xs w-full">
             <div class="w-full px-4 sm:px-6 lg:px-10 py-3.5 sm:py-4">
                 <div class="flex items-center justify-between gap-4">
                     <div class="flex items-center gap-3.5 min-w-0">
-                        <div class="bg-white p-2 rounded-xl border border-emerald-100 shrink-0 shadow-2xs">
+                        <div class="bg-white p-2 rounded-xl border border-[#D5E6DA] shrink-0 shadow-2xs">
                             <img
                                 src="/uploads/logo/logo-ukdw.png"
                                 alt="Logo UKDW"
@@ -437,13 +538,13 @@ const submitForm = () => {
                             />
                         </div>
                         <div class="min-w-0">
-                            <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-200 block truncate">
+                            <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#FFC72C] block truncate">
                                 Pusat Karir &amp; Alumni (PKA) UKDW
                             </span>
                             <h1 class="text-sm sm:text-lg font-extrabold tracking-tight text-white leading-tight mt-0.5 truncate">
                                 Formulir Evaluasi Pengguna Lulusan (Atasan)
                             </h1>
-                            <p class="text-[11px] text-emerald-100/90 mt-0.5 hidden sm:block">
+                            <p class="text-[11px] text-white/85 mt-0.5 hidden sm:block">
                                 Universitas Kristen Duta Wacana &bull; Yogyakarta
                             </p>
                         </div>
@@ -454,10 +555,10 @@ const submitForm = () => {
                         <button
                             type="button"
                             @click.stop="isAlumniMenuOpen = !isAlumniMenuOpen"
-                            class="flex items-center gap-2 p-1 pr-2.5 rounded-full bg-white text-slate-800 border border-white/90 hover:bg-emerald-50 transition-all cursor-pointer shadow-xs"
+                            class="flex items-center gap-2 p-1 pr-2.5 rounded-full bg-white text-slate-800 border border-white/90 hover:bg-[#EAF2EC] transition-all cursor-pointer shadow-xs"
                             title="Lihat Identitas Alumni"
                         >
-                            <div class="w-9 h-9 rounded-full overflow-hidden bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+                            <div class="w-9 h-9 rounded-full overflow-hidden bg-[#EAF2EC] border border-[#B7D2BF] flex items-center justify-center shrink-0">
                                 <img
                                     v-if="alumniInfo.foto"
                                     :src="alumniInfo.foto"
@@ -482,7 +583,7 @@ const submitForm = () => {
                         <!-- Dropdown Detail Identitas Alumni -->
                         <div
                             v-if="isAlumniMenuOpen"
-                            class="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-lg border border-slate-200 py-3 z-50 text-slate-800"
+                            class="absolute right-0 mt-2 w-64 bg-white rounded-xl shadow-lg border border-slate-200 py-3 z-50 text-slate-800"
                         >
                             <div class="px-4 pb-2.5 border-b border-slate-100">
                                 <p class="text-sm font-bold text-slate-900 truncate">{{ alumniInfo.nama }}</p>
@@ -507,82 +608,84 @@ const submitForm = () => {
         <!-- Konten Utama Formulir -->
         <main class="flex-1 w-full px-4 sm:px-6 lg:px-10 py-6 sm:py-8 space-y-6">
 
-            <!-- BANNER SAPAAN FORMAL & RINGKASAN PROFIL ALUMNI (TERPADU, TANPA BANYAK CARD) -->
-            <div class="w-full bg-white rounded-xl border border-slate-200 shadow-2xs p-5 sm:p-6 space-y-4">
-                <!-- Sapaan Ramah & Formal kepada Atasan + Identitas Ringkas Alumni -->
-                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-                    <div class="space-y-1">
-                        <p class="text-sm sm:text-base font-bold text-slate-900">
-                            Yth. <span class="text-[#0D542B]">{{ greetingSupervisorName }}</span>,
-                        </p>
-                        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-4xl">
-                            Terima kasih atas kesediaan Anda meluangkan waktu untuk memberikan evaluasi terhadap lulusan kami,
-                            <strong class="text-slate-900 font-semibold">{{ alumniInfo.nama }}</strong>
-                            (Program Studi <strong class="text-slate-800 font-semibold">{{ alumniInfo.prodi }}</strong><span v-if="alumniInfo.fakultas && alumniInfo.fakultas !== '-'">, Fakultas {{ alumniInfo.fakultas }}</span> &bull; NIM <span class="font-mono font-semibold text-slate-800">{{ alumniInfo.nim }}</span>).
-                        </p>
+            <!-- SAPAAN & PROFIL ALUMNI: foto besar + identitas dalam satu panel (common region), kartu ringkasan berbentuk seragam (similarity). -->
+            <section class="w-full bg-white rounded-xl border border-slate-200 shadow-2xs p-5 sm:p-8 space-y-6">
+                <div>
+                    <p class="text-lg sm:text-2xl font-extrabold text-slate-900">
+                        Yth. <span class="text-[#0D542B]">{{ greetingSupervisorName }}</span>,
+                    </p>
+                    <p class="text-base sm:text-lg text-slate-700 leading-relaxed mt-2 max-w-4xl">
+                        Terima kasih atas kesediaan Anda meluangkan waktu untuk memberikan evaluasi terhadap lulusan kami berikut ini.
+                    </p>
+                </div>
+
+                <div class="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5 rounded-xl border border-[#B7D2BF] bg-[#EAF2EC] px-4 py-3.5 sm:px-5 sm:py-4">
+                    <div class="w-20 h-24 sm:w-24 sm:h-[116px] shrink-0 rounded-xl overflow-hidden bg-[#D5E6DA] border-[3px] border-white shadow-sm flex items-center justify-center">
+                        <img
+                            v-if="alumniInfo.foto"
+                            :src="alumniInfo.foto"
+                            :alt="`Foto ${alumniInfo.nama}`"
+                            class="w-full h-full object-cover object-top"
+                        />
+                        <span v-else class="text-2xl font-extrabold text-[#0D542B] tracking-tight">{{ alumniInitials }}</span>
+                    </div>
+                    <div class="flex-1 min-w-0 space-y-2.5">
+                        <div>
+                            <span class="block text-xs font-extrabold uppercase tracking-wider text-[#0D542B]">Alumni yang dievaluasi</span>
+                            <h2 class="text-lg sm:text-[22px] font-extrabold text-slate-900 leading-tight mt-0.5 break-words">{{ alumniInfo.nama }}</h2>
+                        </div>
+                        <dl class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4">
+                            <div>
+                                <dt class="text-[13px] font-bold text-slate-600">NIM</dt>
+                                <dd class="text-[15px] sm:text-base font-extrabold font-mono text-slate-900 mt-0.5">{{ alumniInfo.nim }}</dd>
+                            </div>
+                            <div>
+                                <dt class="text-[13px] font-bold text-slate-600">Program Studi</dt>
+                                <dd class="text-[15px] sm:text-base font-extrabold text-slate-900 mt-0.5">{{ alumniInfo.prodi }}</dd>
+                            </div>
+                            <div v-if="alumniInfo.fakultas && alumniInfo.fakultas !== '-'">
+                                <dt class="text-[13px] font-bold text-slate-600">Fakultas</dt>
+                                <dd class="text-[15px] sm:text-base font-extrabold text-slate-900 mt-0.5">{{ alumniInfo.fakultas }}</dd>
+                            </div>
+                        </dl>
                     </div>
                 </div>
 
-                <!-- Ringkasan Terpadu (Maksimal 3 Kolom Bersih: Peran Kerja, Instansi, & Studi Lanjut jika ada) -->
+                <!-- Kartu ringkasan: maksimal 3 kolom sesuai data yang tersedia -->
                 <div
                     v-if="careerSummary || companySummary || studySummary"
-                    class="grid grid-cols-1 gap-4"
+                    class="grid grid-cols-1 gap-4 sm:gap-5 items-stretch"
                     :class="[
                         careerSummary && companySummary && studySummary ? 'md:grid-cols-3' :
                         (careerSummary && companySummary) || (careerSummary && studySummary) || (companySummary && studySummary) ? 'md:grid-cols-2' :
                         'md:grid-cols-1'
                     ]"
                 >
-                    <!-- 1. Ringkasan Jabatan & Divisi -->
-                    <div v-if="careerSummary" class="bg-slate-50/70 rounded-lg px-4 py-3 border border-slate-200/80">
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                            Jabatan &amp; Divisi Alumni
-                        </span>
-                        <p class="text-xs sm:text-sm font-bold text-slate-900 mt-0.5">
-                            {{ careerSummary.primaryLine }}
-                        </p>
-                        <p v-if="careerSummary.secondaryLine" class="text-[11px] text-slate-500 mt-0.5">
-                            {{ careerSummary.secondaryLine }}
-                        </p>
+                    <div v-if="careerSummary" class="rounded-xl border border-slate-200 border-t-4 border-t-[#0D542B] bg-white px-5 py-4 sm:px-6 sm:py-5 space-y-1.5">
+                        <span class="block text-sm font-extrabold uppercase tracking-wider text-[#0D542B]">Jabatan &amp; Divisi</span>
+                        <p class="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug">{{ careerSummary.primaryLine }}</p>
+                        <p v-if="careerSummary.secondaryLine" class="text-base text-slate-600">{{ careerSummary.secondaryLine }}</p>
                     </div>
 
-                    <!-- 2. Ringkasan Instansi & Domisili Head Office -->
-                    <div v-if="companySummary" class="bg-slate-50/70 rounded-lg px-4 py-3 border border-slate-200/80">
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                            Instansi &amp; Domisili Head Office
-                        </span>
-                        <p class="text-xs sm:text-sm font-bold text-slate-900 mt-0.5">
-                            {{ companySummary.nama }}
-                        </p>
-                        <p v-if="companySummary.metaLine" class="text-[11px] text-slate-600 font-medium mt-0.5">
-                            {{ companySummary.metaLine }}
-                        </p>
-                        <p v-if="companySummary.addressLine" class="text-[11px] text-slate-500 mt-0.5">
-                            Head office: {{ companySummary.addressLine }}
-                        </p>
-                        <p v-if="companySummary.domicileLine" class="text-[11px] text-slate-500 mt-0.5">
-                            Domisili: {{ companySummary.domicileLine }}
-                        </p>
+                    <div v-if="companySummary" class="rounded-xl border border-slate-200 border-t-4 border-t-[#0D542B] bg-white px-5 py-4 sm:px-6 sm:py-5 space-y-1.5">
+                        <span class="block text-sm font-extrabold uppercase tracking-wider text-[#0D542B]">Instansi Tempat Bekerja</span>
+                        <p class="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug">{{ companySummary.nama }}</p>
+                        <p v-if="companySummary.metaLine" class="text-base font-semibold text-slate-700">{{ companySummary.metaLine }}</p>
+                        <p v-if="companySummary.addressLine" class="text-base text-slate-600 leading-relaxed">Kantor pusat: {{ companySummary.addressLine }}</p>
+                        <p v-if="companySummary.domicileLine" class="text-base text-slate-600">Domisili: {{ companySummary.domicileLine }}</p>
                     </div>
 
-                    <!-- 3. Ringkasan Studi Lanjut (Hanya muncul apabila alumni mengisi studi lanjut) -->
-                    <div v-if="studySummary" class="bg-slate-50/70 rounded-lg px-4 py-3 border border-slate-200/80">
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                            Pendidikan / Studi Lanjut Saat Ini
-                        </span>
-                        <p class="text-xs sm:text-sm font-bold text-slate-900 mt-0.5">
-                            {{ studySummary.primaryLine }}
-                        </p>
-                        <p v-if="studySummary.secondaryLine" class="text-[11px] text-slate-500 mt-0.5">
-                            {{ studySummary.secondaryLine }}
-                        </p>
+                    <div v-if="studySummary" class="rounded-xl border border-slate-200 border-t-4 border-t-[#0D542B] bg-white px-5 py-4 sm:px-6 sm:py-5 space-y-1.5">
+                        <span class="block text-sm font-extrabold uppercase tracking-wider text-[#0D542B]">Studi Lanjut Saat Ini</span>
+                        <p class="text-lg sm:text-xl font-extrabold text-slate-900 leading-snug">{{ studySummary.primaryLine }}</p>
+                        <p v-if="studySummary.secondaryLine" class="text-base text-slate-600">{{ studySummary.secondaryLine }}</p>
                     </div>
                 </div>
-            </div>
+            </section>
 
             <!-- TAMPILAN JIKA FORMULIR SUDAH SELESAI / SUBMITTED -->
             <div v-if="submitSuccess || isSubmitted" class="w-full bg-white rounded-xl border border-slate-200 p-8 sm:p-12 text-center space-y-4 shadow-2xs">
-                <div class="w-12 h-12 bg-emerald-50 text-[#0D542B] rounded-full flex items-center justify-center mx-auto text-xl font-bold border border-emerald-200">
+                <div class="w-12 h-12 bg-[#EAF2EC] text-[#0D542B] rounded-full flex items-center justify-center mx-auto text-xl font-bold border border-[#B7D2BF]">
                     &check;
                 </div>
                 <h3 class="text-xl sm:text-2xl font-bold text-slate-900">Evaluasi Berhasil Diterima</h3>
@@ -612,7 +715,7 @@ const submitForm = () => {
                                     :title="'Langkah ' + tab.step + ': ' + tab.name"
                                 >
                                     <div
-                                        class="flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-full font-bold text-xs sm:text-sm transition-all duration-200 z-10 shadow-xs relative shrink-0"
+                                        class="flex items-center justify-center w-9 h-9 sm:w-11 sm:h-11 rounded-full font-bold text-sm sm:text-base transition-all duration-200 z-10 shadow-xs relative shrink-0"
                                         :class="[
                                             activeStep === tab.id
                                                 ? 'bg-[#0D542B] text-white ring-4 ring-[#0D542B]/20 shadow-md scale-105' :
@@ -633,20 +736,20 @@ const submitForm = () => {
                                         <span v-else>{{ tab.step }}</span>
                                     </div>
                                     <span
-                                        class="text-[10px] sm:text-xs mt-1.5 text-center leading-tight transition-colors line-clamp-1 sm:line-clamp-none max-w-[85px] sm:max-w-none"
+                                        class="text-xs sm:text-base mt-1.5 text-center leading-tight transition-colors line-clamp-1 sm:line-clamp-none max-w-[85px] sm:max-w-none"
                                         :class="activeStep === tab.id ? 'text-[#0D542B] font-extrabold' : (isStepCompleted(tab.id) ? 'text-slate-800 font-semibold' : 'text-slate-400 font-medium')"
                                     >
                                         {{ tab.name }}
                                     </span>
                                     <span
                                         v-if="isStepCompleted(tab.id)"
-                                        class="text-[9px] sm:text-[10px] text-emerald-800 font-bold mt-0.5 hidden xs:inline-block"
+                                        class="text-[11px] sm:text-sm text-[#0D542B] font-bold mt-0.5 hidden xs:inline-block"
                                     >
                                         Sudah Lengkap
                                     </span>
                                     <span
                                         v-else
-                                        class="text-[9px] sm:text-[10px] text-slate-400 font-normal mt-0.5 hidden xs:inline-block"
+                                        class="text-[11px] sm:text-sm text-slate-500 font-normal mt-0.5 hidden xs:inline-block"
                                     >
                                         {{ tab.subtitle }}
                                     </span>
@@ -667,7 +770,7 @@ const submitForm = () => {
                     <!-- ========================================================= -->
                     <div v-if="activeStep === 'instansi'" class="p-5 sm:p-7 space-y-5">
                         <div class="border-b border-slate-200 pb-3">
-                            <h3 class="text-sm sm:text-base font-bold text-slate-900">
+                            <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900">
                                 Langkah 1: Informasi Perusahaan &amp; Atasan Langsung
                             </h3>
                             <p class="text-xs text-slate-500 mt-0.5">
@@ -675,7 +778,7 @@ const submitForm = () => {
                             </p>
                         </div>
 
-                        <div class="rounded-lg border border-emerald-200 bg-emerald-50/60 px-3.5 py-3 text-xs text-emerald-900">
+                        <div class="rounded-lg border border-[#B7D2BF] bg-[#EAF2EC] px-3.5 py-3 text-xs text-[#08381c]">
                             Kode pos dan domisili pada bagian ini adalah lokasi kantor pusat. Data tersebut tidak mengubah domisili pribadi alumni.
                         </div>
 
@@ -812,7 +915,7 @@ const submitForm = () => {
                                 <label class="block text-xs font-bold text-slate-800">{{ question.aspek }} <span class="text-rose-500">*</span></label>
                                 <p v-if="question.deskripsi" class="text-xs text-slate-500">{{ question.deskripsi }}</p>
                                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                                    <button v-for="option in optionsForEvaluationQuestion(question)" :key="option" type="button" @click="toggleJawaban(question.kode, option)" @dblclick.stop="clearJawaban(question.kode)" class="p-3 border rounded-lg text-xs font-semibold text-left transition-colors" :class="form.jawaban[question.kode] === option ? 'border-[#0D542B] bg-emerald-50 text-[#0D542B]' : 'border-slate-200 text-slate-700 hover:bg-slate-50'">{{ option }}</button>
+                                    <button v-for="option in optionsForEvaluationQuestion(question)" :key="option" type="button" @click="toggleJawaban(question.kode, option)" @dblclick.stop="clearJawaban(question.kode)" class="p-3 border rounded-lg text-xs font-semibold text-left transition-colors" :class="form.jawaban[question.kode] === option ? 'border-[#0D542B] bg-[#EAF2EC] text-[#0D542B]' : 'border-slate-200 text-slate-700 hover:bg-slate-50'">{{ option }}</button>
                                 </div>
                             </div>
                         </div>
@@ -822,10 +925,10 @@ const submitForm = () => {
                             <button
                                 type="button"
                                 @click="nextStep"
-                                class="px-5 py-2.5 bg-[#0D542B] hover:bg-[#08381c] text-white text-xs sm:text-sm font-bold rounded-lg transition-colors cursor-pointer inline-flex items-center gap-2 shadow-2xs"
+                                class="pl-6 pr-2.5 inline-flex items-center gap-3.5 min-h-[56px] rounded-full bg-[#FFC72C] hover:bg-[#FFB800] border-2 border-[#E5A800] text-slate-800 text-base sm:text-lg font-extrabold shadow-sm active:translate-y-px transition cursor-pointer"
                             >
                                 <span>Lanjut ke Karakteristik Instansi</span>
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                                <span class="w-[38px] h-[38px] rounded-full bg-white/60 flex items-center justify-center shrink-0" aria-hidden="true"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" d="M9 6l6 6-6 6"/></svg></span>
                             </button>
                         </div>
                     </div>
@@ -835,115 +938,80 @@ const submitForm = () => {
                     <!-- ========================================================= -->
                     <div v-else-if="activeStep === 'karakteristik'" class="p-5 sm:p-7 space-y-6">
                         <div class="border-b border-slate-200 pb-3">
-                            <h3 class="text-sm sm:text-base font-bold text-slate-900">
+                            <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900">
                                 Langkah 1: Karakteristik Perusahaan &amp; Sebaran Alumni UKDW
                             </h3>
-                            <p class="text-xs text-slate-500 mt-0.5">
+                            <p class="text-base text-slate-600 mt-1.5 leading-relaxed">
                                 Gambaran umum skala organisasi dan jumlah alumni UKDW yang berkarier di perusahaan ini (klik ulang atau klik 2x untuk membatalkan pilihan).
                             </p>
                         </div>
 
-                        <!-- Data karakteristik yang diisi langsung oleh atasan disimpan sebagai snapshot evaluasi. -->
-                        <!-- Jumlah Pegawai Keseluruhan -->
-                        <div v-if="isCompanyQuestionActive('jumlah_pegawai')" class="space-y-2">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <label class="block text-xs font-bold text-slate-800">
-                                    {{ companyQuestion('jumlah_pegawai')?.aspek || 'Jumlah Pegawai Keseluruhan di Perusahaan ini' }} <span class="text-rose-500">*</span>
-                                </label>
-                                <span
-                                    v-if="isJumlahPegawaiLocked"
-                                    class="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600"
-                                >
-                                    Sudah terisi dari Master Perusahaan (Read-only)
-                                </span>
-                            </div>
+                        <!-- Butir Langkah 1 memakai grid 2 kolom: butir terakhir yang ganjil dilebarkan penuh dan pilihannya dibagi 2 kolom, sehingga tata letak menyesuaikan otomatis saat admin menambah pertanyaan. -->
+                        <div v-if="karakteristikItems.length" class="grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch">
                             <div
-                                v-if="isJumlahPegawaiLocked"
-                                class="w-full rounded-lg border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-600 cursor-not-allowed"
+                                v-for="(item, itemIndex) in karakteristikItems"
+                                :key="item.key"
+                                role="group"
+                                :aria-labelledby="`label_${item.key}`"
+                                class="flex flex-col gap-3.5 min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-5 sm:p-6"
+                                :class="isLastOddItem(itemIndex) ? 'md:col-span-2' : ''"
                             >
-                                {{ form.jumlah_pegawai }}
-                            </div>
-                            <div v-else class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-                                <div
-                                    v-for="opt in optionsForCompanyQuestion(companyQuestion('jumlah_pegawai'))"
-                                    :key="opt"
-                                    @click="toggleFieldOption('jumlah_pegawai', opt)"
-                                    @dblclick.stop="form.jumlah_pegawai = ''"
-                                    class="flex items-center gap-2.5 p-3 border rounded-lg cursor-pointer text-xs font-semibold transition-colors select-none"
-                                    :class="form.jumlah_pegawai === opt ? 'border-[#0D542B] bg-emerald-50 text-[#0D542B] ring-1 ring-[#0D542B] font-bold' : 'border-slate-200 text-slate-700 hover:bg-slate-50'"
-                                >
-                                    <input
-                                        type="radio"
-                                        :checked="form.jumlah_pegawai === opt"
-                                        :value="opt"
-                                        readonly
-                                        class="accent-[#0D542B] w-4 h-4 cursor-pointer shrink-0 pointer-events-none"
-                                    />
-                                    <span class="truncate">{{ opt }}</span>
+                                <div class="flex flex-wrap items-start justify-between gap-2">
+                                    <div :id="`label_${item.key}`" class="flex items-baseline gap-2.5 text-lg sm:text-xl font-extrabold leading-snug text-slate-900">
+                                        <span class="text-[#0D542B]">{{ itemIndex + 1 }}.</span>
+                                        <span>{{ item.label }} <span class="text-rose-500">*</span></span>
+                                    </div>
+                                    <span
+                                        v-if="item.locked"
+                                        class="inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2.5 py-1 text-sm font-semibold text-slate-600"
+                                    >
+                                        Sudah terisi dari Master Perusahaan (Read-only)
+                                    </span>
                                 </div>
-                            </div>
-                        </div>
+                                <p v-if="item.deskripsi" class="-mt-1 text-base text-slate-600 leading-relaxed">{{ item.deskripsi }}</p>
 
-                        <!-- 4. Jumlah Alumni UKDW yang Bekerja -->
-                        <div v-if="isCompanyQuestionActive('jumlah_alumni_ukdw')" class="space-y-2">
-                            <label class="block text-xs font-bold text-slate-800">
-                                {{ companyQuestion('jumlah_alumni_ukdw')?.aspek || 'Jumlah Alumni UKDW yang Bekerja di Perusahaan ini' }} <span class="text-rose-500">*</span>
-                            </label>
-                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                                 <div
-                                    v-for="opt in optionsForCompanyQuestion(companyQuestion('jumlah_alumni_ukdw'))"
-                                    :key="opt"
-                                    @click="toggleFieldOption('jumlah_alumni_ukdw', opt)"
-                                    @dblclick.stop="form.jumlah_alumni_ukdw = ''"
-                                    class="flex items-center gap-2.5 p-3 border rounded-lg cursor-pointer text-xs font-semibold transition-colors select-none"
-                                    :class="form.jumlah_alumni_ukdw === opt ? 'border-[#0D542B] bg-emerald-50 text-[#0D542B] ring-1 ring-[#0D542B] font-bold' : 'border-slate-200 text-slate-700 hover:bg-slate-50'"
+                                    v-if="item.locked"
+                                    class="w-full rounded-xl border-2 border-slate-200 bg-slate-100 px-4 py-3 text-base sm:text-lg font-semibold text-slate-600 cursor-not-allowed"
                                 >
-                                    <input
-                                        type="radio"
-                                        :checked="form.jumlah_alumni_ukdw === opt"
-                                        :value="opt"
-                                        readonly
-                                        class="accent-[#0D542B] w-4 h-4 cursor-pointer shrink-0 pointer-events-none"
-                                    />
-                                    <span>{{ opt }}</span>
+                                    {{ form[item.kode] }}
                                 </div>
-                            </div>
-                        </div>
-
-                        <!-- 5. Standar Gaji Pertama -->
-                        <!-- Responsif mobile: grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 agar nominal tidak terpotong -->
-                        <div v-if="isCompanyQuestionActive('standar_gaji_pertama')" class="space-y-2">
-                            <label class="block text-xs font-bold text-slate-800">
-                                {{ companyQuestion('standar_gaji_pertama')?.aspek || 'Standar Gaji Pertama (per bulan) yang Diberikan ke Alumni UKDW' }} <span class="text-rose-500">*</span>
-                            </label>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
                                 <div
-                                    v-for="opt in optionsForCompanyQuestion(companyQuestion('standar_gaji_pertama'))"
-                                    :key="opt"
-                                    @click="toggleFieldOption('standar_gaji_pertama', opt)"
-                                    @dblclick.stop="form.standar_gaji_pertama = ''"
-                                    class="flex items-center gap-2.5 p-2.5 sm:p-3 border rounded-lg cursor-pointer text-xs font-semibold transition-colors select-none"
-                                    :class="form.standar_gaji_pertama === opt ? 'border-[#0D542B] bg-emerald-50 text-[#0D542B] ring-1 ring-[#0D542B] font-bold' : 'border-slate-200 text-slate-700 hover:bg-slate-50'"
+                                    v-else
+                                    role="radiogroup"
+                                    :aria-labelledby="`label_${item.key}`"
+                                    class="gap-2"
+                                    :class="isLastOddItem(itemIndex)
+                                        ? 'grid grid-cols-1 sm:grid-cols-2 sm:grid-flow-col sm:[grid-template-rows:repeat(var(--option-rows),minmax(0,auto))] sm:gap-x-6'
+                                        : 'flex flex-col'"
+                                    :style="{ '--option-rows': Math.ceil(item.options.length / 2) }"
                                 >
-                                    <input
-                                        type="radio"
-                                        :checked="form.standar_gaji_pertama === opt"
-                                        :value="opt"
-                                        readonly
-                                        class="accent-[#0D542B] w-4 h-4 cursor-pointer shrink-0 pointer-events-none"
-                                    />
-                                    <span class="break-words leading-tight">{{ opt }}</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Butir evaluasi yang dipindahkan admin ke langkah 2 tetap dirender dari master DB. -->
-                        <div v-if="evaluationQuestionsForStep('karakteristik').length" class="space-y-4 pt-2 border-t border-slate-200">
-                            <div v-for="question in evaluationQuestionsForStep('karakteristik')" :key="question.id" class="space-y-2">
-                                <label class="block text-xs font-bold text-slate-800">{{ question.aspek }} <span class="text-rose-500">*</span></label>
-                                <p v-if="question.deskripsi" class="text-xs text-slate-500">{{ question.deskripsi }}</p>
-                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                                    <button v-for="option in optionsForEvaluationQuestion(question)" :key="option" type="button" @click="toggleJawaban(question.kode, option)" @dblclick.stop="clearJawaban(question.kode)" class="p-3 border rounded-lg text-xs font-semibold text-left transition-colors" :class="form.jawaban[question.kode] === option ? 'border-[#0D542B] bg-emerald-50 text-[#0D542B]' : 'border-slate-200 text-slate-700 hover:bg-slate-50'">{{ option }}</button>
+                                    <button
+                                        v-for="(opt, optIndex) in item.options"
+                                        :key="opt"
+                                        type="button"
+                                        role="radio"
+                                        :aria-checked="selectedValueFor(item) === opt"
+                                        @click="selectItemOption(item, opt)"
+                                        @dblclick.stop="clearItemOption(item)"
+                                        class="w-full flex items-center gap-3.5 min-h-[50px] px-4 py-2 rounded-xl border-2 text-left text-base sm:text-lg transition-colors cursor-pointer select-none"
+                                        :class="[
+                                            selectedValueFor(item) === opt
+                                                ? 'border-[#0D542B] bg-[#EAF2EC] text-[#0D542B] font-bold'
+                                                : 'border-slate-200 bg-white text-slate-800 font-semibold hover:bg-slate-50 hover:border-slate-400'
+                                        ]"
+                                    >
+                                        <span
+                                            class="w-[22px] h-[22px] rounded-full border-2 flex items-center justify-center shrink-0"
+                                            :class="selectedValueFor(item) === opt ? 'border-[#0D542B]' : 'border-slate-400'"
+                                            aria-hidden="true"
+                                        >
+                                            <span v-if="selectedValueFor(item) === opt" class="w-3 h-3 rounded-full bg-[#0D542B]"></span>
+                                        </span>
+                                        <span class="min-w-[22px] font-extrabold text-slate-500">{{ optionLetter(optIndex) }}.</span>
+                                        <span class="flex-1 break-words leading-snug">{{ opt }}</span>
+                                        <svg v-if="selectedValueFor(item) === opt" class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" d="M5 13l4 4L19 7" /></svg>
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -953,10 +1021,10 @@ const submitForm = () => {
                             <button
                                 type="button"
                                 @click="nextStep"
-                                class="px-5 py-2.5 bg-[#0D542B] hover:bg-[#08381c] text-white text-xs sm:text-sm font-bold rounded-lg transition-colors cursor-pointer inline-flex items-center gap-2 shadow-2xs"
+                                class="pl-6 pr-2.5 inline-flex items-center gap-3.5 min-h-[56px] rounded-full bg-[#FFC72C] hover:bg-[#FFB800] border-2 border-[#E5A800] text-slate-800 text-base sm:text-lg font-extrabold shadow-sm active:translate-y-px transition cursor-pointer"
                             >
                                 <span>Lanjut ke Penilaian Kinerja</span>
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                                <span class="w-[38px] h-[38px] rounded-full bg-white/60 flex items-center justify-center shrink-0" aria-hidden="true"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" d="M9 6l6 6-6 6"/></svg></span>
                             </button>
                         </div>
                     </div>
@@ -967,147 +1035,160 @@ const submitForm = () => {
                     <div v-else-if="activeStep === 'penilaian'" class="p-5 sm:p-7 space-y-6">
                         <div class="border-b border-slate-200 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div>
-                                <h3 class="text-sm sm:text-base font-bold text-slate-900">
+                                <h3 class="text-xl sm:text-2xl font-extrabold text-slate-900">
                                     Langkah 2: Penilaian Kesiapan &amp; Kinerja Lulusan
                                 </h3>
-                                <p class="text-xs text-slate-500 mt-0.5">
+                                <p class="text-base text-slate-600 mt-1.5 leading-relaxed">
                                     Penilaian obyektif terhadap performa kerja alumni atas nama <strong class="text-slate-900">{{ alumniInfo.nama }}</strong> (klik ulang atau klik 2x pada pilihan yang aktif untuk membatalkan jawaban).
                                 </p>
                             </div>
-                            <span class="text-xs text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200 font-semibold self-start sm:self-auto">
-                                13 Butir Penilaian
-                            </span>
                         </div>
 
-                        <!-- 1. Kesiapan Kerja (Urutan paling kiri Tidak siap, paling kanan Sangat siap) -->
-                        <!-- Responsif mobile: grid-cols-1 sm:grid-cols-2 md:grid-cols-4 -->
-                        <div v-if="kesiapanPertanyaan" class="p-3.5 sm:p-5 rounded-lg bg-slate-50 border border-slate-200 space-y-3">
-                            <label class="block text-xs font-bold text-slate-900 leading-snug">
-                                1. Tingkat kesiapan alumni UKDW dalam bekerja di Perusahaan ini <span class="text-rose-500">*</span>
-                                <span class="block text-[11px] font-normal text-slate-500 mt-0.5">
-                                    {{ kesiapanPertanyaan.deskripsi || 'Tingkat kesiapan alumni UKDW dalam bekerja dan beradaptasi di Perusahaan / Institusi ini.' }}
-                                </span>
-                            </label>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
-                                <div
-                                    v-for="opt in kesiapanOptions"
+                        <!-- 1. Kesiapan Kerja: pilihan disusun ke bawah (A-D) dan dibagi 2 kolom agar memenuhi lebar halaman. -->
+                        <div
+                            v-if="kesiapanPertanyaan"
+                            role="group"
+                            aria-labelledby="label_kesiapan"
+                            class="flex flex-col gap-3.5 rounded-xl border border-slate-200 bg-slate-50 p-5 sm:p-6"
+                        >
+                            <div id="label_kesiapan" class="flex items-baseline gap-2.5 text-lg sm:text-xl font-extrabold leading-snug text-slate-900">
+                                <span class="text-[#0D542B]">1.</span>
+                                <span>Tingkat kesiapan alumni UKDW dalam bekerja di Perusahaan ini <span class="text-rose-500">*</span></span>
+                            </div>
+                            <p class="-mt-1 text-base text-slate-600 leading-relaxed">
+                                {{ kesiapanPertanyaan.deskripsi || 'Tingkat kesiapan alumni UKDW dalam bekerja dan beradaptasi di Perusahaan / Institusi ini.' }}
+                            </p>
+                            <div
+                                role="radiogroup"
+                                aria-labelledby="label_kesiapan"
+                                class="grid grid-cols-1 sm:grid-cols-2 sm:grid-flow-col sm:[grid-template-rows:repeat(var(--option-rows),minmax(0,auto))] gap-2 sm:gap-x-6"
+                                :style="{ '--option-rows': Math.ceil(kesiapanOptions.length / 2) }"
+                            >
+                                <button
+                                    v-for="(opt, optIndex) in kesiapanOptions"
                                     :key="opt"
+                                    type="button"
+                                    role="radio"
+                                    :aria-checked="form.jawaban[kesiapanPertanyaan.kode] === opt"
                                     @click="toggleJawaban(kesiapanPertanyaan.kode, opt)"
                                     @dblclick.stop="clearJawaban(kesiapanPertanyaan.kode)"
-                                    class="flex items-center gap-2.5 p-3 sm:p-3.5 border rounded-lg cursor-pointer text-xs font-semibold transition-colors select-none bg-white"
-                                    :class="form.jawaban[kesiapanPertanyaan.kode] === opt ? 'border-[#0D542B] bg-emerald-50 text-[#0D542B] ring-1 ring-[#0D542B] font-bold' : 'border-slate-200 text-slate-700 hover:bg-slate-100'"
+                                    class="w-full flex items-center gap-3.5 min-h-[50px] px-4 py-2 rounded-xl border-2 text-left text-base sm:text-lg transition-colors cursor-pointer select-none"
+                                    :class="form.jawaban[kesiapanPertanyaan.kode] === opt
+                                        ? 'border-[#0D542B] bg-[#EAF2EC] text-[#0D542B] font-bold'
+                                        : 'border-slate-200 bg-white text-slate-800 font-semibold hover:bg-slate-50 hover:border-slate-400'"
                                 >
-                                    <input
-                                        type="radio"
-                                        :name="`jawaban_${kesiapanPertanyaan.kode}`"
-                                        :checked="form.jawaban[kesiapanPertanyaan.kode] === opt"
-                                        :value="opt"
-                                        readonly
-                                        class="accent-[#0D542B] w-4 h-4 cursor-pointer shrink-0 pointer-events-none"
-                                    />
-                                    <span>{{ opt }}</span>
-                                </div>
+                                    <span
+                                        class="w-[22px] h-[22px] rounded-full border-2 flex items-center justify-center shrink-0"
+                                        :class="form.jawaban[kesiapanPertanyaan.kode] === opt ? 'border-[#0D542B]' : 'border-slate-400'"
+                                        aria-hidden="true"
+                                    >
+                                        <span v-if="form.jawaban[kesiapanPertanyaan.kode] === opt" class="w-3 h-3 rounded-full bg-[#0D542B]"></span>
+                                    </span>
+                                    <span class="min-w-[22px] font-extrabold text-slate-500">{{ optionLetter(optIndex) }}.</span>
+                                    <span class="flex-1 leading-snug">{{ opt }}</span>
+                                    <svg v-if="form.jawaban[kesiapanPertanyaan.kode] === opt" class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6" d="M5 13l4 4L19 7" /></svg>
+                                </button>
                             </div>
                         </div>
 
-                        <!-- 2. Matriks 12 Aspek Kinerja Likert (Urutan paling kiri Sangat Kurang, paling kanan Sangat Tinggi) -->
-                        <div class="space-y-3">
+                        <!-- 2. Aspek Kinerja: tabel NO | Aspek | Nilai 1-5 dengan lingkaran angka bergaya F17 (paling kiri Sangat Kurang, paling kanan Sangat Tinggi). -->
+                        <div role="group" aria-labelledby="label_aspek_kinerja" class="flex flex-col gap-3.5 rounded-xl border border-slate-200 bg-slate-50 p-5 sm:p-6">
                             <div>
-                                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-800">
-                                    2. Aspek Kinerja Lulusan (Alumni) UKDW <span class="text-rose-500">*</span>
+                                <h4 id="label_aspek_kinerja" class="flex items-baseline gap-2.5 text-lg sm:text-xl font-extrabold leading-snug text-slate-900">
+                                    <span class="text-[#0D542B]">2.</span>
+                                    <span>Aspek Kinerja Lulusan (Alumni) UKDW <span class="text-rose-500">*</span></span>
                                 </h4>
-                                <p class="text-xs text-slate-500 mt-0.5">
-                                    Pilih satu tingkat penilaian pada setiap aspek kompetensi di bawah ini (klik kembali atau klik 2x untuk membatalkan pilihan):
+                                <p class="text-base text-slate-600 mt-2 leading-relaxed">
+                                    Pilih satu nilai pada setiap aspek di bawah ini (klik kembali atau klik 2x untuk membatalkan pilihan).
                                 </p>
                             </div>
 
-                            <!-- Tampilan Mobile (< 768px): Card Sentuh -->
+                            <!-- Keterangan arti angka skala -->
+                            <div v-if="skalaNilaiOptions.length" class="flex flex-wrap gap-x-5 gap-y-1.5 rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm sm:text-base text-slate-700">
+                                <span v-for="(skala, skalaIndex) in skalaNilaiOptions" :key="`legend_${skala}`">
+                                    <strong class="text-slate-900">{{ skalaIndex + 1 }}</strong> = {{ skala }}
+                                </span>
+                            </div>
+
+                            <!-- Tampilan Mobile (< 768px): kartu per aspek dengan lingkaran angka -->
                             <div class="block md:hidden space-y-3">
                                 <div
                                     v-for="(pertanyaan, idx) in likertPertanyaanList"
                                     :key="`m_${pertanyaan.id}`"
-                                    class="p-4 rounded-xl border transition-colors bg-white shadow-2xs space-y-3"
-                                    :class="form.jawaban[pertanyaan.kode] ? 'border-emerald-300 bg-emerald-50/20' : 'border-slate-200'"
+                                    class="p-4 rounded-xl border bg-white space-y-3"
+                                    :class="form.jawaban[pertanyaan.kode] ? 'border-[#8DB79A]' : 'border-slate-200'"
                                 >
-                                    <div class="flex items-start gap-2.5">
-                                        <span class="w-6 h-6 rounded-md bg-[#0D542B] text-white text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
-                                            {{ idx + 1 }}
-                                        </span>
+                                    <div class="flex items-start gap-3">
+                                        <span class="text-base font-extrabold text-slate-500 shrink-0">{{ idx + 1 }}.</span>
                                         <div class="min-w-0 flex-1">
-                                            <h5 class="text-xs font-bold text-slate-900 leading-snug">
-                                                {{ pertanyaan.aspek }}
-                                            </h5>
-                                            <p v-if="pertanyaan.deskripsi" class="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                                                {{ pertanyaan.deskripsi }}
-                                            </p>
+                                            <h5 class="text-base font-bold text-slate-900 leading-snug">{{ pertanyaan.aspek }}</h5>
+                                            <p v-if="pertanyaan.deskripsi" class="text-sm text-slate-500 mt-1 leading-relaxed">{{ pertanyaan.deskripsi }}</p>
                                         </div>
                                     </div>
-
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                                        <button
-                                            v-for="skala in skalaNilaiOptions"
-                                            :key="skala"
-                                            type="button"
-                                            @click="toggleJawaban(pertanyaan.kode, skala)"
-                                            @dblclick.stop="clearJawaban(pertanyaan.kode)"
-                                            class="w-full py-2 px-3 text-xs font-semibold rounded-lg border transition-colors flex items-center justify-between cursor-pointer"
-                                            :class="form.jawaban[pertanyaan.kode] === skala
-                                                ? 'bg-[#0D542B] text-white border-[#0D542B] font-bold'
-                                                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
-                                        >
-                                            <span>{{ skala }}</span>
-                                            <span v-if="form.jawaban[pertanyaan.kode] === skala" class="text-white text-xs font-bold">&check;</span>
-                                        </button>
+                                    <div role="radiogroup" :aria-label="pertanyaan.aspek" class="flex items-start justify-between gap-1">
+                                        <div v-for="(skala, skalaIndex) in skalaNilaiOptions" :key="skala" class="flex flex-col items-center gap-1 flex-1">
+                                            <button
+                                                type="button"
+                                                role="radio"
+                                                :aria-checked="form.jawaban[pertanyaan.kode] === skala"
+                                                :aria-label="`${skalaIndex + 1} - ${skala}`"
+                                                @click="toggleJawaban(pertanyaan.kode, skala)"
+                                                @dblclick.stop="clearJawaban(pertanyaan.kode)"
+                                                class="w-11 h-11 rounded-full flex items-center justify-center text-lg transition-all cursor-pointer select-none"
+                                                :class="form.jawaban[pertanyaan.kode] === skala
+                                                    ? 'bg-[#0D542B] text-white font-extrabold ring-2 ring-offset-2 ring-[#0D542B]'
+                                                    : 'bg-white text-slate-700 font-bold border-2 border-[#8DB79A] hover:bg-[#D5E6DA]'"
+                                            >
+                                                {{ skalaIndex + 1 }}
+                                            </button>
+                                            <span class="text-[11px] font-semibold text-slate-500 text-center leading-tight">{{ skala }}</span>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- Tampilan Tablet & Desktop (>= 768px): Tabel Matriks Rapi -->
-                            <div class="hidden md:block overflow-x-auto border border-slate-200 rounded-lg shadow-2xs bg-white">
-                                <table class="w-full text-left text-xs border-collapse">
+                            <!-- Tampilan Tablet & Desktop (>= 768px): tabel matriks -->
+                            <div class="hidden md:block overflow-x-auto border border-slate-200 rounded-xl bg-white">
+                                <table class="w-full text-left border-collapse text-base lg:text-lg">
                                     <thead>
-                                        <tr class="bg-[#0D542B] text-white font-bold text-center text-xs">
-                                            <th class="p-3 w-12 border-r border-emerald-800 text-center text-white">No</th>
-                                            <th class="p-3 border-r border-emerald-800 text-left min-w-[260px] text-white">
-                                                Aspek Kinerja &amp; Kemampuan
-                                            </th>
-                                            <th v-for="skala in skalaNilaiOptions" :key="skala" class="p-3 w-28 text-center border-r border-emerald-800 last:border-r-0 text-white">
-                                                {{ skala }}
+                                        <tr class="bg-slate-100">
+                                            <th rowspan="2" class="w-16 px-3 py-3.5 text-center text-sm lg:text-base font-extrabold tracking-wide text-slate-600">NO</th>
+                                            <th rowspan="2" class="px-3 py-3.5 text-sm lg:text-base font-extrabold tracking-wide text-slate-600">ASPEK KINERJA</th>
+                                            <th :colspan="skalaNilaiOptions.length || 1" class="px-3 pt-3 pb-1 text-center text-sm lg:text-base font-extrabold tracking-wide text-slate-600 border-b border-slate-200">NILAI</th>
+                                        </tr>
+                                        <tr class="bg-slate-100">
+                                            <th v-for="(skala, skalaIndex) in skalaNilaiOptions" :key="`h_${skala}`" class="w-24 px-1 pt-2 pb-3 text-center align-top">
+                                                <div class="text-base lg:text-lg font-extrabold text-slate-900">{{ skalaIndex + 1 }}</div>
+                                                <div class="text-xs font-bold text-slate-500 leading-tight">{{ skala }}</div>
                                             </th>
                                         </tr>
                                     </thead>
-                                    <tbody class="divide-y divide-slate-200 bg-white">
+                                    <tbody>
                                         <tr
                                             v-for="(pertanyaan, idx) in likertPertanyaanList"
                                             :key="`d_${pertanyaan.id}`"
-                                            class="hover:bg-slate-50 transition-colors"
-                                            :class="idx % 2 === 1 ? 'bg-slate-50/40' : 'bg-white'"
+                                            class="border-t border-slate-200 hover:bg-slate-50 transition-colors"
                                         >
-                                            <td class="p-3 text-center font-bold text-slate-400 border-r border-slate-100">
-                                                {{ idx + 1 }}
+                                            <td class="px-3 py-3.5 text-center font-extrabold text-slate-500">{{ idx + 1 }}</td>
+                                            <td class="px-3 py-3.5">
+                                                <div class="font-bold text-slate-900 leading-snug">{{ pertanyaan.aspek }}</div>
+                                                <div v-if="pertanyaan.deskripsi" class="text-sm lg:text-[15px] text-slate-500 mt-0.5 leading-relaxed">{{ pertanyaan.deskripsi }}</div>
                                             </td>
-                                            <td class="p-3 border-r border-slate-100">
-                                                <div class="font-bold text-slate-900 text-xs leading-snug">{{ pertanyaan.aspek }}</div>
-                                                <div v-if="pertanyaan.deskripsi" class="text-[11px] text-slate-500 mt-0.5 leading-relaxed">{{ pertanyaan.deskripsi }}</div>
-                                            </td>
-                                            <td
-                                                v-for="skala in skalaNilaiOptions"
-                                                :key="skala"
-                                                class="p-3 text-center border-r border-slate-100 last:border-r-0 cursor-pointer select-none transition-colors"
-                                                :class="form.jawaban[pertanyaan.kode] === skala ? 'bg-emerald-50 text-[#0D542B] font-bold' : 'hover:bg-slate-100/60'"
-                                                @click="toggleJawaban(pertanyaan.kode, skala)"
-                                                @dblclick.stop="clearJawaban(pertanyaan.kode)"
-                                            >
-                                                <div class="flex items-center justify-center">
-                                                    <input
-                                                        type="radio"
-                                                        :name="`d_jawaban_${pertanyaan.kode}`"
-                                                        :checked="form.jawaban[pertanyaan.kode] === skala"
-                                                        :value="skala"
-                                                        readonly
-                                                        class="w-4 h-4 accent-[#0D542B] cursor-pointer pointer-events-none"
-                                                    />
-                                                </div>
+                                            <td v-for="(skala, skalaIndex) in skalaNilaiOptions" :key="skala" class="px-1 py-2.5 text-center">
+                                                <button
+                                                    type="button"
+                                                    role="radio"
+                                                    :aria-checked="form.jawaban[pertanyaan.kode] === skala"
+                                                    :aria-label="`${pertanyaan.aspek}: ${skalaIndex + 1} - ${skala}`"
+                                                    @click="toggleJawaban(pertanyaan.kode, skala)"
+                                                    @dblclick.stop="clearJawaban(pertanyaan.kode)"
+                                                    class="w-11 h-11 rounded-full inline-flex items-center justify-center text-lg transition-all cursor-pointer select-none"
+                                                    :class="form.jawaban[pertanyaan.kode] === skala
+                                                        ? 'bg-[#0D542B] text-white font-extrabold ring-2 ring-offset-2 ring-[#0D542B]'
+                                                        : 'bg-white text-slate-700 font-bold border-2 border-[#8DB79A] hover:bg-[#D5E6DA]'"
+                                                >
+                                                    {{ skalaIndex + 1 }}
+                                                </button>
                                             </td>
                                         </tr>
                                     </tbody>
@@ -1116,14 +1197,15 @@ const submitForm = () => {
                         </div>
 
                         <!-- Catatan Tambahan / Saran Khusus -->
-                        <div class="space-y-1.5 pt-2">
-                            <label class="block text-xs font-bold text-slate-800">
-                                Catatan Tambahan / Saran Khusus (Opsional):
+                        <div class="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-5 sm:p-6">
+                            <label for="catatan_lainnya" class="flex items-baseline gap-2.5 text-lg sm:text-xl font-extrabold leading-snug text-slate-900">
+                                <span class="text-[#0D542B]">3.</span> Catatan Tambahan / Saran Khusus <span class="font-semibold text-slate-500">(Opsional)</span>
                             </label>
                             <textarea
+                                id="catatan_lainnya"
                                 v-model="form.catatan_lainnya"
                                 rows="3"
-                                class="w-full border border-slate-300 rounded-lg px-3.5 py-2.5 text-xs sm:text-sm font-medium focus:ring-1 focus:ring-[#0D542B] focus:border-[#0D542B] transition-colors bg-white leading-relaxed outline-none"
+                                class="w-full border-2 border-slate-300 rounded-xl px-4 py-3 text-base sm:text-[17px] font-medium focus:ring-1 focus:ring-[#0D542B] focus:border-[#0D542B] transition-colors bg-white leading-relaxed outline-none"
                                 placeholder="Saran, kritik, atau catatan khusus mengenai kinerja dan pengembangan kompetensi lulusan UKDW..."
                             ></textarea>
                         </div>
@@ -1133,20 +1215,23 @@ const submitForm = () => {
                             <button
                                 type="button"
                                 @click="prevStep"
-                                class="w-full sm:w-auto px-4 py-2.5 border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                                class="w-full sm:w-auto justify-center pl-2.5 pr-6 inline-flex items-center gap-3.5 min-h-[56px] rounded-full bg-[#FFC72C] hover:bg-[#FFB800] border-2 border-[#E5A800] text-slate-800 text-base sm:text-lg font-extrabold shadow-sm active:translate-y-px transition cursor-pointer"
                             >
-                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+                                <span class="w-[38px] h-[38px] rounded-full bg-white/60 flex items-center justify-center shrink-0" aria-hidden="true"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" d="M15 6l-6 6 6 6"/></svg></span>
                                 <span>Kembali ke Karakteristik</span>
                             </button>
                             <button
                                 type="submit"
                                 :disabled="form.processing"
-                                class="w-full sm:w-auto px-7 py-3 bg-[#0D542B] hover:bg-[#08381c] text-white font-bold text-xs sm:text-sm rounded-lg transition-colors shadow-xs disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-2"
+                                class="w-full sm:w-auto justify-center pl-2.5 pr-6 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-3.5 min-h-[56px] rounded-full bg-[#FFC72C] hover:bg-[#FFB800] border-2 border-[#E5A800] text-slate-800 text-base sm:text-lg font-extrabold shadow-sm active:translate-y-px transition cursor-pointer"
                             >
-                                <svg v-if="form.processing" class="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                                </svg>
+                                <span class="w-[38px] h-[38px] rounded-full bg-white/60 flex items-center justify-center shrink-0" aria-hidden="true">
+                                    <svg v-if="form.processing" class="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                    </svg>
+                                    <svg v-else class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
+                                </span>
                                 <span>{{ form.processing ? 'Menyimpan Jawaban...' : 'Kirim Respon Evaluasi Kinerja' }}</span>
                             </button>
                         </div>
@@ -1154,6 +1239,18 @@ const submitForm = () => {
                 </div>
             </form>
         </main>
+
+        <!-- Tombol gulir mengambang (kuning, sama dengan tombol aksi lain) -->
+        <button
+            v-if="isScrollButtonVisible"
+            type="button"
+            @click="scrollPage"
+            :aria-label="scrollButtonDirection === 'up' ? 'Gulir ke atas halaman' : 'Gulir ke bawah halaman'"
+            :title="scrollButtonDirection === 'up' ? 'Ke atas' : 'Ke bawah'"
+            class="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full bg-[#FFC72C] hover:bg-[#FFB800] border-2 border-[#E5A800] text-slate-800 shadow-md flex items-center justify-center transition-colors cursor-pointer"
+        >
+            <svg class="w-6 h-6 transition-transform duration-200" :class="scrollButtonDirection === 'down' ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" d="M6 15l6-6 6 6"/></svg>
+        </button>
 
         <!-- Footer Resmi -->
         <footer class="bg-white border-t border-slate-200 mt-10 py-5 text-xs text-slate-500 w-full">

@@ -226,7 +226,7 @@ const handleDeleteSection = (sec) => {
         showCancelButton: true,
         confirmButtonText: 'Ya, Hapus',
         cancelButtonText: 'Batal',
-        confirmButtonColor: '#d33',
+        confirmButtonColor: '#B42318',
         cancelButtonColor: '#6B7280',
     }).then((result) => {
         if (result.isConfirmed) {
@@ -299,9 +299,9 @@ const handleMoveSection = (sec, direction) => {
                     <div class="flex items-center gap-2.5">
                         <Link
                             href="/prodi/kuesioner"
-                            class="px-3 py-1.5 rounded-lg border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-1.5"
+                            class="tombol tombol-sekunder tombol-kecil"
                         >
-                            <svg class="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                             </svg>
                             <span>Kelola Butir Pertanyaan</span>
@@ -310,7 +310,7 @@ const handleMoveSection = (sec, direction) => {
                         <button
                             type="button"
                             @click="openSectionModal()"
-                            class="px-3.5 py-1.5 bg-[#0D542B] hover:bg-[#08381c] text-white font-semibold text-xs rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                            class="tombol tombol-kecil"
                         >
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -349,7 +349,7 @@ const handleMoveSection = (sec, direction) => {
 
                 <!-- Tabel Data Bagian Kuesioner -->
                 <div class="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-2xs">
-                    <table class="w-full text-left border-collapse text-xs">
+                    <table class="tabel-admin w-full text-left border-collapse text-xs">
                         <thead>
                             <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 font-bold uppercase tracking-wider text-[11px]">
                                 <th class="py-3 px-3 w-16 text-center">Urut</th>
@@ -369,13 +369,13 @@ const handleMoveSection = (sec, direction) => {
                                 <td class="py-3 px-2 text-center">
                                     <div class="flex items-center justify-center gap-1">
                                         <span class="font-bold text-gray-700 text-xs">{{ sec.order }}</span>
-                                        <div class="flex flex-col gap-0.5">
+                                        <div class="flex flex-col gap-1">
                                             <button
                                                 type="button"
                                                 title="Naik"
                                                 :disabled="index === 0 || isReordering"
                                                 @click="handleMoveSection(sec, 'up')"
-                                                class="p-0.5 text-gray-400 hover:text-gray-800 disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed"
+                                                class="tombol tombol-ikon tombol-sekunder tombol-urutan"
                                             >
                                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7" />
@@ -386,7 +386,7 @@ const handleMoveSection = (sec, direction) => {
                                                 title="Turun"
                                                 :disabled="index === filteredSections.length - 1 || isReordering"
                                                 @click="handleMoveSection(sec, 'down')"
-                                                class="p-0.5 text-gray-400 hover:text-gray-800 disabled:opacity-20 cursor-pointer disabled:cursor-not-allowed"
+                                                class="tombol tombol-ikon tombol-sekunder tombol-urutan"
                                             >
                                                 <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7" />
@@ -411,7 +411,7 @@ const handleMoveSection = (sec, direction) => {
 
                                 <!-- Program Studi -->
                                 <td class="py-3 px-4">
-                                    <span class="inline-block px-2.5 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                    <span class="text-xs font-semibold text-emerald-800">
                                         {{ prodi?.nama_prodi || 'Program Studi' }}
                                     </span>
                                 </td>
@@ -420,7 +420,7 @@ const handleMoveSection = (sec, direction) => {
                                 <td class="py-3 px-3 text-center">
                                     <Link
                                         :href="`/prodi/kuesioner?section_id=${sec.id}`"
-                                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-50 text-emerald-800 hover:bg-emerald-100 font-semibold text-[11px] border border-emerald-200 transition-colors"
+                                        class="tombol tombol-sekunder tombol-kecil"
                                         title="Buka butir pertanyaan pada bagian ini"
                                     >
                                         <span>{{ sec.questions_count ?? (sec.questions?.length ?? 0) }} Soal</span>
@@ -438,7 +438,7 @@ const handleMoveSection = (sec, direction) => {
                                             type="button"
                                             @click="openDetailModal(sec)"
                                             title="Detail Bagian"
-                                            class="p-1 text-gray-500 hover:text-gray-900 hover:bg-gray-100 rounded cursor-pointer"
+                                            class="tombol tombol-ikon tombol-sekunder"
                                         >
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -451,7 +451,7 @@ const handleMoveSection = (sec, direction) => {
                                             type="button"
                                             @click="openSectionModal(sec)"
                                             title="Sunting Bagian"
-                                            class="p-1 text-gray-500 hover:text-emerald-800 hover:bg-emerald-50 rounded cursor-pointer"
+                                            class="tombol tombol-ikon tombol-sekunder"
                                         >
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
@@ -463,7 +463,7 @@ const handleMoveSection = (sec, direction) => {
                                             type="button"
                                             @click="handleDeleteSection(sec)"
                                             title="Hapus Bagian"
-                                            class="p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded cursor-pointer"
+                                            class="tombol tombol-ikon tombol-bahaya"
                                         >
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -507,7 +507,7 @@ const handleMoveSection = (sec, direction) => {
                         <button
                             type="button"
                             @click="closeSectionModal"
-                            class="text-gray-400 hover:text-gray-600 p-1 rounded-md hover:bg-gray-100 transition-colors cursor-pointer"
+                            class="tombol tombol-ikon tombol-sekunder"
                         >
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -574,14 +574,14 @@ const handleMoveSection = (sec, direction) => {
                                 type="button"
                                 @click="closeSectionModal"
                                 :disabled="isSubmittingSection"
-                                class="px-3.5 py-2 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                                class="tombol tombol-sekunder"
                             >
                                 Batal
                             </button>
                             <button
                                 type="submit"
                                 :disabled="isSubmittingSection"
-                                class="px-4 py-2 text-xs font-semibold text-white bg-[#0D542B] hover:bg-[#08381c] rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50 shadow-xs"
+                                class="tombol"
                             >
                                 <svg v-if="isSubmittingSection" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -613,7 +613,7 @@ const handleMoveSection = (sec, direction) => {
                         <button
                             type="button"
                             @click="closeDetailModal"
-                            class="text-gray-400 hover:text-gray-600 p-1 rounded-md hover:bg-gray-100 transition-colors cursor-pointer"
+                            class="tombol tombol-ikon tombol-sekunder"
                         >
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -659,7 +659,7 @@ const handleMoveSection = (sec, direction) => {
                             <button
                                 type="button"
                                 @click="closeDetailModal"
-                                class="px-4 py-2 text-xs font-semibold text-white bg-[#0D542B] hover:bg-[#08381c] rounded-lg transition-colors cursor-pointer"
+                                class="tombol tombol-sekunder"
                             >
                                 Tutup
                             </button>

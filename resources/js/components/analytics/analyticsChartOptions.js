@@ -7,19 +7,29 @@
  * (Grafik | Data) untuk setiap visualisasi.
  */
 
-// Palet warna utama seluruh grafik Universitas: berakar pada hijau institusi UKDW (#0D542B) dan skala Likert 1-5.
+// ATURAN WARNA BERSAMA (grafik universitas, prodi, dan atasan), mengikuti grafik Keselarasan Bidang:
+// - Data tunggal, capaian baik, atau skala 5 : hijau tua.
+// - Skala 4 (baik)                          : hijau muda.
+// - Menengah atau skala 3                   : kuning.
+// - Skala 2 (kurang)                        : oranye.
+// - Kurang, di bawah target, atau skala 1   : merah.
+// - Belum ada data, belum mengisi, lainnya  : abu-abu.
+// - Kategori lain (mis. jenis tempat kerja) : lima warna yang sama (analyticsPalette).
+// - Peta panas jumlah atau proporsi         : hijau muda ke hijau tua (analyticsSequentialPalette).
+// Komponen grafik mengambil warna dari sini, bukan menentukan sendiri.
 export const analyticsColors = {
-    green: '#0D542B',      // Hijau primer UKDW (digunakan untuk batang utama & capaian terpenuhi).
+    green: '#1E6B37',      // Hijau primer UKDW (digunakan untuk batang utama & capaian terpenuhi).
     greenMid: '#2F7D4A',   // Hijau sedang (seri pembanding ke-2).
-    greenSoft: '#78B18B',  // Hijau lembut (seri pembanding ke-3).
+    greenSoft: '#5EBA7D',  // Hijau lembut (seri pembanding ke-3).
     greenPale: '#B7D7C0',  // Hijau pucat (seri pembanding ke-4).
     greenMist: '#DCEBE0',  // Hijau kabut sangat muda (seri ke-5 / latar ringan).
     white: '#FFFFFF',      // Putih bersih (latar kanvas grafik & tooltip).
     scaleOne: '#B91C1C',   // Merah tegas (Skala 1: Tidak Sama Sekali / Sangat Kurang / Di bawah target).
     scaleTwo: '#EA580C',   // Oranye (Skala 2: Kurang).
-    scaleThree: '#FACC15', // Kuning emas (Skala 3: Cukup / Menengah).
+    scaleThree: '#FACC15', // Kuning (Skala 3: Cukup / Menengah).
     scaleFour: '#5EBA7D',  // Hijau muda (Skala 4: Baik / Besar).
     scaleFive: '#1E6B37',  // Hijau tua (Skala 5: Sangat Baik / Sangat Besar).
+    empty: '#CBD5E1',      // Abu-abu (belum ada data, belum mengisi, lainnya).
     text: '#334155',       // Slate gelap (warna teks label sumbu & legenda).
     textStrong: '#0F172A', // Slate sangat gelap (warna judul & teks utama tooltip).
     grid: 'rgba(13, 84, 43, 0.14)', // Garis bantu grid hijau transparan 14%.
@@ -27,25 +37,28 @@ export const analyticsColors = {
 };
 
 // Palet khusus komposisi biner (2 kategori): hijau UKDW untuk terpenuhi dan abu-abu slate untuk sisa/belum.
-export const responseRatePalette = ['#0D542B', '#94A3B8'];
+export const responseRatePalette = [analyticsColors.scaleFive, analyticsColors.empty];
 
-// Urutan warna seri konsisten untuk grafik dengan dua atau lebih seri kategori.
+// Urutan warna seri untuk grafik dengan dua atau lebih kategori: lima warna tema dari hijau tua ke merah.
 export const analyticsPalette = [
-    analyticsColors.green,     // Seri 1: Hijau primer UKDW.
-    analyticsColors.greenMid,  // Seri 2: Hijau sedang.
-    analyticsColors.greenSoft, // Seri 3: Hijau lembut.
-    analyticsColors.greenPale, // Seri 4: Hijau pucat.
-    analyticsColors.greenMist, // Seri 5: Hijau kabut.
+    analyticsColors.scaleFive,
+    analyticsColors.scaleFour,
+    analyticsColors.scaleThree,
+    analyticsColors.scaleTwo,
+    analyticsColors.scaleOne,
 ];
 
 // Urutan warna ordinal skala 1-5 sesuai standar distribusi penilaian alumni & atasan.
 export const analyticsScalePalette = [
-    '#B91C1C', // Skala 1: Tidak Sama Sekali / Sangat Kurang (Merah).
-    '#EA580C', // Skala 2: Kurang (Oranye).
-    '#FACC15', // Skala 3: Cukup Besar / Cukup (Kuning).
-    '#5EBA7D', // Skala 4: Besar / Baik (Hijau Muda).
-    '#1E6B37', // Skala 5: Sangat Besar / Sangat Baik (Hijau Tua).
+    analyticsColors.scaleOne,   // Skala 1: Tidak Sama Sekali / Sangat Kurang.
+    analyticsColors.scaleTwo,   // Skala 2: Kurang.
+    analyticsColors.scaleThree, // Skala 3: Cukup.
+    analyticsColors.scaleFour,  // Skala 4: Besar / Baik.
+    analyticsColors.scaleFive,  // Skala 5: Sangat Besar / Sangat Baik.
 ];
+
+// Gradasi peta panas untuk jumlah atau proporsi: makin tua makin banyak. Tanpa merah karena sedikit bukan berarti kurang baik.
+export const analyticsSequentialPalette = ['#EAF2EC', '#B7D7C0', '#5EBA7D', '#2F7D4A', '#1E6B37'];
 
 // Kamus pusat nama tipe grafik agar label tampilan tidak bergantung pada nama key view.
 export const analyticsChartTypes = Object.freeze({
@@ -132,8 +145,8 @@ export const getAnalyticsChartGrid = (preset = 'standard', overrides = {}) => ({
 export const getAnalyticsChartHeight = (chartType = 'standard', itemCount = 0) => {
     const count = Math.max(0, Number(itemCount) || 0); // Pastikan jumlah item minimal 0.
     if (chartType === 'heatmap') return Math.max(360, Math.min(count * 34 + 140, 580)); // Tinggi heatmap: 360px - 580px.
-    if (chartType === 'stacked_horizontal_100') return Math.max(380, Math.min(count * 36 + 120, 620)); // Tinggi stacked 100%: 380px - 620px.
-    if (chartType === 'horizontal_bar') return Math.max(360, Math.min(count * 38 + 100, 640)); // Tinggi batang horizontal: 360px - 640px.
+    if (chartType === 'stacked_horizontal_100') return Math.max(380, Math.min(count * 44 + 110, 760)); // Tinggi stacked 100%: 380px - 760px.
+    if (chartType === 'horizontal_bar') return Math.max(360, Math.min(count * 44 + 90, 760)); // Tinggi batang horizontal: 360px - 760px.
     if (chartType === 'stacked_vertical') return 420; // Tinggi tetap stacked vertikal 420px.
     if (chartType === 'word_cloud') return 380; // Tinggi tetap word cloud 380px.
     return 400; // Tinggi bawaan untuk tipe grafik lainnya.
@@ -263,16 +276,14 @@ const axisTextLength = (value) => {
     return String(value ?? '').length;
 };
 
+// Panjang baris terpanjang pada label kategori (label bisa sudah berisi baris baru).
+const longestLabelLine = (labels) => Math.max(0, ...(labels || []).flatMap((label) => String(label?.value ?? label ?? '').split('\n').map((line) => line.length)));
+
 // Menentukan margin minimum agar judul sumbu dan label kategori tidak terpotong.
 const normalizeChartGrid = (option) => {
     const xAxes = Array.isArray(option.xAxis) ? option.xAxis : (option.xAxis ? [option.xAxis] : []);
     const yAxes = Array.isArray(option.yAxis) ? option.yAxis : (option.yAxis ? [option.yAxis] : []);
     const hasCategoryX = xAxes.some((axis) => axis?.type === 'category');
-    const longestYLabel = yAxes.reduce((max, axis) => Math.max(
-        max,
-        axisTextLength(axis?.name),
-        axisTextLength(axis?.data),
-    ), 0);
     const longestXLabel = xAxes.reduce((max, axis) => Math.max(
         max,
         axisTextLength(axis?.name),
@@ -281,14 +292,16 @@ const normalizeChartGrid = (option) => {
     // `containLabel` sudah menambahkan ruang label di luar grid; jangan menggandakan
     // lebar label ke grid.left karena hasilnya membuat plot terdorong terlalu kanan.
     const defaultGrid = getAnalyticsChartGrid(hasCategoryX ? 'category_x' : 'standard');
-    const requiredLeft = defaultGrid.left;
+    // Tanpa judul sumbu Y, grafik mulai dekat tepi kiri agar area batang selebar mungkin.
+    const compactLeft = yAxes.length > 0 && yAxes.every((axis) => !axis?.name);
+    const requiredLeft = compactLeft ? 8 : defaultGrid.left;
     const requiredBottom = hasCategoryX
         ? Math.min(128, Math.max(72, longestXLabel * 2.6 + 42))
         : defaultGrid.bottom;
     const grids = Array.isArray(option.grid) ? option.grid : (option.grid ? [option.grid] : []);
 
     grids.forEach((grid) => {
-        grid.left = Math.max(Number(grid.left) || 0, requiredLeft);
+        grid.left = compactLeft ? requiredLeft : Math.max(Number(grid.left) || 0, requiredLeft);
         grid.right = Math.max(Number(grid.right) || 0, defaultGrid.right);
         grid.top = Math.max(Number(grid.top) || 0, defaultGrid.top);
         grid.bottom = Math.max(Number(grid.bottom) || 0, requiredBottom);
@@ -320,7 +333,9 @@ const normalizeChartGrid = (option) => {
         }
         if (axis?.type !== 'category') return;
         axis.axisLabel = axis.axisLabel || {};
-        axis.axisLabel.width = Math.max(Number(axis.axisLabel.width) || 0, Math.min(250, longestYLabel * 6.2 + 8));
+        // Lebar label mengikuti teks terpanjang; lebar dari grafik hanya menjadi batas atas, bukan ruang kosong tetap.
+        const labelLimit = Math.max(Number(axis.axisLabel.width) || 0, 250);
+        axis.axisLabel.width = Math.min(labelLimit, Math.ceil(longestLabelLine(axis.data) * 7) + 8);
         axis.axisLabel.lineHeight = Math.max(Number(axis.axisLabel.lineHeight) || 0, 16);
         axis.axisLabel.margin = Math.max(Number(axis.axisLabel.margin) || 0, 14);
         axis.axisLabel.overflow = 'break';
@@ -340,14 +355,163 @@ const normalizeChartStyle = (style, color) => {
     style.shadowColor = 'transparent';
 };
 
-// Memilih warna teks yang terbaca berdasarkan kecerahan warna seri atau sel.
-const readableLabelColor = (color) => {
+// Menghitung kecerahan relatif warna hex (rumus kontras WCAG).
+const relativeLuminance = (color) => {
     const hex = String(color || '').replace('#', '');
-    if (hex.length !== 6) return analyticsColors.textStrong;
-    const channels = [0, 2, 4].map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255);
-    const luminance = channels.map((channel) => channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
-    const relativeLuminance = 0.2126 * luminance[0] + 0.7152 * luminance[1] + 0.0722 * luminance[2];
-    return relativeLuminance > 0.45 ? analyticsColors.textStrong : analyticsColors.white;
+    if (hex.length !== 6) return 1;
+    const [red, green, blue] = [0, 2, 4]
+        .map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255)
+        .map((channel) => channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+};
+
+// Memilih warna angka di atas batang atau sel: putih, kecuali di atas warna terang (kuning, abu-abu, hijau pucat).
+const readableLabelColor = (color) => {
+    const whiteContrast = 1.05 / (relativeLuminance(color) + 0.05);
+    return whiteContrast >= 2.2 ? analyticsColors.white : analyticsColors.textStrong;
+};
+
+// Mengambil warna sel peta panas dari gradasi visualMap agar warna angkanya ikut menyesuaikan.
+const visualMapColor = (visualMap, value) => {
+    const colors = visualMap?.inRange?.color;
+    if (!Array.isArray(colors) || colors.length < 2) return null;
+    const minimum = Number(visualMap.min) || 0;
+    const range = Math.max((Number(visualMap.max) || 0) - minimum, 1e-6);
+    const position = Math.min(1, Math.max(0, (Number(value) - minimum) / range)) * (colors.length - 1);
+    const index = Math.min(colors.length - 2, Math.floor(position));
+    const mix = (channel) => {
+        const [from, to] = [colors[index], colors[index + 1]].map((color) => Number.parseInt(color.slice(1 + channel * 2, 3 + channel * 2), 16));
+        return Math.round(from + (to - from) * (position - index)).toString(16).padStart(2, '0');
+    };
+    return `#${mix(0)}${mix(1)}${mix(2)}`;
+};
+
+// Gaya angka yang sama di semua grafik.
+const chartLabelStyle = { fontSize: 11, fontWeight: 700, lineHeight: 14 };
+
+// Nilai maksimum sumbu untuk mengukur lebar segmen batang bertumpuk.
+const stackedAxisMaximum = (option) => {
+    const axis = [option.xAxis, option.yAxis].flat().find((item) => item?.type === 'value');
+    if (Number.isFinite(Number(axis?.max)) && Number(axis.max) > 0) return Number(axis.max);
+    const totals = [];
+    option.series.filter((series) => series.stack && Array.isArray(series.data)).forEach((series) => {
+        series.data.forEach((datum, index) => {
+            totals[index] = (totals[index] || 0) + (Number(datum?.value ?? datum) || 0);
+        });
+    });
+    return Math.max(...totals, 1);
+};
+
+// Batas label batang bertumpuk: segmen yang lebarnya kurang dari 5% panjang sumbu tidak diberi angka. Ubah angka ini untuk menggeser batasnya.
+const minimumLabelWidth = 5;
+
+// Isi label batang bertumpuk: "persen (n)" dalam satu baris. Angka segmen sempit tetap ada di tooltip dan tabel Data.
+const stackedBarLabel = (params, axisMaximum) => {
+    const datum = params?.data;
+    const value = Number(datum?.value ?? params?.value ?? 0);
+    if (!(value > 0) || (value / axisMaximum) * 100 < minimumLabelWidth) return '';
+    const percentage = datum?.percentage ?? (axisMaximum === 100 ? value : null);
+    if (percentage === null) return formatNumber(value, 0);
+    const label = `${Math.round(Number(percentage))}%`;
+    if (!Number.isFinite(Number(datum?.count ?? NaN))) return label;
+    return `${label} (${formatNumber(datum.count, 0)})`;
+};
+
+// Keterangan warna semua grafik: bilah kotak tegak di kanan. Batang bertumpuk diurutkan dari segmen kanan (atas) ke kiri (bawah).
+// `legendItems` ([{ label, color }]) dipakai grafik yang warnanya per batang, sehingga tidak punya satu seri per warna.
+const legendRight = 8;
+const legendBoxWidth = 22;
+const legendTextGap = 5; // Jarak bawaan ECharts antara kotak warna dan teks legenda.
+
+const normalizeChartLegend = (option, legendItems) => {
+    const legend = option.legend;
+    const series = Array.isArray(option.series) ? option.series : [];
+    if (legendItems) {
+        // Seri kosong hanya untuk memunculkan warna di legenda; tipe garis tidak mengambil tempat batang.
+        series.push(...legendItems.map(({ label, color }) => ({ name: label, type: 'line', data: [], itemStyle: { color }, tooltip: { show: false } })));
+    } else if (!legend || Array.isArray(legend) || legend.show === false) {
+        return;
+    }
+
+    const isStacked = !legendItems && series.length > 0 && series.every((item) => item.type === 'bar' && item.stack);
+    let data;
+    if (legendItems) data = legendItems.map(({ label }) => label).reverse();
+    // Urutan batang bertumpuk sudah dirapikan normalizeStackOrder(), jadi legenda mengikuti urutan seri.
+    else if (isStacked) data = series.map((item) => item.name).reverse();
+    else if (Array.isArray(legend.data)) data = legend.data;
+    else data = series.flatMap((item) => (item.type === 'pie' ? (item.data || []).map((datum) => datum.name) : [item.name]));
+
+    const names = data.map((item) => String(item?.name ?? item));
+    const scalePattern = /^([1-5])\s*[-=]\s*/;
+    const isScale = names.every((name) => scalePattern.test(name));
+    const longest = Math.max(...names.map((name) => name.replace(isScale ? scalePattern : '', '').length), 0);
+    const textWidth = Math.min(140, Math.max(56, Math.ceil(longest * 6.4) + 4));
+    const boxHeight = Math.max(30, Math.min(44, Math.floor(264 / Math.max(names.length, 1))));
+    const legendWidth = legendRight + textWidth + legendTextGap + legendBoxWidth;
+
+    option.legend = {
+        show: true,
+        type: 'plain',
+        orient: 'vertical',
+        align: 'left',
+        right: legendRight,
+        top: 'middle',
+        padding: 0,
+        icon: 'rect',
+        itemWidth: legendBoxWidth,
+        itemHeight: boxHeight,
+        itemGap: 0,
+        itemStyle: { borderColor: '#1E293B', borderWidth: 1, opacity: 1 },
+        data: names,
+        selectedMode: legendItems ? false : legend.selectedMode ?? true,
+        formatter: (name) => (isScale ? String(name).replace(scalePattern, '') : name),
+        textStyle: { color: analyticsColors.text, fontSize: 12, fontWeight: 500, lineHeight: 14, width: textWidth, overflow: 'break' },
+    };
+
+    if (isScale) {
+        const height = boxHeight * names.length;
+        const textStyle = { fill: analyticsColors.textStrong, fontSize: 11, align: 'right', verticalAlign: 'middle' };
+        option.graphic = [option.graphic || []].flat().concat({
+            type: 'group',
+            right: legendWidth + 6,
+            top: 'middle',
+            silent: true,
+            children: [
+                // Kotak tak terlihat menyamakan tinggi kelompok angka dengan bilah warna.
+                { type: 'rect', shape: { x: -28, y: 0, width: 28, height }, style: { fill: 'transparent' } },
+                { type: 'text', x: -22, y: height / 2, rotation: Math.PI / 2, style: { ...textStyle, text: 'Skala Penilaian', fontWeight: 700, align: 'center' } },
+                ...names.map((name, index) => ({
+                    type: 'text',
+                    x: 0,
+                    y: boxHeight * (index + 0.5),
+                    style: { ...textStyle, text: name.match(scalePattern)[1], fontWeight: 600 },
+                })),
+            ],
+        });
+    }
+
+    const reserved = legendWidth + (isScale ? 46 : 18);
+    [option.grid].flat().filter(Boolean).forEach((grid) => {
+        grid.right = Math.max(Number(grid.right) || 0, reserved);
+        // Ruang bekas legenda bawah dikembalikan ke area plot.
+        if (legend?.bottom !== undefined) grid.bottom = Math.max(0, (Number(grid.bottom) || 0) - 28);
+    });
+    const pies = series.filter((item) => item.type === 'pie');
+    pies.forEach((item) => { item.right = reserved; });
+    if (pies.length > 0) {
+        // Teks di tengah donat ikut bergeser: kotak tak terlihat memberi lebar tambahan selebar ruang legenda.
+        option.graphic = [option.graphic || []].flat().map((item) => (item.type === 'text' && item.left === 'center' ? {
+            type: 'group',
+            left: 'center',
+            top: item.top,
+            silent: true,
+            children: [
+                { type: 'rect', shape: { x: -100, y: 0, width: 200 + reserved, height: 1 }, style: { fill: 'transparent' } },
+                { type: 'text', x: 0, y: 0, style: { ...item.style, align: 'center' } },
+            ],
+        } : item));
+    }
+    if (Array.isArray(option.radar?.center)) option.radar.center = ['42%', option.radar.center[1]];
 };
 
 // Menentukan urutan segmen bertumpuk secara semantik dan stabil antarindikator.
@@ -416,11 +580,18 @@ export const normalizeAnalyticsOption = (option) => {
 
     // Hapus properti themePalette karena bukan properti resmi ECharts.
     delete normalized.themePalette;
+    delete normalized.legendItems;
     // Terapkan palet warna tema ke tingkat root grafik.
     normalized.color = customPalette || analyticsPalette;
     // Pastikan latar belakang kanvas selalu putih bersih.
     normalized.backgroundColor = analyticsColors.white;
 
+    if (Array.isArray(normalized.series)) {
+        // Urutkan seri bertumpuk agar segmen negatif/belum selalu konsisten posisinya.
+        normalizeStackOrder(normalized.series);
+    }
+    // Seragamkan legenda lebih dulu karena menentukan ruang kanan area plot.
+    normalizeChartLegend(normalized, option?.legendItems);
     // Normalisasi margin grid dan pembungkus teks label sumbu Y agar tidak terpotong.
     normalizeChartGrid(normalized);
 
@@ -435,22 +606,18 @@ export const normalizeAnalyticsOption = (option) => {
         axis.axisLine.lineStyle.color = analyticsColors.axis; // Warna garis sumbu hijau transparan.
         axis.axisLabel = axis.axisLabel || {};
         axis.axisLabel.color = analyticsColors.text; // Warna teks label sumbu slate gelap.
+        axis.axisLabel.fontSize = axis.type === 'category' ? 12 : 11;
+        axis.axisLabel.fontWeight = axis.type === 'category' ? 500 : 400;
         if (axis.type === 'category') {
             axis.axisLabel.overflow = 'break'; // Izinkan teks kategori panjang turun baris.
             axis.axisLabel.hideOverlap = false; // Jangan sembunyikan label kategori secara otomatis.
         }
-        if (axis.nameTextStyle) axis.nameTextStyle.color = analyticsColors.text; // Warna judul sumbu.
+        if (axis.name) axis.nameTextStyle = { ...(axis.nameTextStyle || {}), color: analyticsColors.text, fontSize: 11, fontWeight: 500 }; // Judul sumbu.
         if (axis.splitLine) {
             axis.splitLine.lineStyle = axis.splitLine.lineStyle || {};
             axis.splitLine.lineStyle.color = analyticsColors.grid; // Warna garis bantu grid hijau lembut.
         }
     });
-
-    // Seragamkan warna teks legenda jika grafik menampilkan legend.
-    if (normalized.legend) {
-        normalized.legend.textStyle = normalized.legend.textStyle || {};
-        normalized.legend.textStyle.color = analyticsColors.text;
-    }
 
     // Seragamkan warna judul internal ECharts jika ada.
     if (normalized.title) {
@@ -479,8 +646,7 @@ export const normalizeAnalyticsOption = (option) => {
 
     // Normalisasi urutan stack, warna seri, warna label, dan style per tipe grafik.
     if (Array.isArray(normalized.series)) {
-        // Urutkan seri bertumpuk agar segmen negatif/belum selalu konsisten posisinya.
-        normalizeStackOrder(normalized.series);
+        const axisMaximum = stackedAxisMaximum(normalized);
         normalized.series.forEach((series, seriesIndex) => {
             // Deteksi apakah nama seri berawalan skala 1-5 untuk memakai palet Likert.
             const scaleValue = /^([1-5])\s*[-=]/.exec(String(series.name || ''))?.[1];
@@ -509,46 +675,29 @@ export const normalizeAnalyticsOption = (option) => {
                 normalizeChartStyle(series.emphasis?.itemStyle, seriesColor);
             }
             if (series.emphasis?.lineStyle) series.emphasis.lineStyle.color = seriesColor;
+            if (series.type === 'bar' && !series.barWidth && yAxes.some((axis) => axis?.type === 'category')) {
+                series.barMaxWidth = 32; // Tebal batang mendatar sama di semua grafik.
+                series.barCategoryGap = '28%';
+            }
             if (series.type === 'bar' && series.stack) {
-                const percentageAxis = normalized.xAxis?.max === 100
-                    || normalized.yAxis?.max === 100
-                    || (Array.isArray(series.data) && series.data.some((datum) => Number(typeof datum === 'object' ? datum.value : datum) > 1));
-                const originalFormatter = series.label?.formatter;
-                // Pertahankan formatter lokal agar aturan label setiap grafik tetap berfungsi.
-                const stackedLabelFormatter = (params) => {
-                    const value = Number(params?.value ?? params?.data?.value ?? 0);
-                    const formatted = typeof originalFormatter === 'function' ? originalFormatter(params) : '';
-
-                    // Formatter lokal menjadi sumber kebenaran, termasuk ketika sengaja mengembalikan label kosong.
-                    if (typeof originalFormatter === 'function') return formatted ?? '';
-
-                    if (value <= 0) return '';
-
-                    return percentageAxis ? `${formatNumber(value, 1)}%` : formatNumber(value, 0);
-                };
-
+                // Garis putih tipis memisahkan segmen berisi; segmen nol tidak digambar garisnya.
+                series.itemStyle = { ...(series.itemStyle || {}), borderColor: analyticsColors.white, borderWidth: 1 };
+                series.data = (series.data || []).map((datum) => {
+                    const item = datum && typeof datum === 'object' ? datum : { value: datum };
+                    return Number(item.value) > 0 ? item : { ...item, itemStyle: { ...(item.itemStyle || {}), borderWidth: 0 } };
+                });
                 series.label = {
-                    ...(series.label || {}),
-                    show: typeof series.label?.show === 'boolean' ? series.label.show : true,
-                    position: series.label?.position || 'inside',
-                    color: readableLabelColor(seriesColor),
-                    formatter: typeof originalFormatter === 'string' ? originalFormatter : stackedLabelFormatter,
+                    show: series.label?.show !== false,
+                    position: 'inside',
+                    formatter: (params) => stackedBarLabel(params, axisMaximum),
                 };
                 // Jangan menghilangkan label hanya karena dua segmen kecil berada pada satu batang.
                 series.labelLayout = { ...(series.labelLayout || {}), hideOverlap: false };
             }
-            if (series.label && series.type === 'bar') {
-                const labelPosition = String(series.label.position || (series.stack ? 'inside' : 'right')).toLowerCase();
-                series.label.color = labelPosition.startsWith('inside')
-                    ? readableLabelColor(seriesColor)
-                    : analyticsColors.textStrong;
-            } else if (series.label && series.label.color !== analyticsColors.white) {
-                series.label.color = analyticsColors.textStrong;
-            }
-            if (series.type === 'heatmap' && series.label) {
-                series.label.color = (params) => Number(params?.value?.[2] || 0) >= 4
-                    ? analyticsColors.white
-                    : analyticsColors.textStrong;
+            if (series.label) {
+                Object.assign(series.label, chartLabelStyle);
+                const isInside = String(series.label.position || '').startsWith('inside');
+                series.label.color = series.type === 'bar' && isInside ? readableLabelColor(seriesColor) : analyticsColors.textStrong;
             }
             if (series.type === 'heatmap') {
                 series.itemStyle = series.itemStyle || {};
@@ -588,18 +737,34 @@ export const normalizeAnalyticsOption = (option) => {
                         if (datum.itemStyle) {
                             delete datum.itemStyle.color;
                         }
+                        const cellColor = visualMapColor(normalized.visualMap, datum.value?.[2]);
+                        datum.label = {
+                            ...(datum.label && typeof datum.label === 'object' ? datum.label : {}),
+                            color: cellColor ? readableLabelColor(cellColor) : analyticsColors.textStrong,
+                        };
                         return;
                     }
                     const explicitDatumColor = typeof datum.itemStyle?.color === 'string'
                         ? datum.itemStyle.color
                         : null;
+                    // Warna per batang (mis. status capaian) perlu warna angka sendiri agar tetap terbaca.
+                    if (explicitDatumColor && ['bar', 'treemap'].includes(series.type)
+                        && (series.type === 'treemap' || String(series.label?.position || '').startsWith('inside'))) {
+                        datum.label = { ...(typeof datum.label === 'object' ? datum.label : {}), color: readableLabelColor(explicitDatumColor) };
+                    }
+                    // Warna data dipakai bersama oleh itemStyle, lineStyle, dan areaStyle.
+                    const datumColor = explicitDatumColor
+                        || (['pie', 'funnel', 'treemap', 'sankey'].includes(series.type)
+                            ? (customPalette || analyticsPalette)[datumIndex % (customPalette || analyticsPalette).length]
+                            : seriesColor);
                     if (explicitDatumColor) {
                         normalizeChartStyle(datum.itemStyle, explicitDatumColor);
                         normalizeChartStyle(datum.emphasis?.itemStyle, explicitDatumColor);
+                        if (series.type === 'bar' && series.stack && Number(datum.value) > 0) {
+                            datum.itemStyle.borderColor = analyticsColors.white;
+                            datum.itemStyle.borderWidth = 1;
+                        }
                     } else if (typeof series.itemStyle?.color !== 'function') {
-                        const datumColor = (['pie', 'funnel', 'treemap', 'sankey'].includes(series.type)
-                            ? (customPalette || analyticsPalette)[datumIndex % (customPalette || analyticsPalette).length]
-                            : seriesColor);
                         normalizeChartStyle(datum.itemStyle, datumColor);
                         normalizeChartStyle(datum.emphasis?.itemStyle, datumColor);
                     }
@@ -608,14 +773,15 @@ export const normalizeAnalyticsOption = (option) => {
                         datum.lineStyle.shadowBlur = 0;
                     }
                     if (datum.areaStyle) {
-                        datum.areaStyle.color = datumColor;
+                        // Pertahankan warna arsiran transparan bila grafik sudah menentukannya.
+                        datum.areaStyle.color = datum.areaStyle.color || datumColor;
                         datum.areaStyle.shadowBlur = 0;
                     }
-                    if (datum.label && series.type === 'heatmap') {
-                        const heatmapValue = Number(datum.value?.[2] || 0);
-                        datum.label.color = heatmapValue >= 4 ? analyticsColors.white : analyticsColors.textStrong;
-                    } else if (datum.label && datum.label.color !== analyticsColors.white) {
-                        datum.label.color = analyticsColors.textStrong;
+                    // Sebagian data membawa `label` berupa teks nama kategori, bukan objek gaya label ECharts.
+                    if (typeof datum.label === 'string') {
+                        delete datum.label;
+                    } else if (datum.label) {
+                        Object.assign(datum.label, chartLabelStyle, { color: datum.label.color && ['bar', 'treemap'].includes(series.type) ? datum.label.color : analyticsColors.textStrong });
                     }
                 });
             }
@@ -646,6 +812,22 @@ export const normalizeAnalyticsOption = (option) => {
         });
     }
 
+    // Bilah warna peta panas selalu tegak di kanan matriks.
+    if (normalized.visualMap && !Array.isArray(normalized.visualMap)) {
+        const { left, bottom, ...visualMap } = normalized.visualMap;
+        normalized.visualMap = {
+            ...visualMap,
+            calculable: false,
+            orient: 'vertical',
+            right: 18,
+            top: 'middle',
+            itemWidth: 18,
+            itemHeight: 200,
+            textGap: 10,
+            textStyle: { color: analyticsColors.text, fontSize: 11, fontWeight: 500 },
+        };
+        [normalized.grid].flat().filter(Boolean).forEach((grid) => { grid.right = Math.max(Number(grid.right) || 0, 150); });
+    }
     if (normalized.visualMap?.pieces) {
         normalized.visualMap.pieces.forEach((piece, index) => {
             const value = Number(piece.value);
@@ -687,6 +869,9 @@ export const normalizeAnalyticsOption = (option) => {
     return normalized;
 };
 
+// Mengenali kategori yang belum terpenuhi (mis. 'Belum lengkap', 'Tidak bersedia').
+const isUnfilledCategory = (label) => /belum|tidak/i.test(String(label || ''));
+
 // Datum kategori dengan dukungan warna solid tunggal atau palet warna.
 // Mengubah setiap item series backend menjadi objek datum ECharts dengan efek redup (opacity 0.22) jika ada filter aktif.
 const categoryDatum = (item, index, selectedLabel, metric, type, forcedColor = null) => {
@@ -706,8 +891,8 @@ const categoryDatum = (item, index, selectedLabel, metric, type, forcedColor = n
  * Batang horizontal dengan satu warna solid konsisten untuk metrik pada kategori yang sama.
  */
 // Factory grafik batang horizontal (dipakai di Sebaran Wilayah Kerja, Metode Pencarian, dll).
-// Parameter solidColor menentukan warna seluruh batang (default hijau UKDW '#0D542B').
-export const horizontalBar = (series, type, selectedLabel, validResponses, title = 'Jumlah', solidColor = '#0D542B') => {
+// Parameter solidColor menentukan warna seluruh batang (default hijau UKDW '#1E6B37').
+export const horizontalBar = (series, type, selectedLabel, validResponses, title = 'Jumlah', solidColor = '#1E6B37') => {
     // Petakan data lalu urutkan dari nilai terbesar ke terkecil.
     const rows = [...series]
         .map((item, index) => categoryDatum(item, index, selectedLabel, seriesMetric, type, solidColor))
@@ -754,7 +939,14 @@ export const horizontalBar = (series, type, selectedLabel, validResponses, title
             type: 'bar',
             barMaxWidth: 26, // Ketebalan maksimal batang 26px.
             emphasis: { focus: 'self', itemStyle: { opacity: 1 } }, // Saat hover, batang disorot penuh (opacity 1).
-            label: { show: true, position: 'right', color: '#334155', fontWeight: 600, formatter: ({ value }) => formatNumber(value) }, // Angka nilai di ujung kanan batang.
+            label: {
+                show: true,
+                position: 'right',
+                // Format sama dengan grafik lain: jumlah (persen), atau nilai saja jika persentasenya tidak tersedia.
+                formatter: ({ data }) => data.percentage !== undefined
+                    ? `${formatPercentage(data.percentage)} (${formatNumber(data.value)})`
+                    : formatNumber(data.value),
+            },
             data: rows, // Data batang sudah termasuk warna & opacity dari categoryDatum().
         }],
     };
@@ -831,8 +1023,8 @@ export const competencyLine = (series, validResponses) => {
                 name: 'Kompetensi Saat Lulus',
                 type: 'line',
                 data: gradScores,
-                itemStyle: { color: '#2563EB' }, // Warna titik biru.
-                lineStyle: { width: 3, color: '#2563EB' }, // Tebal garis 3px biru.
+                itemStyle: { color: '#5EBA7D' }, // Warna titik hijau muda.
+                lineStyle: { width: 3, color: '#5EBA7D' }, // Tebal garis 3px hijau muda.
                 symbol: 'circle',
                 symbolSize: 8,
                 label: { show: true, position: 'top', color: '#1D4ED8', fontWeight: 600, formatter: ({ value }) => formatNumber(value, 2) }, // Angka di atas titik.
@@ -841,8 +1033,8 @@ export const competencyLine = (series, validResponses) => {
                 name: 'Kompetensi Dibutuhkan',
                 type: 'line',
                 data: needScores,
-                itemStyle: { color: '#0D542B' }, // Warna titik hijau UKDW.
-                lineStyle: { width: 3, color: '#0D542B' }, // Tebal garis 3px hijau UKDW.
+                itemStyle: { color: '#1E6B37' }, // Warna titik hijau UKDW.
+                lineStyle: { width: 3, color: '#1E6B37' }, // Tebal garis 3px hijau UKDW.
                 symbol: 'rect',
                 symbolSize: 8,
                 label: { show: true, position: 'bottom', color: '#0A4322', fontWeight: 600, formatter: ({ value }) => formatNumber(value, 2) }, // Angka di bawah titik.
@@ -879,7 +1071,7 @@ export const competencyLine = (series, validResponses) => {
 /**
  * Line Chart penekanan metode belajar (mengadopsi Gambar 4.3 Laporan Tracer Study).
  */
-// Factory grafik garis median metode pembelajaran (skala 1-5, garis hijau UKDW '#0D542B').
+// Factory grafik garis median metode pembelajaran (skala 1-5, garis hijau UKDW '#1E6B37').
 export const methodsLine = (series, validResponses) => {
     const labels = series.map(seriesLabel); // Nama metode pembelajaran untuk sumbu X.
     const scores = series.map((item) => Number(item.score || 0)); // Skor median tiap metode.
@@ -910,16 +1102,16 @@ export const methodsLine = (series, validResponses) => {
                 return `<strong>${escapeHtml(point.name)}</strong><br>Median skor: <strong>${formatNumber(point.value, 1)}</strong><br>N valid: ${formatNumber(validResponses, 0)}`;
             },
         },
-        // Seri garis tunggal hijau UKDW '#0D542B' dengan label angka di atas tiap titik.
+        // Seri garis tunggal hijau UKDW '#1E6B37' dengan label angka di atas tiap titik.
         series: [{
             name: 'Median skor',
             type: 'line',
             data: scores,
-            itemStyle: { color: '#0D542B' },
-            lineStyle: { width: 3, color: '#0D542B' },
+            itemStyle: { color: '#1E6B37' },
+            lineStyle: { width: 3, color: '#1E6B37' },
             symbol: 'circle',
             symbolSize: 8,
-            label: { show: true, position: 'top', color: '#0D542B', fontWeight: 700, formatter: ({ value }) => formatNumber(value, 1) },
+            label: { show: true, position: 'top', color: '#1E6B37', fontWeight: 700, formatter: ({ value }) => formatNumber(value, 1) },
         }],
     };
 
@@ -981,8 +1173,8 @@ export const prodiMetricLine = (records, valueKey, metricTitle, yName, isCurrenc
             name: metricTitle,
             type: 'line',
             data: values,
-            itemStyle: { color: '#2563EB' },
-            lineStyle: { width: 3, color: '#2563EB' },
+            itemStyle: { color: '#5EBA7D' },
+            lineStyle: { width: 3, color: '#5EBA7D' },
             symbol: 'circle',
             symbolSize: 8,
             label: {
@@ -1067,8 +1259,8 @@ export const prodiPipelineLine = (records) => {
                 name: 'Perusahaan Dilamar',
                 type: 'line',
                 data: grouped.map((g) => g.dilamar),
-                itemStyle: { color: '#2563EB' },
-                lineStyle: { width: 3, color: '#2563EB' },
+                itemStyle: { color: '#5EBA7D' },
+                lineStyle: { width: 3, color: '#5EBA7D' },
                 symbol: 'circle',
                 symbolSize: 8,
                 label: { show: true, position: 'top', formatter: ({ value }) => formatNumber(value, 0) },
@@ -1077,8 +1269,8 @@ export const prodiPipelineLine = (records) => {
                 name: 'Merespon',
                 type: 'line',
                 data: grouped.map((g) => g.merespon),
-                itemStyle: { color: '#DC2626' },
-                lineStyle: { width: 3, color: '#DC2626' },
+                itemStyle: { color: '#B91C1C' },
+                lineStyle: { width: 3, color: '#B91C1C' },
                 symbol: 'rect',
                 symbolSize: 8,
                 label: { show: true, position: 'bottom', formatter: ({ value }) => formatNumber(value, 0) },
@@ -1087,8 +1279,8 @@ export const prodiPipelineLine = (records) => {
                 name: 'Mewawancara',
                 type: 'line',
                 data: grouped.map((g) => g.wawancara),
-                itemStyle: { color: '#0D542B' },
-                lineStyle: { width: 3, color: '#0D542B' },
+                itemStyle: { color: '#1E6B37' },
+                lineStyle: { width: 3, color: '#1E6B37' },
                 symbol: 'triangle',
                 symbolSize: 8,
                 label: { show: true, position: 'right', formatter: ({ value }) => formatNumber(value, 0) },
@@ -1125,7 +1317,8 @@ export const donut = (series, selectedLabel, validResponses) => {
     // Urutkan kategori dari jumlah terbesar ke terkecil.
     const sorted = [...series].sort((left, right) => seriesMetric(right) - seriesMetric(left));
     // Ambil maksimal 5 kategori teratas agar donat tetap terbaca rapi.
-    const visible = sorted.slice(0, 5).map((item, index) => categoryDatum(item, index, selectedLabel, seriesMetric));
+    // Kategori 'belum' atau 'tidak' memakai abu-abu, sama seperti pada batang bertumpuk per prodi.
+    const visible = sorted.slice(0, 5).map((item, index) => categoryDatum(item, index, selectedLabel, seriesMetric, '', isUnfilledCategory(seriesLabel(item)) ? analyticsColors.empty : null));
     // Gabungkan kategori urutan ke-6 dst menjadi satu irisan 'Kategori lainnya'.
     const remainder = sorted.slice(5).reduce((total, item) => total + seriesMetric(item), 0);
     if (remainder > 0) visible.push(categoryDatum({ label: 'Kategori lainnya', count: remainder }, 5, selectedLabel, seriesMetric));
@@ -1147,13 +1340,13 @@ export const donut = (series, selectedLabel, validResponses) => {
             name: 'Proporsi',
             type: 'pie', // Tipe pie dengan radius dalam-luar membentuk donat.
             radius: ['48%', '72%'], // Radius dalam 48%, radius luar 72%.
-            center: ['50%', '44%'], // Posisi pusat donat agak ke atas agar tidak bertabrakan dengan legenda bawah.
+            center: ['50%', '44%'], // Posisi pusat donat agak ke atas.
             selectedMode: 'single', // Mendukung klik memilih satu irisan pada satu waktu.
             minAngle: 4, // Sudut minimal irisan kecil agar tetap terlihat.
             avoidLabelOverlap: true, // Otomatis geser label luar jika berdekatan.
             itemStyle: { borderColor: '#FFFFFF', borderWidth: 2 }, // Pemisah putih tipis antaririsan.
             emphasis: { scale: true, scaleSize: 6, focus: 'self' }, // Efek membesar 6px saat irisan di-hover.
-            label: { formatter: '{b}\n{d}%', color: '#334155' }, // Teks nama kategori dan persentase di luar donat.
+            label: { formatter: ({ name, value, percent }) => `${name}\n${formatPercentage(percent)} (${formatNumber(value, 0)})` }, // Nama kategori, persentase, dan jumlah di luar donat.
             labelLine: {
                 show: true,
                 length: 16,
@@ -1165,7 +1358,7 @@ export const donut = (series, selectedLabel, validResponses) => {
         // Elemen teks di tengah lubang donat yang menampilkan angka total responden valid.
         graphic: [
             ...baseOption(validResponses).graphic,
-            { type: 'text', left: 'center', top: '38%', silent: true, style: { text: formatNumber(validResponses, 0), fill: '#0D542B', fontSize: 24, fontWeight: 800, textAlign: 'center' } },
+            { type: 'text', left: 'center', top: '38%', silent: true, style: { text: formatNumber(validResponses, 0), fill: '#1E6B37', fontSize: 24, fontWeight: 800, textAlign: 'center' } },
             { type: 'text', left: 'center', top: '47%', silent: true, style: { text: 'respon valid', fill: '#64748B', fontSize: 11, textAlign: 'center' } },
         ],
     };
@@ -1218,7 +1411,7 @@ export const treemap = (series, selectedLabel, validResponses) => {
             breadcrumb: { show: true, bottom: 0 }, // Navigasi breadcrumb di bawah kanvas.
             top: 6,
             bottom: 28,
-            label: { show: true, formatter: '{b}\n{c}', overflow: 'break', fontWeight: 700 }, // Nama & nilai di dalam kotak.
+            label: { show: true, formatter: ({ name, value }) => `${name}\n${formatPercentage((value / Math.max(validResponses, 1)) * 100)} (${formatNumber(value, 0)})`, overflow: 'break' }, // Nama, jumlah, dan persentase di dalam kotak.
             upperLabel: { show: false },
             itemStyle: { borderColor: '#FFFFFF', borderWidth: 2, gapWidth: 2 }, // Celah putih 2px antarkotak.
             emphasis: { focus: 'ancestor' }, // Sorot node saat kursor diarahkan.
@@ -1276,11 +1469,12 @@ export const heatmap = (records, selectedLabel, mode = 'count') => {
 
     const option = {
         ...baseOption(records.length), // Mewarisi opsi dasar ECharts & teks N valid.
-        // Margin area plot; bawah lebih lebar jika jumlah kategori > 5 karena label X diputar miring.
-        grid: { left: 12, right: 24, top: 20, bottom: categories.length > 5 ? 100 : 64, containLabel: true },
+        // Margin area plot; atas untuk label kategori, kanan untuk bilah warna.
+        grid: { left: 12, right: 150, top: 75, bottom: 24, containLabel: true },
         // Sumbu X (horizontal): daftar kategori jawaban.
         xAxis: {
             type: 'category',
+            position: 'top',
             data: categories,
             axisLabel: { rotate: categories.length > 4 ? 26 : 0, color: '#334155', width: 110, overflow: 'truncate' }, // Putar 26 derajat jika > 4 kategori.
             splitArea: { show: false },
@@ -1296,13 +1490,8 @@ export const heatmap = (records, selectedLabel, mode = 'count') => {
         visualMap: {
             min: 0,
             max: maximum,
-            calculable: true, // Menampilkan handle geser filter rentang nilai.
-            orient: 'horizontal',
-            left: 'center',
-            bottom: 0,
-            inRange: { color: analyticsScalePalette }, // Gradasi warna menggunakan analyticsScalePalette.
+            inRange: { color: analyticsSequentialPalette }, // Gradasi jumlah/proporsi bersama.
             text: [mode === 'percentage' ? 'Tinggi (%)' : 'Tinggi', 'Rendah'],
-            textStyle: { color: '#475569', fontSize: 11 },
         },
         // Tooltip saat hover sel heatmap: tampilkan prodi, kategori, jumlah, dan persentase prodi.
         tooltip: {
@@ -1318,8 +1507,7 @@ export const heatmap = (records, selectedLabel, mode = 'count') => {
             label: {
                 show: values.length <= 80, // Tampilkan angka di sel jika total sel <= 80.
                 fontSize: 10,
-                color: (param) => param.data?.value[2] > maximum * 0.45 ? '#FFFFFF' : '#1E293B', // Teks putih di sel gelap, gelap di sel terang.
-                formatter: ({ value }) => value[2] > 0 ? value[2] : '', // Kosongkan teks jika nilainya 0.
+                formatter: ({ value }) => value[2] > 0 ? `${formatNumber(value[2])}${mode === 'percentage' ? '%' : ''}` : '', // Kosongkan teks jika nilainya 0.
             },
             emphasis: { itemStyle: { shadowBlur: 6, shadowColor: 'rgba(15,23,42,.2)' } },
             progressive: 1000,
@@ -1383,25 +1571,16 @@ export const stackedByProdi = (records, selectedLabel) => {
             barMaxWidth: 26, // Ketebalan maksimal batang 26px.
             emphasis: { focus: 'series' },
             itemStyle: {
-                // Kategori bermakna 'belum'/'tidak' diberi warna abu-abu slate '#94A3B8', lainnya hijau UKDW '#0D542B'.
-                color: String(category).toLowerCase().includes('belum') || String(category).toLowerCase().includes('tidak')
-                    ? '#94A3B8'
-                    : '#0D542B',
+                // Kategori bermakna 'belum'/'tidak' diberi warna abu-abu slate '#CBD5E1', lainnya hijau UKDW '#1E6B37'.
+                color: isUnfilledCategory(category) ? analyticsColors.empty : analyticsColors.scaleFive,
                 opacity: !selectedLabel || selectedLabel === category ? 1 : 0.2, // Redupkan seri yang tidak dipilih.
             },
-            label: {
-                show: true,
-                position: 'inside', // Persentase di tengah segmen batang.
-                formatter: (params) => params.value >= 10 ? `${params.value}%` : '', // Sembunyikan label jika segmen < 10%.
-                fontSize: 10,
-                color: '#FFFFFF',
-                fontWeight: 600,
-            },
+            label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
             // Hitung persentase tiap kategori terhadap total responden di prodi tersebut.
             data: prodis.map((prodi) => {
                 const prodiRows = records.filter((record) => (record.nama_prodi || 'Tanpa prodi') === prodi);
                 const count = prodiRows.filter((record) => recordCategory(record) === category).length;
-                return Number(((count / Math.max(prodiRows.length, 1)) * 100).toFixed(1));
+                return { value: Number(((count / Math.max(prodiRows.length, 1)) * 100).toFixed(1)), count };
             }),
         })),
     };
@@ -1551,8 +1730,8 @@ export const boxplot = (records, valueKey, currency = false) => {
             },
         },
         series: [
-            { name: 'Distribusi', type: 'boxplot', data: values, itemStyle: { color: '#8DD8AE', borderColor: '#0D542B', borderWidth: 2 } },
-            { name: 'Outlier', type: 'scatter', data: outliers, symbolSize: 7, itemStyle: { color: '#DC2626' } },
+            { name: 'Distribusi', type: 'boxplot', data: values, itemStyle: { color: '#8DD8AE', borderColor: '#1E6B37', borderWidth: 2 } },
+            { name: 'Outlier', type: 'scatter', data: outliers, symbolSize: 7, itemStyle: { color: '#B91C1C' } },
         ],
     };
 
@@ -1579,7 +1758,7 @@ export const boxplot = (records, valueKey, currency = false) => {
  */
 // Factory histogram rentang waktu tunggu (0-3, 4-6, 7-12, >12 bulan) dengan garis referensi median.
 export const waitHistogram = (records, median, selectedLabel) => {
-    // Kelompokkan record ke 4 interval bulan dengan warna batang hijau UKDW '#0D542B'.
+    // Kelompokkan record ke 4 interval bulan dengan warna batang hijau UKDW '#1E6B37'.
     const bins = [
         { label: '0–3 bulan', min: 0, max: 3 },
         { label: '4–6 bulan', min: 4, max: 6 },
@@ -1587,7 +1766,7 @@ export const waitHistogram = (records, median, selectedLabel) => {
         { label: '>12 bulan', min: 13, max: Number.POSITIVE_INFINITY },
     ].map((bin, index) => {
         const count = records.filter((record) => Number(record.months) >= bin.min && Number(record.months) <= bin.max).length;
-        return categoryDatum({ ...bin, count, percentage: (count / Math.max(records.length, 1)) * 100 }, index, selectedLabel, seriesMetric, '', '#0D542B');
+        return categoryDatum({ ...bin, count, percentage: (count / Math.max(records.length, 1)) * 100 }, index, selectedLabel, seriesMetric, '', '#1E6B37');
     });
 
     const option = {
@@ -1613,8 +1792,8 @@ export const waitHistogram = (records, median, selectedLabel) => {
             markLine: {
                 silent: true,
                 symbol: 'none',
-                label: { formatter: `Median: ${formatNumber(median)} bln`, color: '#0D542B', fontWeight: 700 },
-                lineStyle: { color: '#0D542B', type: 'dashed', width: 2 },
+                label: { formatter: `Median: ${formatNumber(median)} bln`, color: '#1E6B37', fontWeight: 700 },
+                lineStyle: { color: '#1E6B37', type: 'dashed', width: 2 },
                 data: [{ xAxis: median <= 3 ? '0–3 bulan' : median <= 6 ? '4–6 bulan' : median <= 12 ? '7–12 bulan' : '>12 bulan' }],
             },
         }],
@@ -1650,7 +1829,7 @@ export const cumulativeWait = (records) => {
         xAxis: { type: 'value', name: 'Bulan ke-', nameLocation: 'middle', nameGap: 26, min: 0, splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } } },
         yAxis: { type: 'value', name: 'Persentase Kumulatif', max: 100, axisLabel: { formatter: '{value}%' }, splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } } },
         tooltip: { ...baseOption().tooltip, trigger: 'axis', formatter: (params) => `<strong>Bulan ke-${formatNumber(params[0].value[0])}</strong><br>${formatNumber(params[0].value[1])}% alumni telah memperoleh pekerjaan` },
-        series: [{ name: 'Kumulatif', type: 'line', smooth: true, symbolSize: 6, lineStyle: { color: '#0D542B', width: 3 }, itemStyle: { color: '#0D542B' }, areaStyle: { color: 'rgba(13,84,43,.08)' }, data }],
+        series: [{ name: 'Kumulatif', type: 'line', smooth: true, symbolSize: 6, lineStyle: { color: '#1E6B37', width: 3 }, itemStyle: { color: '#1E6B37' }, areaStyle: { color: 'rgba(13,84,43,.08)' }, data }],
     };
 
     const milestones = [1, 2, 3, 6, 12];
@@ -1694,10 +1873,10 @@ export const radar = (series, competency = false) => {
             type: 'radar',
             data: competency
                 ? [
-                    { name: 'Saat lulus', value: series.map((item) => Number(item.graduation_score || 0)), areaStyle: { color: 'rgba(37,99,235,.15)' }, lineStyle: { color: '#2563EB', width: 2 }, itemStyle: { color: '#2563EB' } },
-                    { name: 'Dibutuhkan', value: series.map((item) => Number(item.need_score || 0)), areaStyle: { color: 'rgba(13,84,43,.15)' }, lineStyle: { color: '#0D542B', width: 2 }, itemStyle: { color: '#0D542B' } },
+                    { name: 'Saat lulus', value: series.map((item) => Number(item.graduation_score || 0)), areaStyle: { color: 'rgba(37,99,235,.15)' }, lineStyle: { color: '#5EBA7D', width: 2 }, itemStyle: { color: '#5EBA7D' } },
+                    { name: 'Dibutuhkan', value: series.map((item) => Number(item.need_score || 0)), areaStyle: { color: 'rgba(13,84,43,.15)' }, lineStyle: { color: '#1E6B37', width: 2 }, itemStyle: { color: '#1E6B37' } },
                 ]
-                : [{ name: 'Median penilaian', value: series.map((item) => Number(item.score || 0)), areaStyle: { color: 'rgba(13,84,43,.15)' }, lineStyle: { color: '#0D542B', width: 2 }, itemStyle: { color: '#0D542B' } }],
+                : [{ name: 'Median penilaian', value: series.map((item) => Number(item.score || 0)), areaStyle: { color: 'rgba(13,84,43,.15)' }, lineStyle: { color: '#1E6B37', width: 2 }, itemStyle: { color: '#1E6B37' } }],
         }],
     };
 
@@ -1746,9 +1925,9 @@ export const dumbbell = (series) => {
                 return {
                     type: 'group',
                     children: [
-                        { type: 'line', shape: { x1: graduation[0], y1: graduation[1], x2: need[0], y2: need[1] }, style: { stroke: '#94A3B8', lineWidth: 4 } },
-                        { type: 'circle', shape: { cx: graduation[0], cy: graduation[1], r: 7 }, style: { fill: '#2563EB' } },
-                        { type: 'circle', shape: { cx: need[0], cy: need[1], r: 7 }, style: { fill: '#0D542B' } },
+                        { type: 'line', shape: { x1: graduation[0], y1: graduation[1], x2: need[0], y2: need[1] }, style: { stroke: '#CBD5E1', lineWidth: 4 } },
+                        { type: 'circle', shape: { cx: graduation[0], cy: graduation[1], r: 7 }, style: { fill: '#5EBA7D' } },
+                        { type: 'circle', shape: { cx: need[0], cy: need[1], r: 7 }, style: { fill: '#1E6B37' } },
                     ],
                 };
             },
@@ -1833,7 +2012,7 @@ export const pipelineScatter = (records) => {
         xAxis: { type: 'value', name: 'Lamaran', nameLocation: 'middle', nameGap: 26, splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } } },
         yAxis: { type: 'value', name: 'Respons', splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } } },
         tooltip: { ...baseOption().tooltip, formatter: ({ data: point }) => `<strong>${escapeHtml(point.name)}</strong><br>${escapeHtml(point.prodi)}<br>Lamaran: ${formatNumber(point.value[0], 0)}<br>Respons: ${formatNumber(point.value[1], 0)}` },
-        series: [{ name: 'Alumni', type: 'scatter', symbolSize: 9, data, itemStyle: { color: '#2563EB', opacity: 0.72 } }],
+        series: [{ name: 'Alumni', type: 'scatter', symbolSize: 9, data, itemStyle: { color: '#5EBA7D', opacity: 0.72 } }],
     };
 
     const tableData = {
@@ -1912,8 +2091,8 @@ export const bullet = (positive, negative, positiveLabel, negativeLabel) => {
         yAxis: { type: 'category', data: ['Komposisi'], axisTick: { show: false }, axisLine: { show: false } },
         tooltip: { ...baseOption().tooltip, trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (value) => `${formatNumber(value)}%` },
         series: [
-            { name: positiveLabel, type: 'bar', stack: 'total', barWidth: 38, itemStyle: { color: '#0D542B' }, label: { show: posPct >= 10, position: 'inside', formatter: `${posPct}%`, color: '#FFFFFF', fontWeight: 700 }, data: [posPct] },
-            { name: negativeLabel, type: 'bar', stack: 'total', barWidth: 38, itemStyle: { color: '#DC2626' }, label: { show: negPct >= 10, position: 'inside', formatter: `${negPct}%`, color: '#FFFFFF', fontWeight: 700 }, data: [negPct] },
+            { name: positiveLabel, type: 'bar', stack: 'total', barWidth: 38, itemStyle: { color: '#1E6B37' }, label: { show: posPct >= 10, position: 'inside', formatter: `${posPct}%`, color: '#FFFFFF', fontWeight: 700 }, data: [posPct] },
+            { name: negativeLabel, type: 'bar', stack: 'total', barWidth: 38, itemStyle: { color: '#B91C1C' }, label: { show: negPct >= 10, position: 'inside', formatter: `${negPct}%`, color: '#FFFFFF', fontWeight: 700 }, data: [negPct] },
         ],
     };
 
@@ -1940,7 +2119,7 @@ export const diverging = (series, selectedLabel, validResponses) => {
         const label = seriesLabel(item);
         const isBefore = label.toLowerCase().includes('sebelum');
         const value = seriesMetric(item) * (isBefore ? -1 : 1);
-        return { ...categoryDatum(item, index, selectedLabel, seriesMetric, '', isBefore ? '#2563EB' : '#0D542B'), value, absoluteValue: seriesMetric(item) };
+        return { ...categoryDatum(item, index, selectedLabel, seriesMetric, '', isBefore ? '#5EBA7D' : '#1E6B37'), value, absoluteValue: seriesMetric(item) };
     });
 
     const option = {
@@ -1977,15 +2156,15 @@ export const responseGroupedBar = (series) => {
 
     const option = {
         ...baseOption(totalPop),
-        legend: { data: ['Populasi Target', 'Responden Mengisi'], bottom: 0 }, // Legenda di bawah grafik.
+        legend: { data: ['Populasi Target', 'Responden Mengisi'], bottom: 0 }, // Letak akhir (kanan) diatur normalizeChartLegend().
         grid: { left: 16, right: 22, top: 20, bottom: 64, containLabel: true }, // Margin area plot.
         xAxis: { type: 'category', data: series.map(seriesLabel), axisLabel: { rotate: series.length > 5 ? 26 : 0, width: 110, overflow: 'truncate' } }, // Daftar prodi di sumbu X.
         yAxis: { type: 'value', name: 'Jumlah Alumni', splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } } }, // Jumlah alumni di sumbu Y.
         tooltip: { ...baseOption().tooltip, trigger: 'axis', axisPointer: { type: 'shadow' } }, // Tooltip per prodi.
-        // Dua seri batang berdampingan: abu-abu slate '#94A3B8' untuk Populasi Target & hijau UKDW '#0D542B' untuk Responden Mengisi.
+        // Dua seri batang berdampingan: abu-abu slate '#CBD5E1' untuk Populasi Target & hijau UKDW '#1E6B37' untuk Responden Mengisi.
         series: [
-            { name: 'Populasi Target', type: 'bar', barMaxWidth: 28, itemStyle: { color: '#94A3B8' }, data: series.map((item) => Number(item.population || 0)) },
-            { name: 'Responden Mengisi', type: 'bar', barMaxWidth: 28, itemStyle: { color: '#0D542B' }, data: series.map((item) => Number(item.respondents || 0)) },
+            { name: 'Populasi Target', type: 'bar', barMaxWidth: 28, itemStyle: { color: '#CBD5E1' }, data: series.map((item) => Number(item.population || 0)) },
+            { name: 'Responden Mengisi', type: 'bar', barMaxWidth: 28, itemStyle: { color: '#1E6B37' }, data: series.map((item) => Number(item.respondents || 0)) },
         ],
     };
 
@@ -2021,9 +2200,9 @@ export const buildAnalyticsChartDefinitions = ({ chart, selectedChart, selectedL
     const records = chart?.records || []; // Data baris individu alumni untuk heatmap, boxplot, dan drill-down.
     const validResponses = chart?.summary?.answered_count || chart?.summary?.response_count || records.length; // Total responden valid.
 
-    // Helper pembungkus kartu standar batang horizontal (hijau UKDW '#0D542B').
+    // Helper pembungkus kartu standar batang horizontal (hijau UKDW '#1E6B37').
     const genericBar = () => {
-        const { option, tableData } = horizontalBar(series, chart.type, selectedLabel, validResponses, 'Jumlah', '#0D542B');
+        const { option, tableData } = horizontalBar(series, chart.type, selectedLabel, validResponses, 'Jumlah', '#1E6B37');
         return {
             key: 'distribution',
             title: 'Distribusi utama',
@@ -2115,7 +2294,7 @@ export const buildAnalyticsChartDefinitions = ({ chart, selectedChart, selectedL
                 return { key: 'grouped', title: 'Populasi dan responden per program studi', description: 'Perbandingan jumlah alumni kohort dengan responden pengisi kuesioner universitas.', option, tableData, rows: records, height: 400 };
             })(),
             (() => {
-                const { option, tableData } = horizontalBar(series, 'response_rate', selectedLabel, chart.summary?.population || records.length, 'Response rate (%)', '#0D542B');
+                const { option, tableData } = horizontalBar(series, 'response_rate', selectedLabel, chart.summary?.population || records.length, 'Response rate (%)', '#1E6B37');
                 return { key: 'rate', title: 'Response rate per program studi', description: 'Urutan capaian persentase partisipasi per program studi.', option, tableData, rows: records, height: 400 };
             })(),
             genericHeatmap(),
@@ -2126,7 +2305,7 @@ export const buildAnalyticsChartDefinitions = ({ chart, selectedChart, selectedL
                 return { key: 'methods_line', title: 'Penekanan metode pembelajaran (median)', description: 'Tren nilai median penekanan metode belajar (mengadopsi Gambar 4.3 Laporan Tracer Study).', option, tableData, rows: records, height: 380 };
             })(),
             (() => {
-                const { option, tableData } = horizontalBar(series, 'learning_methods', selectedLabel, validResponses, 'Median skor', '#0D542B');
+                const { option, tableData } = horizontalBar(series, 'learning_methods', selectedLabel, validResponses, 'Median skor', '#1E6B37');
                 return { key: 'likert', title: 'Perbandingan median metode', description: 'Metode diurutkan dari skor paling ditekankan ke paling kurang ditekankan dengan 1 warna konsisten.', option, tableData, rows: records, height: 380 };
             })(),
             genericHeatmap(),
@@ -2164,7 +2343,7 @@ export const buildAnalyticsChartDefinitions = ({ chart, selectedChart, selectedL
                 return { key: 'pipeline_line', title: 'Jumlah perusahaan dilamar, merespon, dan wawancara per program studi', description: 'Perbandingan median tiga tahapan lamaran per prodi (mengadopsi Gambar 4.7 Laporan Tracer Study).', option, tableData, rows: records, height: 410 };
             })(),
             (() => {
-                const { option, tableData } = horizontalBar(series, 'application_pipeline', selectedLabel, validResponses, 'Median tahapan', '#0D542B');
+                const { option, tableData } = horizontalBar(series, 'application_pipeline', selectedLabel, validResponses, 'Median tahapan', '#1E6B37');
                 return { key: 'stages', title: 'Median tahapan lamaran universitas', description: 'Perbandingan median lamaran, respons, dan wawancara universitas.', option, tableData, rows: records, height: 330 };
             })(),
             (() => {
@@ -2203,7 +2382,7 @@ export const buildAnalyticsChartDefinitions = ({ chart, selectedChart, selectedL
             genericStacked(),
             genericHeatmap(),
             (() => {
-                const { option, tableData } = horizontalBar(series, chart.type, selectedLabel, validResponses, 'Jumlah', '#0D542B');
+                const { option, tableData } = horizontalBar(series, chart.type, selectedLabel, validResponses, 'Jumlah', '#1E6B37');
                 return { key: 'rate', title: 'Distribusi keselarasan pendidikan', description: 'Perbandingan proporsi keselarasan pendidikan alumni.', option, tableData, rows: records, height: 380 };
             })(),
         ],

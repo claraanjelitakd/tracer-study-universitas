@@ -161,10 +161,10 @@ const lockedInputClass = "block w-full border border-gray-200 bg-gray-100 text-g
         <!-- ================================================================= -->
         <!-- BAGIAN 1: IDENTITAS DIRI RESMI (DARI DATA AKADEMIK)              -->
         <!-- ================================================================= -->
-        <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-gray-100">
-            <div class="flex items-center justify-between mb-4 pb-3 border-b border-gray-100 flex-wrap gap-2">
-                <h2 class="text-lg sm:text-xl font-black text-gray-900 flex items-center gap-2">
-                    <span class="w-2.5 h-6 bg-[#005B3C] rounded-full inline-block"></span>
+        <div class="bg-white rounded-2xl p-4 sm:p-8 shadow-xs border border-gray-100">
+            <div class="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 mb-4 pb-3 border-b border-gray-100 flex-wrap gap-2">
+                <h2 class="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2">
+                    <span class="w-1.5 h-5 bg-[#0D542B] rounded-full inline-block shrink-0"></span>
                     Identitas Diri Resmi
                 </h2>
                 <span class="text-xs font-semibold px-2.5 py-1 bg-gray-100 text-gray-600 rounded-lg border border-gray-200">
@@ -172,9 +172,12 @@ const lockedInputClass = "block w-full border border-gray-200 bg-gray-100 text-g
                 </span>
             </div>
 
-            <p class="text-xs text-gray-500 mb-5 leading-relaxed bg-slate-50 border border-slate-200/80 p-3.5 rounded-xl">
-                Nama, tanggal lahir, jenis kelamin, kewarganegaraan, dan dokumen akademik terhubung langsung dari Pangkalan Data Akademik resmi kampus dan dikunci secara permanen untuk menjamin validitas serta mencegah duplikasi data.
-            </p>
+            <details class="lipat-info mb-5">
+                <summary>Kenapa sebagian data dikunci?</summary>
+                <div>
+                    Nama, tanggal lahir, jenis kelamin, kewarganegaraan, dan dokumen akademik terhubung langsung dari Pangkalan Data Akademik resmi kampus dan dikunci secara permanen untuk menjamin validitas serta mencegah duplikasi data.
+                </div>
+            </details>
 
             <!-- Foto Profil Resmi Alumni -->
             <div
@@ -201,8 +204,8 @@ const lockedInputClass = "block w-full border border-gray-200 bg-gray-100 text-g
                         />
                         <div v-else class="flex flex-col items-center justify-center text-[#0D542B] px-2 text-center">
                             <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
-                            <span v-if="isQuestionRequired('BIO_FOTO', false)" class="text-[10px] font-extrabold text-[#0D542B] mt-1 leading-tight">Wajib Diisi</span>
-                            <span v-else class="text-[10px] font-bold text-slate-400 mt-1 leading-tight">Opsional</span>
+                            <span v-if="isQuestionRequired('BIO_FOTO', false)" class="text-xs font-extrabold text-[#0D542B] mt-1 leading-tight">Wajib Diisi</span>
+                            <span v-else class="text-xs font-bold text-slate-400 mt-1 leading-tight">Opsional</span>
                         </div>
                     </div>
                 </div>
@@ -212,20 +215,26 @@ const lockedInputClass = "block w-full border border-gray-200 bg-gray-100 text-g
                         <h3 class="text-sm font-bold text-gray-900">
                             Foto Profil Alumni <span v-if="isQuestionRequired('BIO_FOTO', false)" class="text-rose-500 font-bold">*</span>
                         </h3>
-                        <span v-if="form.foto && typeof form.foto === 'string' && form.foto.includes('uploads/profile')" class="px-2 py-0.5 bg-emerald-100 text-[#0D542B] text-[10px] font-bold rounded-md">
+                        <span v-if="form.foto && typeof form.foto === 'string' && form.foto.includes('uploads/profile')" class="px-2 py-0.5 bg-emerald-100 text-[#0D542B] text-xs font-bold rounded-md">
                             Tersinkron LinkedIn / Terverifikasi
                         </span>
-                        <span v-else-if="fotoPreview || form.foto" class="px-2 py-0.5 bg-emerald-100 text-[#0D542B] text-[10px] font-bold rounded-md">
+                        <span v-else-if="fotoPreview || form.foto" class="px-2 py-0.5 bg-emerald-100 text-[#0D542B] text-xs font-bold rounded-md">
                             Foto Tersedia
                         </span>
-                        <span v-else class="px-2 py-0.5 bg-emerald-50 text-[#0D542B] border border-[#0D542B]/30 text-[10px] font-bold rounded-md">
+                        <span v-else class="px-2 py-0.5 bg-emerald-50 text-[#0D542B] border border-[#0D542B]/30 text-xs font-bold rounded-md">
                             Belum Ada Foto
                         </span>
                     </div>
 
                     <p class="text-xs text-gray-600 leading-relaxed max-w-xl">
-                        Foto resmi alumni akan ditampilkan pada direktori alumni kampus, berkas tracer study, dan verifikasi profil lulusan. Dapat disinkronkan otomatis dari LinkedIn atau diunggah mandiri (JPG/PNG max 2MB).
+                        Dapat disinkronkan otomatis dari LinkedIn atau diunggah mandiri (JPG/PNG max 2MB).
                     </p>
+                    <details class="lipat-info">
+                        <summary>Foto ini dipakai untuk apa?</summary>
+                        <div>
+                            Foto resmi alumni akan ditampilkan pada direktori alumni kampus, berkas tracer study, dan verifikasi profil lulusan.
+                        </div>
+                    </details>
 
                     <div class="pt-1 flex flex-wrap items-center justify-center sm:justify-start gap-2">
                         <input
@@ -256,9 +265,9 @@ const lockedInputClass = "block w-full border border-gray-200 bg-gray-100 text-g
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="grid grid-cols-2 gap-x-3 gap-y-5 sm:gap-5">
                 <!-- NIM (Terkunci) -->
-                <div v-if="isQuestionVisible('F1')">
+                <div v-if="isQuestionVisible('F1')" class="max-md:col-span-2">
                     <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">
                         {{ getQuestionLabel('F1', 'Nomor Induk Mahasiswa (NIM)') }}
                     </label>
@@ -266,10 +275,10 @@ const lockedInputClass = "block w-full border border-gray-200 bg-gray-100 text-g
                 </div>
 
                 <!-- Nama Lengkap (Terkunci dari Data Akademik) -->
-                <div v-if="isQuestionVisible('F2A')">
-                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5 flex items-center justify-between">
+                <div v-if="isQuestionVisible('F2A')" class="max-md:col-span-2">
+                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5 flex flex-wrap items-center justify-between gap-x-3">
                         <span>{{ getQuestionLabel('F2A', 'Nama Lengkap (Sesuai Ijazah)') }}</span>
-                        <span class="text-[11px] text-gray-400 font-normal">Data Akademik</span>
+                        <span class="max-sm:hidden text-xs text-gray-400 font-normal">Data Akademik</span>
                     </label>
                     <input
                         type="text"
@@ -282,9 +291,9 @@ const lockedInputClass = "block w-full border border-gray-200 bg-gray-100 text-g
 
                 <!-- Tanggal Lahir -->
                 <div v-if="isQuestionVisible('BIO_TANGGAL_LAHIR')">
-                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5 flex items-center justify-between">
+                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5 flex flex-wrap items-center justify-between gap-x-3">
                         <span>{{ getQuestionLabel('BIO_TANGGAL_LAHIR', 'Tanggal Lahir') }}</span>
-                        <span class="text-[11px] text-gray-400 font-normal">Data Akademik</span>
+                        <span class="max-sm:hidden text-xs text-gray-400 font-normal">Data Akademik</span>
                     </label>
                     <input
                         type="text"
@@ -296,9 +305,9 @@ const lockedInputClass = "block w-full border border-gray-200 bg-gray-100 text-g
 
                 <!-- Jenis Kelamin -->
                 <div v-if="isQuestionVisible('BIO_JK')">
-                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5 flex items-center justify-between">
+                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5 flex flex-wrap items-center justify-between gap-x-3">
                         <span>{{ getQuestionLabel('BIO_JK', 'Jenis Kelamin') }}</span>
-                        <span class="text-[11px] text-gray-400 font-normal">Data Akademik</span>
+                        <span class="max-sm:hidden text-xs text-gray-400 font-normal">Data Akademik</span>
                     </label>
                     <input
                         type="text"
@@ -309,10 +318,10 @@ const lockedInputClass = "block w-full border border-gray-200 bg-gray-100 text-g
                 </div>
 
                 <!-- Kewarganegaraan -->
-                <div v-if="isQuestionVisible('BIO_WARGA_NEGARA')">
-                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5 flex items-center justify-between">
+                <div v-if="isQuestionVisible('BIO_WARGA_NEGARA')" class="max-md:col-span-2">
+                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5 flex flex-wrap items-center justify-between gap-x-3">
                         <span>{{ getQuestionLabel('BIO_WARGA_NEGARA', 'Kewarganegaraan') }}</span>
-                        <span class="text-[11px] text-gray-400 font-normal">Data Akademik</span>
+                        <span class="max-sm:hidden text-xs text-gray-400 font-normal">Data Akademik</span>
                     </label>
                     <input
                         type="text"
@@ -328,24 +337,25 @@ const lockedInputClass = "block w-full border border-gray-200 bg-gray-100 text-g
         <!-- ================================================================= -->
         <!-- BAGIAN 2: KONTAK & ALAMAT DOMISILI (LOKASI PENUGASAN / CABANG)    -->
         <!-- ================================================================= -->
-        <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-gray-100">
-            <div class="flex items-center justify-between mb-4 pb-3 border-b border-gray-100 flex-wrap gap-2">
-                <h2 class="text-lg sm:text-xl font-black text-gray-900 flex items-center gap-2">
-                    <span class="w-2.5 h-6 bg-[#005B3C] rounded-full inline-block"></span>
+        <div class="bg-white rounded-2xl p-4 sm:p-8 shadow-xs border border-gray-100">
+            <div class="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 mb-4 pb-3 border-b border-gray-100 flex-wrap gap-2">
+                <h2 class="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2">
+                    <span class="w-1.5 h-5 bg-[#0D542B] rounded-full inline-block shrink-0"></span>
                     Kontak & Alamat Domisili (Lokasi Penugasan / Kantor Cabang)
                 </h2>
                 <span class="text-xs text-gray-400 font-medium">Kolom bertanda <span class="text-rose-500 font-bold">*</span> wajib diisi</span>
             </div>
 
-            <div class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5 text-xs text-emerald-950 leading-relaxed">
-                <div class="font-bold mb-1 text-emerald-900 flex items-center gap-1.5">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#0D542B]"></span>
-                    Pedoman Domisili & Wilayah Kantor Cabang
+            <details class="lipat-info mb-5">
+                <summary>Pedoman Domisili & Wilayah Kantor Cabang</summary>
+                <div>
+                    Alamat domisili pada bagian ini mencatat lokasi tempat tinggal Anda sekaligus wilayah kantor cabang/lokasi operasional tempat Anda bertugas saat ini. Jika perusahaan tempat Anda bekerja memiliki kantor pusat (Head Office) di kota atau negara lain, data kantor pusat dipilih pada langkah Pekerjaan (Data Perusahaan / Head Office), sedangkan domisili cabang/tempat penugasan Anda dicatat di sini.
                 </div>
-                Alamat domisili pada bagian ini mencatat lokasi tempat tinggal Anda sekaligus wilayah kantor cabang/lokasi operasional tempat Anda bertugas saat ini. Jika perusahaan tempat Anda bekerja memiliki kantor pusat (Head Office) di kota atau negara lain, data kantor pusat dipilih pada tab Karier (Data Perusahaan / Head Office), sedangkan domisili cabang/tempat penugasan Anda dicatat di sini.
-            </div>
+            </details>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <h3 class="form-kelompok md:col-span-2 text-base font-bold text-[#0D542B]">Kontak</h3>
+
                 <!-- Nomor Telepon / WA -->
                 <div v-if="isQuestionVisible('F2B')">
                     <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">
@@ -356,7 +366,7 @@ const lockedInputClass = "block w-full border border-gray-200 bg-gray-100 text-g
                         :value="form.nomor_telepon"
                         @input="handlePhoneInput"
                         autocomplete="off"
-                        class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-mono font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
+                        class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
                         placeholder="Contoh: 081234567890"
                     />
                 </div>
@@ -374,6 +384,8 @@ const lockedInputClass = "block w-full border border-gray-200 bg-gray-100 text-g
                         placeholder="contoh: nama.alumni@gmail.com"
                     />
                 </div>
+
+                <h3 class="form-kelompok md:col-span-2 text-base font-bold text-[#0D542B]">Alamat domisili</h3>
 
                 <!-- Alamat Domisili -->
                 <div v-if="isQuestionVisible('F2D')" class="md:col-span-2">
@@ -462,7 +474,7 @@ const lockedInputClass = "block w-full border border-gray-200 bg-gray-100 text-g
             </div>
         </div>
 
-        <div v-if="step1Questions.length > 0" class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-gray-100">
+        <div v-if="step1Questions.length > 0" class="bg-white rounded-2xl p-4 sm:p-8 shadow-xs border border-gray-100">
             <div class="flex items-start gap-3 mb-6 pb-4 border-b border-gray-100">
                 <div>
                     <h2 class="text-base font-bold text-gray-800">Informasi Tambahan</h2>

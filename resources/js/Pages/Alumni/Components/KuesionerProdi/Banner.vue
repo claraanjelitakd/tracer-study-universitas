@@ -42,10 +42,10 @@ defineEmits(['reset']);
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
             <div>
                 <div class="flex items-center gap-2 mb-1.5">
-                    <span class="inline-block bg-[#0D542B] text-white text-[10px] sm:text-[11px] font-bold uppercase px-2 py-0.5 rounded tracking-wider shadow-2xs">
+                    <span class="inline-block shrink-0 whitespace-nowrap bg-[#0D542B] text-white text-xs font-bold uppercase px-2 py-0.5 rounded tracking-wider shadow-2xs">
                         BAGIAN {{ currentIndex + 1 }} DARI {{ totalSections }}
                     </span>
-                    <span class="text-[11px] sm:text-xs text-gray-500 font-bold">
+                    <span class="max-sm:hidden text-xs text-gray-500 font-bold">
                         {{ badgeText }}
                     </span>
                 </div>
@@ -56,7 +56,9 @@ defineEmits(['reset']);
                 <!-- Petunjuk Singkat -->
                 <p class="text-gray-600 font-medium text-xs sm:text-sm mt-1">
                     <span v-if="description && !description.toLowerCase().includes('wajib diisi')">
-                        {{ description }} Kolom bertanda <span class="text-rose-500 font-bold">*</span> wajib diisi.
+                        <!-- Keterangan skala tidak diulang di HP karena sudah ada di atas tabel penilaian -->
+                        <span :class="{ 'max-md:hidden': /^skala penilaian/i.test(description) }">{{ description.trim().replace(/([^.!?])$/, '$1.') }}</span>
+                        Kolom bertanda <span class="text-rose-500 font-bold">*</span> wajib diisi.
                     </span>
                     <span v-else-if="description">
                         {{ description }}
@@ -68,8 +70,8 @@ defineEmits(['reset']);
             </div>
 
             <!-- Progress Indikator Persentase Bagian Kanan & Tombol Batal -->
-            <div class="flex flex-col sm:items-end justify-center shrink-0 gap-2">
-                <div v-if="hasChanges">
+            <div v-if="hasChanges" class="flex flex-col sm:items-end justify-center shrink-0 gap-2">
+                <div>
                     <button
                         type="button"
                         @click="$emit('reset')"
@@ -93,7 +95,7 @@ defineEmits(['reset']);
                             :style="{ width: percentage + '%' }"
                         ></div>
                     </div>
-                    <span v-if="progressLabel" class="text-[10px] text-gray-400 font-semibold mt-1">
+                    <span v-if="progressLabel" class="text-xs text-gray-400 font-semibold mt-1">
                         {{ progressLabel }}
                     </span>
                 </div>

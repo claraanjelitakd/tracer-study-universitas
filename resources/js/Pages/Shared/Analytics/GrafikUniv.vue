@@ -1275,24 +1275,6 @@ const kpiCards = computed(() => {
     ];
 });
 
-// Mengecek apakah suatu kartu KPI sedang aktif/terpilih agar border-nya diberi sorotan hijau (#0D542B).
-const isKpiCardActive = (card) => {
-    if (!card) return false;
-    if (card.action === 'status_filter') {
-        return statusFilter.value === card.key && card.key !== 'rate'; // Aktif jika status filter cocok ('all'/'sudah'/'belum').
-    }
-    if (card.action === 'filter_meets') {
-        return selectedItem.value?.meets === card.meets; // Aktif jika filter UMP cocok.
-    }
-    if (card.action === 'highlight') {
-        return selectedItem.value?.label === card.target; // Aktif jika kategori yang disorot cocok.
-    }
-    if (card.action === 'data') {
-        return activePanel.value === 'data'; // Aktif jika sedang membuka tab Data Alumni.
-    }
-    return false;
-};
-
 // Insight otomatis: menyusun kalimat ringkasan temuan utama dari angka hasil perhitungan backend.
 const automaticInsights = computed(() => {
     const summary = chart.value.summary || {};
@@ -1798,7 +1780,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
 
             <div class="mt-5 space-y-5 px-5 pb-8 sm:px-8 w-full">
                 <!-- Global filter bar: memilih indikator dan menyaring data secara asinkron tanpa reload halaman penuh. -->
-                <section class="bg-white p-5 shadow-lg shadow-slate-900/5">
+                <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-lg shadow-slate-900/5">
                     <div class="grid gap-4 xl:grid-cols-[minmax(18rem,2fr)_9rem_10.5rem_minmax(12rem,1fr)_auto] xl:items-end">
                         <!-- Dropdown 1: Pemilih Indikator Analisis Utama (kustom agar indikator aktif ditandai highlight abu-abu) -->
                         <div ref="chartDropdownRef" class="relative block min-w-0">
@@ -1809,7 +1791,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                 id="select-chart-key"
                                 type="button"
                                 :title="`${String(activeChartOption.number).padStart(2, '0')} · ${activeChartOption.label}`"
-                                class="mt-2 flex w-full items-center justify-between gap-2 rounded bg-slate-100 px-3 py-3 text-left text-sm font-bold text-slate-900 outline-none transition-colors hover:bg-slate-200/70 focus:bg-white focus:ring-2 focus:ring-[#0D542B] cursor-pointer"
+                                class="mt-2 flex h-11 w-full items-center justify-between gap-2 rounded-lg bg-slate-100 px-3 text-left text-sm font-bold text-slate-900 outline-none transition-colors hover:bg-slate-200/70 focus:bg-white focus:ring-2 focus:ring-[#0D542B] cursor-pointer"
                                 :aria-expanded="chartDropdownOpen"
                                 @click="chartDropdownOpen = !chartDropdownOpen"
                             >
@@ -1844,27 +1826,27 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                         <!-- Dropdown 2: Filter Tahun Lulusan (memicu scheduleLoad) -->
                         <label class="block text-xs font-bold uppercase tracking-wide text-slate-500">
                             Tahun lulusan
-                            <select id="select-year" name="year" v-model="selectedYear" class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="scheduleLoad()">
+                            <select id="select-year" name="year" v-model="selectedYear" class="mt-2 block h-11 w-full rounded-lg bg-slate-100 px-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="scheduleLoad()">
                                 <option v-for="year in currentAnalytics.filters?.available_years || []" :key="year" :value="String(year)">{{ year === 'ALL' ? 'Semua Tahun' : year }}</option>
                             </select>
                         </label>
                         <!-- Dropdown 3: Filter Angkatan Masuk (memicu scheduleLoad) -->
                         <label class="block text-xs font-bold uppercase tracking-wide text-slate-500">
                             Angkatan masuk
-                            <select id="select-angkatan" name="angkatan" v-model="selectedAngkatan" class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="scheduleLoad()">
+                            <select id="select-angkatan" name="angkatan" v-model="selectedAngkatan" class="mt-2 block h-11 w-full rounded-lg bg-slate-100 px-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="scheduleLoad()">
                                 <option v-for="angkatan in currentAnalytics.filters?.available_angkatan || ['ALL']" :key="angkatan" :value="String(angkatan)">{{ angkatan === 'ALL' ? 'Semua Angkatan' : `Angkatan ${angkatan}` }}</option>
                             </select>
                         </label>
                         <!-- Dropdown 4: Filter Program Studi (kosong = seluruh universitas) -->
                         <label class="block min-w-0 text-xs font-bold uppercase tracking-wide text-slate-500">
                             Program studi
-                            <select id="select-prodi" name="kode_prodi" v-model="selectedProdiId" class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="scheduleLoad()">
+                            <select id="select-prodi" name="kode_prodi" v-model="selectedProdiId" class="mt-2 block h-11 w-full rounded-lg bg-slate-100 px-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="scheduleLoad()">
                                 <option value="">Semua program studi</option>
                                 <option v-for="prodi in currentAnalytics.filters?.prodis || []" :key="prodi.id" :value="String(prodi.id)">{{ prodi.nama }}</option>
                             </select>
                         </label>
                         <!-- Tombol Reset Filter: mengembalikan prodi dan angkatan ke seluruh universitas -->
-                        <button type="button" class="whitespace-nowrap rounded bg-slate-100 px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors" @click="resetGlobalFilters">Reset filter</button>
+                        <button type="button" class="grafik-tombol grafik-tombol-filter" @click="resetGlobalFilters">Reset filter</button>
                     </div>
                     <!-- Indikator status loading request JSON atau pesan error jaringan -->
                     <div v-if="analyticsRequest.processing || loadError" class="mt-4 border-t border-slate-100 pt-3 text-sm">
@@ -1882,7 +1864,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                         </div>
                     </div>
 
-                    <!-- Grid 4 Kartu KPI Ringkas (nilai utama, warna teks hijau #0D542B untuk 'sudah', dan keterangan) -->
+                    <!-- Grid 4 Kartu KPI Ringkas (nilai utama dan keterangan; seragam karena kartu hanya informasi) -->
                     <div
                         v-if="hasChartData"
                         class="mt-5 grid gap-3.5 w-full grid-cols-2 lg:grid-cols-4"
@@ -1891,10 +1873,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                         <div
                             v-for="card in kpiCards"
                             :key="card.label"
-                            class="relative bg-white rounded-xl p-4.5 border transition-colors duration-200 flex flex-col justify-between"
-                            :class="isKpiCardActive(card)
-                                ? 'border-[#0D542B] ring-2 ring-[#0D542B]/20 bg-emerald-50/15'
-                                : 'border-slate-200'"
+                            class="relative bg-white rounded-xl p-4.5 border border-slate-200 flex flex-col justify-between"
                         >
                             <div>
                                 <!-- Judul kecil KPI di atas angka -->
@@ -1905,9 +1884,8 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                 </div>
                                 <!-- Angka/nilai utama KPI (ukuran font mengecil otomatis jika teks panjang) -->
                                 <dd
-                                    class="mt-1.5 font-extrabold tracking-tight"
+                                    class="mt-1.5 font-extrabold tracking-tight text-slate-900"
                                     :class="[
-                                        card.key === 'sudah' ? 'text-[#0D542B]' : (card.key === 'belum' ? 'text-slate-800' : 'text-slate-900'),
                                         String(card.value || '').length > 18 ? 'text-sm sm:text-base leading-snug break-words whitespace-normal' : (String(card.value || '').length > 10 ? 'text-xl sm:text-2xl leading-tight break-words whitespace-normal' : 'text-2xl sm:text-3xl')
                                     ]"
                                     :title="card.value"
@@ -1916,8 +1894,8 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                 </dd>
                             </div>
                             <!-- Catatan kecil di bagian bawah kartu KPI -->
-                            <div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
-                                <p class="text-slate-500 leading-relaxed line-clamp-2" :title="card.note">{{ card.note }}</p>
+                            <div class="mt-2.5 pt-2 border-t border-slate-100 text-xs">
+                                <p class="min-h-10 text-slate-500 leading-relaxed line-clamp-2" :title="card.note">{{ card.note }}</p>
                             </div>
                         </div>
                     </div>
@@ -1934,13 +1912,13 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                         <div class="bg-slate-50 p-4 rounded-lg border border-slate-200"><p class="text-xs font-bold text-slate-500">Jawaban valid</p><p class="mt-1 text-2xl font-extrabold text-[#0D542B]">{{ formatNumber(dataAvailability.record_count, 0) }}</p></div>
                     </div>
                     <!-- Tombol reset filter saat data kosong -->
-                    <button type="button" class="mt-5 rounded bg-slate-100 px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-200 cursor-pointer transition-colors" @click="resetGlobalFilters">Reset filter</button>
+                    <button type="button" class="grafik-tombol mt-5" @click="resetGlobalFilters">Reset filter</button>
                 </section>
 
                 <template v-else>
                     <!-- Navigasi 2 Tab Utama Halaman: 'Grafik Analitik' (activePanel='charts') dan 'Data Alumni' (activePanel='data') -->
-                    <nav class="flex gap-1 bg-white p-1.5 rounded-xl border border-slate-200" role="tablist" aria-label="Tampilan analitik">
-                        <button v-for="panel in [{ key: 'charts', label: 'Grafik Analitik' }, { key: 'data', label: 'Data Alumni' }]" :key="panel.key" type="button" role="tab" :aria-selected="activePanel === panel.key" class="flex-1 rounded-lg px-4 py-2.5 text-sm font-bold transition-all cursor-pointer" :class="activePanel === panel.key ? 'bg-[#0D542B] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'" @click="activePanel = panel.key">{{ panel.label }}</button>
+                    <nav class="grafik-pilihan" role="tablist" aria-label="Tampilan analitik">
+                        <button v-for="panel in [{ key: 'charts', label: 'Grafik Analitik' }, { key: 'data', label: 'Data Alumni' }]" :key="panel.key" type="button" role="tab" :aria-selected="activePanel === panel.key" class="grafik-pilihan-item flex-1" :class="{ 'grafik-pilihan-aktif': activePanel === panel.key }" @click="activePanel = panel.key">{{ panel.label }}</button>
                     </nav>
 
                     <!-- Panel 1: Tampilan Grafik ECharts Utama (diarahkan melalui AnalyticsChartsPanel) -->
@@ -1997,7 +1975,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                 <button
                                     v-if="chart.type === 'response_rate'"
                                     type="button"
-                                    class="inline-flex items-center gap-1.5 rounded-lg bg-[#0D542B] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#0A4322] transition-colors cursor-pointer"
+                                    class="grafik-tombol"
                                     @click="downloadFilteredExcel"
                                     title="Unduh seluruh data responden alumni sesuai filter aktif dalam format Excel"
                                 >
@@ -2010,27 +1988,30 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                         </div>
 
                         <!-- Tab status kuesioner khusus indikator response rate -->
-                        <div v-if="chart.type === 'response_rate'" class="mt-5 flex border-b border-slate-200 text-sm">
+                        <div v-if="chart.type === 'response_rate'" class="grafik-pilihan mt-5">
                             <button
                                 type="button"
-                                class="px-4 py-2.5 text-xs font-bold transition-colors border-b-2"
-                                :class="statusFilter === 'all' ? 'border-[#0D542B] text-[#0D542B]' : 'border-transparent text-slate-500 hover:text-slate-800'"
+                                class="grafik-pilihan-item"
+                                :class="{ 'grafik-pilihan-aktif': statusFilter === 'all' }"
+                                :aria-pressed="statusFilter === 'all'"
                                 @click="statusFilter = 'all'; currentPage = 1"
                             >
                                 Semua ({{ formatNumber(countSemua, 0) }})
                             </button>
                             <button
                                 type="button"
-                                class="px-4 py-2.5 text-xs font-bold transition-colors border-b-2"
-                                :class="statusFilter === 'sudah' ? 'border-[#0D542B] text-[#0D542B]' : 'border-transparent text-slate-500 hover:text-slate-800'"
+                                class="grafik-pilihan-item"
+                                :class="{ 'grafik-pilihan-aktif': statusFilter === 'sudah' }"
+                                :aria-pressed="statusFilter === 'sudah'"
                                 @click="statusFilter = 'sudah'; currentPage = 1"
                             >
                                 Sudah Mengisi ({{ formatNumber(countSudah, 0) }})
                             </button>
                             <button
                                 type="button"
-                                class="px-4 py-2.5 text-xs font-bold transition-colors border-b-2"
-                                :class="statusFilter === 'belum' ? 'border-[#0D542B] text-[#0D542B]' : 'border-transparent text-slate-500 hover:text-slate-800'"
+                                class="grafik-pilihan-item"
+                                :class="{ 'grafik-pilihan-aktif': statusFilter === 'belum' }"
+                                :aria-pressed="statusFilter === 'belum'"
                                 @click="statusFilter = 'belum'; currentPage = 1"
                             >
                                 Belum Mengisi ({{ formatNumber(countBelum, 0) }})
@@ -2066,15 +2047,15 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                         </div>
 
                         <!-- Banner filter aktif dari interaksi grafik -->
-                        <div v-if="selectedItem || selectedProvince" class="mt-3 flex items-center justify-between rounded-lg bg-emerald-50 px-3.5 py-2 text-xs text-emerald-900 border border-emerald-200">
+                        <div v-if="selectedItem || selectedProvince" class="mt-3 grafik-filter-aktif">
                             <span>Filter grafik aktif: <strong>{{ selectedProvince?.province_name || selectedItem?.label }}</strong></span>
-                            <button type="button" class="font-bold underline hover:text-emerald-700" @click="selectedItem = null; selectedProvince = null">Hapus filter grafik</button>
+                            <button type="button" class="grafik-tombol grafik-tombol-kecil" @click="selectedItem = null; selectedProvince = null">Hapus filter grafik</button>
                         </div>
 
                         <!-- Tabel data detail -->
                         <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200">
                             <!-- Tabel Terstruktur Khusus Response Rate -->
-                            <table v-if="chart.type === 'response_rate'" class="min-w-full text-left text-xs divide-y divide-slate-200">
+                            <table v-if="chart.type === 'response_rate'" class="tabel-admin min-w-full text-left text-xs divide-y divide-slate-200">
                                 <thead>
                                     <tr class="bg-slate-100 text-slate-700 font-semibold">
                                         <th class="px-3 py-3 text-center w-12">No</th>
@@ -2126,13 +2107,13 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                         <td class="px-3 py-2.5 text-center whitespace-nowrap">
                                             <span
                                                 v-if="row.record.answered || row.record.status === 'Sudah Mengisi'"
-                                                class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                                class="grafik-status inline-flex items-center text-emerald-800"
                                             >
                                                 Sudah Mengisi
                                             </span>
                                             <span
                                                 v-else
-                                                class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200"
+                                                class="grafik-status inline-flex items-center text-amber-800"
                                             >
                                                 Belum Mengisi
                                             </span>
@@ -2162,7 +2143,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                                 <!-- Detail Profil & Kuesioner -->
                                                 <Link
                                                     :href="detailUrl(row.record)"
-                                                    class="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                                                    class="tombol tombol-ikon tombol-sekunder"
                                                     title="Lihat Detail Alumni & Kuesioner"
                                                 >
                                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2177,7 +2158,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                                     :href="row.record.linkedin_url"
                                                     target="_blank"
                                                     rel="noopener noreferrer"
-                                                    class="p-1.5 text-slate-600 hover:text-[#0A66C2] hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                                                    class="tombol tombol-ikon tombol-linkedin"
                                                     title="Buka profil LinkedIn"
                                                 >
                                                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -2190,7 +2171,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                                     v-if="canContactRecord(row.record) && row.record.nomor_telepon"
                                                     :href="formatWhatsAppUrl(row.record)"
                                                     target="_blank"
-                                                    class="p-1.5 text-slate-600 hover:text-emerald-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                                                    class="tombol tombol-ikon tombol-whatsapp"
                                                     title="Hubungi via WhatsApp"
                                                 >
                                                     <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
@@ -2201,7 +2182,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                                     v-else
                                                     type="button"
                                                     disabled
-                                                    class="cursor-not-allowed rounded p-1.5 text-slate-300"
+                                                    class="tombol tombol-ikon tombol-whatsapp"
                                                     title="Nomor WhatsApp tidak tersedia"
                                                     aria-label="Nomor WhatsApp tidak tersedia"
                                                 >
@@ -2214,7 +2195,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                                 <a
                                                     v-if="canContactRecord(row.record) && row.record.email"
                                                     :href="formatEmailUrl(row.record)"
-                                                    class="p-1.5 text-slate-600 hover:text-sky-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                                                    class="tombol tombol-ikon tombol-sekunder"
                                                     title="Kirim Email Pengingat"
                                                 >
                                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2225,7 +2206,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                                     v-else
                                                     type="button"
                                                     disabled
-                                                    class="cursor-not-allowed rounded p-1.5 text-slate-300"
+                                                    class="tombol tombol-ikon tombol-sekunder"
                                                     title="Email tidak tersedia"
                                                     aria-label="Email tidak tersedia"
                                                 >
@@ -2245,7 +2226,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                             </table>
 
                             <!-- Tabel Generik untuk Indikator Lainnya -->
-                            <table v-else class="min-w-full text-left text-xs divide-y divide-slate-200">
+                            <table v-else class="tabel-admin min-w-full text-left text-xs divide-y divide-slate-200">
                                 <thead>
                                     <tr class="bg-slate-100 text-slate-700 font-semibold">
                                         <th
@@ -2288,6 +2269,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
 
                         <!-- Pagination tabel indikator mengikuti kontrol bersama. -->
                         <PaginationControls
+                            chart-style
                             :total="tableRows.length"
                             :current-page="currentPage"
                             :page-size="rowsPerPage"
@@ -2305,7 +2287,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                             <span class="text-xs font-extrabold uppercase tracking-wider text-[#0D542B]">Sumber dan metodologi perhitungan</span>
                             <p class="mt-0.5 text-xs text-slate-500">Rumus matematis, sumber tabel database, view SQL, serta metodologi spesifik untuk setiap grafik pada indikator {{ chart.title }}.</p>
                         </div>
-                        <span class="rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                        <span class="grafik-tombol grafik-tombol-kecil shrink-0">
                             {{ methodologyOpen ? 'Sembunyikan' : 'Tampilkan Rincian' }}
                         </span>
                     </summary>
@@ -2313,9 +2295,9 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                     <div class="mt-5 space-y-5 border-t border-slate-100 pt-5">
                         <!-- 1. Ringkasan Rumus Utama, Denominator, Tipe Data & Basis Persentase -->
                         <div class="grid gap-4 lg:grid-cols-12">
-                            <div class="lg:col-span-7 rounded-lg border border-emerald-200/80 bg-emerald-50/30 p-4">
+                            <div class="lg:col-span-7 rounded-lg border border-slate-200 bg-slate-50 p-4">
                                 <dt class="text-xs font-extrabold uppercase tracking-wider text-[#0D542B]">Rumus Perhitungan Utama Indikator</dt>
-                                <dd class="mt-2 rounded-md border border-emerald-200/60 bg-white p-3 font-mono text-xs sm:text-sm font-semibold leading-relaxed text-slate-900">
+                                <dd class="mt-2 rounded-md border border-slate-200 bg-white p-3 font-mono text-xs sm:text-sm font-semibold leading-relaxed text-slate-900">
                                     {{ chart.methodology?.formula || '-' }}
                                 </dd>
                                 <p v-if="chart.methodology?.formula_detail" class="mt-2 text-xs leading-relaxed text-slate-600">
@@ -2367,7 +2349,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                     <div>
                                         <div class="flex items-center justify-between gap-2">
                                             <span class="text-xs font-extrabold text-slate-900">{{ subChart.title }}</span>
-                                            <span class="rounded bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-mono text-[10px] font-bold text-[#0D542B]">
+                                            <span class="grafik-status font-mono text-[#0D542B]">
                                                 {{ subChart.key }}
                                             </span>
                                         </div>
@@ -2394,7 +2376,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                     <span
                                         v-for="viewName in chart.methodology.views"
                                         :key="viewName"
-                                        class="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[11px] font-bold text-[#0D542B]"
+                                        class="grafik-status font-mono text-[#0D542B]"
                                     >
                                         {{ viewName }}
                                     </span>
@@ -2402,7 +2384,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                             </div>
 
                             <div v-if="chart.methodology?.tables?.length" class="overflow-x-auto rounded-lg border border-slate-200">
-                                <table class="min-w-full divide-y divide-slate-200 text-left text-xs">
+                                <table class="tabel-admin min-w-full divide-y divide-slate-200 text-left text-xs">
                                     <thead class="bg-slate-50 font-bold text-slate-700">
                                         <tr>
                                             <th class="px-3.5 py-2.5 w-56">Nama Tabel Database</th>
@@ -2435,7 +2417,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                         <h2 class="mt-2 text-2xl font-extrabold text-slate-950">Detail pilihan</h2>
                         <p class="mt-1 text-sm text-slate-500">{{ formatNumber(selectedRecords.length, 0) }} record membentuk selection ini.</p>
                     </div>
-                    <button type="button" class="rounded bg-slate-100 px-3 py-2 text-sm font-bold text-slate-700" @click="drawerOpen = false">Tutup</button>
+                    <button type="button" class="grafik-tombol grafik-tombol-kecil" @click="drawerOpen = false">Tutup</button>
                 </div>
                 <!-- Daftar 8 program studi terbanyak pada selection aktif -->
                 <section class="mt-6">
@@ -2456,7 +2438,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                     </div>
                 </section>
                 <!-- Tombol pindah ke tab Data Alumni untuk melihat seluruh baris yang sudah tersaring -->
-                <button type="button" class="mt-7 w-full rounded bg-[#0D542B] px-4 py-3 text-sm font-bold text-white" @click="showDataPanel">Buka seluruh data terfilter</button>
+                <button type="button" class="grafik-tombol mt-7 w-full" @click="showDataPanel">Buka seluruh data terfilter</button>
             </aside>
         </div>
     </div>

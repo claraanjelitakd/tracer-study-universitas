@@ -86,7 +86,7 @@ const barOption = computed(() => {
             // Pengaturan gaya visual batang individual.
             itemStyle: {
                 // Warna batang: Hijau institusi UKDW. Jika ingin mengganti warna batang, ubah kode hex di baris ini.
-                color: '#0D542B',
+                color: '#1E6B37',
                 // Tingkat transparansi: penuh (1) jika aktif/terpilih, redup (0.22) jika opsi lain sedang dipilih.
                 opacity: selected ? 1 : 0.22,
                 // Membulatkan sudut kanan atas dan kanan bawah batang sebesar 4px agar tampak modern.
@@ -112,7 +112,7 @@ const barOption = computed(() => {
             // Jarak tepi atas area plot.
             top: 24,
             // Jarak tepi bawah area plot.
-            bottom: 30,
+            bottom: 44,
             // Memastikan label sumbu X dan Y otomatis masuk di dalam area margin grid.
             containLabel: true,
         },
@@ -122,6 +122,9 @@ const barOption = computed(() => {
             type: 'value',
             // Judul sumbu X; ubah teks ini jika ingin mengganti keterangan sumbu horizontal.
             name: 'Jumlah Alumni',
+            // Judul sumbu di tengah bawah, sama seperti grafik lain dan tidak terpotong di tepi kanan.
+            nameLocation: 'middle',
+            nameGap: 28,
             // Garis bantu vertikal putus-putus abu-abu lembut agar pembacaan nilai lebih mudah.
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
@@ -184,7 +187,7 @@ const barOption = computed(() => {
                 // Menempatkan label di sebelah kanan ujung batang.
                 position: 'right',
                 // Format isi label: jumlah alumni diikuti persentase dalam tanda kurung.
-                formatter: ({ data }) => `${formatNumber(data.value, 0)} (${formatPercentage(data.percentage)})`,
+                formatter: ({ data }) => `${formatPercentage(data.percentage)} (${formatNumber(data.value, 0)})`,
                 // Ukuran font label angka.
                 fontSize: 11,
                 // Ketebalan font label angka.

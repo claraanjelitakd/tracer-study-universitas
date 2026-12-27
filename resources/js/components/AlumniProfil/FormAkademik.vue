@@ -73,20 +73,20 @@ const isQuestionVisible = (code) => {
 // karena data akademik resmi berasal dari data kampus dan tidak boleh diubah sembarangan oleh alumni
 const lockedInputClass = "block w-full border border-gray-200 bg-gray-100 text-gray-700 rounded-xl px-4 py-3 text-sm font-medium cursor-not-allowed select-none";
 // Kelas CSS standar untuk label setiap kolom input pada form akademik.
-const labelClass = "block text-sm font-semibold text-gray-700 mb-1.5";
+const labelClass = "block text-xs sm:text-sm font-bold text-gray-700 mb-1.5";
 </script>
 
 <template>
     <div class="space-y-8">
         
         <!-- Bagian 1: Informasi Akademik -->
-        <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-gray-100">
-            <h2 class="text-lg sm:text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
-                <span class="w-1.5 h-5 bg-[#0D542B] rounded-full inline-block"></span>
+        <div class="bg-white rounded-2xl p-4 sm:p-8 shadow-xs border border-gray-100">
+            <h2 class="text-lg sm:text-xl font-bold text-gray-900 mb-6 pb-3 border-b border-gray-100 flex items-center gap-2">
+                <span class="w-1.5 h-5 bg-[#0D542B] rounded-full inline-block shrink-0"></span>
                 Informasi Akademik
             </h2>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="isian-ringkas grid grid-cols-2 items-end gap-x-3 gap-y-4 sm:gap-5">
                 <div>
                     <label :class="labelClass">{{ getQuestionLabel('BIO_NIM', 'Nomor Induk Mahasiswa (NIM)') }}</label>
                     <input type="text" :value="form.nim" disabled :class="lockedInputClass" />
@@ -108,7 +108,7 @@ const labelClass = "block text-sm font-semibold text-gray-700 mb-1.5";
                 </div>
 
                 <div>
-                    <label :class="labelClass">{{ getQuestionLabel('F1', 'Tahun Lulus') }}</label>
+                    <label :class="labelClass">Tahun Lulus</label>
                     <input type="text" :value="form.tahun_lulus" disabled :class="lockedInputClass" />
                 </div>
 
@@ -131,9 +131,9 @@ const labelClass = "block text-sm font-semibold text-gray-700 mb-1.5";
         </div>
 
         <!-- Bagian 2: Tugas Akhir & Kelulusan -->
-        <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-gray-100">
-            <h2 class="text-lg sm:text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
-                <span class="w-1.5 h-5 bg-[#0D542B] rounded-full inline-block"></span>
+        <div class="bg-white rounded-2xl p-4 sm:p-8 shadow-xs border border-gray-100">
+            <h2 class="text-lg sm:text-xl font-bold text-gray-900 mb-6 pb-3 border-b border-gray-100 flex items-center gap-2">
+                <span class="w-1.5 h-5 bg-[#0D542B] rounded-full inline-block shrink-0"></span>
                 Tugas Akhir & Kelulusan
             </h2>
 
@@ -155,7 +155,7 @@ const labelClass = "block text-sm font-semibold text-gray-700 mb-1.5";
             </div>
         </div>
 
-        <div v-if="step3Questions.length > 0" class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-gray-100">
+        <div v-if="step3Questions.length > 0" class="bg-white rounded-2xl p-4 sm:p-8 shadow-xs border border-gray-100">
             <div class="flex items-start gap-3 mb-6 pb-4 border-b border-gray-100">
                 <div>
                     <h2 class="text-base font-bold text-gray-800">Informasi Tambahan</h2>

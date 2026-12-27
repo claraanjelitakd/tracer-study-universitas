@@ -39,13 +39,13 @@ const escapeHtml = (text) => String(text ?? '')
     .replace(/'/g, '&#039;');
 
 // Skala warna Likert 1-5 selaras dengan palet institusional UKDW dan indikator atasan.
-// Setiap objek mengatur angka level, teks label legenda, warna batang (color), dan warna teks angka di dalam batang (textColor).
+// Setiap objek mengatur angka level, teks label legenda, warna batang (color),.
 export const prodiLikertLevels = [
-    { level: 1, label: 'Sangat Tidak Setuju', color: '#B91C1C', textColor: '#FFFFFF' }, // Merah tegas, teks putih.
-    { level: 2, label: 'Tidak Setuju', color: '#EA580C', textColor: '#FFFFFF' },        // Oranye gelap, teks putih.
-    { level: 3, label: 'Netral', color: '#FACC15', textColor: '#1E293B' },              // Kuning cerah, teks slate gelap agar terbaca.
-    { level: 4, label: 'Setuju', color: '#2F7D4A', textColor: '#FFFFFF' },              // Hijau sedang, teks putih.
-    { level: 5, label: 'Sangat Setuju', color: '#0D542B', textColor: '#FFFFFF' },       // Hijau primer UKDW, teks putih.
+    { level: 1, label: 'Sangat Tidak Setuju', color: '#B91C1C' }, // Merah tegas.
+    { level: 2, label: 'Tidak Setuju', color: '#EA580C' },        // Oranye gelap.
+    { level: 3, label: 'Netral', color: '#FACC15' },              // Kuning cerah.
+    { level: 4, label: 'Setuju', color: '#5EBA7D' },              // Hijau lembut.
+    { level: 5, label: 'Sangat Setuju', color: '#1E6B37' },       // Hijau primer UKDW.
 ];
 
 // Menghitung tinggi grafik Likert dari jumlah butir pertanyaan.
@@ -98,21 +98,7 @@ export const buildLikertOption = (items) => {
             itemStyle: {
                 color: scale.color,
             },
-            // Pengaturan label angka & persentase di dalam segmen batang.
-            label: {
-                show: true,
-                position: 'inside',
-                formatter: (param) => {
-                    const cnt = Number(param.value ?? 0);
-                    if (cnt <= 0) return ''; // Sembunyikan label jika jumlah 0 agar tidak menumpuk.
-                    const pct = param.data?.percentage ?? 0;
-                    // Tampilkan "jumlah (persen%)" jika lebar segmen >= 14%, selain itu cukup jumlahnya.
-                    return pct >= 14 ? `${cnt} (${Math.round(pct)}%)` : `${cnt}`;
-                },
-                color: scale.textColor, // Warna teks mengikuti kontras segmen batang.
-                fontSize: 10,
-                fontWeight: 700,
-            },
+            label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
             data,
         };
     });
@@ -280,10 +266,10 @@ export const buildChoiceOption = (item) => {
                     percentage: pct,
                 };
             }),
-            itemStyle: { color: '#0D542B', borderRadius: [0, 4, 4, 0] }, // Warna batang: Hijau UKDW #0D542B, sudut kanan membulat 4px.
+            itemStyle: { color: '#1E6B37', borderRadius: [0, 4, 4, 0] }, // Warna batang: Hijau UKDW #1E6B37, sudut kanan membulat 4px.
             label: {
                 show: true,
-                position: 'right',  // Angka jumlah & persentase diletakkan di ujung kanan batang.
+                position: 'right',  // Label persentase (n) diletakkan di ujung kanan batang.
                 color: '#334155',   // Warna angka label: Slate gelap.
                 fontWeight: 'bold',
                 formatter: (params) => {
@@ -291,7 +277,7 @@ export const buildChoiceOption = (item) => {
                     const pct = Number(params.data?.percentage ?? 0);
                     const pctText = Number.isInteger(pct) ? `${pct}%` : `${String(pct).replace('.', ',')}%`;
 
-                    return `${cnt} (${pctText})`;
+                    return `${pctText} (${cnt})`;
                 },
             },
         }],

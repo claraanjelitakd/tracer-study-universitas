@@ -1258,10 +1258,10 @@ const formatTanggal = (dateStr) => {
                             v-if="canExportZip"
                             @click="handleDownloadExcelProdi"
                             type="button"
-                            class="px-4 py-2.5 bg-white hover:bg-gray-50 text-[#0D542B] border border-gray-200 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-2 cursor-pointer active:scale-95"
+                            class="tombol"
                             title="Unduh berkas Excel komprehensif 5 sheet (Profil, Kuesioner Univ, Kuesioner Prodi, Evaluasi Atasan, Data LinkedIn) per Program Studi"
                         >
-                            <svg class="w-4 h-4 text-[#0D542B]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                             <span>Download Data Alumni</span>
                         </button>
 
@@ -1270,10 +1270,10 @@ const formatTanggal = (dateStr) => {
                             v-if="canBlastEmail"
                             @click="handleBlastEmail"
                             type="button"
-                            class="px-4 py-2.5 bg-[#FDC700] hover:bg-[#e6b400] text-slate-900 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-2 cursor-pointer active:scale-95"
+                            class="tombol tombol-sekunder"
                             title="Kirim email pengingat pengisian kuesioner tracer study secara massal berbasis filter aktif"
                         >
-                            <svg class="w-4 h-4 text-slate-900" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
                             <span>Kirim Pengingat (Blast)</span>
                         </button>
                     </div>
@@ -1286,14 +1286,9 @@ const formatTanggal = (dateStr) => {
                 <!-- KARTU STATISTIK RINGKASAN AUDIT ALUMNI -->
                 <div class="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
                     <!-- 1. Total Mahasiswa -->
-                    <div 
-                        @click="filterByStatus('all')"
-                        class="bg-white rounded-2xl p-4 sm:p-5 border shadow-xs transition-all cursor-pointer relative overflow-hidden group"
-                        :class="status === 'all' && linkedinStatus === 'all' ? 'border-[#0D542B] ring-2 ring-[#0D542B]/10' : 'border-slate-200/80 hover:border-slate-300'"
-                    >
+                    <div class="flex flex-col bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs">
                         <div class="flex items-center justify-between">
                             <span class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-600">Total Alumni</span>
-                            <span v-if="status === 'all' && linkedinStatus === 'all'" class="text-[9px] font-bold bg-[#0D542B] text-white px-2 py-0.5 rounded-full">Aktif</span>
                         </div>
                         <div class="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
                             {{ stats.total_alumni || 0 }}
@@ -1301,17 +1296,16 @@ const formatTanggal = (dateStr) => {
                         <div class="text-[11px] text-slate-600 mt-1 font-medium truncate">
                             Tahun Kelulusan {{ tahun }}
                         </div>
+                        <div class="mt-auto pt-3">
+                            <span v-if="status === 'all' && linkedinStatus === 'all'" class="flex min-h-8 items-center text-xs font-bold text-[#0D542B]">Sedang ditampilkan</span>
+                            <button v-else type="button" @click="filterByStatus('all')" class="tombol tombol-sekunder tombol-kecil">Tampilkan</button>
+                        </div>
                     </div>
 
                     <!-- 2. Kuesioner Selesai -->
-                    <div 
-                        @click="filterByStatus('selesai')"
-                        class="bg-white rounded-2xl p-4 sm:p-5 border shadow-xs transition-all cursor-pointer relative overflow-hidden group"
-                        :class="status === 'selesai' ? 'border-[#0D542B] ring-2 ring-[#0D542B]/10' : 'border-slate-200/80 hover:border-slate-300'"
-                    >
+                    <div class="flex flex-col bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs">
                         <div class="flex items-center justify-between">
                             <span class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-600">Kuesioner Selesai</span>
-                            <span v-if="status === 'selesai'" class="text-[9px] font-bold bg-[#0D542B] text-white px-2 py-0.5 rounded-full">Aktif</span>
                         </div>
                         <div class="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
                             {{ stats.total_selesai || 0 }}
@@ -1319,17 +1313,16 @@ const formatTanggal = (dateStr) => {
                         <div class="text-[11px] text-slate-600 mt-1 font-medium truncate">
                             Kuesioner universitas
                         </div>
+                        <div class="mt-auto pt-3">
+                            <span v-if="status === 'selesai'" class="flex min-h-8 items-center text-xs font-bold text-[#0D542B]">Sedang ditampilkan</span>
+                            <button v-else type="button" @click="filterByStatus('selesai')" class="tombol tombol-sekunder tombol-kecil">Tampilkan</button>
+                        </div>
                     </div>
 
                     <!-- 3. Belum Selesai -->
-                    <div 
-                        @click="filterByStatus('belum_selesai')"
-                        class="bg-white rounded-2xl p-4 sm:p-5 border shadow-xs transition-all cursor-pointer relative overflow-hidden group"
-                        :class="status === 'belum_selesai' ? 'border-[#0D542B] ring-2 ring-[#0D542B]/10' : 'border-slate-200/80 hover:border-slate-300'"
-                    >
+                    <div class="flex flex-col bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs">
                         <div class="flex items-center justify-between">
                             <span class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-600">Belum Selesai</span>
-                            <span v-if="status === 'belum_selesai'" class="text-[9px] font-bold bg-[#0D542B] text-white px-2 py-0.5 rounded-full">Aktif</span>
                         </div>
                         <div class="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
                             {{ stats.total_belum_selesai || 0 }}
@@ -1337,10 +1330,14 @@ const formatTanggal = (dateStr) => {
                         <div class="text-[11px] text-slate-600 mt-1 font-medium truncate">
                             Perlu tindak lanjut
                         </div>
+                        <div class="mt-auto pt-3">
+                            <span v-if="status === 'belum_selesai'" class="flex min-h-8 items-center text-xs font-bold text-[#0D542B]">Sedang ditampilkan</span>
+                            <button v-else type="button" @click="filterByStatus('belum_selesai')" class="tombol tombol-sekunder tombol-kecil">Tampilkan</button>
+                        </div>
                     </div>
 
                     <!-- 4. Rasio Selesai -->
-                    <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs relative overflow-hidden">
+                    <div class="flex flex-col bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs">
                         <span class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-600">Rasio Selesai</span>
                         <div class="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
                             {{ stats.persentase_selesai || 0 }}%
@@ -1351,20 +1348,19 @@ const formatTanggal = (dateStr) => {
                     </div>
 
                     <!-- 5. Tersinkron LinkedIn -->
-                    <div 
-                        @click="filterByLinkedin('sudah_sinkron')"
-                        class="bg-white rounded-2xl p-4 sm:p-5 border shadow-xs transition-all cursor-pointer relative overflow-hidden group col-span-2 md:col-span-1"
-                        :class="linkedinStatus === 'sudah_sinkron' ? 'border-[#0D542B] ring-2 ring-[#0D542B]/10' : 'border-slate-200/80 hover:border-slate-300'"
-                    >
+                    <div class="flex flex-col bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs col-span-2 md:col-span-1">
                         <div class="flex items-center justify-between">
                             <span class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-600">Tersinkron LinkedIn</span>
-                            <span v-if="linkedinStatus === 'sudah_sinkron'" class="text-[9px] font-bold bg-[#0D542B] text-white px-2 py-0.5 rounded-full">Aktif</span>
                         </div>
                         <div class="text-2xl sm:text-3xl font-black text-slate-900 mt-2">
                             {{ stats.total_linkedin_synced || 0 }}
                         </div>
                         <div class="text-[11px] text-slate-600 mt-1 font-medium truncate">
                             {{ stats.persentase_linkedin || 0 }}% dari total alumni
+                        </div>
+                        <div class="mt-auto pt-3">
+                            <span v-if="linkedinStatus === 'sudah_sinkron'" class="flex min-h-8 items-center text-xs font-bold text-[#0D542B]">Sedang ditampilkan</span>
+                            <button v-else type="button" @click="filterByLinkedin('sudah_sinkron')" class="tombol tombol-sekunder tombol-kecil">Tampilkan</button>
                         </div>
                     </div>
                 </div>
@@ -1374,14 +1370,14 @@ const formatTanggal = (dateStr) => {
                     <div class="flex items-center justify-between gap-4">
                         <div class="flex items-center gap-2">
                             <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Filter &amp; Pencarian Alumni</h2>
-                            <span v-if="tahun" class="px-2 py-0.5 bg-slate-100 text-slate-600 text-[11px] font-semibold rounded-md">
+                            <span v-if="tahun" class="text-slate-600 text-[11px] font-semibold">
                                 Tahun: {{ tahun }}
                             </span>
                         </div>
                         <button 
                             @click="resetFilters" 
                             type="button" 
-                            class="text-xs font-bold text-slate-600 hover:text-[#0D542B] transition-colors cursor-pointer"
+                            class="tombol tombol-sekunder tombol-kecil"
                         >
                             Reset Filter
                         </button>
@@ -1526,7 +1522,7 @@ const formatTanggal = (dateStr) => {
                     </div>
 
                     <!-- Kelompok 1: Lokasi Saat Ini Alumni (Domisili / Penugasan dari tabel biodata) -->
-                    <div class="mt-4 pt-3.5 border-t border-slate-100">
+                    <div class="mt-4 pt-4 border-t border-slate-200-emerald/50">
                         <div class="mb-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                             Lokasi Saat Ini Alumni (Domisili / Penugasan)
                         </div>
@@ -1620,7 +1616,7 @@ const formatTanggal = (dateStr) => {
                     </div>
 
                     <!-- Kelompok 2: Perusahaan (Head Office) & Karier (dari tabel perusahaan & biodata pekerjaan) -->
-                    <div class="mt-4 pt-3.5 border-t border-slate-100">
+                    <div class="mt-4 pt-4 border-t border-slate-200-emerald/50">
                         <div class="mb-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                             Perusahaan (Head Office) &amp; Bidang Kerja
                         </div>
@@ -1769,7 +1765,7 @@ const formatTanggal = (dateStr) => {
                             <span>Geser ke samping untuk melihat kolom lengkap.</span>
                             <span class="hidden shrink-0 text-slate-400 sm:inline">Aksi tetap terlihat di sisi kanan.</span>
                         </div>
-                        <table class="directory-table min-w-[1620px] w-full text-left text-xs border-collapse">
+                        <table class="tabel-admin directory-table min-w-[1620px] w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr class="bg-slate-50 border-b border-slate-200/80 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                                     <th class="py-3 px-4 min-w-[200px]">Alumni</th>
@@ -1866,17 +1862,9 @@ const formatTanggal = (dateStr) => {
                                         </div>
                                     </td>
 
-                                    <!-- Skills ditampilkan sebagai chip yang membungkus tanpa memotong frasa. -->
+                                    <!-- Skills ditulis sebagai teks agar tidak terlihat seperti tombol. -->
                                     <td class="py-3.5 px-4">
-                                        <div v-if="item.skills_list?.length" class="flex max-w-[290px] flex-wrap gap-1.5">
-                                            <span
-                                                v-for="skill in item.skills_list"
-                                                :key="skill"
-                                                class="max-w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-medium leading-4 text-slate-700 break-words"
-                                            >
-                                                {{ skill }}
-                                            </span>
-                                        </div>
+                                        <div v-if="item.skills_list?.length" class="max-w-[290px] whitespace-normal break-words text-xs leading-relaxed text-slate-700">{{ item.skills_list.join(', ') }}</div>
                                         <span v-else class="text-xs text-slate-500">-</span>
                                     </td>
 
@@ -1903,20 +1891,19 @@ const formatTanggal = (dateStr) => {
                                         <div class="space-y-1.5">
                                             <span 
                                                 v-if="(item.linkedin_sync_status || item.linkedin_sync?.status) === 'approved'"
-                                                class="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800"
+                                                class="text-[10px] font-bold text-emerald-800"
                                             >
-                                                <svg class="w-3 h-3 text-emerald-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-                                                <span>Tersinkron</span>
+                                                Tersinkron
                                             </span>
                                             <span 
                                                 v-else-if="(item.linkedin_sync_status || item.linkedin_sync?.status) === 'scraped' || (item.linkedin_sync_status || item.linkedin_sync?.status) === 'pending'"
-                                                class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-800"
+                                                class="text-[10px] font-bold text-amber-800"
                                             >
                                                 Menunggu Review
                                             </span>
                                             <span 
                                                 v-else
-                                                class="inline-flex items-center rounded-full border border-slate-200 bg-slate-100 px-2.5 py-1 text-[10px] font-medium text-slate-600"
+                                                class="text-[10px] font-medium text-slate-600"
                                             >
                                                 Belum Disinkron
                                             </span>
@@ -1927,11 +1914,11 @@ const formatTanggal = (dateStr) => {
                                             <!-- Aksi peninjauan hasil LinkedIn: Preview cepat modal atau Detail ke Tab Sinkronisasi Alumni -->
                                             <div
                                                 v-if="prefix !== 'biro3' && item.linkedin_sync_status === 'pending' && item.linkedin_sync?.sync_id"
-                                                class="mt-1 flex items-center gap-1.5"
+                                                class="mt-1 flex items-center gap-2"
                                             >
                                                 <button
                                                     type="button"
-                                                    class="flex-1 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-center text-[10px] font-bold text-slate-700 shadow-2xs transition hover:border-[#0D542B] hover:text-[#0D542B]"
+                                                    class="tombol tombol-sekunder tombol-kecil flex-1"
                                                     title="Lihat preview ringkas dan setujui usulan data"
                                                     @click="openLinkedInReviewModal(item)"
                                                 >
@@ -1939,7 +1926,7 @@ const formatTanggal = (dateStr) => {
                                                 </button>
                                                 <Link
                                                     :href="`/${prefix}/alumni/${item.id}?tab=linkedin`"
-                                                    class="flex-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-1.5 text-center text-[10px] font-bold text-slate-600 shadow-2xs transition hover:border-[#0D542B] hover:bg-emerald-50 hover:text-[#0D542B]"
+                                                    class="tombol tombol-sekunder tombol-kecil flex-1"
                                                     title="Buka tab audit sinkronisasi alumni lengkap"
                                                 >
                                                     Detail
@@ -1951,41 +1938,37 @@ const formatTanggal = (dateStr) => {
                                             >
                                                 <Link
                                                     :href="`/${prefix}/alumni/${item.id}?tab=linkedin`"
-                                                    class="block w-full rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-center text-[10px] font-bold text-slate-600 transition hover:border-[#0D542B] hover:bg-emerald-50 hover:text-[#0D542B]"
+                                                    class="tombol tombol-sekunder tombol-kecil w-full"
                                                     title="Buka tab riwayat sinkronisasi alumni"
                                                 >
                                                     Detail
                                                 </Link>
                                             </div>
 
-                                            <!-- Approval cepat memakai ikon ringkas agar kolom tetap bersih. -->
+                                            <!-- Keputusan dipisahkan dari tombol lihat data karena kelompoknya berbeda. -->
                                             <div
                                                 v-if="prefix !== 'biro3' && item.linkedin_sync_status === 'pending' && item.linkedin_sync?.sync_id"
-                                                class="mt-1.5 grid w-full grid-cols-2 gap-1.5"
+                                                class="mt-3 grid w-full grid-cols-2 gap-2"
                                             >
                                                 <button
                                                     type="button"
-                                                    class="inline-flex h-8 w-full items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 text-emerald-800 transition hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+                                                    class="tombol tombol-kecil w-full"
                                                     title="Setujui langsung dengan data hasil sinkronisasi"
                                                     aria-label="Setujui hasil sinkronisasi LinkedIn"
                                                     :disabled="isSubmittingLinkedInReview"
                                                     @click="submitLinkedInReviewAction(item, 'approve')"
                                                 >
-                                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m5 12 4 4L19 6" />
-                                                    </svg>
+                                                    Setujui
                                                 </button>
                                                 <button
                                                     type="button"
-                                                    class="inline-flex h-8 w-full items-center justify-center rounded-md border border-rose-200 bg-rose-50 text-rose-800 transition hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
+                                                    class="tombol tombol-bahaya tombol-kecil w-full"
                                                     title="Tolak hasil sinkronisasi"
                                                     aria-label="Tolak hasil sinkronisasi LinkedIn"
                                                     :disabled="isSubmittingLinkedInReview"
                                                     @click="submitLinkedInReviewAction(item, 'reject')"
                                                 >
-                                                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18 18 6M6 6l12 12" />
-                                                    </svg>
+                                                    Tolak
                                                 </button>
                                             </div>
                                         </div>
@@ -1993,15 +1976,15 @@ const formatTanggal = (dateStr) => {
 
                                     <!-- Status Kelengkapan & Aksi digabung di sisi kanan agar tabel lebih ringkas -->
                                     <td class="sticky right-0 z-10 w-48 min-w-[192px] border-l border-slate-200 bg-slate-100 py-3.5 px-3 text-center shadow-[-8px_0_12px_-12px_rgba(15,23,42,0.45)] group-hover:bg-slate-200">
-                                        <div class="flex items-center justify-center gap-1.5 whitespace-nowrap">
+                                        <div class="flex items-center justify-center gap-3 whitespace-nowrap">
                                             <span
-                                                class="rounded-md px-2 py-0.5 text-[10px] font-bold"
+                                                class="grafik-status text-[10px] font-bold"
                                                 :class="(item.univ_percentage ?? item.progress?.questionnaire?.percentage ?? 0) >= 100 ? 'border border-emerald-200 bg-emerald-50 text-emerald-800' : 'bg-slate-200 text-slate-700'"
                                             >
                                                 Univ: {{ item.univ_percentage ?? item.progress?.questionnaire?.percentage ?? 0 }}%
                                             </span>
                                             <span
-                                                class="rounded-md px-2 py-0.5 text-[10px] font-bold"
+                                                class="grafik-status text-[10px] font-bold"
                                                 :class="(item.total_prodi_questions ?? item.progress?.prodi?.total_questions ?? 0) > 0 && (item.prodi_percentage ?? item.progress?.prodi?.percentage ?? 0) >= 100 ? 'border border-emerald-200 bg-emerald-50 text-emerald-800' : 'bg-slate-200 text-slate-700'"
                                                 :title="(item.total_prodi_questions ?? item.progress?.prodi?.total_questions ?? 0) > 0 ? 'Status pengisian kuesioner Prodi' : 'Belum ada kuesioner Prodi yang ditetapkan'"
                                             >
@@ -2013,11 +1996,11 @@ const formatTanggal = (dateStr) => {
                                             <span>&bull;</span>
                                             <span>Atasan: <b :class="(item.evaluasi_atasan_status || item.evaluasi_atasan?.status) === 'submitted' ? 'text-emerald-700' : 'text-slate-600'">{{ (item.evaluasi_atasan_status || item.evaluasi_atasan?.status) === 'submitted' ? 'Diisi' : 'Belum Ada' }}</b></span>
                                         </div>
-                                        <div class="mt-2 flex items-center justify-center gap-1.5 border-t border-slate-200/80 pt-2">
+                                        <div class="aksi-ikon mt-2 flex items-center justify-center gap-2 border-t border-slate-300 pt-2">
                                             <!-- Detail Button -->
                                             <Link 
                                                 :href="`/${prefix}/alumni/${item.id}`"
-                                                class="p-1.5 text-slate-600 hover:text-[#0D542B] hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+                                                class="tombol tombol-ikon tombol-sekunder"
                                                 title="Lihat Detail Alumni & Audit Kuesioner"
                                             >
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
@@ -2028,10 +2011,10 @@ const formatTanggal = (dateStr) => {
                                                 @click="openWhatsAppModal(item)"
                                                 type="button"
                                                 :disabled="!canContactAlumni(item) || !item.nomor_telepon"
-                                                class="p-1.5 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+                                                class="tombol tombol-ikon tombol-whatsapp"
                                                 :title="canContactAlumni(item) && item.nomor_telepon ? 'Hubungi via WhatsApp' : 'WhatsApp dinonaktifkan di luar lingkup prodi atau nomor belum tersedia'"
                                             >
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+                                                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
                                             </button>
 
 
@@ -2040,7 +2023,7 @@ const formatTanggal = (dateStr) => {
                                                 type="button"
                                                 @click="handleSendEmail(item)"
                                                 :disabled="!canContactAlumni(item) || !item.email"
-                                                class="p-1.5 text-slate-600 hover:text-[#0D542B] hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
+                                                class="tombol tombol-ikon tombol-sekunder"
                                                 :title="canContactAlumni(item) && item.email ? 'Kirim email pengingat kuesioner' : 'Email dinonaktifkan di luar lingkup prodi atau alamat belum tersedia'"
                                             >
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6.75A2.25 2.25 0 015.25 4.5h13.5A2.25 2.25 0 0121 6.75v10.5a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 17.25V6.75zm1.5.25 6.557 5.245a1.5 1.5 0 001.886 0L19.5 7"/></svg>
@@ -2051,7 +2034,7 @@ const formatTanggal = (dateStr) => {
                                                 v-if="prefix !== 'biro3'"
                                                 type="button"
                                                 @click.prevent="handleSyncLinkedIn(item)"
-                                                class="p-1.5 text-slate-600 hover:text-[#0077B5] hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                                                class="tombol tombol-ikon tombol-linkedin"
                                                 title="Sinkronkan profil LinkedIn"
                                             >
                                                 <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
@@ -2072,7 +2055,7 @@ const formatTanggal = (dateStr) => {
                                             <button
                                                 type="button"
                                                 @click="resetSecondaryFilters"
-                                                class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 rounded-lg transition-colors border border-emerald-200 cursor-pointer shadow-2xs"
+                                                class="tombol tombol-sekunder tombol-kecil"
                                             >
                                                 Reset Parameter Filter
                                             </button>
@@ -2084,7 +2067,7 @@ const formatTanggal = (dateStr) => {
                     </div>
 
                     <!-- Pagination Controls -->
-                    <div v-if="totalPages > 1" class="px-5 py-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/50">
+                    <div v-if="totalPages > 1" class="px-5 py-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-end gap-3 sm:gap-4 bg-slate-50/50">
                         <div class="text-xs text-slate-600 font-semibold">
                             Halaman <span class="font-bold text-slate-900">{{ currentPage }}</span> dari <span class="font-bold text-slate-900">{{ totalPages }}</span>
                         </div>
@@ -2093,7 +2076,7 @@ const formatTanggal = (dateStr) => {
                             <button 
                                 @click="goToPage(currentPage - 1)" 
                                 :disabled="currentPage === 1"
-                                class="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all inline-flex items-center gap-1 shadow-2xs"
+                                class="tombol tombol-sekunder tombol-kecil"
                             >
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg>
                                 <span>Sebelumnya</span>
@@ -2110,8 +2093,8 @@ const formatTanggal = (dateStr) => {
                                 <button
                                     v-else
                                     @click="goToPage(item.value)"
-                                    class="h-8 w-8 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer"
-                                    :class="currentPage === item.value ? 'bg-[#0D542B] text-white shadow-xs' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'"
+                                    class="tombol tombol-kecil tombol-halaman"
+                                    :class="{ 'tombol-halaman-aktif': currentPage === item.value }"
                                 >
                                     {{ item.value }}
                                 </button>
@@ -2120,7 +2103,7 @@ const formatTanggal = (dateStr) => {
                             <button 
                                 @click="goToPage(currentPage + 1)" 
                                 :disabled="currentPage === totalPages"
-                                class="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-all inline-flex items-center gap-1 shadow-2xs"
+                                class="tombol tombol-sekunder tombol-kecil"
                             >
                                 <span>Selanjutnya</span>
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
@@ -2137,7 +2120,7 @@ const formatTanggal = (dateStr) => {
             <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200/80 space-y-4">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                     <h3 class="text-sm font-extrabold text-slate-900">Hubungi via WhatsApp</h3>
-                    <button @click="showWaModal = false" class="text-slate-600 hover:text-slate-600 text-lg">&times;</button>
+                    <button @click="showWaModal = false" class="tombol tombol-ikon tombol-sekunder">&times;</button>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Nomor WhatsApp Alumni</label>
@@ -2157,8 +2140,8 @@ const formatTanggal = (dateStr) => {
                     ></textarea>
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
-                    <button @click="showWaModal = false" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold">Batal</button>
-                    <button @click="executeSendWa" class="px-4 py-2 bg-[#0D542B] hover:bg-[#093c1f] text-white rounded-xl text-xs font-bold">Buka WhatsApp</button>
+                    <button @click="showWaModal = false" class="tombol tombol-sekunder">Batal</button>
+                    <button @click="executeSendWa" class="tombol">Buka WhatsApp</button>
                 </div>
             </div>
         </div>
@@ -2168,7 +2151,7 @@ const formatTanggal = (dateStr) => {
             <div class="relative w-full max-w-md rounded-2xl bg-white p-4 shadow-2xl">
                 <button
                     type="button"
-                    class="absolute right-3 top-3 z-10 rounded-full bg-white/90 px-2.5 py-1 text-lg leading-none text-slate-600 shadow-sm hover:text-slate-900"
+                    class="tombol tombol-ikon tombol-sekunder absolute right-3 top-3 z-10"
                     title="Tutup preview foto"
                     @click="showPhotoPreview = false"
                 >
@@ -2206,7 +2189,7 @@ const formatTanggal = (dateStr) => {
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2">
                                 <h3 class="text-base font-extrabold text-slate-900">Preview Hasil LinkedIn</h3>
-                                <span class="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                                <span class="text-[10px] font-bold uppercase tracking-wide text-amber-800">
                                     {{ activeLinkedInReview?.status || 'pending' }}
                                 </span>
                             </div>
@@ -2218,7 +2201,7 @@ const formatTanggal = (dateStr) => {
                                 :href="activeLinkedInReview.linkedin_url || activeLinkedInReview.preview.profile_url"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                class="mt-1 inline-flex max-w-full items-center gap-1 break-all text-[11px] font-semibold text-[#0077B5] hover:underline"
+                                class="tombol tombol-sekunder tombol-kecil mt-1 max-w-full"
                             >
                                 Profil LinkedIn
                                 <span aria-hidden='true'>↗</span>
@@ -2229,14 +2212,14 @@ const formatTanggal = (dateStr) => {
                         <Link
                             v-if="activeLinkedInReview?.alumni_id"
                             :href="`/${prefix}/alumni/${activeLinkedInReview.alumni_id}?tab=linkedin`"
-                            class="inline-flex items-center gap-1.5 rounded-lg border border-[#0D542B]/30 bg-white px-3 py-1.5 text-xs font-bold text-[#0D542B] shadow-2xs transition hover:bg-emerald-50"
+                            class="tombol tombol-sekunder tombol-kecil"
                             title="Buka tab sinkronisasi alumni lengkap untuk analisis dan kelola detail"
                         >
                             <span>Buka Tab Sinkronisasi Alumni</span>
                         </Link>
                         <button
                             type="button"
-                            class="shrink-0 rounded-lg p-1 text-lg leading-none text-slate-400 hover:bg-white hover:text-slate-700"
+                            class="tombol tombol-ikon tombol-sekunder shrink-0"
                             title="Tutup preview"
                             @click="showLinkedInReviewModal = false"
                         >
@@ -2269,7 +2252,7 @@ const formatTanggal = (dateStr) => {
                         <div class="rounded-xl border border-slate-200 bg-slate-50/80 p-4">
                             <div class="mb-2 flex items-center justify-between gap-2">
                                 <h4 class="text-xs font-extrabold text-slate-800">Kantor pusat</h4>
-                                <span class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                                <span class="text-[10px] font-semibold text-slate-600">
                                     {{ activeLinkedInReview.current_data?.head_office?.status_verifikasi || 'Menunggu verifikasi' }}
                                 </span>
                             </div>
@@ -2309,7 +2292,7 @@ const formatTanggal = (dateStr) => {
                                     v-for="skill in normalizeLinkedInSkills(activeLinkedInReview.preview.top_skills || activeLinkedInReview.preview.skills)"
                                     :key="skill"
                                     type="button"
-                                    class="max-w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px] font-medium leading-4 text-slate-600 hover:border-[#0D542B] hover:text-[#0D542B]"
+                                    class="tombol tombol-sekunder tombol-kecil max-w-full"
                                     @click="appendReviewSkill(skill)"
                                 >
                                     + {{ skill }}
@@ -2355,7 +2338,7 @@ const formatTanggal = (dateStr) => {
                     <div class="flex items-center gap-2">
                         <button
                             type="button"
-                            class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                            class="tombol tombol-sekunder"
                             @click="showLinkedInReviewModal = false"
                         >
                             Tutup
@@ -2363,7 +2346,7 @@ const formatTanggal = (dateStr) => {
                         <template v-if="activeLinkedInReview?.status === 'pending'">
                             <button
                                 type="button"
-                                class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
+                                class="tombol tombol-bahaya"
                                 :disabled="isSubmittingLinkedInReview"
                                 @click="submitLinkedInReviewAction(null, 'reject')"
                             >
@@ -2371,7 +2354,7 @@ const formatTanggal = (dateStr) => {
                             </button>
                             <button
                                 type="button"
-                                class="rounded-lg bg-[#0D542B] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#0A4322] disabled:cursor-not-allowed disabled:opacity-50"
+                                class="tombol"
                                 :disabled="isSubmittingLinkedInReview"
                                 @click="submitLinkedInReviewAction(null, 'approve')"
                             >
@@ -2396,7 +2379,7 @@ const formatTanggal = (dateStr) => {
                             <p class="text-[11px] text-slate-500">{{ activeLinkedInAlumni?.nama }} ({{ activeLinkedInAlumni?.nim }})</p>
                         </div>
                     </div>
-                    <button @click="showLinkedInHistoryModal = false" class="text-slate-400 hover:text-slate-600 p-1 text-lg leading-none cursor-pointer">
+                    <button @click="showLinkedInHistoryModal = false" class="tombol tombol-ikon tombol-sekunder">
                         &times;
                     </button>
                 </div>
@@ -2421,7 +2404,7 @@ const formatTanggal = (dateStr) => {
                             <div class="flex items-center justify-between">
                                 <span class="text-xs font-mono text-slate-500 font-semibold">{{ item.scraped_at || '-' }}</span>
                                 <span
-                                    class="text-[10px] uppercase font-extrabold px-2 py-0.5 rounded-full"
+                                    class="grafik-status text-[10px] uppercase font-extrabold"
                                     :class="{
                                         'bg-emerald-100 text-emerald-800': item.status === 'approved',
                                         'bg-amber-100 text-amber-800': item.status === 'pending',
@@ -2449,7 +2432,7 @@ const formatTanggal = (dateStr) => {
                 <div class="mt-4 pt-3 border-t border-slate-100 flex justify-end">
                     <button
                         @click="showLinkedInHistoryModal = false"
-                        class="px-4 py-2 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors cursor-pointer"
+                        class="tombol tombol-sekunder"
                     >
                         Tutup
                     </button>

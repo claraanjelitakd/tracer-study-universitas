@@ -512,17 +512,17 @@ const methodsRadarOption = computed(() => {
                 symbol: 'circle', // Bentuk titik simpul di setiap sudut nilai.
                 symbolSize: 8, // Ukuran diameter titik simpul (px).
                 itemStyle: {
-                    color: '#0D542B', // Warna titik simpul: Hijau UKDW; ubah hex di sini untuk ubah warna titik.
+                    color: '#1E6B37', // Warna titik simpul: Hijau UKDW; ubah hex di sini untuk ubah warna titik.
                     borderColor: '#FFFFFF', // Pinggiran titik putih agar kontras terhadap garis poligon.
                     borderWidth: 2, // Ketebalan pinggiran titik (px).
                 },
-                lineStyle: { width: 2.5, color: '#0D542B' }, // Warna dan ketebalan garis tepi poligon; ubah `color` atau `width` di sini.
+                lineStyle: { width: 2.5, color: '#1E6B37' }, // Warna dan ketebalan garis tepi poligon; ubah `color` atau `width` di sini.
                 areaStyle: {
                     color: 'rgba(13, 84, 43, 0.16)', // Warna arsiran isi area poligon (hijau UKDW transparansi 16%); ubah angka `0.16` untuk ubah kepekatan arsiran.
                 },
                 label: {
                     show: true, // Tampilkan angka skor bulat di atas setiap titik simpul.
-                    color: '#0D542B', // Warna teks angka skor di simpul: Hijau UKDW.
+                    color: '#1E6B37', // Warna teks angka skor di simpul: Hijau UKDW.
                     fontWeight: 700,
                     fontSize: 12,
                     position: 'top', // Posisi angka di atas titik simpul.
@@ -601,21 +601,7 @@ const methodsStackedOption = computed(() => {
             stack: 'total', // Menumpuk ke-5 seri skala dalam satu batang penuh 100%.
             barMaxWidth: 26, // Ketebalan maksimal batang (px); ubah angka ini jika ingin batang lebih tebal/ramping.
             itemStyle: { color: scaleColors[lvl] }, // Warna segmen diambil dari `scaleColors`; ubah di `scaleColors` atau `analyticsScalePalette`.
-            label: {
-                show: true, // Tampilkan persentase di dalam segmen batang.
-                position: 'inside', // Posisi label di tengah segmen.
-                formatter: (param) => {
-                    const val = Number(param.value ?? 0);
-                    // Persentase < 10% disembunyikan agar teks tidak menumpuk di segmen sempit.
-                    if (val < 10) {
-                        return '';
-                    }
-                    return `${Math.round(val)}%`; // Dibulatkan ke bilangan bulat terdekat.
-                },
-                color: lvl === 3 ? '#1E293B' : '#FFFFFF', // Teks gelap di atas segmen kuning (skala 3), putih di atas segmen warna lain.
-                fontSize: 11,
-                fontWeight: 700,
-            },
+            label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
             data: list.map((item) => {
                 const distItem = Array.isArray(item.distribution)
                     ? item.distribution.find((d) => Number(d.score) === lvl)
@@ -652,11 +638,10 @@ const methodsStackedOption = computed(() => {
                 color: '#64748B',
             },
         },
-        legend: {
-            show: false, // Legenda horizontal bawaan disembunyikan karena digantikan Vertical Scale Bar (`graphic`) di sisi kanan.
-        },
-        // Margin area plot; `right: 210` memberi ruang khusus bagi legenda vertikal (`graphic`) di sisi kanan kanvas.
-        grid: { left: 24, right: 210, top: 72, bottom: 48, containLabel: true },
+        // Legenda memakai gaya bersama (bilah tegak di kanan) dari normalizeAnalyticsOption().
+        legend: { show: true },
+        // Margin area plot; ruang atas untuk legenda ditambahkan otomatis oleh normalizer.
+        grid: { left: 24, right: 36, top: 72, bottom: 48, containLabel: true },
         // Sumbu X: skala proporsi 0% - 100%.
         xAxis: {
             type: 'value',
@@ -683,135 +668,6 @@ const methodsStackedOption = computed(() => {
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#CBD5E1' } },
         },
-        // Elemen grafis kustom ECharts (`graphic`) untuk menggambar Vertical Scale Bar Legenda 5 warna di sisi kanan grafik.
-        graphic: [
-            // Vertical Scale Bar Legenda Skala Penilaian di sisi kanan (Urutan: 5 Hijau paling atas s/d 1 Merah paling bawah)
-            {
-                type: 'group',
-                right: 18,
-                top: 'middle',
-                children: [
-                    // Teks vertikal "Skala Penilaian" di paling kiri bar
-                    {
-                        type: 'text',
-                        left: 0,
-                        top: 110,
-                        rotation: -Math.PI / 2,
-                        style: {
-                            text: 'Skala Penilaian',
-                            fill: '#0F172A',
-                            font: 'bold 11px Inter, sans-serif',
-                            textAlign: 'center',
-                        },
-                    },
-
-                    // Segmen 5 (Paling Atas): Hijau Tua - Sangat Besar (Skala 5)
-                    {
-                        type: 'text',
-                        left: 18,
-                        top: 15,
-                        style: { text: '5', fill: '#0F172A', font: '600 11px Inter, sans-serif', textAlign: 'right' },
-                    },
-                    {
-                        type: 'rect',
-                        left: 28,
-                        top: 0,
-                        shape: { width: 22, height: 44 },
-                        style: { fill: '#1E6B37', stroke: '#1E293B', lineWidth: 1 },
-                    },
-                    {
-                        type: 'text',
-                        left: 58,
-                        top: 15,
-                        style: { text: 'Sangat Besar', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
-                    },
-
-                    // Segmen 4: Hijau Muda - Besar (Skala 4)
-                    {
-                        type: 'text',
-                        left: 18,
-                        top: 59,
-                        style: { text: '4', fill: '#0F172A', font: '600 11px Inter, sans-serif', textAlign: 'right' },
-                    },
-                    {
-                        type: 'rect',
-                        left: 28,
-                        top: 44,
-                        shape: { width: 22, height: 44 },
-                        style: { fill: '#5EBA7D', stroke: '#1E293B', lineWidth: 1 },
-                    },
-                    {
-                        type: 'text',
-                        left: 58,
-                        top: 59,
-                        style: { text: 'Besar', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
-                    },
-
-                    // Segmen 3: Kuning - Cukup Besar (Skala 3)
-                    {
-                        type: 'text',
-                        left: 18,
-                        top: 103,
-                        style: { text: '3', fill: '#0F172A', font: '600 11px Inter, sans-serif', textAlign: 'right' },
-                    },
-                    {
-                        type: 'rect',
-                        left: 28,
-                        top: 88,
-                        shape: { width: 22, height: 44 },
-                        style: { fill: '#FACC15', stroke: '#1E293B', lineWidth: 1 },
-                    },
-                    {
-                        type: 'text',
-                        left: 58,
-                        top: 103,
-                        style: { text: 'Cukup Besar', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
-                    },
-
-                    // Segmen 2: Oranye - Kurang (Skala 2)
-                    {
-                        type: 'text',
-                        left: 18,
-                        top: 147,
-                        style: { text: '2', fill: '#0F172A', font: '600 11px Inter, sans-serif', textAlign: 'right' },
-                    },
-                    {
-                        type: 'rect',
-                        left: 28,
-                        top: 132,
-                        shape: { width: 22, height: 44 },
-                        style: { fill: '#EA580C', stroke: '#1E293B', lineWidth: 1 },
-                    },
-                    {
-                        type: 'text',
-                        left: 58,
-                        top: 147,
-                        style: { text: 'Kurang', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
-                    },
-
-                    // Segmen 1 (Paling Bawah): Merah - Tidak Sama Sekali (Skala 1)
-                    {
-                        type: 'text',
-                        left: 18,
-                        top: 191,
-                        style: { text: '1', fill: '#0F172A', font: '600 11px Inter, sans-serif', textAlign: 'right' },
-                    },
-                    {
-                        type: 'rect',
-                        left: 28,
-                        top: 176,
-                        shape: { width: 22, height: 44 },
-                        style: { fill: '#B91C1C', stroke: '#1E293B', lineWidth: 1 },
-                    },
-                    {
-                        type: 'text',
-                        left: 58,
-                        top: 191,
-                        style: { text: 'Tidak Sama Sekali', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
-                    },
-                ],
-            },
-        ],
         // Mengatur tooltip HTML saat kursor menyentuh salah satu segmen skala pada batang metode.
         tooltip: {
             ...lightTooltipConfig,
@@ -843,7 +699,7 @@ const methodsStackedOption = computed(() => {
 // -----------------------------------------------------------------------------
 // -----------------------------------------------------------------------------
 // 4. HEATMAP: Matriks perbandingan metode per program studi.
-// Palet hijau monokromatik yang bersih, formal, dan kontras tinggi.
+// Memakai skala warna 1-5 yang sama dengan semua grafik penilaian.
 // Setiap skor 1-5 memiliki warna sel dan teks terdedikasi agar angka selalu terbaca
 // sempurna dan tidak pernah hilang saat kursor di-hover ke atas sel.
 // -----------------------------------------------------------------------------
@@ -856,15 +712,6 @@ const prodis = computed(() => {
     const list = [...new Set(records.value.map((r) => r.nama_prodi || 'Tanpa prodi'))];
     return list.sort();
 });
-
-// Kamus warna latar dan teks matriks per skor 1-5 (spektrum hijau institusional dengan highlight merah untuk skor 1-2).
-const heatmapPalette = {
-    1: { bg: '#B91C1C', text: '#FFFFFF', label: 'Tidak Sama Sekali' },
-    2: { bg: '#EF4444', text: '#FFFFFF', label: 'Kurang' },
-    3: { bg: '#E2F3E7', text: '#0F172A', label: 'Cukup Besar' },
-    4: { bg: '#2F7D4A', text: '#FFFFFF', label: 'Besar' },
-    5: { bg: '#0D542B', text: '#FFFFFF', label: 'Sangat Besar' },
-};
 
 // Menyusun koordinat sel matriks `[xIndex, yIndex, scoreInt]` untuk setiap pasangan prodi dan metode pembelajaran.
 const heatmapData = computed(() => {
@@ -935,34 +782,10 @@ const heatmapOption = computed(() => {
             axisLine: { lineStyle: { color: '#CBD5E1' } },
             splitArea: { show: false },
         },
-        // Pemetaan nilai skor 1-5 ke gradasi warna sel matriks dan legenda bar vertikal di sebelah kanan.
-        visualMap: {
-            type: 'continuous',
-            min: 1,
-            max: 5,
-            precision: 0,
-            orient: 'vertical',
-            right: 18,
-            top: 'middle',
-            itemWidth: 18,
-            itemHeight: 240,
-            inRange: {
-                color: [
-                    '#B91C1C', // 1: Merah pekat (Highlight skor rendah). Ubah hex di sini untuk mengganti warna skala heatmap.
-                    '#EF4444', // 2: Merah terang (Highlight skor kurang).
-                    '#E2F3E7', // 3: Hijau pucat netral.
-                    '#2F7D4A', // 4: Hijau sedang.
-                    '#0D542B', // 5: Hijau tua institusi UKDW.
-                ],
-            },
-            text: ['5 (Sangat Besar)', '1 (Tidak Sama Sekali)'],
-            textGap: 10,
-            textStyle: {
-                color: '#1E293B',
-                fontSize: 11,
-                fontWeight: 600,
-            },
-        },
+        // Pemetaan nilai skor 1-5 ke warna sel matriks; keterangannya memakai legendItems agar sama dengan grafik lain.
+        visualMap: { type: 'continuous', show: false, seriesIndex: 0, min: 1, max: 5, inRange: { color: analyticsScalePalette } },
+        legendItems: ['Tidak Sama Sekali', 'Kurang', 'Cukup Besar', 'Besar', 'Sangat Besar']
+            .map((label, index) => ({ label: `${index + 1} - ${label}`, color: analyticsScalePalette[index] })),
         // Tooltip HTML saat kursor menyentuh salah satu sel matriks.
         tooltip: {
             ...lightTooltipConfig,
@@ -977,7 +800,7 @@ const heatmapOption = computed(() => {
                             Metode: <strong style="color: #0F172A;">${escapeHtml(data.methodLabel)}</strong>
                         </div>
                         <div style="font-size: 12px; color: #475569; margin-bottom: 3px;">
-                            Skor: <strong style="color: ${score <= 2 ? '#B91C1C' : '#0D542B'}; font-size: 13px;">${score}</strong> (${escapeHtml(scaleDescriptions[score] || '-')})
+                            Skor: <strong style="color: ${score <= 2 ? '#B91C1C' : '#1E6B37'}; font-size: 13px;">${score}</strong> (${escapeHtml(scaleDescriptions[score] || '-')})
                         </div>
                         <div style="font-size: 11px; color: #64748B;">
                             Total Responden: <strong style="color: #334155;">${data.count} alumni</strong>
@@ -995,9 +818,10 @@ const heatmapOption = computed(() => {
                 borderColor: '#FFFFFF', // Garis pemisah putih antarsel matriks.
                 borderWidth: 1.5, // Ketebalan garis pemisah (px).
             },
-            // Angka disembunyikan pada kondisi diam agar matriks warna terlihat bersih.
+            // Angka tampil di setiap sel; ukuran dan warnanya diatur normalizeAnalyticsOption().
             label: {
-                show: false,
+                show: true,
+                formatter: ({ value }) => (value[2] > 0 ? value[2] : '-'),
             },
             // Saat sel disentuh kursor: warna sel dipertahankan dan angka skor bulat dimunculkan.
             emphasis: {
@@ -1007,12 +831,6 @@ const heatmapOption = computed(() => {
                     borderWidth: 1.5,
                     shadowBlur: 0,
                     shadowColor: 'transparent',
-                },
-                label: {
-                    show: true,
-                    fontSize: 13,
-                    fontWeight: 800,
-                    formatter: ({ value }) => (value[2] > 0 ? value[2] : '-'),
                 },
             },
         }],
@@ -1148,101 +966,110 @@ const paginatedMethodRecords = computed(() => {
     <!-- Kontainer Khusus Terpadu: Menampung Tab Switcher, Grafik, dan Analisis Eksplisit di Setiap Grafik (Stay & Kokoh) -->
     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
         <!-- Header Kartu & Switcher Tab Visualisasi (Tata Letak Kokoh & Stay Tanpa Layout Shift) -->
-        <div class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 lg:flex-row lg:items-start">
-            <!-- Kolom Kiri: Judul & Subjudul dengan min-height tetap agar tidak mendorong tombol tab -->
-            <div class="min-h-[50px] flex-1">
-                <div class="flex items-center gap-2">
-                    <span class="rounded bg-emerald-50 px-2 py-0.5 text-xs font-bold text-[#0D542B]">Indikator 05</span>
-                    <h3 class="text-base font-extrabold text-slate-900">
-                        <template v-if="activeViewMode === 'table'">Tabel Data Penekanan Metode Pembelajaran</template>
-                        <template v-else-if="activeChartTab === 'radar'">{{ activeChartType }} Penekanan Metode Pembelajaran</template>
-                        <template v-else-if="activeChartTab === 'stacked'">{{ activeChartType }} Distribusi Skala</template>
-                        <template v-else>Perbandingan Metode per Program Studi</template>
-                    </h3>
+        <div class="space-y-3 border-b border-slate-100 pb-4">
+            <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+                <!-- Kolom Kiri: Judul & Subjudul dengan min-height tetap agar tidak mendorong tombol tab -->
+                <div class="min-h-[50px] flex-1">
+                    <div class="flex items-center gap-2">
+                        <span class="grafik-label">Indikator 05</span>
+                        <h3 class="text-base font-extrabold text-slate-900">
+                            <template v-if="activeViewMode === 'table'">Tabel Data Penekanan Metode Pembelajaran</template>
+                            <template v-else-if="activeChartTab === 'radar'">{{ activeChartType }} Penekanan Metode Pembelajaran</template>
+                            <template v-else-if="activeChartTab === 'stacked'">{{ activeChartType }} Distribusi Skala</template>
+                            <template v-else>Perbandingan Metode per Program Studi</template>
+                        </h3>
+                    </div>
+                    <p class="mt-1 text-xs text-slate-500">
+                        <template v-if="activeViewMode === 'table'">
+                            Tabel ringkasan rerata skor dan predikat skala Likert 1-5 untuk seluruh metode pembelajaran.
+                        </template>
+                        <template v-else-if="activeChartTab === 'radar'">
+                            Visualisasi jaring laba-laba 7 dimensi metode belajar.
+                        </template>
+                        <template v-else-if="activeChartTab === 'stacked'">
+                            Proporsi pilihan jawaban alumni dari Tidak Sama Sekali (1) hingga Sangat Besar (5).
+                        </template>
+                        <template v-else>
+                            Matriks perbandingan skor rata-rata penekanan metode pembelajaran pada masing-masing program studi.
+                        </template>
+                    </p>
                 </div>
-                <p class="mt-1 text-xs text-slate-500">
-                    <template v-if="activeViewMode === 'table'">
-                        Tabel ringkasan rerata skor dan predikat skala Likert 1-5 untuk seluruh metode pembelajaran.
-                    </template>
-                    <template v-else-if="activeChartTab === 'radar'">
-                        Visualisasi jaring laba-laba 7 dimensi metode belajar.
-                    </template>
-                    <template v-else-if="activeChartTab === 'stacked'">
-                        Proporsi pilihan jawaban alumni dari Tidak Sama Sekali (1) hingga Sangat Besar (5).
-                    </template>
-                    <template v-else>
-                        Matriks perbandingan skor rata-rata penekanan metode pembelajaran pada masing-masing program studi.
-                    </template>
-                </p>
+
+                <!-- Kolom Kanan: Switcher Tab Tetap (Stay di Kanan Atas, Bebas dari Layout Shift) -->
+                <div class="shrink-0 flex flex-wrap items-center justify-end gap-2">
+                    <!-- Bilah Aksi Terpadu: Grafik | Data | Unduh Grafik | Laporan PDF -->
+                    <div class="grafik-aksi no-print">
+                        <div class="grafik-pilihan" role="group" aria-label="Pilihan tampilan">
+                            <button
+                                type="button"
+                                class="grafik-pilihan-item"
+                                :class="{ 'grafik-pilihan-aktif': activeViewMode === 'chart' }"
+                                :aria-pressed="activeViewMode === 'chart'"
+                                @click="activeViewMode = 'chart'"
+                            >
+                                Grafik
+                            </button>
+                            <button
+                                type="button"
+                                class="grafik-pilihan-item"
+                                :class="{ 'grafik-pilihan-aktif': activeViewMode === 'table' }"
+                                :aria-pressed="activeViewMode === 'table'"
+                                @click="activeViewMode = 'table'"
+                            >
+                                Data
+                            </button>
+                        </div>
+                        <button
+                            type="button"
+                            class="grafik-tombol"
+                            @click="handleDownloadChart"
+                            title="Unduh gambar grafik saat ini (PNG)"
+                        >
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
+                            Unduh Grafik
+                        </button>
+                        <button
+                            type="button"
+                            class="grafik-tombol"
+                            @click="handleDownloadPdf"
+                            title="Unduh laporan analisis lengkap kategori ini (PDF)"
+                        >
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v15H6zM14 2v5h5M9 13h7M9 17h7" /></svg>
+                            Laporan PDF
+                        </button>
+                    </div>
+                </div>
             </div>
 
-            <!-- Kolom Kanan: Switcher Tab Tetap (Stay di Kanan Atas, Bebas dari Layout Shift) -->
-            <div class="shrink-0 flex flex-wrap items-center justify-end gap-2">
-                <!-- Switcher Visualisasi Utama -->
-                <div v-if="activeViewMode === 'chart'" class="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
-                    <button
-                        type="button"
-                        class="rounded-md px-3 py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
-                        :class="activeChartTab === 'radar' ? 'bg-[#0D542B] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'"
-                        @click="activeChartTab = 'radar'"
-                    >
-                        Diagram Radar
-                    </button>
-                    <button
-                        type="button"
-                        class="rounded-md px-3 py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
-                        :class="activeChartTab === 'stacked' ? 'bg-[#0D542B] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'"
-                        @click="activeChartTab = 'stacked'"
-                    >
-                        Distribusi Skala
-                    </button>
-                    <button
-                        type="button"
-                        class="rounded-md px-3 py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
-                        :class="activeChartTab === 'heatmap' ? 'bg-[#0D542B] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'"
-                        @click="activeChartTab = 'heatmap'"
-                    >
-                        Perbandingan Prodi
-                    </button>
-                </div>
-
-                <!-- Bilah Aksi Terpadu: Grafik | Data | Unduh Grafik | Laporan PDF -->
-                <div class="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1 border border-slate-200 no-print text-xs">
-                    <button
-                        type="button"
-                        class="rounded-md px-3 py-1.5 font-bold transition-all cursor-pointer whitespace-nowrap"
-                        :class="activeViewMode === 'chart' ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80' : 'text-slate-600 hover:text-slate-900'"
-                        @click="activeViewMode = 'chart'"
-                    >
-                        Grafik
-                    </button>
-                    <button
-                        type="button"
-                        class="rounded-md px-3 py-1.5 font-bold transition-all cursor-pointer whitespace-nowrap"
-                        :class="activeViewMode === 'table' ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80' : 'text-slate-600 hover:text-slate-900'"
-                        @click="activeViewMode = 'table'"
-                    >
-                        Data
-                    </button>
-                    <span class="mx-0.5 h-3.5 w-px bg-slate-300"></span>
-                    <button
-                        type="button"
-                        class="rounded-md px-3 py-1.5 font-medium text-slate-700 hover:bg-white hover:text-[#0D542B] transition-all cursor-pointer whitespace-nowrap"
-                        @click="handleDownloadChart"
-                        title="Unduh gambar grafik saat ini (PNG)"
-                    >
-                        Unduh Grafik
-                    </button>
-                    <span class="mx-0.5 h-3.5 w-px bg-slate-300"></span>
-                    <button
-                        type="button"
-                        class="rounded-md px-3 py-1.5 font-medium text-slate-700 hover:bg-white hover:text-[#0D542B] transition-all cursor-pointer whitespace-nowrap"
-                        @click="handleDownloadPdf"
-                        title="Unduh laporan analisis lengkap kategori ini (PDF)"
-                    >
-                        Laporan PDF
-                    </button>
-                </div>
+            <!-- Pilihan visualisasi di baris sendiri, sama seperti indikator lain. -->
+            <div v-if="activeViewMode === 'chart'" class="grafik-pilihan">
+                <button
+                    type="button"
+                    class="grafik-pilihan-item"
+                    :class="{ 'grafik-pilihan-aktif': activeChartTab === 'radar' }"
+                    :aria-pressed="activeChartTab === 'radar'"
+                    @click="activeChartTab = 'radar'"
+                >
+                    Diagram Radar
+                </button>
+                <button
+                    type="button"
+                    class="grafik-pilihan-item"
+                    :class="{ 'grafik-pilihan-aktif': activeChartTab === 'stacked' }"
+                    :aria-pressed="activeChartTab === 'stacked'"
+                    @click="activeChartTab = 'stacked'"
+                >
+                    Distribusi Skala
+                </button>
+                <button
+                    type="button"
+                    class="grafik-pilihan-item"
+                    :class="{ 'grafik-pilihan-aktif': activeChartTab === 'heatmap' }"
+                    :aria-pressed="activeChartTab === 'heatmap'"
+                    @click="activeChartTab = 'heatmap'"
+                >
+                    Perbandingan Prodi
+                </button>
             </div>
         </div>
 
@@ -1265,24 +1092,25 @@ const paginatedMethodRecords = computed(() => {
                 <!-- Tombol Cepat Pilihan Metode untuk Rincian Inline (Pill Buttons) -->
                 <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
                     <span class="text-xs font-semibold text-slate-500 mr-1">Rincian Cepat:</span>
-                    <button
-                        v-for="item in series"
-                        :key="item.key"
-                        type="button"
-                        class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all cursor-pointer shadow-2xs"
-                        :class="selectedMethodKey === item.key
-                            ? 'bg-[#0D542B] text-white border-[#0D542B] shadow-xs'
-                            : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50'"
-                        @click="selectMethod(item.key)"
-                    >
-                        <span>{{ item.label }}</span>
-                        <span
-                            class="inline-flex items-center justify-center rounded-full px-1.5 py-0.2 text-[10px] font-bold font-mono"
-                            :class="selectedMethodKey === item.key ? 'bg-white/20 text-white' : 'bg-emerald-50 text-[#0D542B] border border-emerald-200'"
+                    <div class="grafik-pilihan" role="group" aria-label="Pilihan tampilan">
+                        <button
+                            v-for="item in series"
+                            :key="item.key"
+                            type="button"
+                            class="grafik-pilihan-item"
+                            :class="{ 'grafik-pilihan-aktif': selectedMethodKey === item.key }"
+                            :aria-pressed="selectedMethodKey === item.key"
+                            @click="selectMethod(item.key)"
                         >
-                            {{ item.score }}
-                        </span>
-                    </button>
+                            <span>{{ item.label }}</span>
+                            <span
+                                class="text-xs font-semibold"
+                                :class="selectedMethodKey === item.key ? 'text-white' : 'text-slate-500'"
+                            >
+                                {{ item.score }}
+                            </span>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Kotak Analisis Khusus Grafik Jaring Laba-laba -->
@@ -1292,13 +1120,13 @@ const paginatedMethodRecords = computed(() => {
                             {{ radarAnalysis.title }}
                         </span>
                         <div class="flex items-center gap-2">
-                            <span class="rounded px-2 py-0.5 text-[11px] font-bold" :class="radarAnalysis.badgeClass">
+                            <span class="grafik-status" :class="radarAnalysis.badgeClass">
                                 {{ radarAnalysis.statusBadge }}
                             </span>
                             <button
                                 v-if="selectedMethodKey"
                                 type="button"
-                                class="rounded border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#0D542B] hover:bg-emerald-50 cursor-pointer transition-colors"
+                                class="grafik-tombol grafik-tombol-kecil"
                                 @click="resetMethodSelection"
                             >
                                 Kembali ke Analisis Keseluruhan
@@ -1318,17 +1146,17 @@ const paginatedMethodRecords = computed(() => {
                 </div>
 
                 <!-- Keterangan Footer Bersih & Minimalis -->
-                <div class="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-xs">
+                <div class="grafik-info justify-between">
                     <div class="text-slate-600">
                         Responden Valid: <strong class="text-slate-900 font-semibold">{{ formatNumber(validResponses, 0) }} alumni</strong>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 text-slate-700">
                         <span class="font-bold text-slate-500 mr-1">Skala Penilaian:</span>
-                        <span class="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800">1: Tidak Sama Sekali</span>
-                        <span class="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800">2: Kurang</span>
-                        <span class="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800">3: Cukup Besar</span>
-                        <span class="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800">4: Besar</span>
-                        <span class="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-800">5: Sangat Besar</span>
+                        <span class="mr-2 text-slate-700">1: Tidak Sama Sekali</span>
+                        <span class="mr-2 text-slate-700">2: Kurang</span>
+                        <span class="mr-2 text-slate-700">3: Cukup Besar</span>
+                        <span class="mr-2 text-slate-700">4: Besar</span>
+                        <span class="mr-2 text-slate-700">5: Sangat Besar</span>
                     </div>
                 </div>
             </div>
@@ -1354,13 +1182,13 @@ const paginatedMethodRecords = computed(() => {
                             {{ stackedAnalysis.title }}
                         </span>
                         <div class="flex items-center gap-2">
-                            <span class="rounded px-2 py-0.5 text-[11px] font-bold" :class="stackedAnalysis.badgeClass">
+                            <span class="grafik-status" :class="stackedAnalysis.badgeClass">
                                 {{ stackedAnalysis.statusBadge }}
                             </span>
                             <button
                                 v-if="selectedMethodKey"
                                 type="button"
-                                class="rounded border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#0D542B] hover:bg-emerald-50 cursor-pointer transition-colors"
+                                class="grafik-tombol grafik-tombol-kecil"
                                 @click="resetMethodSelection"
                             >
                                 Kembali ke Analisis Keseluruhan
@@ -1379,7 +1207,7 @@ const paginatedMethodRecords = computed(() => {
                     </p>
                 </div>
 
-                <div class="flex items-center justify-between gap-2.5 rounded-lg border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-xs">
+                <div class="grafik-info justify-between">
                     <div class="text-slate-600">
                         Total Responden Valid: <strong class="text-slate-900 font-semibold">{{ formatNumber(validResponses, 0) }} alumni</strong>
                     </div>
@@ -1400,36 +1228,13 @@ const paginatedMethodRecords = computed(() => {
                 />
                 <p class="px-1 text-xs leading-relaxed text-slate-500">
                     <span class="font-semibold text-slate-700">Caption:</span>
-                    Intensitas skor penekanan metode pembelajaran pada setiap program studi dengan gradasi hijau dan highlight merah untuk skor rendah (1–2).
+                    Intensitas skor penekanan metode pembelajaran pada setiap program studi dengan skala warna yang sama seperti grafik lain: merah untuk skor terendah sampai hijau tua untuk skor tertinggi.
                 </p>
 
-                <!-- Legenda Skala Penilaian Jelas & Kontras -->
-                <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/80 p-3 text-xs">
+                <!-- Keterangan jumlah responden; keterangan warna ada di kanan grafik. -->
+                <div class="grafik-info">
                     <div class="text-slate-600">
                         Responden Valid: <strong class="text-slate-900 font-semibold">{{ formatNumber(validResponses, 0) }} alumni</strong>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="font-bold text-slate-500 mr-0.5">Skala Penilaian:</span>
-                        <div class="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 shadow-2xs">
-                            <span class="inline-block h-3 w-3 rounded-xs" style="background-color: #B91C1C;" />
-                            <span class="text-[11px] font-semibold text-slate-800">1: Tidak Sama Sekali (Highlight)</span>
-                        </div>
-                        <div class="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 shadow-2xs">
-                            <span class="inline-block h-3 w-3 rounded-xs" style="background-color: #EF4444;" />
-                            <span class="text-[11px] font-semibold text-slate-800">2: Kurang (Highlight)</span>
-                        </div>
-                        <div class="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 shadow-2xs">
-                            <span class="inline-block h-3 w-3 rounded-xs" style="background-color: #E2F3E7;" />
-                            <span class="text-[11px] font-semibold text-slate-800">3: Cukup Besar</span>
-                        </div>
-                        <div class="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 shadow-2xs">
-                            <span class="inline-block h-3 w-3 rounded-xs" style="background-color: #2F7D4A;" />
-                            <span class="text-[11px] font-semibold text-slate-800">4: Besar</span>
-                        </div>
-                        <div class="flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 shadow-2xs">
-                            <span class="inline-block h-3 w-3 rounded-xs" style="background-color: #0D542B;" />
-                            <span class="text-[11px] font-semibold text-slate-800">5: Sangat Besar</span>
-                        </div>
                     </div>
                 </div>
 
@@ -1440,13 +1245,13 @@ const paginatedMethodRecords = computed(() => {
                             {{ heatmapAnalysis.title }}
                         </span>
                         <div class="flex items-center gap-2">
-                            <span class="rounded px-2 py-0.5 text-[11px] font-bold" :class="heatmapAnalysis.badgeClass">
+                            <span class="grafik-status" :class="heatmapAnalysis.badgeClass">
                                 {{ heatmapAnalysis.statusBadge }}
                             </span>
                             <button
                                 v-if="selectedMethodKey"
                                 type="button"
-                                class="rounded border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#0D542B] hover:bg-emerald-50 cursor-pointer transition-colors"
+                                class="grafik-tombol grafik-tombol-kecil"
                                 @click="resetMethodSelection"
                             >
                                 Kembali ke Analisis Keseluruhan
@@ -1475,7 +1280,7 @@ const paginatedMethodRecords = computed(() => {
                     <span class="text-xs font-bold uppercase tracking-wider text-slate-700">
                         {{ tableAnalysis.title }}
                     </span>
-                    <span class="rounded px-2 py-0.5 text-[11px] font-bold" :class="tableAnalysis.badgeClass">
+                    <span class="grafik-status" :class="tableAnalysis.badgeClass">
                         {{ tableAnalysis.statusBadge }}
                     </span>
                 </div>
@@ -1488,7 +1293,7 @@ const paginatedMethodRecords = computed(() => {
             </div>
 
             <div class="overflow-x-auto">
-                <table class="w-full text-left text-xs border border-slate-200">
+                <table class="tabel-admin w-full text-left text-xs border border-slate-200">
                     <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
                         <tr>
                             <th class="px-4 py-3">Kode</th>
@@ -1513,12 +1318,12 @@ const paginatedMethodRecords = computed(() => {
                                 {{ formatNumber(row.average, 2) }}
                             </td>
                             <td class="px-4 py-2.5 text-center">
-                                <span class="inline-flex items-center justify-center rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 font-bold text-[#0D542B]">
+                                <span class="inline-flex items-center justify-center font-bold text-[#0D542B]">
                                     {{ row.score }}
                                 </span>
                             </td>
                             <td class="px-4 py-2.5">
-                                <span class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                                <span class="grafik-status text-slate-700">
                                     {{ row.score_label }}
                                 </span>
                             </td>
@@ -1526,7 +1331,7 @@ const paginatedMethodRecords = computed(() => {
                             <td class="px-4 py-2.5 text-center">
                                 <button
                                     type="button"
-                                    class="rounded border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                                    class="grafik-tombol grafik-tombol-kecil"
                                     @click="selectMethod(row.key)"
                                 >
                                     {{ selectedMethodKey === row.key ? 'Tutup Rincian' : 'Lihat Rincian' }}
@@ -1545,15 +1350,15 @@ const paginatedMethodRecords = computed(() => {
         >
             <!-- Header Rincian Metode & Analisis Spesifik Metode Terpilih -->
             <div class="rounded-lg border border-slate-200 bg-emerald-50/40 p-4">
-                <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center border-b border-emerald-100 pb-2.5">
+                <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center border-b border-slate-200 pb-2.5">
                     <div class="flex items-center gap-2">
-                        <span class="rounded bg-[#0D542B] px-2 py-0.5 text-xs font-bold text-white font-mono">
+                        <span class="grafik-label">
                             {{ selectedMethodItem.key }}
                         </span>
                         <h4 class="text-sm font-extrabold text-slate-900">
                             {{ drilldownAnalysis.title }}
                         </h4>
-                        <span class="rounded px-2 py-0.5 text-[11px] font-bold" :class="drilldownAnalysis.badgeClass">
+                        <span class="grafik-status" :class="drilldownAnalysis.badgeClass">
                             {{ drilldownAnalysis.statusBadge }}
                         </span>
                     </div>
@@ -1567,7 +1372,7 @@ const paginatedMethodRecords = computed(() => {
                         </div>
                         <button
                             type="button"
-                            class="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer transition-colors shadow-2xs"
+                            class="grafik-tombol grafik-tombol-kecil"
                             @click="resetMethodSelection"
                         >
                             Kembali ke Analisis Keseluruhan
@@ -1625,7 +1430,7 @@ const paginatedMethodRecords = computed(() => {
                     </h5>
 
                     <div class="max-h-64 overflow-y-auto">
-                        <table class="w-full text-left text-xs">
+                        <table class="tabel-admin w-full text-left text-xs">
                             <thead class="bg-slate-50 text-slate-600 sticky top-0 font-bold border-b border-slate-200">
                                 <tr>
                                     <th class="px-3 py-2">Program Studi</th>
@@ -1646,7 +1451,7 @@ const paginatedMethodRecords = computed(() => {
                                         {{ formatNumber(p.average, 2) }}
                                     </td>
                                     <td class="px-3 py-2 text-center">
-                                        <span class="inline-flex rounded px-1.5 py-0.5 text-[11px] font-bold bg-emerald-50 text-[#0D542B]">
+                                        <span class="grafik-status inline-flex text-[#0D542B]">
                                             {{ p.score_int }}
                                         </span>
                                     </td>
@@ -1686,7 +1491,7 @@ const paginatedMethodRecords = computed(() => {
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs border border-slate-100">
+                    <table class="tabel-admin w-full text-left text-xs border border-slate-100">
                         <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
                             <tr>
                                 <th class="px-3 py-2 font-mono">NIM</th>
@@ -1709,7 +1514,7 @@ const paginatedMethodRecords = computed(() => {
                                     {{ rec.score }}
                                 </td>
                                 <td class="px-3 py-2">
-                                    <span class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                                    <span class="grafik-status text-slate-700">
                                         {{ rec.score_label || scaleDescriptions[rec.score] }}
                                     </span>
                                 </td>
@@ -1730,7 +1535,7 @@ const paginatedMethodRecords = computed(() => {
                         <button
                             type="button"
                             :disabled="respondentPage <= 1"
-                            class="rounded border border-slate-200 px-2.5 py-1 text-xs font-semibold hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                            class="grafik-tombol grafik-tombol-kecil"
                             @click="respondentPage--"
                         >
                             Sebelumnya
@@ -1738,7 +1543,7 @@ const paginatedMethodRecords = computed(() => {
                         <button
                             type="button"
                             :disabled="respondentPage >= totalRespondentPages"
-                            class="rounded border border-slate-200 px-2.5 py-1 text-xs font-semibold hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                            class="grafik-tombol grafik-tombol-kecil"
                             @click="respondentPage++"
                         >
                             Berikutnya

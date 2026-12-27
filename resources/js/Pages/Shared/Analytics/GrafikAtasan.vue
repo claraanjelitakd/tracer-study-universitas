@@ -207,11 +207,11 @@ const readinessHighlights = computed(() => {
 // Urutan array 1 -> 5 agar tumpukan batang horizontal dimulai dari kiri (Level 1).
 // -----------------------------------------------------------------------------
 const likertScaleLevels = [
-    { level: 1, label: 'Sangat Kurang', color: '#B91C1C', textColor: '#FFFFFF' }, // Merah tegas, teks putih.
-    { level: 2, label: 'Kurang', color: '#EA580C', textColor: '#FFFFFF' },        // Oranye gelap, teks putih.
-    { level: 3, label: 'Cukup', color: '#FACC15', textColor: '#1E293B' },         // Kuning cerah, teks slate gelap.
-    { level: 4, label: 'Baik', color: '#2F7D4A', textColor: '#FFFFFF' },          // Hijau sedang, teks putih.
-    { level: 5, label: 'Sangat Baik', color: '#0D542B', textColor: '#FFFFFF' },   // Hijau primer UKDW, teks putih.
+    { level: 1, label: 'Sangat Kurang', color: '#B91C1C' }, // Merah tegas.
+    { level: 2, label: 'Kurang', color: '#EA580C' },        // Oranye gelap.
+    { level: 3, label: 'Cukup', color: '#FACC15' },         // Kuning cerah.
+    { level: 4, label: 'Baik', color: '#5EBA7D' },          // Hijau sedang.
+    { level: 5, label: 'Sangat Baik', color: '#1E6B37' },   // Hijau primer UKDW.
 ];
 
 // Mengonversi label teks jawaban menjadi angka tingkat skala Likert 1 sampai 5.
@@ -292,19 +292,7 @@ const kinerjaStackedOption = computed(() => {
             itemStyle: {
                 color: scale.color,
             },
-            label: {
-                show: true,
-                position: 'inside',
-                formatter: (param) => {
-                    const cnt = Number(param.value ?? 0);
-                    if (cnt <= 0) return '';
-                    const pct = Math.round(param.data?.percentage ?? 0);
-                    return pct >= 5 ? `${pct}%` : '';
-                },
-                color: scale.textColor,
-                fontSize: 10,
-                fontWeight: 700,
-            },
+            label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
             data,
         };
     });
@@ -434,8 +422,8 @@ const kinerjaSummaryTable = computed(() => {
 // -----------------------------------------------------------------------------
 // Kamus warna semantik untuk 4 tingkat kesiapan kerja alumni.
 const readinessColors = {
-    'sangat siap': '#0D542B', // Hijau institusi UKDW: Sangat siap.
-    'cukup siap': '#2F7D4A',  // Hijau sedang: Cukup siap.
+    'sangat siap': '#1E6B37', // Hijau institusi UKDW: Sangat siap.
+    'cukup siap': '#5EBA7D',  // Hijau lembut: Cukup siap.
     'kurang siap': '#EA580C', // Oranye: Kurang siap.
     'tidak siap': '#B91C1C',  // Merah: Tidak siap.
 };
@@ -452,7 +440,7 @@ const readinessOption = computed(() => {
         const count = Number(item.count || 0);
         const pct = total > 0 ? Number(((count / total) * 100).toFixed(1)) : 0;
         const norm = String(item.label || '').trim().toLowerCase();
-        const barColor = readinessColors[norm] || '#2F7D4A';
+        const barColor = readinessColors[norm] || '#5EBA7D';
         const isSelected = !selectedItem.value
             || (selectedItem.value.type === 'kesiapan' && selectedItem.value.label.toLowerCase() === norm);
 
@@ -471,7 +459,7 @@ const readinessOption = computed(() => {
 
     return {
         ...baseOption(total),
-        grid: { left: 24, right: 60, top: 20, bottom: 36, containLabel: true },
+        grid: { left: 24, right: 84, top: 20, bottom: 36, containLabel: true },
         // Sumbu X: jumlah alumni yang dinilai atasan (bilangan bulat).
         xAxis: {
             type: 'value',
@@ -517,7 +505,7 @@ const readinessOption = computed(() => {
             label: {
                 show: true,
                 position: 'right',
-                formatter: ({ data }) => `${data.percentage}%`,
+                formatter: ({ data }) => `${formatNumber(data.percentage, 1)}% (${formatNumber(data.value, 0)})`,
                 color: '#1E293B',
                 fontWeight: 700,
                 fontSize: 11,
@@ -864,7 +852,7 @@ onBeforeUnmount(() => {
                             <button
                                 id="select-atasan-indicator"
                                 type="button"
-                                class="mt-2 flex w-full items-center justify-between gap-2 rounded bg-slate-100 px-3 py-3 text-left text-sm font-bold text-slate-900 outline-none transition-colors hover:bg-slate-200/70 focus:bg-white focus:ring-2 focus:ring-[#0D542B] cursor-pointer"
+                                class="mt-2 flex h-11 w-full items-center justify-between gap-2 rounded-lg bg-slate-100 px-3 text-left text-sm font-bold text-slate-900 outline-none transition-colors hover:bg-slate-200/70 focus:bg-white focus:ring-2 focus:ring-[#0D542B] cursor-pointer"
                                 :aria-expanded="indicatorDropdownOpen"
                                 @click="indicatorDropdownOpen = !indicatorDropdownOpen"
                             >
@@ -902,7 +890,7 @@ onBeforeUnmount(() => {
                             Program Studi
                             <select
                                 v-model="selectedProdiId"
-                                class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]"
+                                class="mt-2 block h-11 w-full rounded-lg bg-slate-100 px-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]"
                                 @change="scheduleLoad"
                             >
                                 <option value="">Semua program studi</option>
@@ -917,7 +905,7 @@ onBeforeUnmount(() => {
                             Tahun Lulusan
                             <select
                                 v-model="selectedYear"
-                                class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]"
+                                class="mt-2 block h-11 w-full rounded-lg bg-slate-100 px-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]"
                                 @change="scheduleLoad"
                             >
                                 <option v-for="year in filters.available_years || ['ALL']" :key="year" :value="String(year)">
@@ -931,7 +919,7 @@ onBeforeUnmount(() => {
                             Angkatan Masuk
                             <select
                                 v-model="selectedAngkatan"
-                                class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]"
+                                class="mt-2 block h-11 w-full rounded-lg bg-slate-100 px-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]"
                                 @change="scheduleLoad"
                             >
                                 <option v-for="angkatan in filters.available_angkatan || ['ALL']" :key="angkatan" :value="String(angkatan)">
@@ -943,7 +931,7 @@ onBeforeUnmount(() => {
                         <!-- Tombol Reset -->
                         <button
                             type="button"
-                            class="rounded bg-slate-100 px-4 py-3 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-200 cursor-pointer"
+                            class="grafik-tombol grafik-tombol-filter"
                             @click="resetFilters"
                         >
                             Reset filter
@@ -972,7 +960,7 @@ onBeforeUnmount(() => {
                         >
                             <dt class="text-[11px] font-bold uppercase tracking-wider text-slate-500">{{ card.label }}</dt>
                             <dd class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">{{ card.value }}</dd>
-                            <p class="mt-2 border-t border-slate-100 pt-2 text-xs text-slate-500">{{ card.note }}</p>
+                            <p class="mt-2 min-h-12 2xl:min-h-0 border-t border-slate-100 pt-2 text-xs leading-relaxed text-slate-500">{{ card.note }}</p>
                         </div>
                     </div>
                 </section>
@@ -985,13 +973,13 @@ onBeforeUnmount(() => {
 
                 <template v-else>
                     <!-- Navigasi Tab Utama: Grafik & Analisis vs Data Responden -->
-                    <nav class="flex gap-1 rounded-xl border border-slate-200 bg-white p-1.5" role="tablist" aria-label="Tampilan evaluasi atasan">
+                    <nav class="grafik-pilihan" role="tablist" aria-label="Tampilan evaluasi atasan">
                         <button
                             type="button"
                             role="tab"
                             :aria-selected="activePanel === 'charts'"
-                            class="flex-1 rounded-lg px-4 py-2.5 text-sm font-bold transition-all cursor-pointer"
-                            :class="activePanel === 'charts' ? 'bg-[#0D542B] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'"
+                            class="grafik-pilihan-item flex-1"
+                            :class="{ 'grafik-pilihan-aktif': activePanel === 'charts' }"
                             @click="activePanel = 'charts'"
                         >
                             Grafik & Analisis
@@ -1000,8 +988,8 @@ onBeforeUnmount(() => {
                             type="button"
                             role="tab"
                             :aria-selected="activePanel === 'data'"
-                            class="flex-1 rounded-lg px-4 py-2.5 text-sm font-bold transition-all cursor-pointer"
-                            :class="activePanel === 'data' ? 'bg-[#0D542B] text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'"
+                            class="grafik-pilihan-item flex-1"
+                            :class="{ 'grafik-pilihan-aktif': activePanel === 'data' }"
                             @click="activePanel = 'data'"
                         >
                             Data Responden ({{ selectedRecords.length }})
@@ -1014,13 +1002,13 @@ onBeforeUnmount(() => {
                         <article class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs">
                             <!-- Header Indikator & Toggle Tampilan -->
                             <div class="border-b border-slate-100 pb-4">
-                                <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                                <div class="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
                                     <div class="min-w-0">
                                         <div class="flex items-center gap-2">
-                                            <span class="rounded bg-emerald-100 px-2 py-0.5 text-xs font-bold text-[#0D542B]">
+                                            <span class="grafik-label">
                                                 {{ currentIndicator.code }}
                                             </span>
-                                            <span class="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+                                            <span class="grafik-label">
                                                 {{ currentIndicator.badge }}
                                             </span>
                                         </div>
@@ -1033,39 +1021,43 @@ onBeforeUnmount(() => {
                                     </div>
 
                                     <!-- Bilah Aksi Terpadu: Grafik | Data | Unduh Grafik | Laporan PDF -->
-                                    <div class="flex flex-wrap items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 no-print text-xs">
+                                    <div class="grafik-aksi no-print self-start xl:shrink-0 xl:self-auto">
+                                        <div class="grafik-pilihan" role="group" aria-label="Pilihan tampilan">
+                                            <button
+                                                type="button"
+                                                class="grafik-pilihan-item"
+                                                :class="{ 'grafik-pilihan-aktif': activeViewMode === 'chart' }"
+                                                :aria-pressed="activeViewMode === 'chart'"
+                                                @click="activeViewMode = 'chart'"
+                                            >
+                                                Grafik
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="grafik-pilihan-item"
+                                                :class="{ 'grafik-pilihan-aktif': activeViewMode === 'table' }"
+                                                :aria-pressed="activeViewMode === 'table'"
+                                                @click="activeViewMode = 'table'"
+                                            >
+                                                Data
+                                            </button>
+                                        </div>
                                         <button
                                             type="button"
-                                            class="rounded-md px-3 py-1.5 font-bold transition-all cursor-pointer whitespace-nowrap"
-                                            :class="activeViewMode === 'chart' ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80' : 'text-slate-600 hover:text-slate-900'"
-                                            @click="activeViewMode = 'chart'"
-                                        >
-                                            Grafik
-                                        </button>
-                                        <button
-                                            type="button"
-                                            class="rounded-md px-3 py-1.5 font-bold transition-all cursor-pointer whitespace-nowrap"
-                                            :class="activeViewMode === 'table' ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80' : 'text-slate-600 hover:text-slate-900'"
-                                            @click="activeViewMode = 'table'"
-                                        >
-                                            Data
-                                        </button>
-                                        <span class="mx-0.5 h-3.5 w-px bg-slate-300"></span>
-                                        <button
-                                            type="button"
-                                            class="rounded-md px-3 py-1.5 font-medium text-slate-700 hover:bg-white hover:text-[#0D542B] transition-all cursor-pointer whitespace-nowrap"
+                                            class="grafik-tombol"
                                             @click="handleDownloadChart"
                                             title="Unduh gambar grafik saat ini (PNG)"
                                         >
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
                                             Unduh Grafik
                                         </button>
-                                        <span class="mx-0.5 h-3.5 w-px bg-slate-300"></span>
                                         <button
                                             type="button"
-                                            class="rounded-md px-3 py-1.5 font-medium text-slate-700 hover:bg-white hover:text-[#0D542B] transition-all cursor-pointer whitespace-nowrap"
+                                            class="grafik-tombol"
                                             @click="printCategoryReport"
                                             title="Unduh laporan analisis lengkap kategori ini (PDF)"
                                         >
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v15H6zM14 2v5h5M9 13h7M9 17h7" /></svg>
                                             Laporan PDF
                                         </button>
                                     </div>
@@ -1075,7 +1067,7 @@ onBeforeUnmount(() => {
                             <!-- BANNER FILTER GRAFIK AKTIF (CROSS-FILTERING FEEDBACK) -->
                             <div
                                 v-if="selectedItem"
-                                class="mt-4 flex items-center justify-between rounded-lg bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900 border border-emerald-200"
+                                class="mt-4 grafik-filter-aktif"
                             >
                                 <div class="flex items-center gap-2">
                                     <span class="inline-block h-2 w-2 rounded-full bg-[#0D542B]"></span>
@@ -1083,7 +1075,7 @@ onBeforeUnmount(() => {
                                 </div>
                                 <button
                                     type="button"
-                                    class="font-bold underline hover:text-emerald-700 cursor-pointer"
+                                    class="grafik-tombol grafik-tombol-kecil"
                                     @click="resetSelection"
                                 >
                                     Hapus filter grafik
@@ -1170,7 +1162,7 @@ onBeforeUnmount(() => {
 
                         <!-- TAMPILAN DATA RINGKASAN TABULASI (ACTIVE VIEW MODE = 'TABLE') -->
                         <div v-else class="mt-5 overflow-x-auto rounded-lg border border-slate-200">
-                            <table class="w-full min-w-[720px] text-left text-xs">
+                            <table class="tabel-admin w-full min-w-[720px] text-left text-xs">
                                 <thead class="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
                                     <tr v-if="selectedIndicatorKey === 'kinerja'">
                                         <th v-for="col in kinerjaSummaryTable.columns" :key="col.key" class="px-3.5 py-3" :class="col.align === 'right' ? 'text-right' : (col.align === 'center' ? 'text-center' : 'text-left')">
@@ -1238,7 +1230,7 @@ onBeforeUnmount(() => {
 
                                 <!-- Tabel Inline Responden -->
                                 <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200">
-                                    <table class="w-full min-w-[760px] text-left text-xs">
+                                    <table class="tabel-admin w-full min-w-[760px] text-left text-xs">
                                         <thead class="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
                                             <tr>
                                                 <th class="w-12 px-3.5 py-3 text-center">No</th>
@@ -1272,12 +1264,12 @@ onBeforeUnmount(() => {
                                                 </td>
                                                 <!-- Kolom Nilai Reaktif Sesuai Pilihan Grafik -->
                                                 <td v-if="selectedItem?.type === 'aspek_opsi'" class="px-3.5 py-2.5 text-center">
-                                                    <span class="rounded bg-emerald-100 px-2 py-0.5 text-xs font-bold text-[#0D542B]">
+                                                    <span class="grafik-label">
                                                         {{ getRecordAnswer(record, selectedItem.kode) || selectedItem.opsi }}
                                                     </span>
                                                 </td>
                                                 <td v-else-if="selectedItem?.type === 'kesiapan'" class="px-3.5 py-2.5 text-center">
-                                                    <span class="rounded bg-emerald-100 px-2 py-0.5 text-xs font-bold text-[#0D542B]">
+                                                    <span class="grafik-label">
                                                         {{ getRecordAnswer(record, 'tingkat_kesiapan_kerja') || selectedItem.label }}
                                                     </span>
                                                 </td>
@@ -1287,7 +1279,7 @@ onBeforeUnmount(() => {
                                                 <td class="px-3.5 py-2.5 text-center">
                                                     <Link
                                                         :href="detailUrl(record)"
-                                                        class="rounded bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-200 transition-colors"
+                                                        class="grafik-tombol grafik-tombol-kecil"
                                                     >
                                                         Detail
                                                     </Link>
@@ -1303,11 +1295,12 @@ onBeforeUnmount(() => {
                                 </div>
 
                                 <!-- Kontrol Paginasi -->
-                                <div class="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
+                                <div class="mt-4 flex flex-col items-center justify-end gap-3 sm:flex-row sm:gap-4">
                                     <div class="text-xs text-slate-500">
                                         Menampilkan {{ paginatedRecords.length ? (currentPage - 1) * rowsPerPage + 1 : 0 }} - {{ Math.min(currentPage * rowsPerPage, filteredRecords.length) }} dari {{ filteredRecords.length }} responden
                                     </div>
                                     <PaginationControls
+                                        chart-style
                                         :current-page="currentPage"
                                         :total="filteredRecords.length"
                                         :page-size="rowsPerPage"
@@ -1339,12 +1332,12 @@ onBeforeUnmount(() => {
                         <!-- Banner Filter Grafik Aktif jika Ada -->
                         <div
                             v-if="selectedItem"
-                            class="mt-4 flex items-center justify-between rounded-lg bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900 border border-emerald-200"
+                            class="mt-4 grafik-filter-aktif"
                         >
                             <span>Filter grafik aktif: <strong>{{ selectedFilterLabel }}</strong> ({{ selectedRecords.length }} alumni)</span>
                             <button
                                 type="button"
-                                class="font-bold underline hover:text-emerald-700 cursor-pointer"
+                                class="grafik-tombol grafik-tombol-kecil"
                                 @click="resetSelection"
                             >
                                 Hapus filter grafik
@@ -1353,7 +1346,7 @@ onBeforeUnmount(() => {
 
                         <!-- Tabel Utama Data Responden -->
                         <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200">
-                            <table class="w-full min-w-[800px] text-left text-xs">
+                            <table class="tabel-admin w-full min-w-[800px] text-left text-xs">
                                 <thead class="border-b border-slate-200 bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
                                     <tr>
                                         <th class="w-12 px-3.5 py-3 text-center">No</th>
@@ -1393,7 +1386,7 @@ onBeforeUnmount(() => {
                                                 :href="record.linkedin_url"
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                class="font-bold text-sky-700 hover:underline"
+                                                class="tombol tombol-sekunder tombol-kecil"
                                             >
                                                 Profil
                                             </a>
@@ -1402,7 +1395,7 @@ onBeforeUnmount(() => {
                                         <td class="px-3.5 py-2.5 text-center">
                                             <Link
                                                 :href="detailUrl(record)"
-                                                class="rounded bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-200 transition-colors"
+                                                class="grafik-tombol grafik-tombol-kecil"
                                             >
                                                 Detail
                                             </Link>
@@ -1418,11 +1411,12 @@ onBeforeUnmount(() => {
                         </div>
 
                         <!-- Kontrol Paginasi -->
-                        <div class="mt-4 flex flex-col items-center justify-between gap-3 sm:flex-row">
+                        <div class="mt-4 flex flex-col items-center justify-end gap-3 sm:flex-row sm:gap-4">
                             <div class="text-xs text-slate-500">
                                 Menampilkan {{ paginatedRecords.length ? (currentPage - 1) * rowsPerPage + 1 : 0 }} - {{ Math.min(currentPage * rowsPerPage, filteredRecords.length) }} dari {{ filteredRecords.length }} responden
                             </div>
                             <PaginationControls
+                                chart-style
                                 :current-page="currentPage"
                                 :total="filteredRecords.length"
                                 :page-size="rowsPerPage"

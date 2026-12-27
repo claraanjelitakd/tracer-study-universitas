@@ -49,8 +49,8 @@ const summary = computed(() => props.chart?.summary || {});
 // Palet warna 3 segmen status UMP (Abu-abu kiri -> Merah tengah -> Hijau kanan); ubah kode hex di sini untuk ganti warna.
 const umpStatusColors = {
     unavailable: '#CBD5E1', // Abu-abu slate muda: gaji/UMP belum dapat dibandingkan.
-    below: '#DC2626',       // Merah: pendapatan di bawah ambang 1,2x UMP provinsi.
-    above: '#0D542B',       // Hijau UKDW: pendapatan memenuhi >= 1,2x UMP provinsi.
+    below: '#B91C1C',       // Merah: pendapatan di bawah ambang 1,2x UMP provinsi.
+    above: '#1E6B37',       // Hijau UKDW: pendapatan memenuhi >= 1,2x UMP provinsi.
 };
 
 // Urutan baku role karier dari atas ke bawah agar tampilan tab Status UMP dan Masa Tunggu selalu seragam.
@@ -68,35 +68,6 @@ const getRoleSortIndex = (role) => {
     // Mencari posisi role pada daftar urutan baku.
     const idx = CANONICAL_ROLE_ORDER.indexOf(role);
     return idx === -1 ? 99 : idx;
-};
-
-// Fungsi formatter label di dalam segmen batang bertumpuk; menyembunyikan label jika segmen terlalu sempit agar tidak tumpang tindih.
-const formatStackPercentageLabel = ({ data }) => {
-    // Jumlah alumni pada segmen batang.
-    const count = Number(data?.count || 0);
-    // Total responden pada baris role karier terkait.
-    const total = Number(data?.total || 0);
-    // Persentase segmen terhadap total role karier.
-    const percentage = Number(data?.percentage || 0);
-    // Batas maksimum sumbu X untuk mengukur proporsi lebar segmen.
-    const axisMax = Number(data?.axisMax || 0);
-    if (!count || percentage < 7) return '';
-
-    // Rasio lebar segmen relatif terhadap sumbu X grafik.
-    const widthRatio = axisMax > 0 ? (count / axisMax) : (percentage / 100);
-
-    // Jika segmen terlalu sempit (< 6% lebar chart atau kurang dari 3 responden pada skala besar), sembunyikan label
-    if (widthRatio < 0.06 || (axisMax >= 40 && count < 3)) {
-        return '';
-    }
-
-    // Jika segmen cukup lebar (>= 8% lebar chart dan >= 12% dari total baris), tampilkan persentase dan rasio jumlah
-    if (widthRatio >= 0.08 && percentage >= 12 && total > 0) {
-        return `${formatPercentage(percentage)} (${formatNumber(count, 0)}/${formatNumber(total, 0)})`;
-    }
-
-    // Jika sedang, tampilkan hanya persentase agar ringkas dan tidak menabrak batas bar
-    return formatPercentage(percentage);
 };
 
 // Memetakan role_stats dari backend (tanpa hitung ulang records) dan mengurutkannya sesuai CANONICAL_ROLE_ORDER.
@@ -125,8 +96,6 @@ const umpCompositionOption = computed(() => {
     const categories = ['Belum dapat dibandingkan', 'Di bawah 1,2× UMP', 'Di atas 1,2× UMP'];
     // Urutan warna segmen diambil dari umpStatusColors.
     const colors = [umpStatusColors.unavailable, umpStatusColors.below, umpStatusColors.above];
-    // Warna teks di dalam masing-masing segmen (gelap untuk abu-abu, putih untuk merah & hijau).
-    const labelColors = ['#0F172A', '#FFFFFF', '#FFFFFF'];
     // Mencari total responden terbanyak di satu role untuk batas sumbu X.
     const maxTotal = Math.max(1, ...rows.map((item) => item.count));
     // Membulatkan batas atas sumbu X ke kelipatan 10 terdekat (minimal 10).
@@ -137,8 +106,7 @@ const umpCompositionOption = computed(() => {
         ...baseOption(records.value.length),
         // Mengunci palet warna tema agar normalizer global mempertahankan urutan Abu-abu -> Merah -> Hijau.
         themePalette: colors,
-        // Menyembunyikan legend bawaan ECharts karena legenda sudah ditampilkan dengan HTML di slot #before-chart.
-        legend: { show: false },
+        legend: { show: true }, // Letak dan gaya legenda diatur terpusat di normalizeAnalyticsOption().
         // Mengatur margin area plot; containLabel: true memastikan nama role di sumbu Y tidak terpotong.
         grid: { left: 24, right: 80, top: 20, bottom: 44, containLabel: true },
         // Sumbu X (horizontal): nilai jumlah alumni dari 0 hingga axisMax.
@@ -172,8 +140,7 @@ const umpCompositionOption = computed(() => {
             barMaxWidth: 26,
             // Warna segmen dari array colors.
             itemStyle: { color: colors[index] },
-            // Label persentase di dalam segmen memakai formatStackPercentageLabel dan warna dari labelColors.
-            label: { show: true, position: 'inside', formatter: formatStackPercentageLabel, color: labelColors[index], fontWeight: 700, fontSize: 10 },
+            label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
             // Memetakan nilai jumlah dan persentase per role untuk tiap segmen.
             data: rows.map((item) => ({
                 name: item.role,
@@ -204,31 +171,27 @@ const waitTimeOption = computed(() => {
             key: 'unavailable',
             label: 'Belum Tersedia',
             color: '#CBD5E1',
-            textColor: '#0F172A',
             stackOrder: 0,
             getCount: (item) => Number(item.counts?.['Masa Tunggu Tidak Tersedia'] || 0),
         },
         {
             key: 'over_12',
             label: '≥12 bulan (Tidak Berbobot)',
-            color: '#DC2626',
-            textColor: '#FFFFFF',
+            color: '#B91C1C',
             stackOrder: 1,
             getCount: (item) => Number(item.counts?.['≥12 bulan'] || 0),
         },
         {
             key: '6_to_12',
             label: '6–<12 bulan (Menengah)',
-            color: '#D97706',
-            textColor: '#FFFFFF',
+            color: '#FACC15',
             stackOrder: 2,
             getCount: (item) => Number(item.counts?.['6–<12 bulan'] || 0),
         },
         {
             key: 'under_6_or_before',
             label: '<6 bulan / Sebelum Lulus (Utama)',
-            color: '#0D542B',
-            textColor: '#FFFFFF',
+            color: '#1E6B37',
             stackOrder: 3,
             // Menggabungkan kategori 'Sebelum Lulus' dan '<6 bulan' menjadi satu segmen hijau utama.
             getCount: (item) => Number(item.counts?.['Sebelum Lulus'] || 0) + Number(item.counts?.['<6 bulan'] || 0),
@@ -244,8 +207,7 @@ const waitTimeOption = computed(() => {
         ...baseOption(records.value.length),
         // Mengunci palet warna 4 segmen masa tunggu.
         themePalette: segmentDefs.map((s) => s.color),
-        // Menyembunyikan legend bawaan ECharts karena legenda sudah dibuat di slot #before-chart.
-        legend: { show: false },
+        legend: { show: true }, // Letak dan gaya legenda diatur terpusat di normalizeAnalyticsOption().
         // Mengatur margin area plot; containLabel: true agar label sumbu tidak terpotong.
         grid: { left: 24, right: 80, top: 20, bottom: 44, containLabel: true },
         // Sumbu X (horizontal): jumlah alumni dari 0 hingga axisMax.
@@ -281,8 +243,7 @@ const waitTimeOption = computed(() => {
             barMaxWidth: 26,
             // Warna segmen dari segmentDefs.
             itemStyle: { color: seg.color },
-            // Label persentase di dalam segmen memakai formatStackPercentageLabel dan warna dari seg.textColor.
-            label: { show: true, position: 'inside', formatter: formatStackPercentageLabel, color: seg.textColor, fontWeight: 700, fontSize: 10 },
+            label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
             // Memetakan jumlah dan persentase masa tunggu per role untuk tiap segmen.
             data: rows.map((item) => {
                 // Jumlah alumni pada segmen masa tunggu ini.
@@ -456,58 +417,5 @@ const views = computed(() => [
         @select="emit('select', $event)"
         @reset="emit('reset')"
     >
-        <!-- Slot di atas area grafik ECharts: legenda warna dinamis sesuai tab aktif (view.key). -->
-        <template #before-chart="{ view }">
-            <div class="mb-3">
-                <!-- Legenda Status UMP jika tab aktif adalah Status UMP (Urutan Kiri ke Kanan: Abu-abu -> Merah -> Hijau) -->
-                <div
-                    v-if="view?.key === 'ump-composition'"
-                    class="flex flex-wrap items-center gap-x-3.5 gap-y-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-700"
-                >
-                    <span class="font-bold text-slate-900 pr-3 border-r border-slate-300">Status Pendapatan vs 1,2× UMP:</span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="h-3 w-3 rounded-xs bg-[#CBD5E1]"></span>
-                        <span><strong>Abu-abu:</strong> Belum dapat dibandingkan</span>
-                    </span>
-                    <span class="text-slate-300 hidden sm:inline">|</span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="h-3 w-3 rounded-xs bg-[#DC2626]"></span>
-                        <span><strong>Merah:</strong> Di bawah 1,2× UMP</span>
-                    </span>
-                    <span class="text-slate-300 hidden sm:inline">|</span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="h-3 w-3 rounded-xs bg-[#0D542B]"></span>
-                        <span><strong>Hijau:</strong> Di atas 1,2× UMP (Memenuhi)</span>
-                    </span>
-                </div>
-
-                <!-- Legenda Masa Tunggu jika tab aktif adalah Masa Tunggu (Urutan Kiri ke Kanan: Abu-abu -> Merah -> Kuning -> Hijau) -->
-                <div
-                    v-else-if="view?.key === 'wait-time'"
-                    class="flex flex-wrap items-center gap-x-3.5 gap-y-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-700"
-                >
-                    <span class="font-bold text-slate-900 pr-3 border-r border-slate-300">Kategori Masa Tunggu:</span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="h-3 w-3 rounded-xs bg-[#CBD5E1]"></span>
-                        <span><strong>Abu-abu:</strong> Belum Tersedia</span>
-                    </span>
-                    <span class="text-slate-300 hidden sm:inline">|</span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="h-3 w-3 rounded-xs bg-[#DC2626]"></span>
-                        <span><strong>Merah:</strong> &ge;12 bulan (Tidak Berbobot)</span>
-                    </span>
-                    <span class="text-slate-300 hidden sm:inline">|</span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="h-3 w-3 rounded-xs bg-[#D97706]"></span>
-                        <span><strong>Kuning:</strong> 6–&lt;12 bulan (Menengah)</span>
-                    </span>
-                    <span class="text-slate-300 hidden sm:inline">|</span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="h-3 w-3 rounded-xs bg-[#0D542B]"></span>
-                        <span><strong>Hijau:</strong> &lt;6 bulan / Sebelum Lulus (Utama)</span>
-                    </span>
-                </div>
-            </div>
-        </template>
     </AnalyticsTabbedContainer>
 </template>

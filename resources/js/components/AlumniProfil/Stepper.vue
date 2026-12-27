@@ -27,11 +27,11 @@ const emit = defineEmits(['select-tab']);
 <template>
     <!-- Stepper Responsif: Tetap proporsional dan fleksibel di HP tanpa scrollbar paksa -->
     <div class="w-full bg-white/95 backdrop-blur-md border-b border-gray-200 overflow-x-auto py-2.5 sm:py-4 no-scrollbar rounded-t-2xl shadow-2xs">
-        <div class="flex items-center justify-between px-3 sm:px-10 md:px-14 w-full min-w-full sm:min-w-[500px]">
+        <div class="flex items-start justify-between px-1 sm:px-6 md:px-10 w-full min-w-full sm:min-w-[500px]">
             <template v-for="(tab, index) in tabs" :key="tab.id">
                 <!-- Bulatan & Label Tahapan Stepper Profil -->
                 <div 
-                    class="flex flex-col items-center justify-center group px-1 sm:px-2 py-1 transition-all shrink-0 sm:shrink"
+                    class="flex flex-col items-center justify-center group px-0.5 sm:px-2 py-1 transition-all flex-1 basis-0 min-w-0 text-center"
                     :class="canSelectTab(tab.id) ? 'cursor-pointer' : 'cursor-not-allowed opacity-55'"
                     @click="canSelectTab(tab.id) && emit('select-tab', tab.id)"
                     :title="canSelectTab(tab.id) ? ('Langkah ' + tab.step + ': ' + tab.name) : 'Lengkapi langkah sebelumnya terlebih dahulu'"
@@ -48,12 +48,14 @@ const emit = defineEmits(['select-tab']);
                                 'bg-slate-100 text-slate-500 border border-slate-300 group-hover:bg-slate-200 group-hover:text-slate-700')
                         ]"
                     >
-                        <span>{{ tab.step }}</span>
+                        <!-- Langkah yang sudah lengkap memakai centang, sama seperti stepper kuesioner -->
+                        <svg v-if="isTabCompleted(tab.id)" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                        <span v-else>{{ tab.step }}</span>
                     </div>
 
                     <!-- Judul Nama Langkah di Bawah Lingkaran -->
                     <span
-                        class="text-[10px] sm:text-xs mt-1 sm:mt-1.5 text-center leading-tight transition-colors line-clamp-1 sm:line-clamp-none max-w-[85px] sm:max-w-none"
+                        class="hidden sm:block text-xs mt-1.5 text-center leading-tight transition-colors"
                         :class="[
                             activeTab === tab.id
                                 ? 'text-[#0D542B] font-extrabold' :
@@ -68,13 +70,13 @@ const emit = defineEmits(['select-tab']);
                     <!-- Keterangan Status Kelengkapan Langkah -->
                     <span
                         v-if="isTabCompleted(tab.id)"
-                        class="text-[8px] sm:text-[10px] text-emerald-700 font-bold mt-0.5"
+                        class="hidden sm:block text-xs text-emerald-700 font-bold mt-0.5"
                     >
                         Sudah Lengkap
                     </span>
                     <span
                         v-else
-                        class="hidden sm:inline-block text-[9px] sm:text-[10px] text-slate-400 font-normal mt-0.5"
+                        class="hidden sm:inline-block text-xs text-slate-400 font-normal mt-0.5"
                     >
                         {{ tab.subtitle }}
                     </span>
@@ -83,11 +85,14 @@ const emit = defineEmits(['select-tab']);
                 <!-- Garis Penghubung Antar Lingkaran Stepper (Fleksibel mengecil di HP) -->
                 <div
                     v-if="index < tabs.length - 1"
-                    class="flex-1 h-0.5 sm:h-1.5 rounded-full transition-colors duration-300 mx-1.5 sm:mx-6 min-w-[12px] sm:min-w-[30px]"
+                    class="mt-5 sm:mt-6 flex-none h-0.5 sm:h-1.5 rounded-full transition-colors duration-300 w-1.5 -mx-[3px] sm:w-10 sm:-mx-5 lg:w-24 lg:-mx-12"
                     :class="isTabCompleted(tab.id) ? 'bg-[#0D542B]' : 'bg-slate-200'"
                 ></div>
             </template>
         </div>
+        <p class="sm:hidden px-3 pt-1 text-center text-sm font-bold text-[#0D542B]">
+            {{ tabs.find((tab) => tab.id === activeTab)?.name }}<template v-if="isTabCompleted(activeTab)"> (sudah lengkap)</template>
+        </p>
     </div>
 </template>
 

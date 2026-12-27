@@ -399,26 +399,17 @@ const handleSendPasswordResetLink = (userData) => {
                 <!-- Tab Navigasi Role & Tombol Aksi Sinkronisasi -->
                 <div class="bg-white p-3 rounded-xl border border-gray-300 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <!-- Tab Kategori Peran (Role) -->
-                    <div class="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 text-xs">
+                    <div class="grafik-pilihan">
                         <button
                             v-for="tab in roleTabs"
                             :key="tab.role"
                             type="button"
                             @click="selectTab(tab.role)"
-                            :class="[
-                                'flex items-center gap-2 px-3.5 py-2 rounded-lg font-medium transition-colors whitespace-nowrap text-xs cursor-pointer',
-                                selectedRole === tab.role
-                                    ? 'bg-[#0D542B] text-white shadow-xs font-semibold'
-                                    : 'bg-gray-50 text-gray-700 hover:bg-gray-100 hover:text-gray-900 border border-gray-200'
-                            ]"
+                            class="grafik-pilihan-item"
+                            :class="{ 'grafik-pilihan-aktif': selectedRole === tab.role }"
                         >
                             <span>{{ tab.label }}</span>
-                            <span
-                                :class="[
-                                    'px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums',
-                                    selectedRole === tab.role ? 'bg-white/20 text-white' : 'bg-white text-gray-600 border border-gray-200'
-                                ]"
-                            >
+                            <span class="tabular-nums">
                                 {{ tab.count }}
                             </span>
                         </button>
@@ -430,13 +421,13 @@ const handleSendPasswordResetLink = (userData) => {
                             type="button"
                             @click="openSyncModal"
                             :disabled="isSyncing"
-                            class="flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold bg-[#0D542B] text-white hover:bg-[#0a4222] transition-colors shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                            class="tombol"
                         >
                             <span v-if="isSyncing">Menyinkronkan...</span>
                             <span v-else>Sinkronkan Akun Alumni</span>
                             <span
                                 v-if="stats?.unsynced_alumni_count > 0 && !isSyncing"
-                                class="px-1.5 py-0.5 rounded-full text-[10px] bg-[#FDC700] text-gray-900 font-bold tabular-nums"
+                                class="tabular-nums"
                             >
                                 {{ stats.unsynced_alumni_count }} Baru
                             </span>
@@ -470,7 +461,7 @@ const handleSendPasswordResetLink = (userData) => {
                 <!-- Table Pengguna -->
                 <div class="bg-white rounded-xl border border-gray-300 shadow-2xs overflow-hidden">
                     <div class="overflow-x-auto">
-                        <table class="w-full min-w-full text-left border-collapse border border-gray-300 text-xs bg-white">
+                        <table class="tabel-admin w-full min-w-full text-left border-collapse border border-gray-300 text-xs bg-white">
                         <thead>
                             <tr class="bg-gray-100 text-gray-800 font-semibold border-b border-gray-300 text-[11px] whitespace-nowrap">
                                 <th class="border border-gray-300 px-2.5 py-2 text-center w-12 whitespace-nowrap">No</th>
@@ -505,10 +496,10 @@ const handleSendPasswordResetLink = (userData) => {
                                     </div>
                                 </td>
                                 <td class="border border-gray-300 px-3 py-2">
-                                    <span v-if="u.role === 'superadmin' || u.role?.startsWith('admin')" class="inline-block px-2.5 py-0.5 rounded-full font-semibold text-[10px] text-[#0D542B] bg-emerald-50 border border-emerald-200">
+                                    <span v-if="u.role === 'superadmin' || u.role?.startsWith('admin')" class="font-semibold text-[10px] text-[#0D542B]">
                                         {{ u.role === 'superadmin' ? 'Super Admin' : (u.role === 'admin_fakultas' ? 'Admin Fakultas' : (u.role === 'admin_prodi' ? 'Admin Prodi' : (u.role === 'admin_biro3' ? 'Admin Biro 3' : u.role))) }}
                                     </span>
-                                    <span v-else class="inline-block px-2.5 py-0.5 rounded-full font-semibold text-[10px] text-gray-700 bg-gray-100 border border-gray-200">
+                                    <span v-else class="font-semibold text-[10px] text-gray-700">
                                         {{ u.role === 'alumni' ? 'Alumni' : u.role }}
                                     </span>
                                 </td>
@@ -531,7 +522,7 @@ const handleSendPasswordResetLink = (userData) => {
                                         <button
                                             type="button"
                                             @click="openEditUserModal(u)"
-                                            class="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                                            class="tombol tombol-ikon tombol-sekunder"
                                             title="Sunting Pengguna"
                                         >
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -544,10 +535,7 @@ const handleSendPasswordResetLink = (userData) => {
                                             type="button"
                                             @click="handleSendPasswordResetLink(u)"
                                             :disabled="!hasValidEmail(u)"
-                                            :class="hasValidEmail(u)
-                                                ? 'text-gray-600 hover:text-[#0D542B] hover:bg-emerald-50 cursor-pointer'
-                                                : 'text-gray-300 cursor-not-allowed'"
-                                            class="p-1.5 rounded-lg transition-colors"
+                                            class="tombol tombol-ikon tombol-sekunder"
                                             :title="hasValidEmail(u) ? 'Kirim tautan reset kata sandi' : 'Isi email valid terlebih dahulu'"
                                         >
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -562,7 +550,7 @@ const handleSendPasswordResetLink = (userData) => {
                 </div>
 
                     <!-- Pagination akun memakai kontrol bersama agar tidak menampilkan semua nomor halaman mentah. -->
-                    <PaginationControls :pagination="users" summary-label="akun pengguna" />
+                    <PaginationControls class="px-4 pb-3" :pagination="users" summary-label="akun pengguna" />
                 </div>
             </main>
         </div>
@@ -586,7 +574,7 @@ const handleSendPasswordResetLink = (userData) => {
                         <button
                             type="button"
                             @click="closeEditUserModal"
-                            class="text-gray-400 hover:text-gray-600 p-1 rounded-md hover:bg-gray-100 transition-colors cursor-pointer"
+                            class="tombol tombol-ikon tombol-sekunder"
                         >
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -709,14 +697,14 @@ const handleSendPasswordResetLink = (userData) => {
                                 type="button"
                                 @click="closeEditUserModal"
                                 :disabled="isSubmitting"
-                                class="px-3.5 py-2 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                                class="tombol tombol-sekunder"
                             >
                                 Batal
                             </button>
                             <button
                                 type="submit"
                                 :disabled="isSubmitting"
-                                class="px-4 py-2 text-xs font-semibold text-white bg-[#0D542B] hover:bg-[#08381c] rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50 shadow-xs"
+                                class="tombol"
                             >
                                 <svg v-if="isSubmitting" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -751,7 +739,7 @@ const handleSendPasswordResetLink = (userData) => {
                         <button
                             type="button"
                             @click="closeSyncModal"
-                            class="text-white/70 hover:text-white p-1 rounded-lg hover:bg-white/10 transition-colors text-lg leading-none cursor-pointer"
+                            class="tombol tombol-ikon tombol-sekunder"
                             aria-label="Tutup"
                         >
                             &times;
@@ -787,7 +775,7 @@ const handleSendPasswordResetLink = (userData) => {
                     <!-- Tabel Daftar Calon Mahasiswa Lulusan -->
                     <div class="overflow-y-auto flex-1 p-6">
                         <div class="border border-gray-200 rounded-xl overflow-hidden shadow-2xs">
-                            <table class="w-full text-left border-collapse text-xs">
+                            <table class="tabel-admin w-full text-left border-collapse text-xs">
                                 <thead class="bg-gray-100 text-gray-800 font-semibold border-b border-gray-300 text-[11px] sticky top-0 z-10">
                                     <tr>
                                         <th class="p-3 w-10 text-center border-r border-gray-200">
@@ -858,7 +846,7 @@ const handleSendPasswordResetLink = (userData) => {
                             <button
                                 type="button"
                                 @click="closeSyncModal"
-                                class="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 transition-colors font-medium cursor-pointer"
+                                class="tombol tombol-sekunder"
                             >
                                 Batal
                             </button>
@@ -866,7 +854,7 @@ const handleSendPasswordResetLink = (userData) => {
                                 type="button"
                                 @click="submitSyncCandidates"
                                 :disabled="isSyncing || selectedCandidateNims.length === 0"
-                                class="px-4 py-2 bg-[#0D542B] text-white rounded-lg hover:bg-[#0a4222] transition-colors font-semibold shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                                class="tombol"
                             >
                                 <span v-if="isSyncing">Memproses...</span>
                                 <span v-else>Sinkronkan ({{ selectedCandidateNims.length }} Terpilih)</span>

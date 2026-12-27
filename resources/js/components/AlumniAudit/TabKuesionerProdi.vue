@@ -86,7 +86,7 @@ const filteredProdiSections = computed(() => {
                 </div>
                 <div class="flex items-center gap-2">
                     <span 
-                        class="px-2.5 py-0.5 rounded text-[11px] font-semibold border"
+                        class="grafik-status text-[11px] font-semibold"
                         :class="prodiEvaluasi?.is_complete ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'"
                     >
                         Status: {{ prodiEvaluasi?.is_complete ? 'Selesai (100%)' : `Belum Lengkap (${prodiEvaluasi?.percentage || 0}%)` }}
@@ -127,7 +127,7 @@ const filteredProdiSections = computed(() => {
         <!-- Tabel Data Kuesioner Prodi -->
         <div class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
+                <table class="tabel-admin w-full text-left border-collapse">
                     <thead>
                         <tr class="bg-slate-50 text-slate-700 border-b border-slate-200 text-[11px] uppercase font-bold tracking-wider">
                             <th class="w-12 text-center py-2.5 px-3 border-r border-slate-200">No</th>
@@ -181,10 +181,10 @@ const filteredProdiSections = computed(() => {
                                 </td>
 
                                 <td v-if="!q.is_header" class="text-center py-2 px-3 border-r border-slate-100">
-                                    <span v-if="q.is_mandatory" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                    <span v-if="q.is_mandatory" class="text-[10px] font-semibold text-amber-800">
                                         Wajib
                                     </span>
-                                    <span v-else class="px-2 py-0.5 rounded text-[10px] font-normal bg-slate-50 text-slate-500">
+                                    <span v-else class="text-[10px] font-normal text-slate-500">
                                         Opsional
                                     </span>
                                 </td>

@@ -52,16 +52,16 @@ const statusTarget = computed(() => Number(summary.value.status_target || 60));
 const getStatus = (percentage) => {
     // Jika persentase >= target universitas, status Hijau (#0D542B).
     if (percentage >= statusTarget.value) {
-        return { key: 'green', label: 'Hijau: >= Target', color: '#0D542B' };
+        return { key: 'green', label: '>= Target', color: '#1E6B37' };
     }
 
-    // Jika persentase minimal 75% dari target, status Kuning/Amber (#D97706).
+    // Jika persentase minimal 75% dari target, status Kuning/Amber (#FFC72C).
     if (percentage >= statusTarget.value * 0.75) {
-        return { key: 'yellow', label: 'Kuning: 75%-<100% Target', color: '#D97706' };
+        return { key: 'yellow', label: '75%-<100% Target', color: '#FACC15' };
     }
 
-    // Jika di bawah 75% target, status Merah (#DC2626).
-    return { key: 'red', label: 'Merah: <75% Target', color: '#DC2626' };
+    // Jika di bawah 75% target, status Merah (#B91C1C).
+    return { key: 'red', label: '<75% Target', color: '#B91C1C' };
 };
 
 // Memetakan series dari backend menjadi baris siap pakai untuk grafik dan tabel, lalu mengurutkannya sesuai sortAsc.
@@ -108,8 +108,8 @@ const chartOption = computed(() => {
     // Definisi 2 segmen batang bertumpuk: kiri = belum tepat waktu (merah), kanan = tepat waktu (hijau).
     // Kalau mau ganti warna batang merah/hijau atau teks legendanya, edit properti color/label di dua baris ini.
     const segmentDefinitions = [
-        { key: 'late', valueKey: 'late', label: 'Merah: Belum Tepat Waktu (> 4 Thn)', color: '#DC2626', stackOrder: 0 },
-        { key: 'on_time', valueKey: 'onTime', label: 'Hijau: Tepat Waktu (<= 4 Thn)', color: '#0D542B', stackOrder: 1 },
+        { key: 'late', valueKey: 'late', label: 'Belum Tepat Waktu (> 4 Thn)', color: '#B91C1C', stackOrder: 0 },
+        { key: 'on_time', valueKey: 'onTime', label: 'Tepat Waktu (<= 4 Thn)', color: '#1E6B37', stackOrder: 1 },
     ];
 
     return {
@@ -119,8 +119,7 @@ const chartOption = computed(() => {
         themePalette: segmentDefinitions.map((item) => item.color),
         // Mengosongkan graphic bawaan agar tidak tumpang tindih dengan toolbar HTML di atas grafik.
         graphic: [],
-        // Menyembunyikan legend bawaan ECharts karena legenda sudah dibuat khusus dengan HTML di slot #before-chart.
-        legend: { show: false },
+        legend: { show: true }, // Letak dan gaya legenda diatur terpusat di normalizeAnalyticsOption().
         // Mengatur jarak area plot terhadap tepi kanvas; containLabel: true mencegah nama prodi terpotong.
         grid: { left: 24, right: 72, top: 24, bottom: 46, containLabel: true },
         // Konfigurasi sumbu X (horizontal) untuk menampilkan jumlah mahasiswa dalam satuan orang.
@@ -192,27 +191,7 @@ const chartOption = computed(() => {
                         return !props.selectedLabel || props.selectedLabel === row?.nama_prodi ? 1 : 0.22;
                     },
                 },
-                // Label teks persentase dan rasio langsung di dalam segmen batang.
-                label: {
-                    // Menampilkan label di dalam batang.
-                    show: true,
-                    // Posisi teks di tengah dalam segmen batang.
-                    position: 'inside',
-                    // Sembunyikan label jika persentase < 8% agar tidak bertumpuk; tampilkan rasio lengkap hanya jika >= 28% agar teks tidak meluber keluar segmen sempit.
-                    formatter: ({ data }) => {
-                        if (!data?.value || data.percentage < 8) return '';
-
-                        // Tampilkan rasio jumlah jika segmen cukup lebar (>= 28%), atau persentase saja jika segmen sempit.
-                        return data.percentage >= 28
-                            ? `${formatPercentage(data.percentage)} (${data.count}/${data.total})`
-                            : `${formatPercentage(data.percentage)}`;
-                    },
-                    // Warna teks label putih (#FFFFFF) agar kontras di atas batang merah dan hijau.
-                    color: '#FFFFFF',
-                    // Tebal font bold (700) ukuran 10px.
-                    fontWeight: 700,
-                    fontSize: 10,
-                },
+                label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
                 // Data tiap batang per prodi: menyimpan value, percentage, count, total, dan prodi untuk tooltip & klik.
                 data: rows.map((item) => ({
                     name: item.nama_prodi,
@@ -327,36 +306,22 @@ const views = computed(() => [{
         @select="emit('select', $event)"
         @reset="emit('reset')"
     >
-        <!-- Slot di atas area grafik ECharts: berisi filter urutan capaian dan legenda status warna. -->
+        <!-- Slot di atas area grafik ECharts: berisi tombol urutan capaian. -->
         <template #before-chart>
-            <div class="mb-3 space-y-2.5">
+            <div class="mb-3 space-y-4">
                 <!-- Filter / Pemilihan Sub-bagian: Toggle Urutan Capaian Prodi (Tertinggi <-> Terendah) -->
                 <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <!-- Tombol klik untuk membalik urutan batang prodi (Tertinggi -> Terendah atau sebaliknya). -->
                     <button
                         type="button"
-                        class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-700 transition-colors hover:bg-slate-100"
+                        class="grafik-tombol"
                         @click="sortAsc = !sortAsc"
                     >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16m-4-4 4 4 4-4M17 20V4m-4 4 4-4 4 4" /></svg>
                         <span>Urutan:</span>
-                        <span class="font-bold text-[#0D542B]">{{ sortAsc ? 'Terendah -> Tertinggi' : 'Tertinggi -> Terendah' }}</span>
+                        <span>{{ sortAsc ? 'Terendah → Tertinggi' : 'Tertinggi → Terendah' }}</span>
                     </button>
                     <span class="text-[11px] text-slate-500">AEE menghitung lulusan S1 tepat waktu (&le; 4 tahun) dengan status akademik Lulus.</span>
-                </div>
-
-                <!-- Legenda Status Capaian yang Konsisten dengan Palet & Ambang Target -->
-                <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2 text-[11px] text-slate-600">
-                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                        <span class="font-bold text-slate-800">Status Capaian:</span>
-                        <span class="inline-flex items-center gap-1.5">
-                            <span class="h-2.5 w-2.5 rounded-xs bg-[#DC2626]"></span>
-                            <strong>Merah (Kiri):</strong> Belum Tepat Waktu (&gt; 4 Tahun)
-                        </span>
-                        <span class="inline-flex items-center gap-1.5">
-                            <span class="h-2.5 w-2.5 rounded-xs bg-[#0D542B]"></span>
-                            <strong>Hijau (Kanan):</strong> Tepat Waktu (&le; 4 Tahun)
-                        </span>
-                    </div>
                 </div>
             </div>
         </template>

@@ -87,10 +87,10 @@ const selectAspect = (index) => {
 
 // Kamus warna utama grafik kompetensi mengikuti tema hijau UKDW; ganti kode hex di sini untuk mengubah warna garis/batang.
 const chartColors = {
-    // Warna hijau institusi UKDW (#0D542B) untuk garis Potential (tuntutan kerja) dan batang saat lulus pada komparasi.
-    potential: '#0D542B',
-    // Warna hijau emerald (#059669) untuk garis Performance (bekal saat lulus) pada Diagram Gap.
-    performance: '#059669',
+    // Dibutuhkan pekerjaan (Potential): hijau lembut di diagram gap maupun komparasi.
+    potential: analyticsColors.scaleFour,
+    // Bekal saat lulus (Performance): hijau UKDW di diagram gap maupun komparasi.
+    performance: analyticsColors.scaleFive,
     // Warna teks label sumbu Y pada grafik komparasi (#64748B).
     axis: '#64748B',
     // Warna garis bantu kisi horizontal (#E2E8F0).
@@ -129,7 +129,7 @@ const gapDiagramOption = computed(() => {
     // Warna garis tepi segitiga dan garis penghubung vertikal di sisi kanan.
     const gapBorderColor = isDeficit ? 'rgba(234, 88, 12, 0.55)' : 'rgba(13, 84, 43, 0.55)';
     // Warna teks selisih poin di tengah segitiga THE GAP.
-    const gapTextColor = isDeficit ? '#9A3412' : '#0D542B';
+    const gapTextColor = isDeficit ? '#9A3412' : '#1E6B37';
 
     // Mengembalikan objek konfigurasi lengkap ECharts untuk Diagram Gap Analysis.
     return {
@@ -151,7 +151,7 @@ const gapDiagramOption = computed(() => {
                 color: '#64748B',
             },
         },
-        // Legenda garis Potential vs Performance di bagian bawah kanvas.
+        // Legenda garis Potential vs Performance; letak dan gayanya diatur di normalizeAnalyticsOption().
         legend: {
             show: true,
             bottom: 10,
@@ -163,10 +163,10 @@ const gapDiagramOption = computed(() => {
                 'Performance (Where We Are) - Bekal Saat Lulus',
             ],
         },
-        // Mengatur margin area plot; right: 250 memberi ruang lebar agar label keterangan di kanan titik tidak terpotong.
+        // Mengatur margin area plot; right: 400 memberi ruang untuk label di kanan titik dan legenda.
         grid: {
             left: 48,
-            right: 250,
+            right: 400,
             top: 76,
             bottom: 64,
             containLabel: true,
@@ -207,7 +207,7 @@ const gapDiagramOption = computed(() => {
                 <div class="space-y-1 p-1">
                     <p class="font-extrabold text-sm border-b pb-1 text-[#0D542B]">${item.label}</p>
                     <p class="text-xs text-slate-600">Potential (Tuntutan Kerja): <strong class="text-[#0D542B]">${needScore}</strong></p>
-                    <p class="text-xs text-slate-600">Performance (Saat Lulus): <strong class="text-emerald-700">${gradScore}</strong></p>
+                    <p class="text-xs text-slate-600">Performance (Saat Lulus): <strong class="text-[#0D542B]">${gradScore}</strong></p>
                     <p class="text-xs text-slate-600">Gap Selisih: <strong class="${isDeficit ? 'text-amber-700' : 'text-[#0D542B]'}">${gapSign} poin</strong> (${statusText})</p>
                 </div>
             `,
@@ -314,13 +314,13 @@ const gapDiagramOption = computed(() => {
                 z: 5,
                 // Dua titik data: baselineY di awal dan needScore di evaluasi dunia kerja.
                 data: [baselineY, needScore],
-                // Garis putus-putus tebal 3.5px berwarna Hijau UKDW (#0D542B).
+                // Garis putus-putus tebal 3.5px berwarna hijau lembut.
                 lineStyle: {
                     width: 3.5,
                     type: 'dashed',
                     color: chartColors.potential,
                 },
-                // Titik simpul berwarna Hijau UKDW dengan border putih 2.5px.
+                // Titik simpul berwarna hijau lembut dengan border putih 2.5px.
                 itemStyle: {
                     color: chartColors.potential,
                     borderColor: '#FFFFFF',
@@ -342,6 +342,8 @@ const gapDiagramOption = computed(() => {
                     },
                     position: 'right',
                     distance: 14,
+                    // Label garis yang lebih tinggi naik, yang lebih rendah turun, agar tidak bertumpuk saat selisihnya kecil.
+                    verticalAlign: isNeutral ? 'middle' : (needScore > gradScore ? 'bottom' : 'top'),
                     color: chartColors.potential,
                     fontSize: 11,
                     fontWeight: 700,
@@ -356,13 +358,13 @@ const gapDiagramOption = computed(() => {
                 z: 5,
                 // Dua titik data: baselineY di awal dan gradScore di evaluasi dunia kerja.
                 data: [baselineY, gradScore],
-                // Garis solid tebal 3.5px berwarna Hijau Emerald (#059669).
+                // Garis solid tebal 3.5px berwarna hijau UKDW.
                 lineStyle: {
                     width: 3.5,
                     type: 'solid',
                     color: chartColors.performance,
                 },
-                // Titik simpul berwarna Hijau Emerald dengan border putih 2.5px.
+                // Titik simpul berwarna hijau UKDW dengan border putih 2.5px.
                 itemStyle: {
                     color: chartColors.performance,
                     borderColor: '#FFFFFF',
@@ -381,6 +383,7 @@ const gapDiagramOption = computed(() => {
                     },
                     position: 'right',
                     distance: 14,
+                    verticalAlign: gradScore > needScore ? 'bottom' : 'top',
                     color: chartColors.performance,
                     fontSize: 11,
                     fontWeight: 700,
@@ -530,7 +533,7 @@ const unifiedOption = computed(() => {
                 `;
             },
         },
-        // Dua seri batang berpasangan: Kompetensi Saat Lulus (Hijau UKDW) dan Kompetensi Diperlukan Kerja (Slate Abu-abu).
+        // Dua seri batang berpasangan: Kompetensi Saat Lulus (Hijau UKDW) dan Kompetensi Diperlukan Kerja (hijau lembut).
         series: [
             {
                 // Seri batang kiri: rata-rata bekal kompetensi saat lulus.
@@ -542,7 +545,7 @@ const unifiedOption = computed(() => {
                 barGap: '18%',
                 data: gradScores,
                 // Warna batang Hijau UKDW (#0D542B) dengan sudut atas membulat 4px.
-                itemStyle: { color: chartColors.potential, borderRadius: [4, 4, 0, 0] },
+                itemStyle: { color: chartColors.performance, borderRadius: [4, 4, 0, 0] },
                 // Label skor angka tepat di atas ujung batang.
                 label: {
                     show: true,
@@ -550,7 +553,7 @@ const unifiedOption = computed(() => {
                     formatter: ({ value }) => formatNumber(value, 0),
                     fontSize: 10,
                     fontWeight: 'bold',
-                    color: chartColors.potential,
+                    color: chartColors.performance,
                 },
             },
             {
@@ -560,8 +563,8 @@ const unifiedOption = computed(() => {
                 barMaxWidth: 22,
                 barGap: '18%',
                 data: needScores,
-                // Warna batang Slate sedang (#64748B) dengan sudut atas membulat 4px; ganti hex ini untuk mengubah warna batang kebutuhan.
-                itemStyle: { color: '#64748B', borderRadius: [4, 4, 0, 0] },
+                // Warna batang hijau lembut dengan sudut atas membulat 4px.
+                itemStyle: { color: chartColors.potential, borderRadius: [4, 4, 0, 0] },
                 // Label skor angka tepat di atas ujung batang.
                 label: {
                     show: true,
@@ -693,24 +696,23 @@ const views = computed(() => [
                     </div>
 
                     <!-- Daftar tombol dimensi kompetensi; klik tombol memanggil selectAspect(idx) untuk memperbarui grafik dan kartu ringkasan -->
-                    <div class="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none flex-wrap sm:flex-nowrap">
+                    <div class="grafik-pilihan">
                         <button
                             v-for="(asp, idx) in aspects"
                             :key="asp.key"
                             type="button"
                             @click="selectAspect(idx)"
-                            class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 border"
-                            :class="selectedAspectIndex === idx
-                                ? 'bg-[#0D542B] text-white border-[#0D542B] shadow-xs'
-                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:border-slate-300'"
+                            class="grafik-pilihan-item"
+                            :class="{ 'grafik-pilihan-aktif': selectedAspectIndex === idx }"
+                            :aria-pressed="selectedAspectIndex === idx"
                         >
                             <span>{{ asp.label }}</span>
-                            <!-- Lencana nilai gap pada setiap tombol dimensi (abu-abu jika 0, amber jika defisit, hijau jika surplus) -->
+                            <!-- Nilai gap di dalam tombol berupa teks (amber jika defisit) agar tidak ada kotak di dalam tombol -->
                             <span
-                                class="text-[10px] px-1.5 py-0.2 rounded-md font-mono"
+                                class="text-xs font-semibold"
                                 :class="selectedAspectIndex === idx
-                                    ? 'bg-white/20 text-white'
-                                    : (asp.gap === 0 ? 'bg-slate-100 text-slate-700' : (asp.isDeficit ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'))"
+                                    ? 'text-white'
+                                    : (asp.isDeficit ? 'text-amber-800' : 'text-slate-500')"
                             >
                                 {{ asp.gap > 0 ? `+${asp.gap}` : asp.gap }}
                             </span>
@@ -722,7 +724,7 @@ const views = computed(() => [
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
                     <!-- Kolom 1: Skor Potential (Tuntutan Kerja) -->
                     <div class="flex items-center gap-2.5">
-                        <div class="w-2.5 h-2.5 rounded-full bg-[#0D542B] shrink-0"></div>
+                        <div class="w-2.5 h-2.5 rounded-full bg-[#5EBA7D] shrink-0"></div>
                         <div>
                             <span class="block text-slate-500 text-[11px] font-semibold">Tuntutan Dunia Kerja (Potential)</span>
                             <span class="font-extrabold text-sm text-[#0D542B]">Skor {{ activeAspect.need }} / 5</span>
@@ -731,10 +733,10 @@ const views = computed(() => [
 
                     <!-- Kolom 2: Skor Performance (Bekal Lulus) -->
                     <div class="flex items-center gap-2.5">
-                        <div class="w-2.5 h-2.5 rounded-full bg-[#059669] shrink-0"></div>
+                        <div class="w-2.5 h-2.5 rounded-full bg-[#1E6B37] shrink-0"></div>
                         <div>
                             <span class="block text-slate-500 text-[11px] font-semibold">Bekal Saat Lulus (Performance)</span>
-                            <span class="font-extrabold text-sm text-emerald-700">Skor {{ activeAspect.grad }} / 5</span>
+                            <span class="font-extrabold text-sm text-[#0D542B]">Skor {{ activeAspect.grad }} / 5</span>
                         </div>
                     </div>
 

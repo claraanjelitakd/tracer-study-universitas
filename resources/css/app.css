@@ -23,3 +23,880 @@ textarea {
     resize: none;
 }
 
+/* Halaman grafik (universitas, prodi, atasan): kuning penuh = tombol, teks tanpa kotak = informasi. */
+@layer components {
+    .grafik-aksi {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .grafik-tombol,
+    .tombol {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 40px;
+        padding: 0 16px;
+        border: 1px solid #E5A800;
+        border-radius: 8px;
+        background: #FFC72C;
+        color: #0D542B;
+        font-size: 13px;
+        line-height: 1.25;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 1px 3px rgb(15 23 42 / 0.18);
+        transition: background-color 0.12s, border-color 0.12s, color 0.12s, box-shadow 0.12s;
+    }
+
+    .grafik-tombol svg {
+        width: 16px;
+        height: 16px;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .grafik-tombol-kecil {
+        min-height: 32px;
+        padding: 0 12px;
+        font-size: 12px;
+        white-space: nowrap;
+    }
+
+    .grafik-tombol-silang {
+        min-height: 24px;
+        width: 24px;
+        padding: 0;
+        border-radius: 6px;
+        flex: none;
+    }
+
+    /* Keterangan filter dan tombol penghapusnya diletakkan berdekatan karena satu kelompok. */
+    .grafik-filter-aktif {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+        padding: 8px 16px;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        background: #F8FAFC;
+        color: #334155;
+        font-size: 13px;
+    }
+
+    /* Setinggi kotak pilihan pada baris filter. */
+    .grafik-tombol-filter {
+        min-height: 44px;
+        padding: 0 20px;
+        font-size: 14px;
+        white-space: nowrap;
+    }
+
+    .grafik-tombol:hover:not(:disabled),
+    .tombol:hover:not(:disabled) {
+        background: #EDAA00;
+        border-color: #C98F00;
+    }
+
+    .grafik-tombol:active:not(:disabled),
+    .tombol:active:not(:disabled) {
+        background: #D99A00;
+        box-shadow: none;
+    }
+
+    .grafik-tombol:disabled,
+    .tombol:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+
+    /* Tombol halaman admin. Kuning = aksi utama, hijau muda = aksi pendukung, merah = menghapus atau menolak. */
+    .tombol {
+        text-align: center;
+        text-decoration: none;
+    }
+
+    .tombol-sekunder {
+        border-color: #86B196;
+        background: #C6E0CE;
+    }
+
+    /* Saat disorot, warna tombol hanya menggelap supaya tetap terlihat di atas kepala halaman yang hijau. */
+    .tombol-sekunder:hover:not(:disabled),
+    .tombol-halaman:hover:not(:disabled) {
+        border-color: #4F8A66;
+        background: #97C7A6;
+    }
+
+    .tombol-sekunder:active:not(:disabled),
+    .tombol-halaman:active:not(:disabled) {
+        background: #7FB591;
+    }
+
+    .tombol-bahaya {
+        border-color: #E0958C;
+        background: #FBD5D0;
+        color: #B42318;
+    }
+
+    .tombol-bahaya:hover:not(:disabled),
+    .tombol-bahaya-penuh {
+        border-color: #B42318;
+        background: #B42318;
+        color: #FFFFFF;
+    }
+
+    .tombol-bahaya:active:not(:disabled),
+    .tombol-bahaya-penuh:hover:not(:disabled) {
+        color: #FFFFFF;
+        border-color: #7A1810;
+        background: #7A1810;
+    }
+
+    .tombol-kecil {
+        min-height: 32px;
+        padding: 0 12px;
+        font-size: 12px;
+    }
+
+    .tombol-ikon {
+        width: 32px;
+        min-height: 32px;
+        padding: 0;
+        flex: none;
+    }
+
+    .tombol-silang {
+        width: 24px;
+        min-height: 24px;
+        padding: 0;
+        border-radius: 6px;
+    }
+
+    .tombol-urutan {
+        width: 28px;
+        min-height: 26px;
+        border-radius: 6px;
+    }
+
+    .aksi-ikon .tombol-ikon {
+        width: 36px;
+        min-height: 36px;
+    }
+
+    .aksi-ikon .tombol-ikon svg {
+        width: 18px;
+        height: 18px;
+    }
+
+    .tombol-whatsapp {
+        border-color: #7FD39C;
+        background: #D2F5DE;
+        color: #128C3E;
+    }
+
+    .tombol-whatsapp:hover:not(:disabled) {
+        border-color: #128C3E;
+        background: #128C3E;
+        color: #FFFFFF;
+    }
+
+    .tombol-linkedin {
+        border-color: #8DB9E4;
+        background: #D3E6F9;
+        color: #0A66C2;
+    }
+
+    .tombol-linkedin:hover:not(:disabled) {
+        border-color: #0A66C2;
+        background: #0A66C2;
+        color: #FFFFFF;
+    }
+
+    /* Nomor halaman: halaman yang sedang dibuka berwarna hijau tua. */
+    .tombol-halaman {
+        min-width: 32px;
+        padding: 0 8px;
+        border-color: #86B196;
+        background: #C6E0CE;
+    }
+
+    .tombol-halaman-aktif,
+    .tombol-halaman-aktif:hover:not(:disabled) {
+        border-color: #0D542B;
+        background: #0D542B;
+        color: #FFFFFF;
+    }
+
+    .tombol[aria-disabled='true'] {
+        opacity: 0.4;
+        cursor: not-allowed;
+    }
+
+    span.tombol[aria-disabled='true'] {
+        pointer-events: none;
+    }
+
+    /* Aktif/Nonaktif: satu tombol dengan sakelar, tanpa keterangan status terpisah. */
+    .tombol-sakelar {
+        width: 112px;
+        min-height: 32px;
+        padding: 0 10px;
+        border-color: #A9B5C4;
+        background: #E2E8F0;
+        color: #475569;
+        font-size: 12px;
+    }
+
+    .tombol-sakelar[aria-checked='true'] {
+        border-color: #86B196;
+        background: #C6E0CE;
+        color: #0D542B;
+    }
+
+    .tombol-sakelar:hover:not(:disabled) {
+        border-color: #7C8BA0;
+        background: #CBD5E1;
+    }
+
+    .tombol-sakelar[aria-checked='true']:hover:not(:disabled) {
+        border-color: #4F8A66;
+        background: #97C7A6;
+    }
+
+    .sakelar {
+        position: relative;
+        width: 28px;
+        height: 16px;
+        flex: none;
+        border-radius: 8px;
+        background: #94A3B8;
+    }
+
+    .sakelar::after {
+        content: '';
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #FFFFFF;
+        transition: left 0.12s;
+    }
+
+    [aria-checked='true'] > .sakelar {
+        background: #15803D;
+    }
+
+    [aria-checked='true'] > .sakelar::after {
+        left: 14px;
+    }
+
+    .grafik-pilihan,
+    .grafik-pilihan-grid {
+        gap: 4px;
+        padding: 4px;
+        border-radius: 8px;
+        background: #D5E6DA;
+    }
+
+    .grafik-pilihan {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        width: fit-content;
+        max-width: 100%;
+    }
+
+    .grafik-pilihan[role='tablist'] {
+        width: 100%;
+    }
+
+    .grafik-pilihan-item {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 32px;
+        padding: 4px 16px;
+        border-radius: 6px;
+        background: #FFFFFF;
+        color: #0D542B;
+        font-size: 13px;
+        line-height: 1.25;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background-color 0.12s, color 0.12s;
+    }
+
+    .grafik-pilihan-item:hover {
+        background: #FFF6D6;
+    }
+
+    .grafik-pilihan-item.grafik-pilihan-aktif {
+        background: #0D542B;
+        color: #FFFFFF;
+    }
+
+    .grafik-tombol:focus-visible,
+    .tombol:focus-visible,
+    .grafik-halaman:focus-visible,
+    .grafik-pilihan-item:focus-visible {
+        outline: 3px solid #0D542B;
+        outline-offset: 2px;
+    }
+
+    .grafik-info {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 24px;
+        color: #475569;
+        font-size: 13px;
+        cursor: default;
+    }
+
+    .grafik-info-judul {
+        flex-basis: 100%;
+        color: #0F172A;
+        font-weight: 700;
+    }
+
+    .grafik-halaman {
+        min-width: 40px;
+        height: 40px;
+        padding: 0 8px;
+        border: 1px solid #B7D2BF;
+        border-radius: 8px;
+        background: #FFFFFF;
+        color: #0D542B;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .grafik-halaman:hover {
+        background: #FFF6D6;
+    }
+
+    .grafik-halaman.grafik-halaman-aktif {
+        border-color: #0D542B;
+        background: #0D542B;
+        color: #FFFFFF;
+    }
+
+    .grafik-label {
+        color: #475569;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: default;
+    }
+
+    /* Status analisis: warna teks tetap, latar dan bingkai dihilangkan agar tidak mirip tombol. */
+    .grafik-status {
+        padding: 0 !important;
+        border: 0 !important;
+        background: transparent !important;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: default;
+    }
+}
+
+/* Formulir alumni (profil dan kuesioner): huruf dan garis pembatas dibuat lebih besar dan tegas. */
+.form-alumni {
+    --text-xs: 0.875rem;
+    --text-sm: 1rem;
+    --text-base: 1.0625rem;
+    --text-lg: 1.1875rem;
+    --text-xl: 1.375rem;
+}
+
+/* Navbar dipakai juga di dashboard, jadi ukurannya tetap seperti semula. */
+.form-alumni nav {
+    --text-xs: 0.75rem;
+    --text-sm: 0.875rem;
+    --text-base: 1rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.25rem;
+}
+
+.form-alumni :is(
+    [class~='border-gray-100'], [class~='border-gray-200'], [class~='border-gray-200/80'], [class~='border-gray-200/90'],
+    [class~='border-gray-300'], [class~='border-slate-100'], [class~='border-slate-200']
+):not([class~='border-[#0D542B]'], [class~='border-[#005B3C]'], nav, nav *) {
+    border-color: #A3AFA7;
+}
+
+.form-alumni :is([class~='pb-3'], [class~='pb-4'])[class~='border-b'] {
+    border-bottom-width: 2px;
+}
+
+.form-alumni :is(.text-gray-400, .text-slate-400):not(nav *) {
+    color: #5B665F;
+}
+
+/* Kolom yang bisa diisi: garis tepi lebih gelap daripada garis kartu, hijau saat sedang diisi. */
+.form-alumni [class~='border-gray-300'][class~='bg-white'][class~='text-gray-900'],
+.form-alumni .isian-cari > div > div:first-child {
+    border-color: #6F7D74;
+    background-color: #FFFFFF;
+}
+
+.form-alumni [class~='border-gray-300'][class~='bg-white'][class~='text-gray-900']:is(:focus, :focus-within) {
+    border-color: #0D542B;
+}
+
+/* Tinggi kolom mengikuti panjang jawaban. */
+.isian-teks {
+    field-sizing: content;
+}
+
+/* Kata panjang dengan garis miring (perusahaan/instansi/institusi) tidak boleh keluar kartu. */
+.form-alumni h2 {
+    overflow-wrap: anywhere;
+}
+
+/* Subjudul kelompok isian di dalam satu kartu. */
+.form-kelompok {
+    margin-top: 6px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #A3AFA7;
+}
+
+/* Penjelasan panjang yang dilipat dan bisa dibuka saat diperlukan. */
+.lipat-info {
+    color: #3D4740;
+    font-size: 0.875rem;
+    line-height: 1.55;
+}
+
+.lipat-info > summary {
+    display: inline-block;
+    min-height: 32px;
+    padding: 4px 0;
+    color: #0D542B;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    list-style: none;
+    cursor: pointer;
+}
+
+.lipat-info > summary::-webkit-details-marker {
+    display: none;
+}
+
+.lipat-info > summary::after {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-left: 9px;
+    border: solid #0D542B;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-3px) rotate(45deg);
+}
+
+.lipat-info[open] > summary::after {
+    transform: rotate(225deg);
+}
+
+.lipat-info > summary:focus-visible {
+    outline: 3px solid #FFC72C;
+    outline-offset: 2px;
+}
+
+.lipat-info > div {
+    max-width: 85ch;
+    padding: 6px 0 4px;
+}
+
+.lipat-info.lipat-rincian > div {
+    max-width: none;
+}
+
+/* Kartu pertanyaan berdampingan: kode, judul, keterangan, petunjuk, dan isian sejajar walau panjang judul berbeda. */
+@media (width >= 48rem) {
+    .baris-sejajar {
+        row-gap: 0;
+    }
+
+    .kartu-sejajar {
+        display: grid;
+        grid-row: span 5;
+        grid-template-rows: subgrid;
+        row-gap: 0;
+    }
+
+    .kartu-sejajar > :first-child {
+        display: contents;
+    }
+
+    .kartu-sejajar > :first-child > h2 {
+        grid-row: 2;
+    }
+
+    .kartu-sejajar > :first-child > h2 ~ p {
+        grid-row: 3;
+    }
+
+    .kartu-sejajar > :first-child > h2 ~ div {
+        grid-row: 4;
+    }
+
+    .kartu-sejajar > :not(:first-child) {
+        grid-row: 5;
+        margin-top: 16px;
+    }
+}
+
+/* Kartu pilihan atau isian berdampingan: baris judul dan baris isinya sejajar. */
+@media (width >= 40rem) {
+    .kartu-sejajar-dua {
+        display: grid;
+        grid-row: span 2;
+        grid-template-rows: subgrid;
+        row-gap: 0;
+    }
+}
+
+.baris-sejajar-dua > .kartu-sejajar-dua > div:first-child {
+    align-self: start;
+}
+
+/* Pilihan dan kolom ketik dalam satu kartu sama tinggi. */
+.isian-sama-tinggi :is(select, input) {
+    height: 50px;
+}
+
+.isian-sama-tinggi .overflow-hidden > input {
+    height: 48px;
+}
+
+/* Judul, isian, dan keterangan pada dua kolom berdampingan memakai baris yang sama. */
+@media (width >= 48rem) {
+    .isian-sama-tinggi {
+        row-gap: 0;
+        margin-bottom: -20px;
+    }
+
+    .isian-sama-tinggi > div {
+        display: grid;
+        grid-row: span 4;
+        grid-template-rows: subgrid;
+        row-gap: 0;
+        margin-bottom: 20px;
+    }
+
+    .isian-sama-tinggi > div > div:first-child {
+        display: contents;
+    }
+
+    .isian-sama-tinggi label {
+        align-self: end;
+    }
+}
+
+/* Tabel penilaian di layar kecil: tiap baris disusun ke bawah sehingga tidak perlu digeser. */
+@media (width < 75rem) {
+    .tabel-tumpuk-ab :is(thead, tbody) {
+        display: block;
+    }
+
+    .tabel-tumpuk-ab tbody tr {
+        border-top: 1px solid #A3AFA7;
+    }
+
+    .tabel-tumpuk-ab tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .tabel-tumpuk-ab :is(th, td) {
+        width: auto;
+        border-inline: 0;
+    }
+
+    .tabel-tumpuk-ab th:nth-child(2) {
+        display: none;
+    }
+
+    .tabel-tumpuk-ab th span {
+        white-space: normal;
+        text-align: center;
+    }
+
+    .tabel-tumpuk-ab th span.font-black {
+        text-align: left;
+    }
+
+    .tabel-tumpuk-ab td:nth-child(2) {
+        order: -1;
+        padding-bottom: 4px;
+    }
+
+    .tabel-tumpuk-ab td:not(:nth-child(2)) {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 7px 14px;
+    }
+
+    .tabel-tumpuk-ab td:not(:nth-child(2))::before {
+        font-size: 0.875rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    .tabel-tumpuk-ab td:first-child::before {
+        content: 'A. Saat lulus';
+        color: #004F3B;
+    }
+
+    .tabel-tumpuk-ab td:last-child::before {
+        content: 'B. Kebutuhan';
+        color: #7B3306;
+    }
+}
+
+/* Tablet: kolom A dan B tetap berdampingan di bawah nama aspek. */
+@media (48rem <= width < 75rem) {
+    .tabel-tumpuk-ab tr {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .tabel-tumpuk-ab td:nth-child(2) {
+        grid-column: 1 / -1;
+    }
+
+    /* Lingkaran nilai tepat di bawah angka skala pada kepala tabel. */
+    .tabel-tumpuk-ab td:not(:nth-child(2)) {
+        flex-direction: column;
+        justify-content: center;
+        gap: 4px;
+        padding-inline: 16px;
+    }
+}
+
+/* Tabel skala: tepi kiri dan kanan sejajar dengan isi kartu lain, label skala satu baris. */
+.tabel-tumpuk-skala th div {
+    white-space: nowrap;
+}
+
+@media (width >= 75rem) {
+    .tabel-tumpuk-skala :is(th, td):first-child {
+        width: 72px;
+        padding-inline: 32px 0;
+        text-align: left;
+    }
+
+    .tabel-tumpuk-skala :is(th, td):nth-child(n + 3) {
+        width: 138px;
+        padding-inline: 2px;
+    }
+
+    .tabel-tumpuk-skala :is(th, td):last-child {
+        width: 164px;
+        padding-right: 28px;
+    }
+}
+
+@media (width < 75rem) {
+    .tabel-tumpuk-skala :is(thead, tbody) {
+        display: block;
+    }
+
+    .tabel-tumpuk-skala tbody tr {
+        border-top: 1px solid #A3AFA7;
+    }
+
+    .tabel-tumpuk-skala tr {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+
+    .tabel-tumpuk-skala :is(th, td) {
+        width: auto;
+        min-width: 0;
+        padding: 8px 3px 12px;
+    }
+
+    .tabel-tumpuk-skala :is(th, td):first-child,
+    .tabel-tumpuk-skala th:nth-child(2) {
+        display: none;
+    }
+
+    .tabel-tumpuk-skala td:nth-child(2) {
+        grid-column: 1 / -1;
+        padding: 14px 32px 0;
+    }
+}
+
+/* HP: arti skala ditulis sekali di atas, lalu label ujung skala diletakkan tepat di bawah pilihannya. */
+@media (width < 48rem) {
+    .tabel-tumpuk-skala thead tr {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px 14px;
+        padding: 10px 20px 12px;
+    }
+
+    .tabel-tumpuk-skala thead th {
+        display: flex;
+        align-items: baseline;
+        gap: 5px;
+        padding: 0;
+    }
+
+    .tabel-tumpuk-skala thead th div {
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.5;
+    }
+
+    .tabel-tumpuk-skala tbody tr {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        padding: 14px 20px 36px;
+    }
+
+    .tabel-tumpuk-skala tbody td {
+        position: relative;
+        padding: 0;
+    }
+
+    .tabel-tumpuk-skala tbody td:nth-child(2) {
+        flex: 0 0 100%;
+        padding: 0 0 10px;
+    }
+
+    .tabel-tumpuk-skala tbody label {
+        padding: 0;
+    }
+
+    .tabel-tumpuk-skala tbody label > div {
+        width: 40px;
+        height: 40px;
+    }
+
+    .tabel-tumpuk-skala tbody td:nth-child(3)::after,
+    .tabel-tumpuk-skala tbody td:last-child::after {
+        content: attr(data-label);
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        color: #5B665F;
+        font-size: 12px;
+        line-height: 1.4;
+        white-space: nowrap;
+    }
+
+    .tabel-tumpuk-skala tbody td:last-child::after {
+        right: 0;
+        left: auto;
+    }
+
+    /* Tabel A dan B: skala cukup ditulis sekali di atas, nama aspek rata kiri seperti judul pertanyaan lain. */
+    .tabel-tumpuk-ab th {
+        padding: 10px 20px;
+    }
+
+    .tabel-tumpuk-ab th > div:last-child {
+        display: none;
+    }
+
+    .tabel-tumpuk-ab th > div {
+        margin-bottom: 0;
+    }
+
+    .tabel-tumpuk-ab td:nth-child(2) {
+        padding: 12px 20px 2px;
+    }
+
+    .tabel-tumpuk-ab td:nth-child(2) > div {
+        flex-direction: row;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        text-align: left;
+    }
+
+    .tabel-tumpuk-ab td:nth-child(2) > div > span + span {
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+
+    .tabel-tumpuk-ab td:not(:nth-child(2)) {
+        padding: 6px 20px;
+    }
+}
+
+/* Judul kartu yang lebih dari satu baris: garis hijau mengikuti tinggi judul. */
+.form-alumni h2 > span.rounded-full:first-child {
+    height: auto;
+    min-height: 20px;
+    align-self: stretch;
+    margin-block: 4px;
+}
+
+/* HP: profil tanpa bingkai luar supaya kartu tidak bertumpuk di dalam kartu lain. */
+@media (width < 40rem) {
+    .bingkai-profil {
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .bingkai-profil > .sticky > div {
+        border: 1px solid #A3AFA7;
+        border-radius: 16px;
+    }
+
+    .aksi-profil {
+        border: 0;
+        background: transparent;
+        backdrop-filter: none;
+    }
+
+    .isian-ringkas input {
+        padding-inline: 8px;
+        font-size: 14px;
+    }
+}
+
+/* Tabel admin: setiap baris punya garis bawah, berwarna saat disorot, dan tetap berwarna setelah dipilih. */
+.tabel-admin > tbody > tr:not(:last-child) > td {
+    border-bottom: 1px solid #AEBBC7;
+}
+
+.tabel-admin > thead > tr:last-child > th {
+    border-bottom: 2px solid #8FA0B0;
+}
+
+.tabel-admin > tbody > tr > td {
+    transition: background-color 0.12s;
+}
+
+.tabel-admin > tbody > tr:hover:not(:has(> td[colspan])) > td {
+    background-color: #FFF6D6;
+}
+
+.tabel-admin > tbody > tr:is([data-dipilih], :has(input[type='checkbox']:checked)) > td {
+    background-color: #FFE9A3;
+}
+
+.tabel-admin > tbody > tr:is([data-dipilih], :has(input[type='checkbox']:checked)) > td:first-child {
+    box-shadow: inset 4px 0 0 #0D542B;
+}

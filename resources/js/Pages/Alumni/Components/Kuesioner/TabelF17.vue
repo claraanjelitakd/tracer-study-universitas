@@ -182,79 +182,77 @@ const getF17ComparisonBadge = (valA, valB) => {
         <div class="p-5 sm:p-7 md:p-8 pb-4 sm:pb-5 border-b border-gray-100">
             <div>
                 <div class="flex items-center gap-2 mb-1.5">
-                    <span class="inline-block bg-[#005B3C] text-white text-[10px] sm:text-[11px] font-black uppercase px-2.5 py-0.5 rounded-md tracking-wider shadow-2xs">
+                    <span class="inline-block shrink-0 whitespace-nowrap rounded border border-[#B7D2BF] bg-[#EAF2EC] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-[#0D542B]">
                         F17
                     </span>
-                    <span class="text-[10px] sm:text-[11px] font-semibold text-gray-400">
+                    <span class="text-xs font-semibold text-gray-400">
                         Evaluasi Kompetensi (A vs B)
                     </span>
                 </div>
-                <h2 class="text-base sm:text-xl md:text-2xl font-black text-gray-900 leading-snug tracking-tight">
+                <h2 class="text-base sm:text-xl md:text-2xl font-bold text-gray-900 leading-snug tracking-tight">
                     Penguasaan Saat Lulus vs Tingkat Kebutuhan Saat Ini
                 </h2>
                 <p class="text-xs sm:text-sm text-gray-600 font-medium mt-1">
                     Bandingkan tingkat penguasaan Anda saat lulus (Kolom A) dengan tingkat kebutuhan kompetensi pada pekerjaan saat ini (Kolom B).
                 </p>
+                <span class="md:hidden mt-2.5 inline-block px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700">
+                    1 = Sangat Rendah, 5 = Sangat Tinggi
+                </span>
             </div>
         </div>
 
         <!-- Tabel Komparasi Berdampingan -->
         <div>
-            <!-- Petunjuk Geser Horizontal di Mobile Saja -->
-            <div class="block md:hidden px-3.5 py-2 bg-emerald-50/80 text-[#005B3C] text-xs font-bold border-b border-emerald-100 flex items-center justify-between">
-                <span>Geser tabel ke samping untuk melihat Kolom B</span>
-                <span class="text-[10px] bg-emerald-200/60 px-2 py-0.5 rounded-full font-mono">Scroll &rarr;</span>
-            </div>
-            <div class="overflow-x-auto md:overflow-x-visible">
-                <table class="w-full text-sm min-w-[620px] md:min-w-0 border-collapse">
+            <div>
+                <table class="tabel-tumpuk-ab w-full text-sm border-collapse">
                     <thead>
                         <tr class="border-b border-gray-200">
                             <!-- Header Kolom A (Penguasaan Saat Lulus - Hijau) -->
                             <th class="py-3.5 sm:py-4 px-3 sm:px-4 w-[42%] bg-emerald-50/80 text-left border-r border-gray-200">
                                 <div class="flex items-center gap-2 mb-1">
-                                    <span class="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-[#005B3C] text-white flex items-center justify-center text-[10px] sm:text-xs font-black shadow-xs shrink-0">A</span>
+                                    <span class="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-[#0D542B] text-white flex items-center justify-center text-xs font-black shadow-xs shrink-0">A</span>
                                     <span class="font-black text-emerald-950 text-xs sm:text-sm">Penguasaan Saat Lulus</span>
                                 </div>
-                                <div class="text-[11px] sm:text-xs text-emerald-800 font-medium mb-2.5 leading-tight">
+                                <div class="text-xs text-emerald-800 font-medium mb-2.5 leading-tight">
                                     Tingkat kompetensi yang Anda kuasai saat lulus
                                 </div>
                                 
                                 <!-- Header Skala: Sangat Rendah 1 2 3 4 5 Sangat Tinggi -->
-                                <div class="bg-white/95 p-2 sm:p-2.5 rounded-xl border border-emerald-200/90 shadow-2xs flex items-center justify-between gap-1 text-xs">
-                                    <span class="text-[10px] sm:text-[11px] font-bold text-emerald-800 whitespace-nowrap">Sangat Rendah</span>
-                                    <div class="flex items-center justify-center gap-1.5 sm:gap-2.5 md:gap-3 flex-1">
-                                        <span v-for="score in 5" :key="'hdr_a_' + score" class="w-6 sm:w-8 text-center text-xs font-black text-emerald-950">
+                                <div class="bg-white/95 py-2 sm:py-2.5 rounded-xl border border-emerald-200/90 shadow-2xs flex items-center justify-between gap-1 text-xs">
+                                    <span class="min-w-0 flex-1 basis-0 px-0.5 lg:px-2 text-xs font-bold text-emerald-800 leading-tight">Sangat Rendah</span>
+                                    <div class="flex items-center justify-center gap-1.5 sm:gap-2.5 md:gap-3">
+                                        <span v-for="score in 5" :key="'hdr_a_' + score" class="w-7 sm:w-8 md:w-9 text-center text-xs font-black text-emerald-950">
                                             {{ score }}
                                         </span>
                                     </div>
-                                    <span class="text-[10px] sm:text-[11px] font-bold text-emerald-800 whitespace-nowrap">Sangat Tinggi</span>
+                                    <span class="min-w-0 flex-1 basis-0 px-0.5 lg:px-2 text-right text-xs font-bold text-emerald-800 leading-tight">Sangat Tinggi</span>
                                 </div>
                             </th>
 
                             <!-- Header Tengah (Aspek Kompetensi) -->
-                            <th class="py-3.5 sm:py-4 px-2 sm:px-3 text-center bg-gray-50 text-gray-800 font-black text-[11px] sm:text-xs uppercase tracking-wider w-[16%]">
+                            <th class="py-3.5 sm:py-4 px-2 sm:px-3 text-center bg-gray-50 text-gray-800 font-black text-xs uppercase tracking-wider w-[16%]">
                                 Aspek Kompetensi
                             </th>
 
                             <!-- Header Kolom B (Tingkat Kebutuhan Saat Ini - Kuning/Amber) -->
                             <th class="py-3.5 sm:py-4 px-3 sm:px-4 w-[42%] bg-amber-50/80 text-left border-l border-gray-200">
                                 <div class="flex items-center gap-2 mb-1">
-                                    <span class="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-amber-600 text-white flex items-center justify-center text-[10px] sm:text-xs font-black shadow-xs shrink-0">B</span>
+                                    <span class="w-5 h-5 sm:w-6 sm:h-6 rounded-md bg-amber-600 text-white flex items-center justify-center text-xs font-black shadow-xs shrink-0">B</span>
                                     <span class="font-black text-amber-950 text-xs sm:text-sm">Kebutuhan Saat Ini</span>
                                 </div>
-                                <div class="text-[11px] sm:text-xs text-amber-800 font-medium mb-2.5 leading-tight">
+                                <div class="text-xs text-amber-800 font-medium mb-2.5 leading-tight">
                                     Tingkat kebutuhan pada bidang pekerjaan Anda
                                 </div>
                                 
                                 <!-- Header Skala: Sangat Rendah 1 2 3 4 5 Sangat Tinggi -->
-                                <div class="bg-white/95 p-2 sm:p-2.5 rounded-xl border border-amber-200/90 shadow-2xs flex items-center justify-between gap-1 text-xs">
-                                    <span class="text-[10px] sm:text-[11px] font-bold text-amber-800 whitespace-nowrap">Sangat Rendah</span>
-                                    <div class="flex items-center justify-center gap-1.5 sm:gap-2.5 md:gap-3 flex-1">
-                                        <span v-for="score in 5" :key="'hdr_b_' + score" class="w-6 sm:w-8 text-center text-xs font-black text-amber-950">
+                                <div class="bg-white/95 py-2 sm:py-2.5 rounded-xl border border-amber-200/90 shadow-2xs flex items-center justify-between gap-1 text-xs">
+                                    <span class="min-w-0 flex-1 basis-0 px-0.5 lg:px-2 text-xs font-bold text-amber-800 leading-tight">Sangat Rendah</span>
+                                    <div class="flex items-center justify-center gap-1.5 sm:gap-2.5 md:gap-3">
+                                        <span v-for="score in 5" :key="'hdr_b_' + score" class="w-7 sm:w-8 md:w-9 text-center text-xs font-black text-amber-950">
                                             {{ score }}
                                         </span>
                                     </div>
-                                    <span class="text-[10px] sm:text-[11px] font-bold text-amber-800 whitespace-nowrap">Sangat Tinggi</span>
+                                    <span class="min-w-0 flex-1 basis-0 px-0.5 lg:px-2 text-right text-xs font-bold text-amber-800 leading-tight">Sangat Tinggi</span>
                                 </div>
                             </th>
                         </tr>
@@ -268,7 +266,7 @@ const getF17ComparisonBadge = (valA, valB) => {
                         >
                             <!-- Pilihan Kolom A (Hijau UKDW) -->
                             <td class="py-3.5 sm:py-4 px-2 sm:px-3 md:px-4 bg-emerald-50/20 border-r border-gray-200">
-                                <div class="flex items-center justify-center gap-1.5 sm:gap-2.5 md:gap-3 lg:gap-4">
+                                <div class="flex items-center justify-center gap-1.5 sm:gap-2.5 md:gap-3">
                                     <label 
                                         v-for="score in 5" 
                                         :key="score" 
@@ -287,7 +285,7 @@ const getF17ComparisonBadge = (valA, valB) => {
                                             class="w-7 h-7 sm:w-8 sm:h-8 md:w-9 md:h-9 rounded-full flex items-center justify-center font-bold text-xs sm:text-sm transition-all shadow-2xs"
                                             :class="[
                                                 getRatingScore(getScoreA(item)) === score
-                                                    ? 'bg-[#005B3C] text-white ring-2 ring-offset-1 ring-emerald-500 shadow-sm scale-105 font-black'
+                                                    ? 'bg-[#0D542B] text-white font-black'
                                                     : 'bg-white text-gray-700 border border-emerald-300 hover:bg-emerald-100/70 hover:border-emerald-400'
                                             ]"
                                         >
@@ -306,7 +304,7 @@ const getF17ComparisonBadge = (valA, valB) => {
                                     <!-- Badge perbandingan ringkas (A > B, A = B, A < B) jika keduanya terisi -->
                                     <span 
                                         v-if="getF17ComparisonBadge(getScoreA(item), getScoreB(item))"
-                                        class="inline-block px-1.5 py-0.5 rounded text-[9px] sm:text-[10px] font-semibold border"
+                                        class="inline-block px-1.5 py-0.5 rounded text-xs font-semibold border"
                                         :class="getF17ComparisonBadge(getScoreA(item), getScoreB(item)).badgeClass"
                                     >
                                         {{ getF17ComparisonBadge(getScoreA(item), getScoreB(item)).text }}
@@ -316,7 +314,7 @@ const getF17ComparisonBadge = (valA, valB) => {
 
                             <!-- Pilihan Kolom B (Kuning / Amber UKDW) -->
                             <td class="py-3.5 sm:py-4 px-2 sm:px-3 md:px-4 bg-amber-50/20 border-l border-gray-200">
-                                <div class="flex items-center justify-center gap-1.5 sm:gap-2.5 md:gap-3 lg:gap-4">
+                                <div class="flex items-center justify-center gap-1.5 sm:gap-2.5 md:gap-3">
                                     <label 
                                         v-for="score in 5" 
                                         :key="score" 
@@ -335,7 +333,7 @@ const getF17ComparisonBadge = (valA, valB) => {
                                             class="w-7 h-7 sm:w-8 sm:h-8 md:w-9 md:h-9 rounded-full flex items-center justify-center font-bold text-xs sm:text-sm transition-all shadow-2xs"
                                             :class="[
                                                 getRatingScore(getScoreB(item)) === score
-                                                    ? 'bg-amber-600 text-white ring-2 ring-offset-1 ring-amber-400 shadow-sm scale-105 font-black'
+                                                    ? 'bg-amber-600 text-white font-black'
                                                     : 'bg-white text-gray-700 border border-amber-300 hover:bg-amber-100/70 hover:border-amber-400'
                                             ]"
                                         >

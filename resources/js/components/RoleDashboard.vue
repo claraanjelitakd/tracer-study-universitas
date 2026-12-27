@@ -207,14 +207,14 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
             <header class="bg-[#0D542B] px-4 pb-16 pt-8 text-white sm:px-6 lg:px-8">
                 <div class="w-full">
                     <div class="mb-2.5 flex items-center gap-2 text-xs font-medium text-emerald-100">
-                        <span>Tracer Study</span><span class="text-emerald-300">/</span><span class="rounded-md bg-white/10 px-2 py-0.5 font-bold">{{ roleConfig.label }}</span>
+                        <span>Tracer Study</span><span class="text-emerald-300">/</span><span class="font-bold">{{ roleConfig.label }}</span>
                     </div>
                     <div class="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
                         <div>
                             <h1 class="text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:text-4xl">{{ roleConfig.title }}</h1>
                             <p class="mt-1.5 max-w-3xl text-xs leading-relaxed text-emerald-100 sm:text-sm">{{ roleConfig.description }}</p>
                         </div>
-                        <div class="shrink-0 rounded-lg bg-[#FDC700] px-3.5 py-2 text-[#0D542B]">
+                        <div class="shrink-0 text-xs font-bold text-white sm:text-right">
                             <span class="block text-[10px] font-bold uppercase tracking-wider">{{ roleConfig.contextLabel }}</span>
                             <span class="text-xs font-extrabold">{{ scopeLabel }}</span>
                         </div>
@@ -229,28 +229,31 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
             </header>
 
             <main class="relative z-10 -mt-10 flex w-full min-w-0 flex-1 flex-col gap-6 px-4 pb-12 sm:px-6 lg:px-8">
-                <!-- Kartu ringkasan utama dapat diklik untuk membuka panel detail. -->
+                <!-- Kartu ringkasan berisi angka; panel detail dibuka lewat tombol di bagian bawah kartu. -->
                 <!-- Baris header memakai min-h-8 agar angka utama sejajar horizontal, dan nama perusahaan tidak di-truncate agar tampil utuh. -->
                 <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <button type="button" @click="focusPanel('response')" class="flex min-h-[176px] min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-shadow hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D542B]">
+                    <div class="flex min-h-[176px] min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                         <div class="flex min-h-8 items-start justify-between gap-2">
                             <p class="text-[11px] font-bold uppercase tracking-wider text-[#0D542B]">Response rate universitas</p>
                         </div>
                         <div class="mt-3 flex items-end gap-2"><p class="text-3xl font-extrabold tracking-tight text-[#0D542B] sm:text-4xl">{{ dashboardStats.response_rate || 0 }}%</p><p class="pb-1 text-xs text-slate-500">{{ dashboardStats.total_responden || 0 }} dari {{ dashboardStats.total_alumni || 0 }} alumni</p></div>
                         <div class="mt-auto pt-4"><div class="h-2 overflow-hidden rounded-full bg-slate-200"><div :class="['h-2 rounded-full transition-all', responseRateClass(dashboardStats.response_rate_status?.code)]" :style="{ width: `${Math.min(dashboardStats.response_rate || 0, 100)}%` }"></div></div></div>
-                    </button>
-                    <button type="button" @click="focusPanel('completion')" class="flex min-h-[176px] min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-shadow hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D542B]">
-                        <div class="flex min-h-8 items-start justify-between gap-2"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Kelengkapan gabungan</p><span class="shrink-0 rounded bg-[#FDC700] px-1.5 py-0.5 text-[9px] font-bold text-[#0D542B]">Profil + Univ.</span></div>
+                        <div class="pt-4"><button type="button" @click="focusPanel('response')" class="tombol tombol-sekunder tombol-kecil">Lihat rincian</button></div>
+                    </div>
+                    <div class="flex min-h-[176px] min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                        <div class="flex min-h-8 items-start justify-between gap-2"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Kelengkapan gabungan</p><span class="shrink-0 text-[11px] font-semibold text-slate-500">Profil + Univ.</span></div>
                         <div class="mt-3 flex items-end gap-2"><p class="text-3xl font-extrabold tracking-tight text-[#0D542B] sm:text-4xl">{{ completionMetrics.profile_and_university?.percentage || 0 }}%</p><p class="pb-1 text-xs text-slate-500">{{ completionMetrics.profile_and_university?.completed_count || 0 }} alumni lengkap</p></div>
                         <div class="mt-auto pt-4"><div class="h-2 overflow-hidden rounded-full bg-slate-200"><div :class="['h-2 rounded-full transition-all', completionBarClass(completionMetrics.profile_and_university?.percentage || 0)]" :style="{ width: `${Math.min(completionMetrics.profile_and_university?.percentage || 0, 100)}%` }"></div></div></div>
-                    </button>
-                    <button type="button" @click="focusPanel('population')" class="flex min-h-[176px] min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-shadow hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D542B] sm:col-span-2 xl:col-span-1">
-                        <div class="flex min-h-8 items-start justify-between gap-2"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Populasi lulusan</p><span class="shrink-0 rounded bg-[#0D542B] px-1.5 py-0.5 text-[9px] font-bold text-white">{{ role === 'admin_prodi' ? 'Prodi' : role === 'admin_fakultas' ? 'Fakultas' : 'Universitas' }}</span></div>
+                        <div class="pt-4"><button type="button" @click="focusPanel('completion')" class="tombol tombol-sekunder tombol-kecil">Lihat rincian</button></div>
+                    </div>
+                    <div class="flex min-h-[176px] min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:col-span-2 xl:col-span-1">
+                        <div class="flex min-h-8 items-start justify-between gap-2"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Populasi lulusan</p><span class="shrink-0 text-[11px] font-semibold text-slate-500">{{ role === 'admin_prodi' ? 'Prodi' : role === 'admin_fakultas' ? 'Fakultas' : 'Universitas' }}</span></div>
                         <div class="mt-3 flex items-end gap-2"><p class="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">{{ dashboardStats.total_alumni || 0 }}</p><p class="pb-1 text-xs text-slate-500">alumni terdata</p></div>
                         <p class="mt-auto pt-4 text-xs text-slate-500">{{ selectedYear === 'ALL' ? 'Semua tahun lulusan' : `Tahun lulusan ${selectedYear}` }} pada {{ dashboardStats.total_prodi || 0 }} program studi.</p>
-                    </button>
-                    <button type="button" @click="focusPanel('alumni')" class="flex min-h-[176px] min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-5 text-left shadow-sm transition-shadow hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0D542B] sm:col-span-2 xl:col-span-1">
-                        <div class="flex min-h-8 items-start justify-between gap-2"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Perusahaan utama</p><span class="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-600">{{ companySummary.total_companies || 0 }} terpetakan</span></div>
+                        <div class="pt-4"><button type="button" @click="focusPanel('population')" class="tombol tombol-sekunder tombol-kecil">Lihat rincian</button></div>
+                    </div>
+                    <div class="flex min-h-[176px] min-w-0 flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:col-span-2 xl:col-span-1">
+                        <div class="flex min-h-8 items-start justify-between gap-2"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Perusahaan utama</p><span class="shrink-0 text-[11px] font-semibold text-slate-500">{{ companySummary.total_companies || 0 }} terpetakan</span></div>
                         <template v-if="topCompany">
                             <p class="mt-3 text-base font-extrabold leading-snug tracking-tight text-slate-900" :title="topCompany.name">{{ topCompany.name }}</p>
                             <p class="mt-1 text-xs font-semibold text-[#0D542B]">{{ topCompany.alumni_count }} alumni terhubung</p>
@@ -260,7 +263,8 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
                             <p class="mt-3 text-lg font-extrabold tracking-tight text-slate-900">Belum ada data</p>
                             <p class="mt-auto pt-3 text-xs text-slate-500">Belum ada alumni yang terhubung ke master perusahaan.</p>
                         </template>
-                    </button>
+                        <div class="pt-4"><button type="button" @click="focusPanel('alumni')" class="tombol tombol-sekunder tombol-kecil">Lihat rincian</button></div>
+                    </div>
                 </section>
 
                 <!-- Pintasan hanya menampilkan route yang benar-benar tersedia untuk role (disembunyikan pada Biro 3 jika tidak relevan). -->
@@ -270,10 +274,10 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
                         <span v-if="role !== 'admin_biro3'" class="text-xs text-slate-400">{{ dashboardStats.total_pending_perusahaan || 0 }} perusahaan menunggu verifikasi</span>
                     </div>
                     <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                        <Link :href="roleConfig.links.alumni" class="rounded-xl bg-slate-50 px-3 py-3 text-center text-xs font-bold text-slate-700 transition-colors hover:bg-[#0D542B] hover:text-white">Direktori Alumni</Link>
-                        <Link v-if="roleConfig.links.company" :href="roleConfig.links.company" class="rounded-xl bg-slate-50 px-3 py-3 text-center text-xs font-bold text-slate-700 transition-colors hover:bg-[#0D542B] hover:text-white">Master Perusahaan</Link>
-                        <Link v-if="roleConfig.links.questionnaire" :href="roleConfig.links.questionnaire" class="rounded-xl bg-slate-50 px-3 py-3 text-center text-xs font-bold text-slate-700 transition-colors hover:bg-[#0D542B] hover:text-white">Kuesioner</Link>
-                        <Link v-if="roleConfig.links.accounts" :href="roleConfig.links.accounts" class="rounded-xl bg-slate-50 px-3 py-3 text-center text-xs font-bold text-slate-700 transition-colors hover:bg-[#0D542B] hover:text-white">Manajemen Akun</Link>
+                        <Link :href="roleConfig.links.alumni" class="tombol tombol-sekunder">Direktori Alumni</Link>
+                        <Link v-if="roleConfig.links.company" :href="roleConfig.links.company" class="tombol tombol-sekunder">Master Perusahaan</Link>
+                        <Link v-if="roleConfig.links.questionnaire" :href="roleConfig.links.questionnaire" class="tombol tombol-sekunder">Kuesioner</Link>
+                        <Link v-if="roleConfig.links.accounts" :href="roleConfig.links.accounts" class="tombol tombol-sekunder">Manajemen Akun</Link>
                     </div>
                 </section>
 
@@ -282,20 +286,20 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
                     <div class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center">
                         <div>
                             <div class="flex items-center gap-2">
-                                <span class="rounded bg-[#0D542B] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">Help Desk ITC</span>
-                                <span class="rounded bg-[#FDC700] px-2 py-0.5 text-[10px] font-bold text-[#0D542B]">Pusat Request & Notifikasi</span>
+                                <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#0D542B]">Help Desk ITC</span>
+                                <span class="text-[10px] font-bold text-[#0D542B]">Pusat Request & Notifikasi</span>
                             </div>
                             <h2 class="mt-2 text-base font-extrabold text-slate-900 sm:text-lg">Antrean Permintaan & Aktivitas Sistem Terkini</h2>
                             <p class="mt-1 text-xs text-slate-500">Pantau usulan master perusahaan baru, alumni yang baru saja mengisi kuesioner, dan audit mutasi data program studi.</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <Link href="/superadmin/manajemen-akun" class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-[#0D542B] hover:text-white">
+                            <Link href="/superadmin/manajemen-akun" class="tombol tombol-sekunder">
                                 Permintaan Reset Kata Sandi
                             </Link>
-                            <Link href="/superadmin/perusahaan" class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-[#0D542B] hover:text-white">
+                            <Link href="/superadmin/perusahaan" class="tombol tombol-sekunder">
                                 Verifikasi Perusahaan ({{ (companyRequests && companyRequests.length) || dashboardStats.total_pending_perusahaan || 0 }})
                             </Link>
-                            <Link href="/superadmin/logs" class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-[#0D542B] hover:text-white">
+                            <Link href="/superadmin/logs" class="tombol tombol-sekunder">
                                 Log Aktivitas Audit
                             </Link>
                         </div>
@@ -307,7 +311,7 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
                         <div class="flex flex-col rounded-xl border border-slate-100 bg-slate-50/70 p-4">
                             <div class="flex items-center justify-between">
                                 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">Usulan Perusahaan Baru</h3>
-                                <span class="rounded-full bg-[#FDC700] px-2 py-0.5 text-[10px] font-extrabold text-[#0D542B]">
+                                <span class="text-[10px] font-extrabold text-[#0D542B]">
                                     {{ (companyRequests && companyRequests.length) || 0 }} Usulan
                                 </span>
                             </div>
@@ -324,7 +328,7 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
                                             <p class="font-extrabold text-slate-900 truncate" :title="company.name || company.nama">
                                                 {{ company.name || company.nama }}
                                             </p>
-                                            <span class="shrink-0 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">Menunggu</span>
+                                            <span class="shrink-0 text-[10px] font-bold text-amber-700">Menunggu</span>
                                         </div>
                                         <div class="mt-1 text-[11px] text-slate-500">
                                             <span>Pengusul: <strong class="font-semibold text-slate-700">{{ company.applicant || company.prodi || 'Alumni' }}</strong></span>
@@ -342,7 +346,7 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
                             </div>
 
                             <div class="mt-4 border-t border-slate-200/60 pt-3">
-                                <Link href="/superadmin/perusahaan" class="block text-center text-xs font-bold text-[#0D542B] hover:underline">
+                                <Link href="/superadmin/perusahaan" class="tombol tombol-sekunder tombol-kecil">
                                     Kelola & Verifikasi Perusahaan &rarr;
                                 </Link>
                             </div>
@@ -352,7 +356,7 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
                         <div class="flex flex-col rounded-xl border border-slate-100 bg-slate-50/70 p-4">
                             <div class="flex items-center justify-between">
                                 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">Respon Alumni Terkini</h3>
-                                <span class="rounded-full bg-[#0D542B] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                                <span class="text-[10px] font-extrabold text-[#0D542B]">
                                     {{ (recentSubmissions && recentSubmissions.length) || 0 }} Respon
                                 </span>
                             </div>
@@ -369,7 +373,7 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
                                             <p class="font-extrabold text-slate-900 truncate" :title="sub.nama">
                                                 {{ sub.nama }}
                                             </p>
-                                            <span class="shrink-0 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-[#0D542B]">Mengisi</span>
+                                            <span class="shrink-0 text-[10px] font-bold text-[#0D542B]">Mengisi</span>
                                         </div>
                                         <div class="mt-1 flex items-center justify-between text-[11px] text-slate-500">
                                             <span class="font-mono text-slate-600">{{ sub.nim }}</span>
@@ -377,7 +381,7 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
                                         </div>
                                         <div class="mt-1.5 flex items-center justify-between text-[10px]">
                                             <span class="text-slate-400">{{ sub.submitted_at }}</span>
-                                            <Link v-if="sub.id" :href="`/superadmin/alumni/${sub.id}`" class="font-bold text-[#0D542B] hover:underline">
+                                            <Link v-if="sub.id" :href="`/superadmin/alumni/${sub.id}`" class="tombol tombol-sekunder tombol-kecil">
                                                 Lihat Data
                                             </Link>
                                         </div>
@@ -390,7 +394,7 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
                             </div>
 
                             <div class="mt-4 border-t border-slate-200/60 pt-3">
-                                <Link href="/superadmin/alumni" class="block text-center text-xs font-bold text-[#0D542B] hover:underline">
+                                <Link href="/superadmin/alumni" class="tombol tombol-sekunder tombol-kecil">
                                     Buka Direktori Alumni &rarr;
                                 </Link>
                             </div>
@@ -400,7 +404,7 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
                         <div class="flex flex-col rounded-xl border border-slate-100 bg-slate-50/70 p-4">
                             <div class="flex items-center justify-between">
                                 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">Aktivitas & Update Prodi</h3>
-                                <span class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-extrabold text-slate-700">
+                                <span class="text-[10px] font-extrabold text-slate-700">
                                     {{ (recentLogs && recentLogs.length) || 0 }} Audit
                                 </span>
                             </div>
@@ -416,7 +420,7 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
                                         <div class="flex items-start justify-between gap-2">
                                             <div class="truncate">
                                                 <span class="font-bold text-slate-900">{{ log.user_name }}</span>
-                                                <span v-if="log.unit" class="ml-1.5 inline-block rounded bg-slate-100 px-1 py-0.2 text-[9px] font-bold text-slate-600">
+                                                <span v-if="log.unit" class="ml-1.5 text-[9px] font-bold text-slate-600">
                                                     {{ log.unit }}
                                                 </span>
                                             </div>
@@ -437,7 +441,7 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
                             </div>
 
                             <div class="mt-4 border-t border-slate-200/60 pt-3">
-                                <Link href="/superadmin/logs" class="block text-center text-xs font-bold text-[#0D542B] hover:underline">
+                                <Link href="/superadmin/logs" class="tombol tombol-sekunder tombol-kecil">
                                     Buka Seluruh Log Aktivitas &rarr;
                                 </Link>
                             </div>
@@ -447,19 +451,19 @@ const scopeLabel = computed(() => roleConfig.value.contextValue);
 
                 <!-- Detail kelengkapan memakai indikator yang sama dengan Superadmin. -->
                 <section id="completion-detail" class="overflow-hidden rounded-2xl bg-white shadow-sm">
-                    <div class="px-5 py-5 sm:px-6"><h2 class="text-sm font-extrabold text-slate-900">Kelengkapan data</h2><p class="mt-1 text-xs text-slate-500">Pilih satu indikator untuk melihat detail. Kuesioner prodi tidak dihitung.</p><div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3"><button v-for="option in completionMetricOptions" :key="option.key" type="button" @click="activeCompletionMetric = option.key" :title="option.description" :class="['w-full rounded-lg px-3 py-2.5 text-left text-xs font-bold transition-colors', activeCompletionMetric === option.key ? 'bg-[#0D542B] text-white' : 'bg-slate-100 text-slate-600 hover:bg-[#FDC700] hover:text-[#0D542B]']">{{ option.label }}</button></div></div>
+                    <div class="px-5 py-5 sm:px-6"><h2 class="text-sm font-extrabold text-slate-900">Kelengkapan data</h2><p class="mt-1 text-xs text-slate-500">Pilih satu indikator untuk melihat detail. Kuesioner prodi tidak dihitung.</p><div class="grafik-pilihan mt-4"><button v-for="option in completionMetricOptions" :key="option.key" type="button" @click="activeCompletionMetric = option.key" :title="option.description" class="grafik-pilihan-item" :class="{ 'grafik-pilihan-aktif': activeCompletionMetric === option.key }">{{ option.label }}</button></div></div>
                     <div class="grid grid-cols-1 gap-6 p-5 sm:p-6 lg:grid-cols-[1fr_1.5fr]"><div><p class="text-xs font-bold uppercase tracking-wide text-slate-500">{{ selectedCompletionMetric.label }}</p><div class="mt-3 flex items-end gap-2"><span class="text-4xl font-extrabold tracking-tight text-[#0D542B]">{{ selectedCompletionMetric.percentage || 0 }}%</span><span class="pb-1 text-xs text-slate-500">lengkap</span></div><p class="mt-2 text-xs text-slate-500">{{ selectedCompletionMetric.completed_count || 0 }} dari {{ selectedCompletionMetric.population || 0 }} alumni</p></div><div class="flex flex-col justify-center"><div class="h-3 overflow-hidden rounded-full bg-slate-200"><div :class="['h-3 rounded-full transition-all', completionBarClass(selectedCompletionMetric.percentage || 0)]" :style="{ width: `${Math.min(selectedCompletionMetric.percentage || 0, 100)}%` }"></div></div><p class="mt-3 text-xs leading-5 text-slate-500">Persentase mengikuti status audit data. Pertanyaan yang tidak berlaku karena alur percabangan tidak dihitung sebagai kekurangan.</p></div></div>
                 </section>
 
                 <!-- Panel tabel interaktif untuk distribusi prodi dan alumni terbaru. -->
                 <section id="dashboard-detail" class="overflow-hidden rounded-2xl bg-white shadow-sm">
-                    <div class="flex flex-col justify-between gap-4 border-b border-slate-100 px-5 pb-3 pt-5 sm:flex-row sm:items-center sm:px-6"><div class="flex flex-wrap items-center gap-1.5"><button type="button" @click="activeTab = 'prodi'" :class="['rounded-lg px-3.5 py-2.5 text-xs font-bold transition-colors', activeTab === 'prodi' ? 'bg-[#0D542B] text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-[#0D542B]']">Partisipasi Prodi ({{ prodiSummaries.length }})</button><button type="button" @click="activeTab = 'alumni'" :class="['rounded-lg px-3.5 py-2.5 text-xs font-bold transition-colors', activeTab === 'alumni' ? 'bg-[#0D542B] text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-[#0D542B]']">Alumni Terbaru ({{ recentAlumni.length }})</button><button v-if="sectionsList.length" type="button" @click="activeTab = 'sections'" :class="['rounded-lg px-3.5 py-2.5 text-xs font-bold transition-colors', activeTab === 'sections' ? 'bg-[#0D542B] text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-[#0D542B]']">Section Kuesioner ({{ sectionsList.length }})</button></div><Link :href="roleConfig.links.alumni" class="text-xs font-bold text-[#0D542B] hover:underline">Buka direktori lengkap</Link></div>
+                    <div class="flex flex-col justify-between gap-4 border-b border-slate-100 px-5 pb-3 pt-5 sm:flex-row sm:items-center sm:px-6"><div class="grafik-pilihan"><button class="grafik-pilihan-item" type="button" @click="activeTab = 'prodi'" :class="{ 'grafik-pilihan-aktif': activeTab === 'prodi' }">Partisipasi Prodi ({{ prodiSummaries.length }})</button><button class="grafik-pilihan-item" type="button" @click="activeTab = 'alumni'" :class="{ 'grafik-pilihan-aktif': activeTab === 'alumni' }">Alumni Terbaru ({{ recentAlumni.length }})</button><button class="grafik-pilihan-item" v-if="sectionsList.length" type="button" @click="activeTab = 'sections'" :class="{ 'grafik-pilihan-aktif': activeTab === 'sections' }">Section Kuesioner ({{ sectionsList.length }})</button></div><Link :href="roleConfig.links.alumni" class="tombol tombol-sekunder tombol-kecil">Buka direktori lengkap</Link></div>
 
-                    <div v-if="activeTab === 'prodi'" class="space-y-4 p-5 sm:p-6"><div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"><button type="button" @click="sortByRate = !sortByRate" class="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-[#FDC700] hover:text-[#0D542B]">Urutkan response rate: {{ sortByRate ? 'tertinggi' : 'terendah' }}</button><input v-model="searchProdiQuery" type="search" placeholder="Cari program studi..." class="w-full rounded-lg bg-slate-100 px-3 py-2 text-xs outline-none focus:bg-white sm:max-w-xs" /></div><div class="overflow-x-auto rounded-xl bg-slate-50"><table class="w-full min-w-[720px] text-left text-xs"><thead class="bg-slate-100 text-[11px] uppercase tracking-wider text-slate-600"><tr><th class="px-4 py-3">Kode</th><th class="px-4 py-3">Program Studi</th><th class="px-4 py-3 text-center">Total Alumni</th><th class="px-4 py-3 text-center">Responden</th><th class="px-4 py-3">Response rate</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead><tbody class="divide-y divide-slate-100"><tr v-for="prodiItem in filteredProdis" :key="prodiItem.id" class="hover:bg-white"><td class="px-4 py-3 font-mono font-bold text-slate-600">{{ prodiItem.kode_prodi }}</td><td class="px-4 py-3 font-bold text-slate-900">{{ prodiItem.nama_prodi }}</td><td class="px-4 py-3 text-center font-semibold">{{ prodiItem.total_alumni }}</td><td class="px-4 py-3 text-center font-bold text-[#0D542B]">{{ prodiItem.total_responden }}</td><td class="min-w-[170px] px-4 py-3"><div class="flex items-center gap-2"><div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-200"><div :class="['h-2 rounded-full', responseRateClass(prodiItem.response_rate_status?.code)]" :style="{ width: `${Math.min(prodiItem.response_rate || 0, 100)}%` }"></div></div><span class="w-12 text-right text-xs font-extrabold text-[#0D542B]">{{ prodiItem.response_rate }}%</span></div></td><td class="px-4 py-3 text-right"><Link :href="`${roleConfig.links.alumni}?kode_prodi=${prodiItem.id}`" class="rounded-lg bg-[#0D542B] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#08381c]">Lihat Alumni</Link></td></tr><tr v-if="filteredProdis.length === 0"><td colspan="6" class="px-4 py-8 text-center text-slate-400">Tidak ada program studi yang sesuai.</td></tr></tbody></table></div></div>
+                    <div v-if="activeTab === 'prodi'" class="space-y-4 p-5 sm:p-6"><div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"><button type="button" @click="sortByRate = !sortByRate" class="tombol tombol-sekunder tombol-kecil">Urutkan response rate: {{ sortByRate ? 'tertinggi' : 'terendah' }}</button><input v-model="searchProdiQuery" type="search" placeholder="Cari program studi..." class="w-full rounded-lg bg-slate-100 px-3 py-2 text-xs outline-none focus:bg-white sm:max-w-xs" /></div><div class="overflow-x-auto rounded-xl bg-slate-50"><table class="tabel-admin w-full min-w-[720px] text-left text-xs"><thead class="bg-slate-100 text-[11px] uppercase tracking-wider text-slate-600"><tr><th class="px-4 py-3">Kode</th><th class="px-4 py-3">Program Studi</th><th class="px-4 py-3 text-center">Total Alumni</th><th class="px-4 py-3 text-center">Responden</th><th class="px-4 py-3">Response rate</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead><tbody class="divide-y divide-slate-100"><tr v-for="prodiItem in filteredProdis" :key="prodiItem.id" class="hover:bg-white"><td class="px-4 py-3 font-mono font-bold text-slate-600">{{ prodiItem.kode_prodi }}</td><td class="px-4 py-3 font-bold text-slate-900">{{ prodiItem.nama_prodi }}</td><td class="px-4 py-3 text-center font-semibold">{{ prodiItem.total_alumni }}</td><td class="px-4 py-3 text-center font-bold text-[#0D542B]">{{ prodiItem.total_responden }}</td><td class="min-w-[170px] px-4 py-3"><div class="flex items-center gap-2"><div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-200"><div :class="['h-2 rounded-full', responseRateClass(prodiItem.response_rate_status?.code)]" :style="{ width: `${Math.min(prodiItem.response_rate || 0, 100)}%` }"></div></div><span class="w-12 text-right text-xs font-extrabold text-[#0D542B]">{{ prodiItem.response_rate }}%</span></div></td><td class="px-4 py-3 text-right"><Link :href="`${roleConfig.links.alumni}?kode_prodi=${prodiItem.id}`" class="tombol tombol-sekunder tombol-kecil">Lihat Alumni</Link></td></tr><tr v-if="filteredProdis.length === 0"><td colspan="6" class="px-4 py-8 text-center text-slate-400">Tidak ada program studi yang sesuai.</td></tr></tbody></table></div></div>
 
-                    <div v-else-if="activeTab === 'alumni'" class="space-y-4 p-5 sm:p-6"><div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"><div class="flex flex-wrap gap-1.5"><button v-for="filter in [{ key: 'all', label: 'Semua' }, { key: 'responded', label: 'Sudah Mengisi' }, { key: 'not_responded', label: 'Belum Mengisi' }, { key: 'linkedin', label: 'Ada LinkedIn' }]" :key="filter.key" type="button" @click="filterStatus = filter.key" :class="['rounded-lg px-3 py-1.5 text-xs font-bold transition-colors', filterStatus === filter.key ? 'bg-[#0D542B] text-white' : 'bg-slate-100 text-slate-600 hover:bg-[#FDC700] hover:text-[#0D542B]']">{{ filter.label }}</button></div><input v-model="searchAlumniQuery" type="search" placeholder="Cari NIM, nama, atau prodi..." class="w-full rounded-lg bg-slate-100 px-3 py-2 text-xs outline-none focus:bg-white sm:max-w-xs" /></div><div class="overflow-x-auto rounded-xl bg-slate-50"><table class="w-full min-w-[760px] text-left text-xs"><thead class="bg-slate-100 text-[11px] uppercase tracking-wider text-slate-600"><tr><th class="px-4 py-3">NIM & Mahasiswa</th><th class="px-4 py-3">Program Studi</th><th class="px-4 py-3 text-center">Tahun Lulus</th><th class="px-4 py-3 text-center">Status Respon</th><th class="px-4 py-3 text-center">LinkedIn</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead><tbody class="divide-y divide-slate-100"><tr v-for="alumni in filteredAlumni" :key="alumni.id" class="hover:bg-white"><td class="px-4 py-3"><div class="font-bold text-slate-900">{{ alumni.nama }}</div><div class="font-mono text-[11px] text-slate-500">{{ alumni.nim }}</div></td><td class="px-4 py-3 font-semibold text-slate-700">{{ alumni.prodi }}</td><td class="px-4 py-3 text-center font-medium text-slate-700">{{ alumni.tahun_lulus }}</td><td class="px-4 py-3 text-center"><span :class="['rounded-full px-2 py-0.5 text-[10px] font-bold', alumni.has_responded ? 'bg-[#0D542B] text-white' : 'bg-[#FDC700] text-[#0D542B]']">{{ alumni.has_responded ? 'Sudah Mengisi' : 'Belum Mengisi' }}</span></td><td class="px-4 py-3 text-center"><span v-if="alumni.has_linkedin" class="rounded-full bg-[#0D542B] px-2 py-0.5 text-[10px] font-bold text-white">Terhubung</span><span v-else class="text-[11px] text-slate-400">-</span></td><td class="px-4 py-3 text-right"><Link :href="`${roleConfig.links.alumni}/${alumni.id}`" class="rounded-lg bg-[#0D542B] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#08381c]">Audit</Link></td></tr><tr v-if="filteredAlumni.length === 0"><td colspan="6" class="px-4 py-8 text-center text-slate-400">Tidak ada data alumni yang sesuai.</td></tr></tbody></table></div></div>
+                    <div v-else-if="activeTab === 'alumni'" class="space-y-4 p-5 sm:p-6"><div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"><div class="grafik-pilihan"><button class="grafik-pilihan-item" v-for="filter in [{ key: 'all', label: 'Semua' }, { key: 'responded', label: 'Sudah Mengisi' }, { key: 'not_responded', label: 'Belum Mengisi' }, { key: 'linkedin', label: 'Ada LinkedIn' }]" :key="filter.key" type="button" @click="filterStatus = filter.key" :class="{ 'grafik-pilihan-aktif': filterStatus === filter.key }">{{ filter.label }}</button></div><input v-model="searchAlumniQuery" type="search" placeholder="Cari NIM, nama, atau prodi..." class="w-full rounded-lg bg-slate-100 px-3 py-2 text-xs outline-none focus:bg-white sm:max-w-xs" /></div><div class="overflow-x-auto rounded-xl bg-slate-50"><table class="tabel-admin w-full min-w-[760px] text-left text-xs"><thead class="bg-slate-100 text-[11px] uppercase tracking-wider text-slate-600"><tr><th class="px-4 py-3">NIM & Mahasiswa</th><th class="px-4 py-3">Program Studi</th><th class="px-4 py-3 text-center">Tahun Lulus</th><th class="px-4 py-3 text-center">Status Respon</th><th class="px-4 py-3 text-center">LinkedIn</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead><tbody class="divide-y divide-slate-100"><tr v-for="alumni in filteredAlumni" :key="alumni.id" class="hover:bg-white"><td class="px-4 py-3"><div class="font-bold text-slate-900">{{ alumni.nama }}</div><div class="font-mono text-[11px] text-slate-500">{{ alumni.nim }}</div></td><td class="px-4 py-3 font-semibold text-slate-700">{{ alumni.prodi }}</td><td class="px-4 py-3 text-center font-medium text-slate-700">{{ alumni.tahun_lulus }}</td><td class="px-4 py-3 text-center"><span class="grafik-status" :class="['rounded-full px-2 py-0.5 text-[10px] font-bold', alumni.has_responded ? 'bg-[#0D542B] text-white' : 'bg-[#FDC700] text-[#0D542B]']">{{ alumni.has_responded ? 'Sudah Mengisi' : 'Belum Mengisi' }}</span></td><td class="px-4 py-3 text-center"><span v-if="alumni.has_linkedin" class="text-[10px] font-bold text-[#0D542B]">Terhubung</span><span v-else class="text-[11px] text-slate-400">-</span></td><td class="px-4 py-3 text-right"><Link :href="`${roleConfig.links.alumni}/${alumni.id}`" class="tombol tombol-sekunder tombol-kecil">Audit</Link></td></tr><tr v-if="filteredAlumni.length === 0"><td colspan="6" class="px-4 py-8 text-center text-slate-400">Tidak ada data alumni yang sesuai.</td></tr></tbody></table></div></div>
 
-                    <div v-else class="space-y-3 p-5 sm:p-6"><div v-for="section in sectionsList" :key="section.id" class="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3"><span class="text-sm font-bold text-slate-800">{{ section.title }}</span><span class="text-xs font-bold text-[#0D542B]">{{ section.questions_count }} butir</span></div><Link v-if="roleConfig.links.sections" :href="roleConfig.links.sections" class="inline-flex rounded-lg bg-[#0D542B] px-3 py-2 text-xs font-bold text-white">Kelola section</Link></div>
+                    <div v-else class="space-y-3 p-5 sm:p-6"><div v-for="section in sectionsList" :key="section.id" class="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3"><span class="text-sm font-bold text-slate-800">{{ section.title }}</span><span class="text-xs font-bold text-[#0D542B]">{{ section.questions_count }} butir</span></div><Link v-if="roleConfig.links.sections" :href="roleConfig.links.sections" class="tombol tombol-sekunder">Kelola section</Link></div>
                 </section>
             </main>
 

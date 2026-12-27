@@ -224,14 +224,14 @@ const scrollToBottom = () => {
     <div class="space-y-4">
         <!-- Sub-Navigasi Tab Profil Formal Ala /alumni (Tanpa Duplikasi Tombol Simpan di Header) -->
         <div class="bg-white p-3 sm:p-4 rounded-xl border border-gray-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex flex-wrap gap-1 p-1 bg-gray-100 border border-gray-200 rounded-lg text-xs">
+            <div class="grafik-pilihan">
                 <button 
                     v-for="t in profileTabs"
                     :key="t.id"
                     type="button"
                     @click="activeProfileTab = t.id"
-                    class="px-3.5 py-1.5 rounded-md font-semibold text-xs transition-colors cursor-pointer"
-                    :class="activeProfileTab === t.id ? 'bg-[#0D542B] text-white shadow-2xs' : 'text-gray-600 hover:text-gray-900 hover:bg-white'"
+                    class="grafik-pilihan-item"
+                    :class="{ 'grafik-pilihan-aktif': activeProfileTab === t.id }"
                 >
                     {{ t.name }}
                 </button>
@@ -296,7 +296,7 @@ const scrollToBottom = () => {
                     v-if="prevTab"
                     type="button"
                     @click="goToTab(prevTab.id)"
-                    class="px-4 py-2 border border-gray-300 bg-white hover:bg-gray-50 text-gray-700 text-xs font-semibold rounded-lg transition-colors cursor-pointer flex items-center gap-1.5"
+                    class="tombol tombol-sekunder"
                 >
                     &larr; Sebelumnya: {{ prevTab.name }}
                 </button>
@@ -308,7 +308,7 @@ const scrollToBottom = () => {
                         v-if="nextTab"
                         type="button"
                         @click="goToTab(nextTab.id)"
-                        class="px-5 py-2.5 bg-[#0D542B] hover:bg-[#08381c] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                        class="tombol tombol-sekunder"
                     >
                         <span>Lanjut: {{ nextTab.name }}</span>
                         <span>&rarr;</span>
@@ -319,12 +319,12 @@ const scrollToBottom = () => {
                         v-else-if="!readonly && updateRoute"
                         type="submit"
                         :disabled="form.processing"
-                        class="px-5 py-2.5 bg-[#0D542B] hover:bg-[#08381c] text-white text-xs font-bold rounded-lg transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        class="tombol"
                     >
                         <svg v-if="!form.processing" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
                         </svg>
-                        <svg v-else class="animate-spin w-4 h-4 text-white" fill="none" viewBox="0 0 24 24">
+                        <svg v-else class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
                         </svg>
@@ -364,7 +364,7 @@ const scrollToBottom = () => {
                             type="button"
                             @click="handleCancelChanges"
                             :disabled="form.processing"
-                            class="rounded-xl border border-gray-300 hover:border-gray-400 bg-white hover:bg-gray-50 px-3.5 py-2 text-xs font-bold text-gray-700 transition-all cursor-pointer disabled:opacity-50"
+                            class="tombol tombol-sekunder"
                         >
                             Batalkan
                         </button>
@@ -372,7 +372,7 @@ const scrollToBottom = () => {
                             type="button"
                             @click="submitForm"
                             :disabled="form.processing"
-                            class="rounded-xl bg-[#0D542B] hover:bg-[#093d1f] px-4 py-2 text-xs font-bold text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                            class="tombol"
                         >
                             {{ form.processing ? 'Menyimpan...' : 'Simpan Sekarang' }}
                         </button>
@@ -386,7 +386,7 @@ const scrollToBottom = () => {
             <button 
                 type="button" 
                 @click="scrollToTop"
-                class="w-10 h-10 rounded-full bg-white text-[#0D542B] shadow-md border border-emerald-100 flex items-center justify-center hover:bg-emerald-50 hover:shadow-lg transition-all cursor-pointer"
+                class="tombol tombol-ikon tombol-sekunder"
                 title="Scroll ke atas"
             >
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -396,7 +396,7 @@ const scrollToBottom = () => {
             <button 
                 type="button" 
                 @click="scrollToBottom"
-                class="w-10 h-10 rounded-full bg-white text-[#0D542B] shadow-md border border-emerald-100 flex items-center justify-center hover:bg-emerald-50 hover:shadow-lg transition-all cursor-pointer"
+                class="tombol tombol-ikon tombol-sekunder"
                 title="Scroll ke bawah"
             >
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

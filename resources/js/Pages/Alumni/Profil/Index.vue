@@ -56,7 +56,7 @@ const user = computed(() => page.props.auth.user);
 // Storage key untuk mengingat tab aktif saat refresh
 const PROFILE_TAB_STORAGE_KEY = 'tracerstudy_alumni_profile_tab';
 // Daftar ID tab resmi yang tersedia pada halaman profil alumni.
-const PROFILE_TAB_IDS = ['pribadi', 'karier', 'akademik'];
+const PROFILE_TAB_IDS = ['pribadi', 'karier', 'jejaring', 'akademik'];
 
 // Memastikan nama tab valid dan mengembalikannya ke 'pribadi' jika tidak dikenali.
 const normalizeProfileTab = (tabName) => {
@@ -139,14 +139,15 @@ watch(() => props.formData, (newData) => {
     }
 }, { deep: true });
 
-// State untuk tab yang sedang aktif ('pribadi', 'akademik', 'karier')
+// State untuk tab yang sedang aktif ('pribadi', 'karier', 'jejaring', 'akademik')
 const activeTab = ref(normalizeProfileTab(getInitialTab()));
 
 // Konfigurasi daftar tab langkah pengisian profil beserta judul dan subjudulnya.
 const tabs = [
     { id: 'pribadi', name: 'Identitas & Alamat', subtitle: 'Biodata & Kontak', step: '1' },
-    { id: 'karier', name: 'Karier & Jejaring', subtitle: 'Pekerjaan & Medsos', step: '2' },
-    { id: 'akademik', name: 'Akademik', subtitle: 'Riwayat Studi', step: '3' },
+    { id: 'karier', name: 'Pekerjaan', subtitle: 'Status, Perusahaan & Atasan', step: '2' },
+    { id: 'jejaring', name: 'Jejaring & Keahlian', subtitle: 'Medsos & Pengalaman', step: '3' },
+    { id: 'akademik', name: 'Akademik', subtitle: 'Riwayat Studi', step: '4' },
 ];
 
 // Helper validasi email
@@ -211,17 +212,18 @@ const tabCompleteness = computed(() => {
     if (isFieldMandatory('BIO_KELURAHAN') && (!form.kelurahan || !String(form.kelurahan).trim())) missingPribadi.push(getFieldLabel('BIO_KELURAHAN', 'Kelurahan/Desa Domisili'));
     if (isFieldMandatory('BIO_KODE_POS') && (!form.kode_pos || !String(form.kode_pos).trim())) missingPribadi.push(getFieldLabel('BIO_KODE_POS', 'Kode Pos Domisili'));
 
-    // 2. Tab Karier
+    // 2. Tab Pekerjaan (karier) dan 3. Tab Jejaring & Keahlian (jejaring)
     const missingKarier = [];
-    if (isFieldMandatory('BIO_LINKEDIN_URL') && (!form.linkedin_url || !isValidUrl(form.linkedin_url))) missingKarier.push(getFieldLabel('BIO_LINKEDIN_URL', 'LinkedIn URL'));
-    if (isFieldMandatory('BIO_LINKEDIN_USER') && (!form.linkedin_username || !String(form.linkedin_username).trim())) missingKarier.push(getFieldLabel('BIO_LINKEDIN_USER', 'LinkedIn Username'));
-    if (isFieldMandatory('BIO_INSTAGRAM_URL') && (!form.instagram_url || !isValidUrl(form.instagram_url))) missingKarier.push(getFieldLabel('BIO_INSTAGRAM_URL', 'Instagram URL'));
-    if (isFieldMandatory('BIO_FACEBOOK_URL') && (!form.facebook_url || !isValidUrl(form.facebook_url))) missingKarier.push(getFieldLabel('BIO_FACEBOOK_URL', 'Facebook URL'));
+    const missingJejaring = [];
+    if (isFieldMandatory('BIO_LINKEDIN_URL') && (!form.linkedin_url || !isValidUrl(form.linkedin_url))) missingJejaring.push(getFieldLabel('BIO_LINKEDIN_URL', 'LinkedIn URL'));
+    if (isFieldMandatory('BIO_LINKEDIN_USER') && (!form.linkedin_username || !String(form.linkedin_username).trim())) missingJejaring.push(getFieldLabel('BIO_LINKEDIN_USER', 'LinkedIn Username'));
+    if (isFieldMandatory('BIO_INSTAGRAM_URL') && (!form.instagram_url || !isValidUrl(form.instagram_url))) missingJejaring.push(getFieldLabel('BIO_INSTAGRAM_URL', 'Instagram URL'));
+    if (isFieldMandatory('BIO_FACEBOOK_URL') && (!form.facebook_url || !isValidUrl(form.facebook_url))) missingJejaring.push(getFieldLabel('BIO_FACEBOOK_URL', 'Facebook URL'));
     const hasSkills = form.skills && String(form.skills).trim();
-    if (isFieldMandatory('BIO_SKILLS') && !hasSkills) missingKarier.push(getFieldLabel('BIO_SKILLS', 'Keahlian (Skills)'));
+    if (isFieldMandatory('BIO_SKILLS') && !hasSkills) missingJejaring.push(getFieldLabel('BIO_SKILLS', 'Keahlian (Skills)'));
 
     const hasExperience = form.experience && String(form.experience).trim();
-    if (isFieldMandatory('BIO_EXPERIENCE') && !hasExperience) missingKarier.push(getFieldLabel('BIO_EXPERIENCE', 'Pengalaman Kerja (Experience)'));
+    if (isFieldMandatory('BIO_EXPERIENCE') && !hasExperience) missingJejaring.push(getFieldLabel('BIO_EXPERIENCE', 'Pengalaman Kerja (Experience)'));
 
     const kategori = (form.kategori_pekerjaan || '').trim();
     // Field kantor pusat yang terkunci tidak boleh menggagalkan profil ketika
@@ -269,7 +271,7 @@ const tabCompleteness = computed(() => {
         if (isFieldMandatory('BIO_PEND_PRODI', false) && (!form.pendidikan_prodi || !String(form.pendidikan_prodi).trim())) missingKarier.push(getFieldLabel('BIO_PEND_PRODI', 'Program Studi Lanjut'));
     }
 
-    // 3. Tab Akademik
+    // 4. Tab Akademik
     const missingAkademik = [];
     if (isFieldMandatory('F1') && !form.nim) missingAkademik.push(getFieldLabel('F1', 'NIM'));
 
@@ -281,6 +283,10 @@ const tabCompleteness = computed(() => {
         karier: {
             isComplete: missingKarier.length === 0,
             missing: missingKarier,
+        },
+        jejaring: {
+            isComplete: missingJejaring.length === 0,
+            missing: missingJejaring,
         },
         akademik: {
             isComplete: missingAkademik.length === 0,
@@ -347,7 +353,9 @@ const switchTab = (tabName, shouldScroll = true) => {
     if (shouldScroll && isDifferentTab && typeof window !== 'undefined') {
         const container = document.getElementById('profile-form-container');
         if (container) {
-            const topOffset = -90;
+            // Jarak mengikuti posisi stepper yang menempel agar judul kartu tidak tertutup.
+            const stepperElement = container.querySelector('.sticky');
+            const topOffset = -(parseFloat(getComputedStyle(stepperElement).top) + 8);
             const targetY = container.getBoundingClientRect().top + window.pageYOffset + topOffset;
             window.scrollTo({ top: targetY, behavior: 'smooth' });
         }
@@ -514,7 +522,7 @@ onBeforeUnmount(() => {
 <template>
     <Head title="Profil Alumni - Tracer Study" />
 
-    <div class="min-h-screen bg-slate-50 pb-24 font-sans">
+    <div class="form-alumni min-h-screen bg-slate-50 pb-24 font-sans">
         <!-- Navigasi Utama Terpadu Alumni -->
         <Navbar :user="user" />
 
@@ -531,7 +539,7 @@ onBeforeUnmount(() => {
         </header>
 
         <main id="profile-form-container" class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-20">
-            <form @submit.prevent="submit(null, currentTabIndex === tabs.length - 1 ? '/alumni/kuesioner' : null)" autocomplete="off" class="bg-white rounded-2xl shadow-xs border border-gray-200 relative transition-all duration-300">
+            <form @submit.prevent="submit(null, currentTabIndex === tabs.length - 1 ? '/alumni/kuesioner' : null)" autocomplete="off" class="bingkai-profil bg-white rounded-2xl shadow-xs border border-gray-200 relative transition-all duration-300">
 
                 <!-- Sticky Stepper Navigation; offset mengikuti navbar satu atau dua baris. -->
                 <div class="sticky top-[130px] lg:top-[82px] z-40">
@@ -546,9 +554,9 @@ onBeforeUnmount(() => {
 
                 <!-- ============================================================= -->
                 <!-- KONTEN TAB FORM PROFIL -->
-                <!-- Responsif mobile: p-4 pada layar kecil agar field input leluasa, sm:p-8 md:p-12 di desktop -->
+                <!-- Responsif mobile: tanpa bingkai luar pada layar kecil agar field input leluasa, sm:p-6 md:p-10 di desktop -->
                 <!-- ============================================================= -->
-                <div class="p-4 sm:p-8 md:p-12 min-h-[500px]">
+                <div class="pt-4 pb-1 sm:p-6 md:p-10 sm:min-h-[500px]">
                     <!-- Tab 1: Identitas & Alamat Pribadi -->
                     <div v-show="activeTab === 'pribadi'">
                         <FormPribadi
@@ -561,9 +569,10 @@ onBeforeUnmount(() => {
                         />
                     </div>
 
-                    <!-- Tab 2: Karier, Pekerjaan & Data Atasan -->
-                    <div v-show="activeTab === 'karier'">
+                    <!-- Tab 2 & 3: Pekerjaan dan Jejaring memakai satu komponen; prop bagian menentukan kartu yang tampil -->
+                    <div v-show="activeTab === 'karier' || activeTab === 'jejaring'">
                         <FormKarier
+                            :bagian="activeTab"
                             :form="form"
                             :provinces="provinces"
                             :kabupatens="kabupatens"
@@ -577,7 +586,7 @@ onBeforeUnmount(() => {
                         />
                     </div>
 
-                    <!-- Tab 3: Data Akademik & Yudisium -->
+                    <!-- Tab 4: Data Akademik & Yudisium -->
                     <div v-show="activeTab === 'akademik'">
                         <FormAkademik
                             :form="form"
@@ -590,9 +599,9 @@ onBeforeUnmount(() => {
 
                 <!-- Bottom Sticky / Action Bar: Navigasi Antar Tab & Tombol Simpan di Langkah Terakhir -->
                 <!-- Responsif mobile: px-4 py-4 dan tombol w-full/sm:w-auto agar mudah ditekan di layar HP -->
-                <div class="px-4 sm:px-8 md:px-12 py-4 sm:py-5 bg-gray-50/90 backdrop-blur-md rounded-b-[2rem] flex flex-col-reverse sm:flex-row justify-between items-stretch sm:items-center gap-3 sm:gap-4 border-t border-gray-100">
+                <div class="aksi-profil sm:px-6 md:px-10 py-4 sm:py-5 bg-gray-50/90 backdrop-blur-md rounded-b-[2rem] flex flex-row justify-between items-end sm:items-center gap-3 sm:gap-4 border-t border-gray-100">
                     <!-- Left: Navigasi Sebelumnya -->
-                    <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
+                    <div class="flex items-center gap-3 shrink-0 justify-start">
                         <button
                             v-if="prevTab"
                             type="button"
@@ -600,13 +609,14 @@ onBeforeUnmount(() => {
                             class="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-700 text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 shadow-2xs cursor-pointer"
                         >
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
-                            <span class="truncate">Sebelumnya: {{ prevTab.name }}</span>
+                            <span class="sm:hidden">Kembali</span>
+                            <span class="hidden sm:inline truncate">Sebelumnya: {{ prevTab.name }}</span>
                         </button>
                         <span v-else class="text-xs text-gray-400 font-medium text-center sm:text-left w-full sm:w-auto">Langkah 1 dari {{ tabs.length }}</span>
                     </div>
 
                     <!-- Right: Alur Lanjut Antar Langkah (Tanpa Duplikasi Tombol Simpan) -->
-                    <div class="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto justify-end flex-col sm:flex-row">
+                    <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 justify-end flex-col sm:flex-row">
                         <!-- Tombol Batalkan Perubahan (Muncul jika ada isian yang diubah) -->
                         <button
                             v-if="form.isDirty"
@@ -635,7 +645,7 @@ onBeforeUnmount(() => {
                             v-else
                             type="submit"
                             :disabled="form.processing"
-                            class="w-full sm:w-auto px-6 sm:px-8 py-2.5 sm:py-3 bg-[#0D542B] hover:bg-[#08381c] text-white text-xs sm:text-sm font-extrabold rounded-xl shadow-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
+                            class="w-full sm:w-auto px-4 sm:px-8 py-2.5 sm:py-3 whitespace-nowrap bg-[#0D542B] hover:bg-[#08381c] text-white text-xs sm:text-sm font-extrabold rounded-xl shadow-xs transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 cursor-pointer"
                         >
                             <svg v-if="form.processing" class="animate-spin h-4 w-4 text-white shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
                             <svg v-else class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
@@ -667,7 +677,7 @@ onBeforeUnmount(() => {
                             <p class="text-xs sm:text-sm font-bold text-gray-900 truncate">
                                 Perubahan Belum Disimpan
                             </p>
-                            <p class="text-[10px] sm:text-[11px] text-gray-500 truncate">
+                            <p class="text-xs text-gray-500 truncate">
                                 Ada isian yang diubah. Simpan perubahan atau batalkan.
                             </p>
                         </div>
@@ -695,8 +705,11 @@ onBeforeUnmount(() => {
         </transition>
 
         <!-- Tombol Gulir Cepat (Caping Ke Atas / Ke Bawah) -->
-        <!-- Responsif mobile: bottom-20 di layar HP agar tidak tertutup floating bar jika dirty -->
-        <div class="fixed bottom-20 sm:bottom-6 right-3.5 sm:right-6 z-40 flex flex-col gap-2">
+        <!-- Responsif mobile: berjajar di pojok bawah agar tidak menutupi isian; naik jika floating bar tampil -->
+        <div
+            class="fixed right-3 sm:right-6 z-40 flex sm:flex-col gap-2"
+            :class="form.isDirty ? 'bottom-36 sm:bottom-6' : 'bottom-3 sm:bottom-6'"
+        >
             <button
                 type="button"
                 @click="scrollToTop"

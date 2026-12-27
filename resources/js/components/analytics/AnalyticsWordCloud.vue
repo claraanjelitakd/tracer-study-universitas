@@ -43,6 +43,14 @@ const emit = defineEmits(['select', 'reset']);
 const activeWord = ref(props.selectedWord || '');
 // State untuk menyimpan kata yang sedang disorot kursor.
 const hoveredWord = ref(null);
+// Keterangan warna kata dari yang paling sering ke paling jarang; warnanya sama dengan tingkat pada layoutWords.
+const colorLegend = [
+    { label: 'Paling dominan', color: '#1E6B37' },
+    { label: 'Topik utama', color: '#5EBA7D' },
+    { label: 'Frekuensi tinggi', color: '#CA8A04' },
+    { label: 'Sedang', color: '#EA580C' },
+    { label: 'Rendah', color: '#B91C1C' },
+];
 // State untuk menyimpan posisi koordinat tooltip word cloud.
 const tooltipPos = ref({ x: 0, y: 0 });
 // Referensi elemen DOM pembungkus word cloud untuk menghitung posisi tooltip.
@@ -79,20 +87,6 @@ const stopWords = new Set([
     'as', 'it', 'an', 'are', 'this', 'that', 'be', 'or', 'was', 'have', 'has', 'had',
     'not', 'but', 'what', 'all', 'were', 'when', 'we', 'there', 'can', 'so', 'said',
 ]);
-
-// Palet warna harmonis UKDW (berakar pada hijau UKDW #0D542B dan aksen penyeimbang hangat)
-const palette = [
-    '#0D542B', // Hijau Institusi Utama
-    '#15803D', // Hijau Daun
-    '#059669', // Emerald
-    '#D97706', // Amber Emas
-    '#B45309', // Amber Tua
-    '#C2410C', // Oranye Terracotta
-    '#334155', // Slate Tegas
-    '#0E7490', // Teal Dalam
-    '#1E6B37', // Hijau Lumut
-    '#475569', // Slate Netral
-];
 
 // Helper ekstraksi kata dari array teks bebas menjadi daftar { text, count, value } terurut.
 const extractWordsFromTexts = (textList) => {
@@ -213,31 +207,31 @@ const layoutWords = computed(() => {
             // Peringkat 1 (paling dominan): tampil paling besar di tengah kanvas.
             fontSize = Math.min(62, Math.max(48, Math.round(48 + ratio * 14))); // Ukuran 48px-62px.
             fontWeight = '900';
-            color = '#0D542B'; // Warna teks: Hijau UKDW Primer Sangat Tegas.
+            color = '#1E6B37'; // Warna teks: hijau tua tema grafik.
             tierLabel = 'Topik Paling Dominan'; // Label tier pada tooltip.
         } else if (index < 3) {
             // Peringkat 2 - 3: topik utama dengan ukuran besar & warna kontras.
             fontSize = Math.min(46, Math.max(34, Math.round(34 + ratio * 12))); // Ukuran 34px-46px.
             fontWeight = '900';
-            color = index === 1 ? '#C2410C' : '#15803D'; // Peringkat 2 Terracotta (#C2410C), peringkat 3 Hijau Daun (#15803D).
+            color = '#5EBA7D'; // Hijau muda tema grafik.
             tierLabel = 'Topik Utama'; // Label tier pada tooltip.
         } else if (index < 8) {
-            // Peringkat 4 - 7: frekuensi tinggi dengan variasi warna aksen hangat & sejuk.
+            // Peringkat 4 - 7: frekuensi tinggi dengan satu warna per tingkat.
             fontSize = Math.round(24 + Math.pow(ratio, 1.1) * 10); // Ukuran 24px - 34px.
             fontWeight = '800';
-            color = ['#D97706', '#0E7490', '#0D542B', '#B45309', '#059669'][index % 5]; // Amber, Teal, Hijau UKDW, Amber Tua, Emerald.
+            color = '#CA8A04'; // Kuning tema grafik, digelapkan agar tulisan terbaca di latar putih.
             tierLabel = 'Frekuensi Tinggi'; // Label tier pada tooltip.
         } else if (index < 20) {
-            // Peringkat 8 - 19: frekuensi sedang dengan warna slate & hijau gelap.
+            // Peringkat 8 - 19: frekuensi sedang.
             fontSize = Math.round(15 + Math.pow(ratio, 1.4) * 7); // Ukuran 15px - 21px.
             fontWeight = '700';
-            color = ['#334155', '#475569', '#166534', '#9A3412', '#0F766E'][index % 5]; // Slate gelap, Slate netral, Hijau tua, Cokelat tua, Teal.
+            color = '#EA580C'; // Oranye tema grafik.
             tierLabel = 'Frekuensi Sedang'; // Label tier pada tooltip.
         } else {
-            // Peringkat 20 ke atas (frekuensi sedikit: 1 - 2 responden): ukuran kecil & warna netral lembut.
+            // Peringkat 20 ke atas (frekuensi sedikit: 1 - 2 responden): ukuran kecil.
             fontSize = Math.round(11 + Math.pow(ratio, 1.8) * 3); // Ukuran 11px - 13px.
             fontWeight = '500';
-            color = ['#64748B', '#94A3B8', '#78716C', '#6B7280'][index % 4]; // Variasi abu-abu slate netral.
+            color = '#B91C1C'; // Merah tema grafik.
             tierLabel = 'Frekuensi Rendah'; // Label tier pada tooltip.
         }
 
@@ -275,8 +269,8 @@ const layoutWords = computed(() => {
             for (let stepIdx = 0; stepIdx < 450; stepIdx++) {
                 radius = spiralGrowth * theta;
                 // Sedikit elips mendatar agar sesuai proporsi layar (16:9 / 2:1)
-                const currentX = centerX + Math.cos(theta) * radius * 1.35;
-                const currentY = centerY + Math.sin(theta) * radius * 0.85;
+                const currentX = centerX + Math.cos(theta) * radius * 1.9;
+                const currentY = centerY + Math.sin(theta) * radius * 0.7;
 
                 const candidateBox = {
                     x: currentX - boxWidth / 2,
@@ -345,6 +339,21 @@ const layoutWords = computed(() => {
     });
 });
 
+// Area SVG dipotong pas di sekeliling kata agar kata memenuhi lebar kartu, juga saat katanya sedikit.
+const cloudViewBox = computed(() => {
+    const words = layoutWords.value;
+    if (words.length === 0) return '0 0 800 400';
+    const padding = 16;
+    const left = Math.min(...words.map((word) => word.boxX)) - padding;
+    const top = Math.min(...words.map((word) => word.boxY)) - padding;
+    const right = Math.max(...words.map((word) => word.boxX + word.boxW)) + padding;
+    const bottom = Math.max(...words.map((word) => word.boxY + word.boxH)) + padding;
+    // Batas minimal mencegah satu atau dua kata menjadi terlalu besar.
+    const width = Math.max(right - left, 420);
+    const height = Math.max(bottom - top, 180);
+    return `${(left + right - width) / 2} ${(top + bottom - height) / 2} ${width} ${height}`;
+});
+
 // Penanganan hover kata untuk menampilkan tooltip presisi anti-potong
 const handleWordHover = (event, word) => {
     hoveredWord.value = word;
@@ -409,14 +418,14 @@ const resetWordFilter = () => {
 
             <!-- Toolbar Pencarian Kata & Indikator Kata Aktif di pojok kanan header -->
             <div class="flex flex-wrap items-center gap-2">
-                <!-- Pill indikator kata yang sedang diklik (latar hijau muda emerald-50, teks hijau UKDW #0D542B) -->
-                <div v-if="activeWord" class="flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs">
+                <!-- Pill indikator kata yang sedang diklik (teks hijau UKDW #0D542B tanpa kotak agar tidak mirip tombol) -->
+                <div v-if="activeWord" class="flex items-center gap-1.5 text-xs">
                     <span class="text-slate-600">Kata terpilih:</span>
                     <strong class="text-[#0D542B] font-bold">{{ activeWord }}</strong>
                     <!-- Tombol silang (x) untuk menghapus filter kata aktif -->
                     <button
                         type="button"
-                        class="ml-1 text-slate-400 hover:text-slate-700 font-bold cursor-pointer"
+                        class="grafik-tombol grafik-tombol-silang"
                         title="Hapus filter kata"
                         @click="resetWordFilter"
                     >
@@ -447,10 +456,11 @@ const resetWordFilter = () => {
         </div>
 
         <!-- Kanvas SVG Word Cloud (Bebas overflow-hidden agar elemen SVG & margin tidak terpotong) -->
-        <div v-if="layoutWords.length > 0" class="relative w-full flex items-center justify-center bg-radial from-slate-50/60 to-transparent rounded-lg">
+        <div v-if="layoutWords.length > 0" class="relative w-full flex flex-col sm:flex-row items-center justify-center gap-4 bg-radial from-slate-50/60 to-transparent rounded-lg">
             <svg
-                viewBox="0 0 800 400"
-                class="w-full h-auto select-none"
+                :viewBox="cloudViewBox"
+                class="w-full min-w-0 flex-1 select-none"
+                :style="{ height: `${height}px` }"
                 xmlns="http://www.w3.org/2000/svg"
             >
                 <!-- Render Tiap Kata dengan Hit Target Stabil Bebas Jitter -->
@@ -503,13 +513,20 @@ const resetWordFilter = () => {
                                 ? 'opacity-100'
                                 : activeWord
                                 ? 'opacity-30 hover:opacity-90'
-                                : 'opacity-90 hover:opacity-100'
+                                : 'opacity-100'
                         ]"
                     >
                         {{ word.text }}
                     </text>
                 </g>
             </svg>
+            <!-- Keterangan warna di kanan, bentuknya sama dengan grafik lain -->
+            <ul class="shrink-0 pr-2 text-xs font-medium text-slate-700" aria-label="Keterangan warna kata">
+                <li v-for="item in colorLegend" :key="item.label" class="flex h-11 items-center gap-1.5">
+                    <span class="h-full w-[22px] border border-slate-800" :style="{ backgroundColor: item.color }"></span>
+                    <span>{{ item.label }}</span>
+                </li>
+            </ul>
         </div>
 
         <!-- Empty State HANYA jika tidak ada data kata yang valid -->
@@ -529,7 +546,7 @@ const resetWordFilter = () => {
             <div class="font-bold flex items-center gap-1.5">
                 <span>{{ hoveredWord.text }}</span>
                 <!-- Badge frekuensi kemunculan kata berwarna emerald -->
-                <span class="rounded bg-emerald-500/30 px-1.5 py-0.5 text-[10px] text-emerald-300 font-extrabold">
+                <span class="grafik-status text-emerald-300 font-extrabold">
                     {{ hoveredWord.count }} kali
                 </span>
                 <!-- Label tingkatan frekuensi (Dominan / Utama / Tinggi / Sedang / Rendah) -->
@@ -539,35 +556,9 @@ const resetWordFilter = () => {
             <div class="text-[10px] text-slate-400 mt-0.5">Klik kata untuk memfilter rincian responden</div>
         </div>
 
-        <!-- Legenda Pembeda Skala Frekuensi & Keterangan Interaksi -->
+        <!-- Keterangan Interaksi -->
         <div class="mt-3 flex flex-col gap-2 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <!-- Legenda Skala Ukuran & Warna pada bagian bawah kartu Word Cloud -->
-                <div class="flex flex-wrap items-center gap-3">
-                    <!-- Label judul legenda pembeda ukuran -->
-                    <span class="font-medium text-slate-600">Pembeda Ukuran:</span>
-                    <!-- Kotak indikator warna hijau UKDW (#0D542B) untuk kata paling dominan -->
-                    <div class="flex items-center gap-1">
-                        <span class="inline-block h-3 w-3 rounded-xs bg-[#0D542B]"></span>
-                        <span class="text-[10px] font-bold text-slate-700">Dominan (Paling Besar)</span>
-                    </div>
-                    <!-- Kotak indikator warna terracotta (#C2410C) untuk topik utama -->
-                    <div class="flex items-center gap-1">
-                        <span class="inline-block h-2.5 w-2.5 rounded-xs bg-[#C2410C]"></span>
-                        <span class="text-[10px] font-semibold text-slate-700">Topik Utama</span>
-                    </div>
-                    <!-- Kotak indikator warna teal (#0E7490) untuk frekuensi sedang -->
-                    <div class="flex items-center gap-1">
-                        <span class="inline-block h-2 w-2 rounded-xs bg-[#0E7490]"></span>
-                        <span class="text-[10px] text-slate-600">Sedang</span>
-                    </div>
-                    <!-- Kotak indikator warna slate (#94A3B8) untuk frekuensi rendah -->
-                    <div class="flex items-center gap-1">
-                        <span class="inline-block h-1.5 w-1.5 rounded-xs bg-[#94A3B8]"></span>
-                        <span class="text-[10px] text-slate-500">Rendah (Paling Kecil)</span>
-                    </div>
-                </div>
-
                 <span v-if="activeWord" class="font-bold text-[#0D542B]">
                     Menyaring respon yang memuat kata "{{ activeWord }}"
                 </span>

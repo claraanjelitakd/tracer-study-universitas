@@ -231,7 +231,24 @@ const currentSection = computed(() => {
 // Menyusun semua pertanyaan prodi dalam urutan section untuk evaluasi jump_to.
 const orderedQuestionsList = computed(() => groupedSections.value.flatMap((section) => section.questions || []));
 
-// Menentukan pertanyaan prodi yang dilewati berdasarkan opsi pilihan dan target jump_to.
+// Memeriksa apakah jawaban belum berisi apa pun.
+const isAnswerBlank = (answer) => {
+    if (answer === undefined || answer === null || answer === '') return true;
+    if (Array.isArray(answer)) return answer.length === 0;
+    if (typeof answer === 'object') return !answer.selected && !answer.input;
+
+    return false;
+};
+
+// Mengambil kata pertama opsi atau jawaban ('ya' / 'tidak') untuk mencocokkan pertanyaan lanjutan.
+const getFirstWord = (value) => {
+    const text = value && typeof value === 'object' && !Array.isArray(value) ? value.selected : value;
+
+    return String(text ?? '').trim().toLowerCase().split(/[^a-z]/)[0];
+};
+
+// Menentukan pertanyaan prodi yang dilewati berdasarkan opsi pilihan, target jump_to,
+// dan pertanyaan lanjutan yang teksnya diawali "Jika ya" atau "Jika tidak".
 const hiddenQuestionIds = computed(() => {
     const hidden = new Set();
     const questions = orderedQuestionsList.value;
@@ -244,7 +261,21 @@ const hiddenQuestionIds = computed(() => {
 
     questions.forEach((question, index) => {
         const answer = form.answers[question.id];
-        if (answer === undefined || answer === null || answer === '') return;
+        if (answer === undefined || answer === null || answer === '') {
+            // Belum dijawab: pertanyaan lanjutan di section yang sama baru muncul setelah pemicunya dijawab.
+            (question.options || []).forEach((option) => {
+                const jumpIndex = codeToIndex[String(option.jump_to || '').trim().toUpperCase()];
+                if (jumpIndex === undefined) return;
+
+                for (let nextIndex = index + 1; nextIndex < jumpIndex; nextIndex += 1) {
+                    const nextQuestion = questions[nextIndex];
+                    if (nextQuestion.section_id !== question.section_id) break;
+                    if (isAnswerBlank(form.answers[nextQuestion.id])) hidden.add(nextQuestion.id);
+                }
+            });
+
+            return;
+        }
 
         const selectedValue = typeof answer === 'object' && !Array.isArray(answer)
             ? answer.selected
@@ -268,8 +299,49 @@ const hiddenQuestionIds = computed(() => {
         }
     });
 
+    // Pertanyaan "Jika ya, ..." / "Jika tidak, ..." mengikuti jawaban pertanyaan Ya/Tidak terdekat di atasnya,
+    // sehingga tetap berjalan walau jump_to belum diatur di halaman kelola kuesioner.
+    questions.forEach((question, index) => {
+        const condition = String(question.question_text || question.text || '').trim().match(/^jika\s+(ya|tidak)\b/i)?.[1]?.toLowerCase();
+        if (!condition) return;
+
+        for (let triggerIndex = index - 1; triggerIndex >= 0; triggerIndex -= 1) {
+            const trigger = questions[triggerIndex];
+            if (trigger.section_id !== question.section_id) break;
+            if (!(trigger.options || []).some((option) => getFirstWord(option.option_text || option.text) === condition)) continue;
+
+            const triggerAnswer = form.answers[trigger.id];
+            const isUnanswered = isAnswerBlank(triggerAnswer);
+            // Jawaban tersimpan tidak dibuang selama pertanyaan pemicunya belum dijawab.
+            if (hidden.has(trigger.id)
+                || (isUnanswered && isAnswerBlank(form.answers[question.id]))
+                || (!isUnanswered && getFirstWord(triggerAnswer) !== condition)) {
+                hidden.add(question.id);
+            }
+            break;
+        }
+    });
+
     return hidden;
 });
+
+// Mengosongkan jawaban pertanyaan yang tidak lagi berlaku agar tidak ikut tersimpan.
+watch(
+    hiddenQuestionIds,
+    (hiddenSet) => {
+        hiddenSet.forEach((questionId) => {
+            const answer = form.answers[questionId];
+            if (!isAnswerBlank(answer)) {
+                form.answers[questionId] = Array.isArray(answer) ? [] : '';
+            }
+
+            if (form.answers[`${questionId}_custom`] !== undefined) {
+                delete form.answers[`${questionId}_custom`];
+            }
+        });
+    },
+    { immediate: true }
+);
 
 // Memeriksa apakah pertanyaan masih terlihat setelah aturan jump_to diterapkan.
 const isQuestionVisible = (questionId) => !hiddenQuestionIds.value.has(questionId);
@@ -556,7 +628,7 @@ const handleNextOrSubmit = () => {
                 icon: 'warning',
                 title: 'Jawaban Belum Lengkap',
                 text: `Masih ada ${missing.length} pertanyaan wajib yang belum diisi. Mohon lengkapi sebelum mengirim.`,
-                confirmButtonColor: '#005B3C',
+                confirmButtonColor: '#0D542B',
             });
             return;
         }
@@ -566,7 +638,7 @@ const handleNextOrSubmit = () => {
             text: 'Pastikan seluruh jawaban Anda sudah sesuai. Jawaban Anda sangat bermanfaat bagi evaluasi kurikulum program studi.',
             icon: 'question',
             showCancelButton: true,
-            confirmButtonColor: '#005B3C',
+            confirmButtonColor: '#0D542B',
             cancelButtonColor: '#6b7280',
             confirmButtonText: 'Ya, Simpan Jawaban',
             cancelButtonText: 'Periksa Kembali',
@@ -584,7 +656,7 @@ const handleNextOrSubmit = () => {
                             icon: 'success',
                             title: 'Tersimpan!',
                             text: 'Jawaban kuesioner program studi berhasil disimpan. Terima kasih atas partisipasi Anda!',
-                            confirmButtonColor: '#005B3C',
+                            confirmButtonColor: '#0D542B',
                         });
                     },
                 });
@@ -658,7 +730,7 @@ watch(() => form.answers, (newAnswers) => {
 <template>
     <Head :title="'Kuesioner Program Studi ' + (prodi?.nama_prodi || '')" />
 
-    <div class="relative flex min-h-screen w-full min-w-0 max-w-full flex-col overflow-x-hidden bg-slate-50 pb-20 font-sans text-gray-900 antialiased md:pb-6">
+    <div class="form-alumni relative flex min-h-screen w-full min-w-0 max-w-full flex-col overflow-x-hidden bg-slate-50 pb-20 font-sans text-gray-900 antialiased lg:pb-6">
         <!-- Header Atas: Navbar & Stepper Tahapan -->
         <header class="relative z-50 w-full bg-white shadow-md">
             <!-- 1. Navbar Atas -->
@@ -682,7 +754,7 @@ watch(() => form.answers, (newAnswers) => {
             
             <!-- Pesan jika prodi belum memiliki pertanyaan -->
             <div v-if="questions.length === 0" class="bg-white rounded-3xl p-8 sm:p-12 text-center shadow-xs border border-gray-100">
-                <div class="w-16 h-16 rounded-2xl bg-emerald-50 text-[#005B3C] flex items-center justify-center mx-auto mb-4">
+                <div class="w-16 h-16 rounded-2xl bg-emerald-50 text-[#0D542B] flex items-center justify-center mx-auto mb-4">
                     <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"></path></svg>
                 </div>
                 <h3 class="text-xl font-bold text-gray-800 mb-2">Belum Ada Kuesioner Khusus Prodi</h3>
@@ -691,7 +763,7 @@ watch(() => form.answers, (newAnswers) => {
                 </p>
                 <Link 
                     href="/alumni/dashboard" 
-                    class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#005B3C] hover:bg-[#00482f] text-white font-bold rounded-xl shadow-xs transition-all text-sm"
+                    class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#0D542B] hover:bg-[#00482f] text-white font-bold rounded-xl shadow-xs transition-all text-sm"
                 >
                     ← Kembali ke Dashboard
                 </Link>

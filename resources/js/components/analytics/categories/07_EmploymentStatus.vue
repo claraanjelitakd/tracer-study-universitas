@@ -66,11 +66,11 @@ const validResponses = computed(() => props.chart?.summary?.answered_count || re
 // Peta warna ordinal bersama Indikator 02: status paling positif memakai hijau tua dan status paling rendah memakai merah.
 // Jika ingin mengganti warna status tertentu, ubah indeks analyticsScalePalette atau ganti dengan kode hex di baris terkait.
 const statusColorMap = {
-    // Hijau Tua (#1E6B37) untuk status Bekerja.
+    // Hijau Tua (#0D542B) untuk status Bekerja.
     'Bekerja': analyticsScalePalette[4],
-    // Hijau Muda (#5EBA7D) untuk status Wiraswasta.
+    // Hijau Muda (#78B18B) untuk status Wiraswasta.
     'Wiraswasta': analyticsScalePalette[3],
-    // Kuning Emas (#FACC15) untuk status Melanjutkan pendidikan.
+    // Kuning Emas (#FFC72C) untuk status Melanjutkan pendidikan.
     'Melanjutkan pendidikan': analyticsScalePalette[2],
     // Oranye (#EA580C) untuk status Sedang mencari kerja.
     'Sedang mencari kerja': analyticsScalePalette[1],
@@ -78,8 +78,8 @@ const statusColorMap = {
     'Belum memungkinkan bekerja': analyticsScalePalette[0],
 };
 
-// Fungsi helper untuk mengambil warna batang dan legenda sesuai label status (fallback ke slate #475569).
-const getStatusColor = (label) => statusColorMap[label] || '#475569';
+// Fungsi helper untuk mengambil warna batang dan legenda sesuai label status (fallback ke abu-abu).
+const getStatusColor = (label) => statusColorMap[label] || '#CBD5E1';
 
 // Peta urutan eksplisit untuk menjaga posisi tumpukan (stack) dari status terendah (1) menuju paling terserap (5).
 const statusStackOrderMap = {
@@ -92,130 +92,6 @@ const statusStackOrderMap = {
 
 // Fungsi helper untuk mengambil nomor urut tumpukan grafik stacked bar berdasarkan label status.
 const getStatusStackOrder = (label) => statusStackOrderMap[label] || 99;
-
-// Komponen ECharts `graphic` berupa legenda skala vertikal 1-5 di sisi kanan grafik Komposisi Prodi.
-// Menyamakan pola baca legenda skala vertikal dengan Indikator 02.
-const employmentStatusScaleLegend = [{
-    // Grup kontainer elemen grafis yang ditempatkan di kanan tengah area kanvas.
-    type: 'group',
-    right: 18,
-    top: 'middle',
-    children: [
-        // Judul vertikal "Status pekerjaan" yang diputar 90 derajat di sisi paling kiri legenda.
-        {
-            type: 'text',
-            left: 0,
-            top: 112,
-            rotation: -Math.PI / 2,
-            style: {
-                text: 'Status pekerjaan',
-                fill: '#0F172A',
-                font: 'bold 11px Inter, sans-serif',
-                textAlign: 'center',
-            },
-        },
-        // Angka skala 5 dan kotak warna + label untuk status 'Bekerja'.
-        {
-            type: 'text',
-            left: 18,
-            top: 15,
-            style: { text: '5', fill: '#0F172A', font: '600 11px Inter, sans-serif', textAlign: 'right' },
-        },
-        {
-            type: 'rect',
-            left: 28,
-            top: 0,
-            shape: { width: 22, height: 44 },
-            style: { fill: analyticsScalePalette[4], stroke: '#1E293B', lineWidth: 1 },
-        },
-        {
-            type: 'text',
-            left: 58,
-            top: 15,
-            style: { text: 'Bekerja', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
-        },
-        // Angka skala 4 dan kotak warna + label untuk status 'Wiraswasta'.
-        {
-            type: 'text',
-            left: 18,
-            top: 59,
-            style: { text: '4', fill: '#0F172A', font: '600 11px Inter, sans-serif', textAlign: 'right' },
-        },
-        {
-            type: 'rect',
-            left: 28,
-            top: 44,
-            shape: { width: 22, height: 44 },
-            style: { fill: analyticsScalePalette[3], stroke: '#1E293B', lineWidth: 1 },
-        },
-        {
-            type: 'text',
-            left: 58,
-            top: 59,
-            style: { text: 'Wiraswasta', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
-        },
-        // Angka skala 3 dan kotak warna + label untuk status 'Lanjut studi'.
-        {
-            type: 'text',
-            left: 18,
-            top: 103,
-            style: { text: '3', fill: '#0F172A', font: '600 11px Inter, sans-serif', textAlign: 'right' },
-        },
-        {
-            type: 'rect',
-            left: 28,
-            top: 88,
-            shape: { width: 22, height: 44 },
-            style: { fill: analyticsScalePalette[2], stroke: '#1E293B', lineWidth: 1 },
-        },
-        {
-            type: 'text',
-            left: 58,
-            top: 103,
-            style: { text: 'Lanjut studi', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
-        },
-        // Angka skala 2 dan kotak warna + label untuk status 'Mencari kerja'.
-        {
-            type: 'text',
-            left: 18,
-            top: 147,
-            style: { text: '2', fill: '#0F172A', font: '600 11px Inter, sans-serif', textAlign: 'right' },
-        },
-        {
-            type: 'rect',
-            left: 28,
-            top: 132,
-            shape: { width: 22, height: 44 },
-            style: { fill: analyticsScalePalette[1], stroke: '#1E293B', lineWidth: 1 },
-        },
-        {
-            type: 'text',
-            left: 58,
-            top: 147,
-            style: { text: 'Mencari kerja', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
-        },
-        // Angka skala 1 dan kotak warna + label untuk status 'Belum memungkinkan'.
-        {
-            type: 'text',
-            left: 18,
-            top: 191,
-            style: { text: '1', fill: '#0F172A', font: '600 11px Inter, sans-serif', textAlign: 'right' },
-        },
-        {
-            type: 'rect',
-            left: 28,
-            top: 176,
-            shape: { width: 22, height: 44 },
-            style: { fill: analyticsScalePalette[0], stroke: '#1E293B', lineWidth: 1 },
-        },
-        {
-            type: 'text',
-            left: 58,
-            top: 191,
-            style: { text: 'Belum memungkinkan', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
-        },
-    ],
-}];
 
 // Kamus deskripsi makna persentase untuk setiap kategori status pekerjaan (IKU 1) pada tooltip dan kartu ringkasan.
 const statusMeaningMap = {
@@ -347,7 +223,7 @@ const barOption = computed(() => {
                 show: true,
                 position: 'right',
                 distance: 8,
-                formatter: ({ data }) => `${formatNumber(data.value, 0)} (${formatPercentage(data.percentage)})`,
+                formatter: ({ data }) => `${formatPercentage(data.percentage)} (${formatNumber(data.value, 0)})`,
                 fontSize: 11,
                 fontWeight: 700,
                 color: '#0F172A',
@@ -442,18 +318,7 @@ const stackedOption = computed(() => {
             stackOrder: getStatusStackOrder(cat),
             // Ketebalan maksimum batang (28px); ubah angka ini untuk mengatur ketebalan batang.
             barMaxWidth: 28,
-            // Label persentase di dalam segmen batang (ditampilkan jika persentase >= 2%).
-            label: {
-                show: true,
-                position: 'inside',
-                formatter: (params) => {
-                    return params.value >= 2 ? `${formatNumber(params.value, 1)}%` : '';
-                },
-                fontSize: 10,
-                // Menggunakan teks gelap di atas warna kuning emas 'Melanjutkan pendidikan' agar tetap terbaca jelas.
-                color: cat === 'Melanjutkan pendidikan' ? '#1E293B' : '#FFFFFF',
-                fontWeight: 600,
-            },
+            label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
             // Gaya visual segmen batang: warna dari statusColorMap dengan border putih 1px antar-segmen.
             itemStyle: {
                 color: getStatusColor(cat),
@@ -474,12 +339,10 @@ const stackedOption = computed(() => {
         ...baseOption(validResponses.value),
         // Palet tema mengikuti urutan seri aktual agar kategori tetap berwarna sama saat filter menghilangkan kategori lain.
         themePalette: cats.map((category) => getStatusColor(category)),
-        // Legenda bawaan ECharts dimatikan karena digantikan legenda skala vertikal `graphic` di kanan.
-        legend: {
-            show: false,
-        },
-        // Margin area plot; right: 244 menyediakan ruang cukup untuk legenda skala vertikal di kanan.
-        grid: { left: 24, right: 244, top: 24, bottom: 32, containLabel: true },
+        // Legenda memakai gaya bersama (bilah tegak di kanan) dari normalizeAnalyticsOption().
+        legend: { show: true },
+        // Margin area plot; ruang atas untuk legenda ditambahkan otomatis oleh normalizer.
+        grid: { left: 24, right: 36, top: 24, bottom: 32, containLabel: true },
         // Sumbu X (horizontal): skala 0% sampai 100% dengan garis bantu putus-putus.
         xAxis: {
             type: 'value',
@@ -529,8 +392,6 @@ const stackedOption = computed(() => {
                 `;
             },
         },
-        // Menempelkan legenda skala vertikal 1-5 di sisi kanan grafik.
-        graphic: employmentStatusScaleLegend,
         // Daftar seri batang bertumpuk per status pekerjaan.
         series: seriesList,
     };
@@ -601,7 +462,7 @@ const sankeyOption = computed(() => {
 
     // Menyusun simpul (nodes): simpul prodi berwarna hijau UKDW (#0D542B) dan simpul status mengikuti statusColorMap.
     const nodes = [
-        ...prodiNames.map((name) => ({ name, itemStyle: { color: '#0D542B' } })),
+        ...prodiNames.map((name) => ({ name, itemStyle: { color: '#1E6B37' } })),
         ...catNames.map((name) => ({ name, itemStyle: { color: getStatusColor(name) } })),
     ];
 
@@ -720,7 +581,7 @@ const views = computed(() => [
         option: stackedOption.value,
         tableData: stackedTable.value,
         // Tinggi kanvas dinamis sesuai jumlah prodi; ubah angka di baris ini untuk mengubah tinggi grafik stacked bar.
-        height: Math.max(380, prodis.value.length * 36 + 120),
+        height: Math.max(380, prodis.value.length * 44 + 120),
         analysis: {
             title: 'Kilas Keterserapan Antarprogram Studi',
             statusBadge: 'Sebaran Jurusan',
@@ -804,7 +665,7 @@ const drillDownType = computed(() => {
                 <div>
                     <div class="flex items-center gap-2">
                         <!-- Lencana status terpilih berwarna hijau UKDW (#0D542B) -->
-                        <span class="rounded bg-[#0D542B] px-2.5 py-0.5 text-xs font-bold text-white">
+                        <span class="grafik-label">
                             Profil Rincian: {{ selectedLabel }}
                         </span>
                         <!-- Jumlah total alumni pada kategori yang dipilih -->
@@ -831,7 +692,7 @@ const drillDownType = computed(() => {
                 <!-- Tombol Tutup Profil memancarkan event @reset untuk menutup panel drill-down dan mengembalikan sorotan grafik -->
                 <button
                     type="button"
-                    class="rounded border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                    class="grafik-tombol grafik-tombol-kecil"
                     @click="emit('reset')"
                 >
                     Tutup Profil
@@ -841,7 +702,7 @@ const drillDownType = computed(() => {
             <!-- TABEL 1: DRILL-DOWN PENDIDIKAN LANJUT -->
             <!-- Ditampilkan ketika kategori terpilih adalah Melanjutkan pendidikan -->
             <div v-if="drillDownType === 'pendidikan'" class="mt-4 overflow-x-auto">
-                <table class="w-full text-left text-xs">
+                <table class="tabel-admin w-full text-left text-xs">
                     <thead class="bg-slate-50 text-[11px] font-bold uppercase text-slate-600">
                         <tr>
                             <th class="px-3 py-2.5">Alumni</th>
@@ -861,7 +722,7 @@ const drillDownType = computed(() => {
                             <td class="px-3 py-2 font-medium text-slate-900">{{ r.study_univ || 'UKDW / Perguruan Tinggi Mitra' }}</td>
                             <td class="px-3 py-2 text-slate-600">{{ r.study_prodi || '-' }}</td>
                             <td class="px-3 py-2 text-center">
-                                <span class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                                <span class="grafik-status text-slate-700">
                                     {{ r.study_jenjang || '-' }}
                                 </span>
                             </td>
@@ -873,7 +734,7 @@ const drillDownType = computed(() => {
             <!-- TABEL 2: DRILL-DOWN BEKERJA (Perusahaan & Lokasi) -->
             <!-- Ditampilkan ketika kategori terpilih adalah Bekerja -->
             <div v-else-if="drillDownType === 'bekerja'" class="mt-4 overflow-x-auto">
-                <table class="w-full text-left text-xs">
+                <table class="tabel-admin w-full text-left text-xs">
                     <thead class="bg-slate-50 text-[11px] font-bold uppercase text-slate-600">
                         <tr>
                             <th class="px-3 py-2.5">Alumni</th>
@@ -894,7 +755,7 @@ const drillDownType = computed(() => {
                             <td class="px-3 py-2 font-bold text-[#0D542B]">{{ r.nama_perusahaan || '-' }}</td>
                             <td class="px-3 py-2 text-slate-700">{{ r.posisi_jabatan || '-' }}</td>
                             <td class="px-3 py-2 text-slate-600">
-                                <span class="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-[#0D542B]">
+                                <span class="grafik-status text-[#0D542B]">
                                     {{ r.workplace_nama_provinsi || '-' }}
                                 </span>
                             </td>
@@ -907,7 +768,7 @@ const drillDownType = computed(() => {
             <!-- TABEL 3: DRILL-DOWN WIRASWASTA (Usaha & Peran) -->
             <!-- Ditampilkan ketika kategori terpilih adalah Wiraswasta -->
             <div v-else-if="drillDownType === 'wiraswasta'" class="mt-4 overflow-x-auto">
-                <table class="w-full text-left text-xs">
+                <table class="tabel-admin w-full text-left text-xs">
                     <thead class="bg-slate-50 text-[11px] font-bold uppercase text-slate-600">
                         <tr>
                             <th class="px-3 py-2.5">Alumni</th>
@@ -926,7 +787,7 @@ const drillDownType = computed(() => {
                             <td class="px-3 py-2">{{ r.nama_prodi }}</td>
                             <td class="px-3 py-2 font-bold text-amber-800">{{ r.nama_perusahaan || 'Usaha Mandiri Alumni' }}</td>
                             <td class="px-3 py-2">
-                                <span class="rounded bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-900 border border-amber-200">
+                                <span class="grafik-status text-amber-900">
                                     {{ r.posisi_jabatan || 'Founder / Owner' }}
                                 </span>
                             </td>
@@ -939,7 +800,7 @@ const drillDownType = computed(() => {
             <!-- TABEL 4: DRILL-DOWN UMUM -->
             <!-- Ditampilkan untuk kategori status lainnya (misal Sedang mencari kerja atau Belum memungkinkan bekerja) -->
             <div v-else class="mt-4 overflow-x-auto">
-                <table class="w-full text-left text-xs">
+                <table class="tabel-admin w-full text-left text-xs">
                     <thead class="bg-slate-50 text-[11px] font-bold uppercase text-slate-600">
                         <tr>
                             <th class="px-3 py-2.5">Alumni</th>

@@ -152,7 +152,7 @@ const addAnalyticsLayers = () => {
         type: 'fill',
         source: 'province-source',
         paint: {
-            'fill-color': ['interpolate', ['linear'], ['get', 'analytics_count'], 0, '#E2E8F0', 1, '#B7E4C7', 25, '#52B788', 75, '#0D542B'],
+            'fill-color': ['interpolate', ['linear'], ['get', 'analytics_count'], 0, '#E2E8F0', 1, '#B7D7C0', 25, '#5EBA7D', 75, '#1E6B37'],
             'fill-opacity': 0.78, // Transparansi warna isi provinsi 78% agar label peta dasar tetap terlihat.
         },
     });
@@ -168,16 +168,16 @@ const addAnalyticsLayers = () => {
         clusterMaxZoom: 7,
         clusterProperties: { total: ['+', ['get', 'count']] },
     });
-    // Lingkaran cluster (gabungan banyak wilayah): isi kuning emas (#FDC700) dengan tepi hijau UKDW (#0D542B).
+    // Lingkaran cluster (gabungan banyak wilayah): isi kuning emas (#FACC15) dengan tepi hijau tua (#1E6B37).
     map.addLayer({
         id: 'work-cluster-circles',
         type: 'circle',
         source: 'work-clusters',
         filter: ['has', 'point_count'],
         paint: {
-            'circle-color': '#FDC700', // Warna isi lingkaran cluster: Kuning emas.
+            'circle-color': '#FACC15', // Warna isi lingkaran cluster: Kuning emas.
             'circle-radius': ['step', ['get', 'total'], 18, 50, 24, 150, 31], // Radius membesar sesuai total alumni (18px, 24px, 31px).
-            'circle-stroke-color': '#0D542B', // Warna garis tepi lingkaran: Hijau UKDW.
+            'circle-stroke-color': '#1E6B37', // Warna garis tepi lingkaran: Hijau UKDW.
             'circle-stroke-width': 2,
         },
     });
@@ -190,13 +190,13 @@ const addAnalyticsLayers = () => {
         layout: { 'text-field': ['to-string', ['get', 'total']], 'text-size': 12 },
         paint: { 'text-color': '#0D542B' },
     });
-    // Titik tunggal provinsi (tidak tergabung dalam cluster): isi kuning emas (#FDC700), tepi hijau UKDW (#0D542B).
+    // Titik tunggal provinsi (tidak tergabung dalam cluster): isi kuning emas (#FACC15), tepi hijau tua (#1E6B37).
     map.addLayer({
         id: 'work-points',
         type: 'circle',
         source: 'work-clusters',
         filter: ['!', ['has', 'point_count']],
-        paint: { 'circle-color': '#FDC700', 'circle-radius': 9, 'circle-stroke-color': '#0D542B', 'circle-stroke-width': 2 },
+        paint: { 'circle-color': '#FACC15', 'circle-radius': 9, 'circle-stroke-color': '#1E6B37', 'circle-stroke-width': 2 },
     });
     // Label angka jumlah alumni di dalam titik tunggal provinsi (teks hijau UKDW).
     map.addLayer({
@@ -291,9 +291,9 @@ onBeforeUnmount(() => {
 <template>
     <div class="relative overflow-hidden bg-slate-100">
         <!-- Kontrol layer memberi pilihan antara choropleth dan cluster lokasi kerja. -->
-        <div class="absolute right-3 top-3 z-10 flex rounded bg-white p-1 shadow-md">
-            <button type="button" class="rounded px-3 py-2 text-xs font-bold" :class="showChoropleth ? 'bg-[#0D542B] text-white' : 'text-slate-600'" @click="showChoropleth = !showChoropleth">Wilayah</button>
-            <button type="button" class="rounded px-3 py-2 text-xs font-bold" :class="showClusters ? 'bg-[#FDC700] text-[#0D542B]' : 'text-slate-600'" @click="showClusters = !showClusters">Cluster</button>
+        <div class="grafik-pilihan absolute right-3 top-3 z-10">
+            <button type="button" class="grafik-pilihan-item" :class="{ 'grafik-pilihan-aktif': showChoropleth }" :aria-pressed="showChoropleth" @click="showChoropleth = !showChoropleth">Wilayah</button>
+            <button type="button" class="grafik-pilihan-item" :class="{ 'grafik-pilihan-aktif': showClusters }" :aria-pressed="showClusters" @click="showClusters = !showClusters">Cluster</button>
         </div>
         <div ref="mapElement" class="h-[440px] w-full sm:h-[520px]"></div>
         <div v-if="isLoading" class="absolute inset-0 flex items-center justify-center bg-white/85 text-sm font-semibold text-slate-600">Memuat peta wilayah</div>

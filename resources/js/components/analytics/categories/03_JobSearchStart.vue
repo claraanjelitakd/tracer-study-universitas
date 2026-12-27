@@ -156,13 +156,13 @@ const timingRangeOption = computed(() => ({
         name: 'Alumni', // Nama seri ECharts.
         type: 'bar', // Jenis grafik batang vertikal.
         barMaxWidth: 52, // Lebar maksimal batang (px); ubah nilai ini jika ingin batang lebih ramping atau lebar.
-        itemStyle: { color: '#0D542B', borderRadius: [5, 5, 0, 0] }, // Warna batang hijau UKDW (`#0D542B`) dengan sudut atas membulat 5px; ganti `color` di sini untuk ubah warna batang.
+        itemStyle: { color: '#1E6B37', borderRadius: [5, 5, 0, 0] }, // Warna batang hijau UKDW (`#1E6B37`) dengan sudut atas membulat 5px; ganti `color` di sini untuk ubah warna batang.
         data: timingRangeRows.value.map((item) => ({ value: item.percentage, count: item.count, phase: item.phase, range: item.range })), // Data nilai persentase per kategori.
         label: {
             show: true, // Menampilkan angka persentase di atas batang.
             position: 'top', // Posisi label tepat di atas ujung batang.
             formatter: ({ data }) => `${formatNumber(data.value, 1)}%`, // Format angka 1 desimal + '%'.
-            color: '#0D542B', // Warna teks label persentase; ubah hex ini untuk mengubah warna angka di atas batang.
+            color: '#1E6B37', // Warna teks label persentase; ubah hex ini untuk mengubah warna angka di atas batang.
             fontWeight: 'bold', // Cetak tebal agar mudah dibaca.
         },
     }],
@@ -189,7 +189,6 @@ const timingStackSegments = [
         label: 'Masa tunggu tidak tersedia', // Label lengkap untuk tooltip dan tabel.
         shortLabel: 'Belum Tersedia', // Label singkat.
         color: '#CBD5E1', // Warna batang segmen 0 (paling kiri): Abu-abu slate muda; ubah hex ini untuk ganti warna segmen.
-        labelColor: '#0F172A', // Warna teks angka di atas batang abu-abu: Slate gelap agar kontras.
         stackOrder: 0, // Urutan tumpukan ke-0 (paling kiri).
         getCount: (group) => Number(group.counts?.['after_unavailable'] || 0), // Mengambil jumlah alumni dari key `after_unavailable`.
     },
@@ -197,8 +196,7 @@ const timingStackSegments = [
         key: 'over_12_or_not_searching', // Kunci segmen untuk masa tunggu >= 12 bulan atau tidak mencari kerja.
         label: '≥12 bulan / Tidak mencari kerja', // Label lengkap untuk tooltip dan tabel.
         shortLabel: '≥12 bulan', // Label singkat.
-        color: '#DC2626', // Warna batang segmen 1: Merah (indikator masa tunggu lama); ubah hex ini untuk ganti warna segmen.
-        labelColor: '#FFFFFF', // Warna teks angka di atas batang merah: Putih.
+        color: '#B91C1C', // Warna batang segmen 1: Merah (indikator masa tunggu lama); ubah hex ini untuk ganti warna segmen.
         stackOrder: 1, // Urutan tumpukan ke-1.
         getCount: (group) => Number(group.counts?.['after_over_12'] || 0) + Number(group.counts?.['not_searching'] || 0), // Gabungan `after_over_12` dan `not_searching`.
     },
@@ -206,8 +204,7 @@ const timingStackSegments = [
         key: '6_to_12', // Kunci segmen untuk masa tunggu menengah 6-12 bulan.
         label: '6–12 bulan', // Label lengkap untuk tooltip dan tabel.
         shortLabel: '6–<12 bulan (Menengah)', // Label singkat.
-        color: '#D97706', // Warna batang segmen 2: Kuning/Amber (menengah); ubah hex ini untuk ganti warna segmen.
-        labelColor: '#FFFFFF', // Warna teks angka di atas batang kuning: Putih.
+        color: '#FACC15', // Warna batang segmen 2: Kuning/Amber (menengah); ubah hex ini untuk ganti warna segmen.
         stackOrder: 2, // Urutan tumpukan ke-2.
         getCount: (group) => Number(group.counts?.['after_6_to_12'] || 0), // Mengambil jumlah alumni dari key `after_6_to_12`.
     },
@@ -215,35 +212,11 @@ const timingStackSegments = [
         key: 'under_6_or_before', // Kunci segmen untuk masa tunggu cepat < 6 bulan atau sebelum lulus.
         label: '<6 bulan / Sebelum Lulus', // Label lengkap untuk tooltip dan tabel.
         shortLabel: '<6 bulan / Sebelum Lulus (Utama)', // Label singkat.
-        color: '#0D542B', // Warna batang segmen 3 (paling kanan): Hijau UKDW (target utama); ubah hex ini untuk ganti warna segmen.
-        labelColor: '#FFFFFF', // Warna teks angka di atas batang hijau: Putih.
+        color: '#1E6B37', // Warna batang segmen 3 (paling kanan): Hijau UKDW (target utama); ubah hex ini untuk ganti warna segmen.
         stackOrder: 3, // Urutan tumpukan ke-3 (paling kanan).
         getCount: (group) => Number(group.counts?.['after_under_6'] || 0) + Number(group.counts?.['before_graduation'] || 0), // Gabungan `after_under_6` dan `before_graduation`.
     },
 ];
-
-// Fungsi pemformat label persentase di dalam segmen batang agar tidak menumpuk pada segmen yang terlalu sempit.
-const formatStackPercentageLabel = ({ data }) => {
-    const count = Number(data?.count || 0); // Jumlah alumni pada segmen ini.
-    const total = Number(data?.total || 0); // Total alumni pada satu baris fase.
-    const percentage = Number(data?.percentage || 0); // Persentase segmen terhadap total baris fase.
-    const axisMax = Number(data?.axisMax || 0); // Batas maksimum sumbu X untuk mengukur rasio lebar visual segmen.
-    if (!count || percentage < 7) return ''; // Jangan tampilkan label jika kosong atau persentasenya < 7%.
-
-    const widthRatio = axisMax > 0 ? (count / axisMax) : (percentage / 100); // Perkiraan proporsi lebar segmen terhadap lebar penuh sumbu X.
-
-    // Sembunyikan label jika lebar visual segmen terlalu sempit (< 6% lebar grafik) agar teks tidak meluber keluar segmen.
-    if (widthRatio < 0.06 || (axisMax >= 40 && count < 3)) {
-        return '';
-    }
-
-    // Jika segmen cukup lebar (>= 14% lebar grafik dan >= 15% dari total baris), tampilkan persentase beserta rasio (count/total).
-    if (widthRatio >= 0.14 && percentage >= 15 && total > 0) {
-        return `${formatPercentage(percentage)} (${formatNumber(count, 0)}/${formatNumber(total, 0)})`;
-    }
-
-    return formatPercentage(percentage); // Untuk segmen sedang, tampilkan persentasenya saja.
-};
 
 // Mengagregasi data menjadi tepat 3 baris fase ('Sebelum lulus', 'Setelah lulus', 'Tidak mencari kerja') dengan panjang batang berbasis jumlah alumni.
 const timingStackGroups = computed(() => {
@@ -301,7 +274,7 @@ const timingStackedOption = computed(() => {
             axisTick: { show: false }, // Menyembunyikan garis strip kecil pada sumbu Y agar lebih bersih.
             axisLine: { lineStyle: { color: '#CBD5E1' } }, // Warna garis vertikal utama sumbu Y.
         },
-        legend: { show: false }, // Legenda bawaan ECharts disembunyikan karena sudah digantikan legenda HTML kustom di slot `#before-chart`.
+        legend: { show: true }, // Letak dan gaya legenda diatur terpusat di normalizeAnalyticsOption().
         // Mengatur tooltip HTML kustom saat kursor menyentuh salah satu batang fase.
         tooltip: {
             ...baseOption().tooltip, // Mewarisi gaya kotak tooltip dasar.
@@ -348,14 +321,7 @@ const timingStackedOption = computed(() => {
                     axisMax, // Disimpan untuk menghitung rasio lebar visual segmen.
                 };
             }),
-            label: {
-                show: true, // Menampilkan persentase di dalam segmen batang.
-                position: 'inside', // Posisi label di dalam segmen.
-                formatter: formatStackPercentageLabel, // Menggunakan fungsi `formatStackPercentageLabel` agar segmen sempit tidak berhimpitan.
-                color: segment.labelColor, // Warna teks label diambil dari `segment.labelColor`.
-                fontWeight: 700, // Ketebalan huruf bold.
-                fontSize: 10, // Ukuran font label di dalam segmen (px).
-            },
+            label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
         })),
     };
 });
@@ -408,7 +374,7 @@ const divergingData = computed(() => {
             absoluteValue: count,
             percentage: validResponses.value > 0 ? ((count / validResponses.value) * 100).toFixed(1) : 0,
             itemStyle: {
-                color: isBefore ? '#64748B' : '#0D542B', // Abu-abu slate untuk sebelum lulus, hijau UKDW untuk setelah lulus.
+                color: isBefore ? '#64748B' : '#1E6B37', // Abu-abu slate untuk sebelum lulus, hijau UKDW untuk setelah lulus.
                 opacity: selected ? 1 : 0.22, // Redupkan batang yang tidak dipilih saat difilter.
                 borderRadius: isBefore ? [4, 0, 0, 4] : [0, 4, 4, 0], // Membulatkan ujung luar batang kiri/kanan.
             },
@@ -449,14 +415,7 @@ const divergingOption = computed(() => ({
         name: 'Alumni',
         type: 'bar',
         data: divergingData.value,
-        label: {
-            show: true,
-            formatter: ({ data }) => formatNumber(data.absoluteValue, 0), // Tampilkan angka absolut di dalam batang.
-            position: 'inside',
-            color: '#FFFFFF',
-            fontWeight: 'bold',
-            fontSize: 11,
-        },
+        label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
     }],
 }));
 
@@ -497,7 +456,7 @@ const sortedCategories = computed(() => {
                 value: val,
                 percentage: validResponses.value > 0 ? ((val / validResponses.value) * 100).toFixed(1) : 0,
                 itemStyle: {
-                    color: item.phase_key === 'before_graduation' ? '#64748B' : '#0D542B', // Slate untuk sebelum lulus, hijau UKDW untuk setelah lulus.
+                    color: item.phase_key === 'before_graduation' ? '#64748B' : '#1E6B37', // Slate untuk sebelum lulus, hijau UKDW untuk setelah lulus.
                     opacity: selected ? 1 : 0.22,
                     borderRadius: [0, 4, 4, 0],
                 },
@@ -536,7 +495,7 @@ const distributionBarOption = computed(() => {
             label: {
                 show: true,
                 position: 'right',
-                formatter: ({ data }) => `${formatNumber(data.value, 0)} (${data.percentage}%)`,
+                formatter: ({ data }) => `${data.percentage}% (${formatNumber(data.value, 0)})`,
                 fontSize: 10,
                 color: '#475569',
             },
@@ -601,34 +560,5 @@ const views = computed(() => [
         @select="emit('select', $event)"
         @reset="emit('reset')"
     >
-        <!-- Slot legenda warna kustom tepat di atas area kanvas grafik agar arti warna segmen langsung terbaca -->
-        <template #before-chart="{ view }">
-            <div v-if="view?.key === 'timing_stacked'" class="mb-3">
-                <div
-                    class="flex flex-wrap items-center gap-x-3.5 gap-y-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-700"
-                >
-                    <span class="font-bold text-slate-900 pr-3 border-r border-slate-300">Kategori Masa Tunggu:</span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="h-3 w-3 rounded-xs bg-[#CBD5E1]"></span>
-                        <span><strong>Abu-abu:</strong> Belum Tersedia</span>
-                    </span>
-                    <span class="text-slate-300 hidden sm:inline">|</span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="h-3 w-3 rounded-xs bg-[#DC2626]"></span>
-                        <span><strong>Merah:</strong> &ge;12 bulan</span>
-                    </span>
-                    <span class="text-slate-300 hidden sm:inline">|</span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="h-3 w-3 rounded-xs bg-[#D97706]"></span>
-                        <span><strong>Kuning:</strong> 6–&lt;12 bulan (Menengah)</span>
-                    </span>
-                    <span class="text-slate-300 hidden sm:inline">|</span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <span class="h-3 w-3 rounded-xs bg-[#0D542B]"></span>
-                        <span><strong>Hijau:</strong> &lt;6 bulan / Sebelum Lulus (Utama)</span>
-                    </span>
-                </div>
-            </div>
-        </template>
     </AnalyticsTabbedContainer>
 </template>

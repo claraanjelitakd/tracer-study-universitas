@@ -26,6 +26,7 @@ import AnalyticsEChart from '../AnalyticsEChart.vue';
 import PaginationControls from '@/components/PaginationControls.vue';
 // Mengimpor helper konfigurasi ECharts, sanitasi HTML, format angka, dan palet warna dari `analyticsChartOptions.js`.
 import {
+    analyticsColors, // Aturan warna bersama semua grafik.
     baseOption, // Opsi dasar ECharts (font, grid default, animasi, tooltip dasar).
     escapeHtml, // Membersihkan karakter HTML agar tooltip aman dari XSS.
     formatNumber, // Memformat angka dengan pemisah ribuan/desimal Indonesia.
@@ -347,17 +348,11 @@ const stackedBarOption = computed(() => {
                         return 0.22; // Redupkan prodi lain yang tidak diklik.
                     },
                 },
-                label: {
-                    show: true, // Tampilkan persentase di dalam segmen batang.
-                    position: 'inside', // Posisi teks di dalam segmen.
-                    formatter: ({ value }) => (value >= 10 ? `${formatNumber(value, 1)}%` : ''), // Tampilkan hanya jika >= 10% agar tidak berhimpitan.
-                    color: '#0F172A', // Warna teks angka persentase di segmen abu-abu; ubah hex di sini.
-                    fontWeight: 600,
-                    fontSize: 10,
-                },
+                label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
                 data: list.map((item) => ({
                     name: item.nama_prodi,
                     value: item.unanswered_rate,
+                    count: item.unanswered,
                     kode_prodi: item.kode_prodi,
                     series_status: 'belum', // Metadata status yang dikirim saat segmen diklik.
                 })),
@@ -369,7 +364,7 @@ const stackedBarOption = computed(() => {
                 stackOrder: 1, // Urutan 1 = diletakkan di sisi kanan segmen Belum Mengisi.
                 barMaxWidth: 26, // Ketebalan maksimal batang (px).
                 itemStyle: {
-                    color: '#0D542B', // Warna segmen Sudah Mengisi: Hijau UKDW; ubah hex di sini untuk mengganti warna.
+                    color: '#1E6B37', // Warna segmen Sudah Mengisi: Hijau UKDW; ubah hex di sini untuk mengganti warna.
                     borderRadius: (params) => {
                         const row = list[params.dataIndex];
                         return (row?.unanswered_rate === 0) ? [3, 3, 3, 3] : [0, 3, 3, 0]; // Membulatkan sudut kanan (atau semua sudut jika segmen kiri 0%).
@@ -382,17 +377,11 @@ const stackedBarOption = computed(() => {
                         return 0.22;
                     },
                 },
-                label: {
-                    show: true,
-                    position: 'inside',
-                    formatter: ({ value }) => (value >= 10 ? `${formatNumber(value, 1)}%` : ''),
-                    color: '#FFFFFF', // Warna teks angka persentase di segmen hijau: Putih agar kontras.
-                    fontWeight: 600,
-                    fontSize: 10,
-                },
+                label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
                 data: list.map((item) => ({
                     name: item.nama_prodi,
                     value: item.response_rate,
+                    count: item.respondents,
                     kode_prodi: item.kode_prodi,
                     series_status: 'sudah', // Metadata status yang dikirim saat segmen diklik.
                 })),
@@ -451,7 +440,7 @@ const rankingChartOption = computed(() => {
                         <div style="display: flex; justify-content: space-between; gap: 16px;"><span>Response Rate:</span><strong>${formatNumber(item.response_rate, 1)}%</strong></div>
                         <div style="display: flex; justify-content: space-between; gap: 16px; color: #475569;"><span>Responden (N):</span><strong>${formatNumber(item.respondents, 0)} dari ${formatNumber(item.population, 0)}</strong></div>
                         <div style="display: flex; justify-content: space-between; gap: 16px; color: #7A5B00;"><span>Target Standar:</span><strong>${formatNumber(item.target, 1)}%</strong></div>
-                        <div style="display: flex; justify-content: space-between; gap: 16px; font-weight: 700; color: ${item.target_gap >= 0 ? '#0D542B' : '#7A5B00'};">
+                        <div style="display: flex; justify-content: space-between; gap: 16px; font-weight: 700; color: ${item.target_gap >= 0 ? '#1E6B37' : '#7A5B00'};">
                             <span>Selisih Target:</span><strong>${gapSign}${formatNumber(item.target_gap, 1)}%</strong>
                         </div>
                     </div>
@@ -499,6 +488,7 @@ const rankingChartOption = computed(() => {
                 data: list.map((item) => ({
                     name: item.nama_prodi,
                     value: item.response_rate,
+                    count: item.respondents,
                     kode_prodi: item.kode_prodi,
                     respondents: item.respondents,
                     population: item.population,
@@ -512,6 +502,13 @@ const rankingChartOption = computed(() => {
     };
 });
 
+// Warna status capaian mengikuti aturan warna bersama semua grafik (hijau: baik, kuning: menengah, merah: kurang).
+const participationStatusColors = {
+    met: analyticsColors.scaleFive,
+    warning: analyticsColors.scaleThree,
+    danger: analyticsColors.scaleOne,
+};
+
 // Fungsi penentu status dan warna capaian partisipasi berdasarkan ambang target standar:
 // Hijau : rate >= target (default 60%) -> Memenuhi Target
 // Kuning: rate >= 30% && rate < target -> Perlu Ditingkatkan
@@ -523,7 +520,8 @@ const getParticipationStatus = (rate) => {
             key: rate.status_key,
             label: rate.status_label,
             meaning: rate.status_meaning,
-            color: rate.status_color,
+            color: participationStatusColors[rate.status_key] || participationStatusColors.danger, // Warna mengikuti status dari backend, nilainya dari aturan warna bersama.
+            textColor: rate.status_key === 'warning' ? '#7A5B00' : (participationStatusColors[rate.status_key] || participationStatusColors.danger),
             badgeClass: rate.status_key === 'met'
                 ? 'bg-emerald-50 text-[#0D542B] border-emerald-300'
                 : (rate.status_key === 'warning' ? 'bg-amber-50 text-amber-700 border-amber-300' : 'bg-red-50 text-red-700 border-red-300'),
@@ -538,7 +536,8 @@ const getParticipationStatus = (rate) => {
             key: 'met',
             label: 'Memenuhi Target',
             meaning: `${formatNumber(targetVal, 0)}% atau lebih`,
-            color: '#0D542B', // Hijau Institusi UKDW; ubah hex di sini untuk mengubah warna status memenuhi target.
+            color: participationStatusColors.met,
+            textColor: participationStatusColors.met,
             badgeClass: 'bg-emerald-50 text-[#0D542B] border-emerald-300',
         };
     }
@@ -547,7 +546,8 @@ const getParticipationStatus = (rate) => {
             key: 'warning',
             label: 'Perlu Ditingkatkan',
             meaning: `30% hingga kurang dari ${formatNumber(targetVal, 0)}%`,
-            color: '#D97706', // Kuning/Amber; ubah hex di sini untuk mengubah warna status perlu ditingkatkan.
+            color: participationStatusColors.warning,
+            textColor: '#7A5B00', // Kuning tua agar tulisan status terbaca di latar putih.
             badgeClass: 'bg-amber-50 text-amber-700 border-amber-300',
         };
     }
@@ -555,7 +555,8 @@ const getParticipationStatus = (rate) => {
         key: 'danger',
         label: 'Perlu Perhatian',
         meaning: 'Kurang dari 30%',
-        color: '#DC2626', // Merah; ubah hex di sini untuk mengubah warna status perlu perhatian.
+        color: participationStatusColors.danger,
+        textColor: participationStatusColors.danger,
         badgeClass: 'bg-red-50 text-red-700 border-red-300',
     };
 };
@@ -571,17 +572,24 @@ const participationBarOption = computed(() => {
     const list = [...displaySeries.value].sort((a, b) => {
         return sortAsc.value ? a.response_rate - b.response_rate : b.response_rate - a.response_rate;
     });
-    // Mencari populasi maksimum di antara seluruh prodi untuk menentukan batas atas sumbu X (diberi ruang 5%).
+    // Mencari populasi maksimum di antara seluruh prodi untuk menentukan batas atas sumbu X.
     const maxPopulation = Math.max(...list.map((item) => Number(item.population) || 0), 10);
 
     return {
         ...baseOption(), // Mewarisi konfigurasi dasar ECharts dari `analyticsChartOptions.js`.
+        // Warna batang mengikuti status capaian tiap prodi, jadi keterangannya ditulis di sini (bawah ke atas = kiri ke kanan).
+        legendItems: [
+            { label: 'Belum Mengisi', color: analyticsColors.empty },
+            { label: '< 30% (Perlu Perhatian)', color: participationStatusColors.danger },
+            { label: `30%–<${formatNumber(currentTarget.value, 0)}% (Perlu Ditingkatkan)`, color: participationStatusColors.warning },
+            { label: `≥ ${formatNumber(currentTarget.value, 0)}% (Memenuhi Target)`, color: participationStatusColors.met },
+        ],
         grid: { left: 18, right: 36, top: 20, bottom: 48, containLabel: true }, // Margin area plot; `bottom: 48` memberi ruang untuk judul sumbu X, `containLabel: true` agar nama prodi tidak terpotong.
         // Mengatur sumbu X (horizontal) sebagai jumlah alumni dalam satuan orang.
         xAxis: {
             type: 'value', // Tipe sumbu angka kontinu.
             min: 0, // Mulai dari 0 orang.
-            max: Math.ceil(maxPopulation * 1.05), // Batas kanan ditambah 5% dari populasi terbesar agar batang tidak menempel tepi kanan.
+            max: maxPopulation, // Batas kanan tepat di populasi terbesar agar batang memakai seluruh lebar grafik.
             name: 'Jumlah alumni (orang)', // Judul sumbu X di bagian bawah grafik.
             nameLocation: 'middle', // Posisi judul di tengah garis sumbu X.
             nameGap: 30, // Jarak antara angka skala X dan judul (px).
@@ -594,7 +602,7 @@ const participationBarOption = computed(() => {
             data: list.map((item) => item.nama_prodi), // Daftar nama prodi dari `list`.
             inverse: true, // Membalik urutan agar prodi peringkat pertama tampil paling atas.
             axisLabel: {
-                color: (val) => selectedProdiName.value === val ? '#0D542B' : '#1E293B', // Warna teks prodi: Hijau UKDW jika sedang aktif dipilih, Slate tua jika tidak.
+                color: (val) => selectedProdiName.value === val ? '#1E6B37' : '#1E293B', // Warna teks prodi: Hijau UKDW jika sedang aktif dipilih, Slate tua jika tidak.
                 fontWeight: (val) => selectedProdiName.value === val ? 800 : 500, // Cetak ekstra tebal jika prodi sedang aktif dipilih.
                 width: 170, // Lebar maksimal teks nama prodi (px) sebelum dipotong titik-titik.
                 overflow: 'truncate', // Memotong teks panjang dengan '...' jika melebihi 170px.
@@ -618,10 +626,10 @@ const participationBarOption = computed(() => {
                     <div style="font-family: inherit; font-size: 12px; line-height: 1.5;">
                         <div style="font-weight: 700; border-bottom: 1px solid #E2E8F0; padding-bottom: 4px; margin-bottom: 6px; color: #0F172A;">${escapeHtml(prodi)}</div>
                         <div style="display: flex; justify-content: space-between; gap: 16px;"><span>Partisipasi:</span><strong>${formatNumber(item.response_rate, 1)}%</strong></div>
-                        <div style="display: flex; justify-content: space-between; gap: 16px; margin: 2px 0;"><span>Status Capaian:</span><strong style="color: ${status.color};">${escapeHtml(status.label)}</strong></div>
+                        <div style="display: flex; justify-content: space-between; gap: 16px; margin: 2px 0;"><span>Status Capaian:</span><strong style="color: ${status.textColor};">${escapeHtml(status.label)}</strong></div>
                         <div style="font-size: 11px; color: #64748B; margin-bottom: 4px;">(${escapeHtml(status.meaning)})</div>
                         <div style="display: flex; justify-content: space-between; gap: 16px; color: #64748B;"><span>Belum mengisi:</span><strong>${formatNumber(item.unanswered, 0)} alumni</strong></div>
-                        <div style="display: flex; justify-content: space-between; gap: 16px; color: ${status.color};"><span>Sudah mengisi:</span><strong>${formatNumber(item.respondents, 0)} alumni</strong></div>
+                        <div style="display: flex; justify-content: space-between; gap: 16px; color: ${status.textColor};"><span>Sudah mengisi:</span><strong>${formatNumber(item.respondents, 0)} alumni</strong></div>
                         <div style="display: flex; justify-content: space-between; gap: 16px; color: #475569;"><span>N:</span><strong>${formatNumber(item.respondents, 0)}/${formatNumber(item.population, 0)}</strong></div>
                         <div style="display: flex; justify-content: space-between; gap: 16px; color: #64748B; font-size: 11px; margin-top: 4px; border-top: 1px dashed #E2E8F0; padding-top: 4px;"><span>Target:</span><span>${formatNumber(targetVal, 0)}% </span></div>
                     </div>
@@ -644,31 +652,12 @@ const participationBarOption = computed(() => {
                     },
                     opacity: (params) => !selectedProdiName.value || params.name === selectedProdiName.value ? 1 : 0.28, // Redupkan prodi lain jika ada yang dipilih.
                 },
-                label: {
-                    show: true, // Tampilkan angka jumlah/persentase belum mengisi di dalam segmen abu-abu.
-                    position: 'inside', // Posisi label di tengah segmen.
-                    color: '#0F172A', // Warna teks angka di dalam segmen abu-abu: Slate gelap.
-                    fontWeight: 700,
-                    fontSize: 10,
-                    formatter: ({ data }) => {
-                        if (!data || !data.value || data.value <= 0) return '';
-                        const unans = Number(data.value);
-                        const pop = Number(data.population || 0);
-                        const rate = pop > 0 ? formatNumber((unans / pop) * 100, 1) : '0';
-                        const ratio = maxPopulation > 0 ? (unans / maxPopulation) : 0;
-                        // Sesuaikan panjang label dengan lebar visual segmen terhadap sumbu X agar teks tidak meluber keluar batang.
-                        if (ratio >= 0.20) {
-                            return `${rate}% (${unans})`;
-                        }
-                        if (ratio >= 0.09) {
-                            return `${rate}%`;
-                        }
-                        return ratio >= 0.04 ? `${unans}` : '';
-                    },
-                },
+                label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
                 data: list.map((item) => ({
                     name: item.nama_prodi,
                     value: item.unanswered,
+                    count: item.unanswered,
+                    percentage: item.population > 0 ? (item.unanswered / item.population) * 100 : 0,
                     respondents: item.respondents,
                     population: item.population,
                     kode_prodi: item.kode_prodi,
@@ -695,37 +684,16 @@ const participationBarOption = computed(() => {
                     },
                     color: (params) => {
                         const row = list[params.dataIndex];
-                        return participationColor(row); // Warna dinamis: Hijau (#0D542B), Kuning (#D97706), atau Merah (#DC2626).
+                        return participationColor(row); // Warna dinamis: Hijau (#0D542B), Kuning (#FFC72C), atau Merah (#B91C1C).
                     },
                     opacity: (params) => !selectedProdiName.value || params.name === selectedProdiName.value ? 1 : 0.28,
                 },
-                label: {
-                    show: true,
-                    position: 'inside',
-                    color: '#FFFFFF', // Warna teks angka di dalam segmen berwarna: Putih agar kontras.
-                    fontWeight: 700,
-                    fontSize: 11,
-                    formatter: ({ data }) => {
-                        if (!data) return '';
-                        const rawResp = Number(data.respondents || 0);
-                        if (rawResp <= 0) return '';
-                        const rate = formatNumber(data.response_rate, 1);
-                        const resp = formatNumber(rawResp, 0);
-                        const pop = formatNumber(data.population, 0);
-                        const ratio = maxPopulation > 0 ? (rawResp / maxPopulation) : 0;
-                        // Tampilkan rasio lengkap hanya jika segmen cukup lebar (>= 24% sumbu X); jika sempit, tampilkan persentase atau angka saja agar tidak meluber.
-                        if (ratio >= 0.24) {
-                            return `${rate}% (${resp}/${pop})`;
-                        }
-                        if (ratio >= 0.10) {
-                            return `${rate}%`;
-                        }
-                        return ratio >= 0.04 ? `${resp}` : '';
-                    },
-                },
+                label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
                 data: list.map((item) => ({
                     name: item.nama_prodi,
                     value: item.respondents,
+                    count: item.respondents,
+                    percentage: item.response_rate,
                     response_rate: item.response_rate,
                     target: item.target,
                     respondents: item.respondents,
@@ -737,7 +705,7 @@ const participationBarOption = computed(() => {
                         borderRadius: (item.unanswered === 0) ? [3, 3, 3, 3] : [0, 3, 3, 0],
                         opacity: !selectedProdiName.value || item.nama_prodi === selectedProdiName.value ? 1 : 0.22,
                         borderWidth: selectedProdiName.value === item.nama_prodi ? 2 : 0, // Garis tepi hijau 2px saat prodi aktif dipilih.
-                        borderColor: '#0D542B',
+                        borderColor: '#1E6B37',
                     },
                 })),
             },
@@ -890,10 +858,10 @@ const downloadAllDataExcel = () => {
         <!-- Kartu Container Grafik ECharts Interaktif Terpadu -->
         <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
             <!-- Header grafik tunggal dengan informasi target yang selalu terlihat -->
-            <div class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center">
+            <div class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 xl:flex-row xl:items-center">
                 <div class="min-h-[46px]">
                     <div class="flex items-center gap-2">
-                        <span class="rounded bg-white px-2 py-0.5 text-xs font-bold text-[#0D542B] border border-[#0D542B]/25">Indikator 01</span>
+                        <span class="grafik-label">Indikator 01</span>
                         <h3 class="text-base font-extrabold text-slate-900">
                             Partisipasi Tracer Study per Program Studi
                         </h3>
@@ -904,48 +872,52 @@ const downloadAllDataExcel = () => {
                 </div>
 
                 <!-- Bilah Aksi Terpadu: Grafik | Data | Unduh Grafik | Laporan PDF -->
-                <div class="flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1 border border-slate-200 shrink-0 self-start sm:self-auto no-print text-xs">
+                <div class="grafik-aksi self-start xl:shrink-0 xl:self-auto no-print">
+                    <div class="grafik-pilihan" role="group" aria-label="Pilihan tampilan">
+                        <button
+                            type="button"
+                            class="grafik-pilihan-item"
+                            :class="{ 'grafik-pilihan-aktif': activeViewMode === 'chart' }"
+                            :aria-pressed="activeViewMode === 'chart'"
+                            @click="activeViewMode = 'chart'"
+                        >
+                            Grafik
+                        </button>
+                        <button
+                            type="button"
+                            class="grafik-pilihan-item"
+                            :class="{ 'grafik-pilihan-aktif': activeViewMode === 'table' }"
+                            :aria-pressed="activeViewMode === 'table'"
+                            @click="activeViewMode = 'table'"
+                        >
+                            Data
+                        </button>
+                    </div>
                     <button
                         type="button"
-                        class="rounded-md px-3 py-1.5 font-bold transition-all cursor-pointer whitespace-nowrap"
-                        :class="activeViewMode === 'chart' ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80' : 'text-slate-600 hover:text-slate-900'"
-                        @click="activeViewMode = 'chart'"
-                    >
-                        Grafik
-                    </button>
-                    <button
-                        type="button"
-                        class="rounded-md px-3 py-1.5 font-bold transition-all cursor-pointer whitespace-nowrap"
-                        :class="activeViewMode === 'table' ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80' : 'text-slate-600 hover:text-slate-900'"
-                        @click="activeViewMode = 'table'"
-                    >
-                        Data
-                    </button>
-                    <span class="mx-0.5 h-3.5 w-px bg-slate-300"></span>
-                    <button
-                        type="button"
-                        class="rounded-md px-3 py-1.5 font-medium text-slate-700 hover:bg-white hover:text-[#0D542B] transition-all cursor-pointer whitespace-nowrap"
+                        class="grafik-tombol"
                         @click="handleDownloadChart"
                         title="Unduh gambar grafik saat ini (PNG)"
                     >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
                         Unduh Grafik
                     </button>
-                    <span class="mx-0.5 h-3.5 w-px bg-slate-300"></span>
                     <button
                         type="button"
-                        class="rounded-md px-3 py-1.5 font-medium text-slate-700 hover:bg-white hover:text-[#0D542B] transition-all cursor-pointer whitespace-nowrap"
+                        class="grafik-tombol"
                         @click="handleDownloadPdf"
                         title="Unduh laporan analisis lengkap kategori ini (PDF)"
                     >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v15H6zM14 2v5h5M9 13h7M9 17h7" /></svg>
                         Laporan PDF
                     </button>
-                    <span class="mx-0.5 h-3.5 w-px bg-slate-300"></span>
                     <button
                         type="button"
-                        class="rounded-md px-3 py-1.5 font-semibold text-[#0D542B] hover:bg-white transition-all cursor-pointer whitespace-nowrap"
+                        class="grafik-tombol"
                         @click="downloadAllDataExcel"
                         title="Unduh seluruh data periode ini (Excel multi-sheet tanpa batasan prodi)"
                     >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
                         Unduh Semua Data (Excel)
                     </button>
                 </div>
@@ -954,7 +926,7 @@ const downloadAllDataExcel = () => {
             <!-- TAMPILAN 1: MODE DATA RINGKASAN TABULASI -->
             <div v-if="activeViewMode === 'table'" class="mt-4 space-y-4">
                 <div class="overflow-x-auto rounded-lg border border-slate-200">
-                    <table class="min-w-full text-left text-xs divide-y divide-slate-200">
+                    <table class="tabel-admin min-w-full text-left text-xs divide-y divide-slate-200">
                         <thead class="bg-slate-50 text-slate-700 font-semibold">
                             <tr>
                                 <th class="px-3.5 py-2.5 text-center w-12">No</th>
@@ -997,7 +969,7 @@ const downloadAllDataExcel = () => {
                                 <td class="px-3.5 py-2 text-center whitespace-nowrap">
                                     <button
                                         type="button"
-                                        class="rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#0D542B] cursor-pointer transition-colors"
+                                        class="grafik-tombol grafik-tombol-kecil"
                                         @click="selectedProdiName = item.nama_prodi; activeViewMode = 'chart'; forceShowTable = true"
                                     >
                                         Lihat Responden
@@ -1012,49 +984,26 @@ const downloadAllDataExcel = () => {
             <!-- TAMPILAN 2: MODE GRAFIK VISUAL -->
             <div v-else>
                 <!-- Toolbar Kontrol: Toggle Urutan & Aksi Unduh Cepat -->
-                <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <button
                         type="button"
-                        class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                        class="grafik-tombol"
                         @click="sortAsc = !sortAsc"
                     >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16m-4-4 4 4 4-4M17 20V4m-4 4 4-4 4 4" /></svg>
                         <span>Urutan:</span>
-                        <span class="font-bold text-[#0D542B]">{{ sortAsc ? 'Terendah → Tertinggi' : 'Tertinggi → Terendah' }}</span>
+                        <span>{{ sortAsc ? 'Terendah → Tertinggi' : 'Tertinggi → Terendah' }}</span>
                     </button>
 
                     <div class="flex items-center gap-2">
                         <button
                             v-if="selectedProdiName"
                             type="button"
-                            class="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer transition-colors"
+                            class="grafik-tombol"
                             @click="resetSelection"
                         >
                             Kembali ke Analisis Keseluruhan
                         </button>
-                    </div>
-                </div>
-
-                <!-- Legenda Keterangan Warna Capaian Target -->
-                <div class="mt-3 flex flex-wrap items-center gap-x-3.5 gap-y-2 rounded-lg bg-slate-50 border border-slate-200 px-3.5 py-2 text-xs text-slate-700">
-                    <span class="font-bold text-slate-900 pr-3 border-r border-slate-300">Target Universitas: {{ formatNumber(currentTarget, 0) }}%</span>
-                    <div class="flex items-center gap-1.5">
-                        <span class="inline-block h-3 w-3 rounded-xs bg-[#CBD5E1]"></span>
-                        <span><strong>Abu-abu:</strong> Belum Mengisi</span>
-                    </div>
-                    <span class="text-slate-300 hidden sm:inline">|</span>
-                    <div class="flex items-center gap-1.5">
-                        <span class="inline-block h-3 w-3 rounded-xs bg-[#0D542B]"></span>
-                        <span><strong>Hijau:</strong> &ge; {{ formatNumber(currentTarget, 0) }}% (Memenuhi Target)</span>
-                    </div>
-                    <span class="text-slate-300 hidden sm:inline">|</span>
-                    <div class="flex items-center gap-1.5">
-                        <span class="inline-block h-3 w-3 rounded-xs bg-[#D97706]"></span>
-                        <span><strong>Kuning:</strong> 30%–&lt;{{ formatNumber(currentTarget, 0) }}% (Perlu Ditingkatkan)</span>
-                    </div>
-                    <span class="text-slate-300 hidden sm:inline">|</span>
-                    <div class="flex items-center gap-1.5">
-                        <span class="inline-block h-3 w-3 rounded-xs bg-[#DC2626]"></span>
-                        <span><strong>Merah:</strong> &lt; 30% (Perlu Perhatian)</span>
                     </div>
                 </div>
 
@@ -1074,7 +1023,7 @@ const downloadAllDataExcel = () => {
                     </div>
                     <button
                         type="button"
-                        class="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-[#0D542B]/40 bg-white px-3 py-1.5 text-xs font-bold text-[#0D542B] hover:bg-[#0D542B] hover:text-white transition-all cursor-pointer shadow-2xs"
+                        class="grafik-tombol grafik-tombol-kecil shrink-0"
                         @click="resetSelection"
                     >
                         <span>&times;</span>
@@ -1089,14 +1038,14 @@ const downloadAllDataExcel = () => {
                         <AnalyticsEChart
                             ref="echartRef"
                             :option="participationBarOption"
-                            :height="Math.max(400, displaySeries.length * 36 + 70)"
+                            :height="Math.max(400, displaySeries.length * 44 + 70)"
                             :loading="loading"
                             aria-label="Grafik partisipasi tracer study per program studi"
                             @select="handleChartClick"
                         />
                         <p class="px-1 text-xs leading-relaxed text-slate-500">
                             <span class="font-semibold text-slate-700">Caption:</span>
-                            Partisipasi alumni per program studi. Segmen abu-abu di sisi kiri menunjukkan alumni yang belum mengisi kuesioner (beserta jumlahnya), sedangkan segmen berwarna di sisi kanan menunjukkan alumni yang sudah mengisi (persentase dan rasio responden terhadap total alumni).
+                            Partisipasi alumni per program studi. Segmen abu-abu di sisi kiri menunjukkan alumni yang belum mengisi kuesioner, sedangkan segmen berwarna di sisi kanan menunjukkan alumni yang sudah mengisi (angka di dalam batang adalah persentase dan jumlah alumni).
                         </p>
 
                         <!-- Kartu Ringkasan / Kilas Indikator Partisipasi -->
@@ -1106,13 +1055,13 @@ const downloadAllDataExcel = () => {
                                     {{ naturalSummary.title }}
                                 </span>
                                 <div class="flex items-center gap-2">
-                                    <span class="rounded px-2 py-0.5 text-[11px] font-bold" :class="naturalSummary.badgeClass">
+                                    <span class="grafik-status" :class="naturalSummary.badgeClass">
                                         {{ naturalSummary.statusBadge }}
                                     </span>
                                     <button
                                         v-if="selectedProdiName"
                                         type="button"
-                                        class="rounded border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#0D542B] hover:bg-emerald-50 cursor-pointer transition-colors"
+                                        class="grafik-tombol grafik-tombol-kecil"
                                         @click="resetSelection"
                                     >
                                         Kembali ke Analisis Keseluruhan
@@ -1147,7 +1096,7 @@ const downloadAllDataExcel = () => {
             <div class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 lg:flex-row lg:items-center">
                 <div>
                     <div class="flex items-center gap-2">
-                        <span class="rounded bg-white px-2 py-0.5 text-xs font-bold text-[#0D542B] border border-[#0D542B]/25">
+                        <span class="grafik-label">
                             Data Responden
                         </span>
                         <h4 class="text-base font-extrabold text-slate-900">
@@ -1161,27 +1110,30 @@ const downloadAllDataExcel = () => {
 
                 <!-- Segmented Control Status Pengisian -->
                 <div class="flex flex-wrap items-center gap-2">
-                    <div class="flex rounded-lg bg-slate-100 p-1 text-xs">
+                    <div class="grafik-pilihan">
                         <button
                             type="button"
-                            class="rounded-md px-3 py-1 font-bold transition-all cursor-pointer"
-                            :class="selectedStatus === 'all' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+                            class="grafik-pilihan-item"
+                            :class="{ 'grafik-pilihan-aktif': selectedStatus === 'all' }"
+                            :aria-pressed="selectedStatus === 'all'"
                             @click="selectedStatus = 'all'"
                         >
                             Semua ({{ countAllScope }})
                         </button>
                         <button
                             type="button"
-                            class="rounded-md px-3 py-1 font-bold transition-all cursor-pointer"
-                            :class="selectedStatus === 'sudah' ? 'bg-[#0D542B] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+                            class="grafik-pilihan-item"
+                            :class="{ 'grafik-pilihan-aktif': selectedStatus === 'sudah' }"
+                            :aria-pressed="selectedStatus === 'sudah'"
                             @click="selectedStatus = 'sudah'"
                         >
                             Sudah Mengisi ({{ countSudahScope }})
                         </button>
                         <button
                             type="button"
-                            class="rounded-md px-3 py-1 font-bold transition-all cursor-pointer"
-                            :class="selectedStatus === 'belum' ? 'bg-[#D6A928] text-[#0F172A] shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+                            class="grafik-pilihan-item"
+                            :class="{ 'grafik-pilihan-aktif': selectedStatus === 'belum' }"
+                            :aria-pressed="selectedStatus === 'belum'"
                             @click="selectedStatus = 'belum'"
                         >
                             Belum Mengisi ({{ countBelumScope }})
@@ -1192,14 +1144,14 @@ const downloadAllDataExcel = () => {
                     <button
                         v-if="selectedProdiName"
                         type="button"
-                        class="rounded-lg bg-white border border-slate-200 px-3 py-1.5 text-xs font-bold text-[#0D542B] hover:bg-emerald-50 cursor-pointer transition-colors"
+                        class="grafik-tombol"
                         @click="resetSelection"
                     >
                         Tampilkan Seluruh Program Studi
                     </button>
                     <button
                         type="button"
-                        class="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors"
+                        class="grafik-tombol"
                         @click="isTableVisible = !isTableVisible"
                     >
                         {{ isTableVisible ? 'Sembunyikan Tabel' : 'Tampilkan Tabel' }}
@@ -1226,7 +1178,7 @@ const downloadAllDataExcel = () => {
 
             <!-- Tabel Data Responden -->
             <div class="mt-3 overflow-x-auto rounded-lg border border-slate-200">
-                <table class="min-w-full text-left text-xs divide-y divide-slate-200">
+                <table class="tabel-admin min-w-full text-left text-xs divide-y divide-slate-200">
                     <thead>
                         <tr class="bg-slate-50 text-slate-700 font-semibold">
                             <th class="px-3 py-2.5">NIM</th>
@@ -1275,13 +1227,13 @@ const downloadAllDataExcel = () => {
                             <td class="px-3 py-2 text-center whitespace-nowrap">
                                 <span
                                     v-if="record.answered || record.status === 'Sudah Mengisi'"
-                                    class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                    class="grafik-status inline-flex items-center text-emerald-800"
                                 >
                                     Sudah Mengisi
                                 </span>
                                 <span
                                     v-else
-                                    class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200"
+                                    class="grafik-status inline-flex items-center text-slate-700"
                                 >
                                     Belum Mengisi
                                 </span>
@@ -1294,7 +1246,7 @@ const downloadAllDataExcel = () => {
                                     <!-- Detail Profil -->
                                     <Link
                                         :href="detailUrl(record)"
-                                        class="p-1 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded transition-colors"
+                                        class="tombol tombol-ikon tombol-sekunder"
                                         title="Lihat Detail Alumni"
                                     >
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1308,7 +1260,7 @@ const downloadAllDataExcel = () => {
                                         v-if="canContactRecord(record) && record.nomor_telepon"
                                         :href="formatWhatsAppUrl(record)"
                                         target="_blank"
-                                        class="p-1 text-slate-600 hover:text-emerald-700 hover:bg-slate-100 rounded transition-colors"
+                                        class="tombol tombol-ikon tombol-whatsapp"
                                         title="Hubungi via WhatsApp"
                                     >
                                         <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
@@ -1319,7 +1271,7 @@ const downloadAllDataExcel = () => {
                                         v-else
                                         type="button"
                                         disabled
-                                        class="cursor-not-allowed rounded p-1 text-slate-300"
+                                        class="tombol tombol-ikon tombol-whatsapp"
                                         title="Nomor WhatsApp tidak tersedia"
                                         aria-label="Nomor WhatsApp tidak tersedia"
                                     >
@@ -1332,7 +1284,7 @@ const downloadAllDataExcel = () => {
                                     <a
                                         v-if="canContactRecord(record) && record.email"
                                         :href="formatEmailUrl(record)"
-                                        class="p-1 text-slate-600 hover:text-sky-700 hover:bg-slate-100 rounded transition-colors"
+                                        class="tombol tombol-ikon tombol-sekunder"
                                         title="Kirim Email Pengingat"
                                     >
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1343,7 +1295,7 @@ const downloadAllDataExcel = () => {
                                         v-else
                                         type="button"
                                         disabled
-                                        class="cursor-not-allowed rounded p-1 text-slate-300"
+                                        class="tombol tombol-ikon tombol-sekunder"
                                         title="Email tidak tersedia"
                                         aria-label="Email tidak tersedia"
                                     >
@@ -1365,6 +1317,7 @@ const downloadAllDataExcel = () => {
 
             <!-- Pagination tabel responden mengikuti kontrol bersama. -->
             <PaginationControls
+                chart-style
                 :total="filteredInlineRecords.length"
                 :current-page="currentPage"
                 :page-size="rowsPerPage"
@@ -1377,7 +1330,7 @@ const downloadAllDataExcel = () => {
         <div v-else class="rounded-xl border border-dashed border-slate-300 bg-white p-4 text-center">
             <button
                 type="button"
-                class="rounded-lg bg-[#0D542B] px-4 py-2 text-xs font-bold text-white hover:bg-[#0A4322] cursor-pointer transition-colors"
+                class="grafik-tombol"
                 @click="isTableVisible = true"
             >
                 Tampilkan Rincian Data Responden ({{ formatNumber(filteredInlineRecords.length, 0) }} Alumni)

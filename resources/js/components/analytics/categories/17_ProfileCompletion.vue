@@ -137,7 +137,7 @@ const views = computed(() => [
         // Data tabel dari stackedTable.
         tableData: stackedTable.value,
         // Tinggi grafik dinamis: minimal 340px, maksimal 560px, bertambah 34px per prodi; ubah angka di sini untuk atur tinggi.
-        height: Math.max(340, Math.min(prodisCount.value * 34 + 110, 560)),
+        height: Math.max(340, Math.min(prodisCount.value * 44 + 110, 760)),
         // Kartu narasi ringkas untuk tab komposisi prodi.
         analysis: {
             title: 'Kilas Partisipasi Antarjurusan',
@@ -165,7 +165,7 @@ const views = computed(() => [
         // Data tabel dari heatmapTable.
         tableData: heatmapTable.value,
         // Tinggi grafik dinamis: minimal 360px, maksimal 580px, bertambah 34px per prodi; ubah angka di sini untuk atur tinggi.
-        height: Math.max(360, Math.min(prodisCount.value * 34 + 140, 580)),
+        height: Math.max(360, Math.min(prodisCount.value * 44 + 140, 760)),
         // Kartu narasi ringkas untuk tab heatmap.
         analysis: {
             title: 'Kilas Matriks Partisipasi',

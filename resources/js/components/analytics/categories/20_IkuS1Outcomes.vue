@@ -51,40 +51,35 @@ const WEIGHT_TIERS = [
     {
         key: 'w12',
         label: 'Bobot 1.2',
-        color: '#0D542B',
-        textColor: '#FFFFFF',
+        color: '#1E6B37',
         match: (w) => Number(w) === 1.2,
         desc: 'Wirausaha omzet ≥ 1,2× UMP & tunggu ≤ 6 bln',
     },
     {
         key: 'w10',
         label: 'Bobot 1.0',
-        color: '#0D542B',
-        textColor: '#FFFFFF',
+        color: '#1E6B37',
         match: (w) => Number(w) === 1.0,
         desc: 'Gaji ≥ 1,2× UMP & tunggu ≤ 6 bln / Wirausaha omzet ≥ 1,2× UMP',
     },
     {
         key: 'w08',
         label: 'Bobot 0.8',
-        color: '#D97706',
-        textColor: '#FFFFFF',
+        color: '#FACC15',
         match: (w) => Number(w) === 0.8,
         desc: 'Gaji ≥ 1,2× UMP & tunggu 6–12 bln / Wirausaha omzet < 1,2× UMP',
     },
     {
         key: 'w06',
         label: 'Bobot 0.6',
-        color: '#D97706',
-        textColor: '#FFFFFF',
+        color: '#FACC15',
         match: (w) => Number(w) === 0.6,
         desc: 'Gaji < 1,2× UMP / Studi lanjut ≤ 12 bln',
     },
     {
         key: 'w_prop',
         label: 'Bobot 0.2–0.5',
-        color: '#DC2626',
-        textColor: '#FFFFFF',
+        color: '#B91C1C',
         match: (w) => Number(w) >= 0.2 && Number(w) <= 0.5,
         desc: 'Pekerja lepas / freelancer proporsional',
     },
@@ -92,7 +87,6 @@ const WEIGHT_TIERS = [
         key: 'w00',
         label: 'Bobot 0.0 (Tidak Berbobot)',
         color: '#CBD5E1',
-        textColor: '#0F172A',
         match: (w) => Number(w) === 0,
         desc: 'Tunggu ≥ 12 bln / Studi > 12 bln / Tanpa posisi terstruktur',
     },
@@ -103,37 +97,33 @@ const WEIGHT_TIERS = [
 const CHART_COLOR_TIERS = [
     {
         key: 'tier_00',
-        label: 'Abu-abu: Bobot 0.0 (Tidak Berbobot)',
+        label: 'Bobot 0.0 (Tidak Berbobot)',
         shortLabel: 'Bobot 0.0',
         color: '#CBD5E1',       // Warna segmen 0 (kiri): Abu-abu slate muda (bobot 0.0).
-        textColor: '#0F172A',   // Warna teks di dalam batang abu-abu: Slate gelap.
         stackOrder: 0,
         match: (w) => Number(w) === 0,
     },
     {
         key: 'tier_prop',
-        label: 'Merah: Bobot 0.2–0.5 (Proporsional)',
+        label: 'Bobot 0.2–0.5 (Proporsional)',
         shortLabel: 'Bobot 0.2–0.5',
-        color: '#DC2626',       // Warna segmen 1: Merah (freelancer / bobot proporsional 0.2-0.5).
-        textColor: '#FFFFFF',   // Warna teks di dalam batang merah: Putih.
+        color: '#B91C1C',       // Warna segmen 1: Merah (freelancer / bobot proporsional 0.2-0.5).
         stackOrder: 1,
         match: (w) => Number(w) >= 0.2 && Number(w) <= 0.5,
     },
     {
         key: 'tier_mid',
-        label: 'Kuning: Bobot 0.6–0.8 (Menengah / Studi Lanjut)',
+        label: 'Bobot 0.6–0.8 (Menengah / Studi Lanjut)',
         shortLabel: 'Bobot 0.6–0.8',
-        color: '#D97706',       // Warna segmen 2: Kuning/Amber (bobot menengah 0.6 - 0.8).
-        textColor: '#FFFFFF',   // Warna teks di dalam batang amber: Putih.
+        color: '#FACC15',       // Warna segmen 2: Kuning/Amber (bobot menengah 0.6 - 0.8).
         stackOrder: 2,
         match: (w) => Number(w) === 0.6 || Number(w) === 0.8,
     },
     {
         key: 'tier_high',
-        label: 'Hijau: Bobot 1.0–1.2 (Penuh / Utama)',
+        label: 'Bobot 1.0–1.2 (Penuh / Utama)',
         shortLabel: 'Bobot 1.0–1.2',
-        color: '#0D542B',       // Warna segmen 3 (kanan): Hijau UKDW (bobot penuh 1.0 - 1.2).
-        textColor: '#FFFFFF',   // Warna teks di dalam batang hijau: Putih.
+        color: '#1E6B37',       // Warna segmen 3 (kanan): Hijau UKDW (bobot penuh 1.0 - 1.2).
         stackOrder: 3,
         match: (w) => Number(w) === 1.0 || Number(w) === 1.2,
     },
@@ -207,8 +197,7 @@ const stackedOption = computed(() => {
         ...baseOption(),
         // Mengunci palet warna 4 tier agar normalizer global mempertahankan urutan warna segmen.
         themePalette: CHART_COLOR_TIERS.map((t) => t.color),
-        // Menyembunyikan legend bawaan ECharts karena legenda sudah dibuat rapi dengan HTML di slot #before-chart.
-        legend: { show: false },
+        legend: { show: true }, // Letak dan gaya legenda diatur terpusat di normalizeAnalyticsOption().
         // Mengatur jarak area plot ke tepi kanvas; containLabel: true mencegah label kategori terpotong.
         grid: { left: 24, right: 80, top: 20, bottom: 44, containLabel: true },
         // Konfigurasi sumbu X (horizontal) untuk menampilkan jumlah alumni.
@@ -318,45 +307,7 @@ const stackedOption = computed(() => {
             barMaxWidth: 26,
             // Warna isi segmen diambil dari CHART_COLOR_TIERS.
             itemStyle: { color: tier.color },
-            // Konfigurasi label angka persentase/rasio di dalam segmen batang.
-            label: {
-                // Tampilkan label.
-                show: true,
-                // Posisi di tengah dalam segmen.
-                position: 'inside',
-                // Warna teks menyesuaikan latar segmen (gelap untuk abu-abu, putih untuk lainnya).
-                color: tier.textColor,
-                // Tebal font bold (700) ukuran 10px.
-                fontWeight: 700,
-                fontSize: 10,
-                // Formatter adaptif: sembunyikan label pada segmen sempit agar tidak bertabrakan dengan segmen sebelah.
-                formatter: ({ value, data }) => {
-                    // Jumlah alumni pada segmen tier bobot ini.
-                    const count = Number(data?.count || value || 0);
-                    // Total alumni pada kategori karier terkait.
-                    const total = Number(data?.total || 0);
-                    // Persentase segmen terhadap total kategori.
-                    const percentage = Number(data?.percentage || 0);
-                    // Batas maksimum sumbu X untuk menghitung rasio lebar segmen terhadap lebar kanvas.
-                    const axisMax = Number(data?.axisMax || 0);
-                    if (!count || percentage < 7) return '';
-
-                    // Rasio lebar segmen relatif terhadap sumbu X grafik.
-                    const widthRatio = axisMax > 0 ? (count / axisMax) : (percentage / 100);
-
-                    // Sembunyikan label jika segmen terlalu sempit agar tidak menabrak segmen sebelah
-                    if (widthRatio < 0.06 || (axisMax >= 40 && count < 3)) {
-                        return '';
-                    }
-
-                    // Tampilkan persentase dan rasio jumlah jika segmen cukup lebar.
-                    if (widthRatio >= 0.08 && percentage >= 12 && total > 0) {
-                        return `${formatPercentage(percentage)} (${formatNumber(count, 0)}/${formatNumber(total, 0)})`;
-                    }
-
-                    return `${formatPercentage(percentage)}`;
-                },
-            },
+            label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
             // Menghitung jumlah alumni yang masuk tier bobot ini untuk setiap kategori karier.
             data: series.value.map((catItem) => {
                 // Menyaring records milik kategori karier terkait.
@@ -446,7 +397,7 @@ const weightAnalysis = computed(() => ({
     statusBadge: `${formatNumber(summary.value.weighted_score, 2)} Total Poin Bobot`,
     badgeClass: 'bg-emerald-50 text-[#0D542B] border border-emerald-200',
     lead: `Dari ${formatNumber(summary.value.population, 0)} responden lulusan S1, sebanyak ${formatNumber(summary.value.valid_respondents, 0)} alumni bekerja, berwirausaha, atau studi lanjut menjadi penyebut IKU, dan ${formatNumber(summary.value.weighted_respondents ?? summary.value.valid_respondents, 0)} di antaranya memenuhi kriteria berbobot dengan akumulasi ${formatNumber(summary.value.weighted_score, 2)} poin bobot (Skor IKU Institusi: ${formatPercentage(summary.value.percentage)}).`,
-    detail: 'Grafik batang bertumpuk (stacked) menyajikan perolehan bobot per kategori karier. Angka n pada label sumbu kiri menunjukkan jumlah responden per kategori, sedangkan nilai di dalam segmen batang menunjukkan jumlah alumni beserta persentase perolehan bobotnya.',
+    detail: 'Grafik batang bertumpuk (stacked) menyajikan perolehan bobot per kategori karier. Angka n pada label sumbu kiri menunjukkan jumlah responden per kategori, sedangkan nilai di dalam segmen batang menunjukkan persentase perolehan bobot dan jumlah alumninya.',
 }));
 
 // Daftar kolom tabel drill-down detail alumni yang muncul saat segmen grafik diklik.
@@ -471,7 +422,7 @@ const views = computed(() => [
         chartType: 'horizontal_bar',
         tabLabel: 'Distribusi Bobot Karier',
         title: 'Distribusi Perolehan Bobot IKU per Kategori Karier Lulusan S1',
-        description: 'Grafik batang bertumpuk (stacked) menampilkan sebaran perolehan nilai bobot (1.2, 1.0, 0.8, 0.6, 0.2-0.5, dan 0.0) di setiap kategori karier. Label di dalam segmen menampilkan jumlah alumni dan persentase terhadap kategori tersebut.',
+        description: 'Grafik batang bertumpuk (stacked) menampilkan sebaran perolehan nilai bobot (1.2, 1.0, 0.8, 0.6, 0.2-0.5, dan 0.0) di setiap kategori karier. Label di dalam segmen menampilkan persentase terhadap kategori tersebut dan jumlah alumninya.',
         option: stackedOption.value,
         tableData: tableData.value,
         // Tinggi grafik dinamis: minimal 360px, maksimal 600px, bertambah 62px per kategori; ubah angka ini untuk atur tinggi.
@@ -499,41 +450,15 @@ const views = computed(() => [
     >
         <!-- Slot di atas area grafik ECharts: legenda warna bobot, tombol filter panduan, dan panel formula IKU S1. -->
         <template #before-chart>
-            <div class="mb-3 space-y-2.5">
-                <!-- Legenda Keterangan Warna di Atas Grafik (Konsisten dengan Response Rate) -->
-                <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-700">
-                    <div class="flex flex-wrap items-center gap-x-3.5 gap-y-2">
-                        <span class="font-bold text-slate-900 pr-3 border-r border-slate-300">Keterangan Warna Bobot:</span>
-                        <div class="flex items-center gap-1.5">
-                            <span class="inline-block h-3 w-3 rounded-xs bg-[#CBD5E1]"></span>
-                            <span><strong>Abu-abu:</strong> Bobot 0.0 (Tidak Berbobot)</span>
-                        </div>
-                        <span class="text-slate-300 hidden sm:inline">|</span>
-                        <div class="flex items-center gap-1.5">
-                            <span class="inline-block h-3 w-3 rounded-xs bg-[#0D542B]"></span>
-                            <span><strong>Hijau:</strong> Bobot 1.0 – 1.2 (Penuh / Utama)</span>
-                        </div>
-                        <span class="text-slate-300 hidden sm:inline">|</span>
-                        <div class="flex items-center gap-1.5">
-                            <span class="inline-block h-3 w-3 rounded-xs bg-[#D97706]"></span>
-                            <span><strong>Kuning:</strong> Bobot 0.6 – 0.8 (Menengah / Studi Lanjut)</span>
-                        </div>
-                        <span class="text-slate-300 hidden sm:inline">|</span>
-                        <div class="flex items-center gap-1.5">
-                            <span class="inline-block h-3 w-3 rounded-xs bg-[#DC2626]"></span>
-                            <span><strong>Merah:</strong> Bobot 0.2 – 0.5 (Proporsional / Freelancer)</span>
-                        </div>
-                    </div>
-
-                    <!-- Tombol klik untuk menampilkan atau menyembunyikan panel panduan perhitungan bobot IKU. -->
-                    <button
-                        type="button"
-                        class="inline-flex cursor-pointer items-center gap-1.5 rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-100"
-                        @click="showWeightGuide = !showWeightGuide"
-                    >
-                        <span>{{ showWeightGuide ? 'Sembunyikan Panduan Bobot' : 'Panduan Perhitungan Bobot IKU' }}</span>
-                    </button>
-                </div>
+            <div class="mb-3 space-y-4">
+                <!-- Tombol klik untuk menampilkan atau menyembunyikan panel panduan perhitungan bobot IKU. -->
+                <button
+                    type="button"
+                    class="grafik-tombol"
+                    @click="showWeightGuide = !showWeightGuide"
+                >
+                    <span>{{ showWeightGuide ? 'Sembunyikan Panduan Bobot' : 'Panduan Perhitungan Bobot IKU' }}</span>
+                </button>
 
                 <!-- Panel Keterangan Perhitungan Bobot & Formula IKU S1 -->
                 <div
@@ -546,7 +471,7 @@ const views = computed(() => [
                     </div>
 
                     <!-- Formula Resmi -->
-                    <div class="rounded border border-emerald-200 bg-emerald-50/70 p-2.5 text-[11px] text-[#0D542B] space-y-1">
+                    <div class="rounded border border-slate-200 bg-slate-50 p-2.5 text-[11px] text-[#0D542B] space-y-1">
                         <div class="font-bold">Formula Skor Akhir IKU Universitas:</div>
                         <div class="font-mono text-xs font-semibold">Skor IKU = (&Sigma; Poin Bobot Seluruh Responden / Total Responden Valid IKU) &times; 100%</div>
                         <div class="text-[10px] text-slate-600 mt-0.5">
@@ -560,16 +485,16 @@ const views = computed(() => [
                             <div class="font-bold text-slate-900 border-b border-slate-200/60 pb-1 mb-1.5">1. Karyawan / Bekerja</div>
                             <ul class="space-y-1.5 text-[11px] text-slate-600">
                                 <li class="flex items-start gap-1.5">
-                                    <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#0D542B]"></span>
+                                    <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#1E6B37]"></span>
                                     <span><strong class="text-[#0D542B]">Bobot 1.0:</strong> Tunggu &le; 6 bln & Gaji &ge; 1,2&times; UMP</span>
                                 </li>
                                 <li class="flex items-start gap-1.5">
-                                    <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#D97706]"></span>
-                                    <span><strong class="text-[#D97706]">Bobot 0.8:</strong> Tunggu 6&ndash;12 bln & Gaji &ge; 1,2&times; UMP</span>
+                                    <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#FACC15]"></span>
+                                    <span><strong class="text-[#7A5B00]">Bobot 0.8:</strong> Tunggu 6&ndash;12 bln & Gaji &ge; 1,2&times; UMP</span>
                                 </li>
                                 <li class="flex items-start gap-1.5">
-                                    <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#D97706]"></span>
-                                    <span><strong class="text-[#D97706]">Bobot 0.6:</strong> Tunggu &le; 12 bln & Gaji &lt; 1,2&times; UMP</span>
+                                    <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#FACC15]"></span>
+                                    <span><strong class="text-[#7A5B00]">Bobot 0.6:</strong> Tunggu &le; 12 bln & Gaji &lt; 1,2&times; UMP</span>
                                 </li>
                                 <li class="flex items-start gap-1.5">
                                     <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#CBD5E1]"></span>
@@ -582,20 +507,20 @@ const views = computed(() => [
                             <div class="font-bold text-slate-900 border-b border-slate-200/60 pb-1 mb-1.5">2. Wirausaha (Founder)</div>
                             <ul class="space-y-1.5 text-[11px] text-slate-600">
                                 <li class="flex items-start gap-1.5">
-                                    <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#0D542B]"></span>
+                                    <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#1E6B37]"></span>
                                     <span><strong class="text-[#0D542B]">Bobot 1.2:</strong> Tunggu &le; 6 bln & Omzet &ge; 1,2&times; UMP</span>
                                 </li>
                                 <li class="flex items-start gap-1.5">
-                                    <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#0D542B]"></span>
+                                    <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#1E6B37]"></span>
                                     <span><strong class="text-[#0D542B]">Bobot 1.0:</strong> Tunggu &gt; 6 bln & Omzet &ge; 1,2&times; UMP</span>
                                 </li>
                                 <li class="flex items-start gap-1.5">
-                                    <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#D97706]"></span>
-                                    <span><strong class="text-[#D97706]">Bobot 0.8:</strong> Tunggu &le; 6 bln & Omzet &lt; 1,2&times; UMP</span>
+                                    <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#FACC15]"></span>
+                                    <span><strong class="text-[#7A5B00]">Bobot 0.8:</strong> Tunggu &le; 6 bln & Omzet &lt; 1,2&times; UMP</span>
                                 </li>
                                 <li class="flex items-start gap-1.5">
-                                    <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#D97706]"></span>
-                                    <span><strong class="text-[#D97706]">Bobot 0.6:</strong> Tunggu &gt; 6 bln & Omzet &lt; 1,2&times; UMP</span>
+                                    <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#FACC15]"></span>
+                                    <span><strong class="text-[#7A5B00]">Bobot 0.6:</strong> Tunggu &gt; 6 bln & Omzet &lt; 1,2&times; UMP</span>
                                 </li>
                             </ul>
                         </div>
@@ -604,8 +529,8 @@ const views = computed(() => [
                             <div class="font-bold text-slate-900 border-b border-slate-200/60 pb-1 mb-1.5">3. Melanjutkan Studi</div>
                             <ul class="space-y-1.5 text-[11px] text-slate-600">
                                 <li class="flex items-start gap-1.5">
-                                    <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#D97706]"></span>
-                                    <span><strong class="text-[#D97706]">Bobot 0.6:</strong> Mulai studi lanjut (S2/Profesi) &le; 12 bulan setelah tanggal wisuda.</span>
+                                    <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#FACC15]"></span>
+                                    <span><strong class="text-[#7A5B00]">Bobot 0.6:</strong> Mulai studi lanjut (S2/Profesi) &le; 12 bulan setelah tanggal wisuda.</span>
                                 </li>
                                 <li class="flex items-start gap-1.5">
                                     <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#CBD5E1]"></span>
@@ -618,8 +543,8 @@ const views = computed(() => [
                             <div class="font-bold text-slate-900 border-b border-slate-200/60 pb-1 mb-1.5">4. Freelancer & Lainnya</div>
                             <ul class="space-y-1.5 text-[11px] text-slate-600">
                                 <li class="flex items-start gap-1.5">
-                                    <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#DC2626]"></span>
-                                    <span><strong class="text-[#DC2626]">Bobot 0.2&ndash;0.5:</strong> Pekerja lepas dihitung proporsional pendapatan & masa tunggu.</span>
+                                    <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#B91C1C]"></span>
+                                    <span><strong class="text-[#B91C1C]">Bobot 0.2&ndash;0.5:</strong> Pekerja lepas dihitung proporsional pendapatan & masa tunggu.</span>
                                 </li>
                                 <li class="flex items-start gap-1.5">
                                     <span class="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-xs bg-[#CBD5E1]"></span>

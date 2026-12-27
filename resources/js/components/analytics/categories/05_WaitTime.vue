@@ -22,6 +22,7 @@ import { computed } from 'vue';
 import AnalyticsTabbedContainer from '../AnalyticsTabbedContainer.vue';
 // Mengimpor fungsi bantuan grafik dan pemformatan dari `analyticsChartOptions.js`.
 import {
+    analyticsColors, // Aturan warna bersama semua grafik.
     baseOption, // Opsi dasar ECharts (font, grid default, animasi, tooltip dasar).
     escapeHtml, // Membersihkan karakter HTML agar tooltip aman dari XSS.
     formatNumber, // Memformat angka dengan pemisah ribuan/desimal Indonesia.
@@ -166,7 +167,7 @@ const prodiChartOption = computed(() => {
                 margin: 22, // Jarak antara garis sumbu X dan teks label yang dimiringkan (px).
                 lineHeight: 14, // Jarak antarbaris antara nama prodi dan `(n=...)`.
             },
-            axisLine: { lineStyle: { color: '#CBD5E1' } }, // Warna garis utama sumbu X (abu-abu slate muda).
+            axisLine: { lineStyle: { color: '#CBD5E1' } }, // Warna garis utama sumbu X (abu-abu hijau lembut).
         },
         // Mengatur sumbu Y (vertikal) sebagai skala waktu tunggu dalam bulan.
         yAxis: {
@@ -202,8 +203,8 @@ const prodiChartOption = computed(() => {
                 name: 'Kuartil 1 (Q1: 25% Tercepat)', // Nama seri Q1 (harus cocok dengan `legend.data`).
                 type: 'line', // Jenis grafik garis.
                 data: q1Values, // Sumber data titik Q1 per prodi.
-                itemStyle: { color: '#94A3B8' }, // Warna titik simpul Q1 (slate muda). Ganti hex di sini untuk ubah warna titik Q1.
-                lineStyle: { width: 2, type: 'dashed', color: '#94A3B8' }, // Garis putus-putus ketebalan 2px warna slate muda; ubah `color`/`width` di sini.
+                itemStyle: { color: analyticsColors.scaleFour }, // Warna titik simpul Q1 (hijau lembut). Ganti hex di sini untuk ubah warna titik Q1.
+                lineStyle: { width: 2, type: 'dashed', color: analyticsColors.scaleFour }, // Garis putus-putus ketebalan 2px warna hijau lembut; ubah `color`/`width` di sini.
                 symbol: 'circle', // Bentuk titik simpul lingkaran.
                 symbolSize: 6, // Ukuran diameter titik simpul Q1 (px).
                 label: {
@@ -222,14 +223,14 @@ const prodiChartOption = computed(() => {
                 name: 'Median (Q2: Titik Tengah)', // Nama seri utama Median Q2.
                 type: 'line', // Jenis grafik garis.
                 data: medianValues, // Sumber data titik Median per prodi.
-                itemStyle: { color: '#0D542B' }, // Warna titik simpul Median: Hijau UKDW. Ganti hex di sini untuk ubah warna titik Median.
-                lineStyle: { width: 3.5, color: '#0D542B' }, // Garis solid paling tebal (3.5px) agar Median menjadi fokus visual utama.
+                itemStyle: { color: '#1E6B37' }, // Warna titik simpul Median: Hijau UKDW. Ganti hex di sini untuk ubah warna titik Median.
+                lineStyle: { width: 3.5, color: '#1E6B37' }, // Garis solid paling tebal (3.5px) agar Median menjadi fokus visual utama.
                 symbol: 'circle', // Bentuk titik simpul lingkaran.
                 symbolSize: 9, // Ukuran titik simpul lebih besar (9px) dibanding Q1/Q3 agar menonjol.
                 label: {
                     show: true, // Tampilkan angka Median di atas atau kanan titik.
                     position: 'top', // Posisi default di atas titik simpul (di-override ke 'right' bila dekat Q3).
-                    color: '#0D542B', // Warna teks label Median: Hijau UKDW.
+                    color: '#1E6B37', // Warna teks label Median: Hijau UKDW.
                     fontWeight: 700, // Cetak tebal agar menonjol.
                     fontSize: 11, // Ukuran font label Median (px).
                     textBorderColor: '#FFFFFF',
@@ -242,8 +243,8 @@ const prodiChartOption = computed(() => {
                 name: 'Kuartil 3 (Q3: 75% Ambang Atas)', // Nama seri Q3.
                 type: 'line', // Jenis grafik garis.
                 data: q3Values, // Sumber data titik Q3 per prodi.
-                itemStyle: { color: '#475569' }, // Warna titik simpul Q3 (slate sedang). Ganti hex di sini untuk ubah warna titik Q3.
-                lineStyle: { width: 2, type: 'dotted', color: '#475569' }, // Garis bertitik (dotted) ketebalan 2px warna slate sedang.
+                itemStyle: { color: analyticsColors.scaleThree }, // Warna titik simpul Q3 (hijau sedang). Ganti hex di sini untuk ubah warna titik Q3.
+                lineStyle: { width: 2, type: 'dotted', color: analyticsColors.scaleThree }, // Garis bertitik (dotted) ketebalan 2px warna hijau sedang.
                 symbol: 'circle', // Bentuk titik simpul lingkaran.
                 symbolSize: 6, // Ukuran diameter titik simpul Q3 (px).
                 label: {

@@ -17,7 +17,8 @@ import { computed } from 'vue';
 import AnalyticsTabbedContainer from '../AnalyticsTabbedContainer.vue';
 // Mengimpor palet warna skala, opsi dasar ECharts, dan helper pemformatan dari analyticsChartOptions.
 import {
-    analyticsScalePalette,
+    analyticsColors,
+    analyticsSequentialPalette,
     baseOption,
     escapeHtml,
     formatNumber,
@@ -157,9 +158,9 @@ const verticalMatchOption = computed(() => {
             // Array nilai persentase tiap prodi dari prodiVerticalMatchData.
             data: list.map((i) => i.percentage),
             // Warna titik simpul grafik: Hijau UKDW (#0D542B); ganti hex ini jika ingin mengubah warna titik.
-            itemStyle: { color: '#0D542B' },
+            itemStyle: { color: '#1E6B37' },
             // Gaya garis penghubung: tebal 3px dan berwarna Hijau UKDW (#0D542B); ubah width atau color di baris ini.
-            lineStyle: { width: 3, color: '#0D542B' },
+            lineStyle: { width: 3, color: '#1E6B37' },
             // Bentuk penanda titik berupa lingkaran penuh.
             symbol: 'circle',
             // Ukuran diameter titik simpul (8px).
@@ -173,7 +174,7 @@ const verticalMatchOption = computed(() => {
                 // Posisi label tepat di atas titik simpul.
                 position: 'top',
                 // Warna teks label angka: Hijau UKDW (#0D542B).
-                color: '#0D542B',
+                color: '#1E6B37',
                 // Cetak tebal agar persentase mudah terbaca.
                 fontWeight: 'bold',
                 // Ukuran huruf label angka (11px).
@@ -323,9 +324,9 @@ const heatmapOption = computed(() => {
             itemWidth: 16,
             itemHeight: 220,
             calculable: true,
-            // Menggunakan palet warna skala bersama (analyticsScalePalette) dari warna terang ke hijau tua.
+            // Menggunakan gradasi jumlah bersama (analyticsSequentialPalette) dari hijau muda ke hijau tua.
             inRange: {
-                color: analyticsScalePalette,
+                color: analyticsSequentialPalette,
             },
             text: ['Tinggi (%)', 'Rendah (%)'],
             textGap: 8,
@@ -364,14 +365,13 @@ const heatmapOption = computed(() => {
                 formatter: ({ data }) => (data && data.value[2] > 0 ? `${formatNumber(data.value[2], 0)}%` : ''),
                 fontSize: 10,
                 fontWeight: 600,
-                color: (param) => (param.data?.value[2] >= 30 ? '#FFFFFF' : '#1E293B'),
             },
             // Efek sorotan border hijau UKDW (#0D542B) saat kotak sel di-hover.
             emphasis: {
                 itemStyle: {
                     shadowBlur: 8,
                     shadowColor: 'rgba(13, 84, 43, 0.25)',
-                    borderColor: '#0D542B',
+                    borderColor: '#1E6B37',
                     borderWidth: 2,
                 },
             },
@@ -416,19 +416,16 @@ const heatmapTable = computed(() => {
 // -----------------------------------------------------------------------------
 // 3. STACKED BAR: Komposisi Lengkap Kualifikasi Pendidikan per Prodi
 // -----------------------------------------------------------------------------
-// Fungsi pemetaan warna semantik berdasarkan label kategori kualifikasi pendidikan (ganti kode hex di sini untuk mengubah warna batang).
+// Fungsi pemetaan warna semantik berdasarkan label kategori kualifikasi pendidikan memakai skala warna bersama.
 const getEducationAlignmentColor = (label) => {
     const normalized = String(label || '').toLowerCase().trim();
-    // Hijau tua UKDW (#0D542B) untuk kualifikasi setingkat lebih tinggi.
-    if (normalized.includes('lebih tinggi')) return '#0D542B';
-    // Hijau sedang (#2F7D4A) untuk tingkat pendidikan yang sama.
-    if (normalized.includes('sama')) return '#2F7D4A';
-    // Merah terang (#EF4444) untuk kualifikasi setingkat lebih rendah.
-    if (normalized.includes('lebih rendah')) return '#EF4444';
-    // Merah tua (#B91C1C) untuk pekerjaan yang tidak memerlukan pendidikan tinggi.
-    if (normalized.includes('tidak perlu')) return '#B91C1C';
-    // Warna abu-abu fallback jika label tidak cocok dengan pola di atas.
-    return '#64748B';
+    // Urutan makna: tidak perlu pendidikan tinggi (kurang) sampai setingkat lebih tinggi (baik).
+    if (normalized.includes('lebih tinggi')) return analyticsColors.scaleFive;
+    if (normalized.includes('sama')) return analyticsColors.scaleFour;
+    if (normalized.includes('lebih rendah')) return analyticsColors.scaleTwo;
+    if (normalized.includes('tidak perlu')) return analyticsColors.scaleOne;
+    // Abu-abu jika label tidak cocok dengan pola di atas.
+    return analyticsColors.empty;
 };
 
 // Fungsi pengurutan posisi segmen batang bertumpuk dari kiri (kualifikasi paling rendah) ke kanan (paling tinggi).
@@ -497,23 +494,15 @@ const stackedOption = computed(() => {
             barMaxWidth: 26,
             // Gaya visual segmen batang.
             itemStyle: {
-                // Memanggil getEducationAlignmentColor() dalam fungsi agar warna semantik tetap terjaga saat normalizer mengurutkan seri.
-                color: () => getEducationAlignmentColor(cat),
+                // Warna semantik sesuai kategori kualifikasi.
+                color: getEducationAlignmentColor(cat),
                 // Transparansi: 1 jika aktif/netral, 0.22 jika kategori lain sedang dipilih.
                 opacity: selected ? 1 : 0.22,
                 // Garis pemisah tipis putih antar segmen tumpukan.
                 borderColor: '#FFFFFF',
                 borderWidth: 1.5,
             },
-            // Label persentase di dalam segmen batang (hanya muncul jika proporsi >= 10% agar tidak bertabrakan).
-            label: {
-                show: true,
-                position: 'inside',
-                formatter: ({ data }) => (data && data.value >= 10 ? `${data.value}%` : ''),
-                fontSize: 10,
-                color: '#FFFFFF',
-                fontWeight: 'bold',
-            },
+            label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
             // Data segmen untuk semua prodi pada kategori ini.
             data: catData,
         };
@@ -522,43 +511,14 @@ const stackedOption = computed(() => {
     // Label sumbu Y berisi nama prodi dan jumlah sampel (n=...).
     const labels = listProdis.map((p) => `${p} (n=${prodiTotals[p]})`);
 
-    // Daftar warna dan label untuk legenda skala vertikal kustom di sisi kanan grafik.
-    const qualificationScale = [
-        { label: 'Setingkat lebih tinggi', color: '#0D542B' },
-        { label: 'Tingkat yang sama', color: '#2F7D4A' },
-        { label: 'Setingkat lebih rendah', color: '#EF4444' },
-        { label: 'Tidak perlu pendidikan tinggi', color: '#B91C1C' },
-    ];
-    // Membangun elemen grafis kotak warna dan teks untuk legenda vertikal menggunakan ECharts graphic.
-    const qualificationScaleGraphic = qualificationScale.flatMap((item, index) => {
-        const top = index * 42;
-        return [
-            {
-                type: 'rect',
-                left: 30,
-                top,
-                shape: { width: 22, height: 42 },
-                style: { fill: item.color, stroke: '#1E293B', lineWidth: 1 },
-            },
-            {
-                type: 'text',
-                left: 60,
-                top: top + 13,
-                style: { text: item.label, fill: '#1E293B', font: '500 11px Inter, sans-serif' },
-            },
-        ];
-    });
-
     // Mengembalikan objek konfigurasi lengkap grafik batang bertumpuk 100%.
     return {
         // Mewarisi konfigurasi dasar ECharts.
         ...baseOption(records.value.length),
-        // Menonaktifkan legend bawaan karena digantikan oleh graphic legenda vertikal di kanan.
-        legend: {
-            show: false,
-        },
-        // right: 250 memberi ruang lebar di sebelah kanan untuk legenda vertikal 'Kualifikasi'.
-        grid: { left: 24, right: 250, top: 20, bottom: 36, containLabel: true },
+        // Legenda memakai gaya bersama (bilah tegak di kanan) dari normalizeAnalyticsOption().
+        legend: { show: true },
+        // Margin area plot; ruang atas untuk legenda ditambahkan otomatis oleh normalizer.
+        grid: { left: 24, right: 36, top: 20, bottom: 36, containLabel: true },
         // Sumbu X: skala persentase 0% sampai 100%.
         xAxis: {
             type: 'value',
@@ -574,22 +534,6 @@ const stackedOption = computed(() => {
             // Lebar maksimal label 190px dengan pembungkusan baris otomatis agar nama prodi panjang tidak terpotong.
             axisLabel: { color: '#334155', fontSize: 11, width: 190, overflow: 'break' },
         },
-        // Elemen grafis kustom untuk legenda vertikal di sebelah kanan kanvas.
-        graphic: [{
-            type: 'group',
-            right: 18,
-            top: 'middle',
-            children: [
-                {
-                    type: 'text',
-                    left: 0,
-                    top: 84,
-                    rotation: -Math.PI / 2,
-                    style: { text: 'Kualifikasi', fill: '#0F172A', font: 'bold 11px Inter, sans-serif', textAlign: 'center' },
-                },
-                ...qualificationScaleGraphic,
-            ],
-        }],
         // Tooltip HTML saat kursor menyentuh segmen batang tertentu.
         tooltip: {
             ...baseOption().tooltip,
@@ -696,7 +640,7 @@ const views = computed(() => [
         option: stackedOption.value,
         tableData: stackedTable.value,
         // Tinggi dinamis minimal 380px atau bertambah 36px per jumlah prodi agar batang tidak berdesakan.
-        height: Math.max(380, prodis.value.length * 36 + 120),
+        height: Math.max(380, prodis.value.length * 44 + 120),
         analysis: {
             title: 'Kilas Komposisi Kualifikasi Kerja',
             statusBadge: 'Distribusi Lengkap',

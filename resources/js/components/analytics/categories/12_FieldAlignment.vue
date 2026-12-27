@@ -17,6 +17,7 @@ import { computed } from 'vue';
 import AnalyticsTabbedContainer from '../AnalyticsTabbedContainer.vue';
 // Mengimpor opsi dasar ECharts dan fungsi helper pemformatan angka/teks dari analyticsChartOptions.
 import {
+    analyticsSequentialPalette, // Gradasi hijau bersama untuk peta panas jumlah/proporsi.
     baseOption,
     escapeHtml,
     formatNumber,
@@ -162,21 +163,7 @@ const stackedOption = computed(() => {
             stack: 'total',
             // Ketebalan maksimal batang horizontal (26px); ubah angka ini jika ingin batang lebih tebal/tipis.
             barMaxWidth: 26,
-            // Pengaturan label persentase di dalam segmen batang.
-            label: {
-                show: true,
-                position: 'inside',
-                formatter: (param) => {
-                    const val = Number(param.value ?? 0);
-                    // Sembunyikan label jika persentase < 10% agar angka tidak bertumpuk di segmen sempit.
-                    if (val < 10) return '';
-                    return `${Math.round(val)}%`;
-                },
-                // Gunakan teks gelap (#1E293B) di atas segmen kuning (skala 3) dan putih (#FFFFFF) di warna lainnya.
-                color: lvl === 3 ? '#1E293B' : '#FFFFFF',
-                fontSize: 11,
-                fontWeight: 700,
-            },
+            label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
             // Gaya visual segmen batang.
             itemStyle: {
                 // Warna segmen diambil dari kamus scaleColors sesuai level skala (1..5).
@@ -198,12 +185,10 @@ const stackedOption = computed(() => {
     return {
         // Mewarisi konfigurasi dasar ECharts.
         ...baseOption(records.value.length),
-        // Menonaktifkan legenda bawaan karena digantikan oleh Vertical Scale Bar di sisi kanan.
-        legend: {
-            show: false,
-        },
-        // Mengatur margin ruang kanvas; right: 210 memberi ruang lebar untuk Vertical Scale Bar di sisi kanan.
-        grid: { left: 24, right: 210, top: 40, bottom: 48, containLabel: true },
+        // Legenda memakai gaya bersama (bilah tegak di kanan) dari normalizeAnalyticsOption().
+        legend: { show: true },
+        // Margin area plot; ruang atas untuk legenda ditambahkan otomatis oleh normalizer.
+        grid: { left: 24, right: 36, top: 40, bottom: 48, containLabel: true },
         // Sumbu X: skala persentase 0% sampai 100%.
         xAxis: {
             type: 'value',
@@ -231,134 +216,6 @@ const stackedOption = computed(() => {
             axisTick: { show: false },
             axisLine: { lineStyle: { color: '#CBD5E1' } },
         },
-        // Elemen grafis kustom untuk Vertical Scale Bar legenda skala penilaian 1-5 di sisi kanan kanvas.
-        graphic: [
-            {
-                type: 'group',
-                right: 18,
-                top: 'middle',
-                children: [
-                    // Teks judul vertikal "Skala Penilaian" yang diputar -90 derajat.
-                    {
-                        type: 'text',
-                        left: 0,
-                        top: 110,
-                        rotation: -Math.PI / 2,
-                        style: {
-                            text: 'Skala Penilaian',
-                            fill: '#0F172A',
-                            font: 'bold 11px Inter, sans-serif',
-                            textAlign: 'center',
-                        },
-                    },
-
-                    // Segmen 5: Hijau Tua - Sangat Erat (Skala 5).
-                    {
-                        type: 'text',
-                        left: 18,
-                        top: 15,
-                        style: { text: '5', fill: '#0F172A', font: '600 11px Inter, sans-serif', textAlign: 'right' },
-                    },
-                    {
-                        type: 'rect',
-                        left: 28,
-                        top: 0,
-                        shape: { width: 22, height: 44 },
-                        style: { fill: '#1E6B37', stroke: '#1E293B', lineWidth: 1 },
-                    },
-                    {
-                        type: 'text',
-                        left: 58,
-                        top: 15,
-                        style: { text: 'Sangat Erat', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
-                    },
-
-                    // Segmen 4: Hijau Muda - Erat (Skala 4).
-                    {
-                        type: 'text',
-                        left: 18,
-                        top: 59,
-                        style: { text: '4', fill: '#0F172A', font: '600 11px Inter, sans-serif', textAlign: 'right' },
-                    },
-                    {
-                        type: 'rect',
-                        left: 28,
-                        top: 44,
-                        shape: { width: 22, height: 44 },
-                        style: { fill: '#5EBA7D', stroke: '#1E293B', lineWidth: 1 },
-                    },
-                    {
-                        type: 'text',
-                        left: 58,
-                        top: 59,
-                        style: { text: 'Erat', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
-                    },
-
-                    // Segmen 3: Kuning - Cukup Erat (Skala 3).
-                    {
-                        type: 'text',
-                        left: 18,
-                        top: 103,
-                        style: { text: '3', fill: '#0F172A', font: '600 11px Inter, sans-serif', textAlign: 'right' },
-                    },
-                    {
-                        type: 'rect',
-                        left: 28,
-                        top: 88,
-                        shape: { width: 22, height: 44 },
-                        style: { fill: '#FACC15', stroke: '#1E293B', lineWidth: 1 },
-                    },
-                    {
-                        type: 'text',
-                        left: 58,
-                        top: 103,
-                        style: { text: 'Cukup Erat', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
-                    },
-
-                    // Segmen 2: Oranye - Kurang Erat (Skala 2).
-                    {
-                        type: 'text',
-                        left: 18,
-                        top: 147,
-                        style: { text: '2', fill: '#0F172A', font: '600 11px Inter, sans-serif', textAlign: 'right' },
-                    },
-                    {
-                        type: 'rect',
-                        left: 28,
-                        top: 132,
-                        shape: { width: 22, height: 44 },
-                        style: { fill: '#EA580C', stroke: '#1E293B', lineWidth: 1 },
-                    },
-                    {
-                        type: 'text',
-                        left: 58,
-                        top: 147,
-                        style: { text: 'Kurang Erat', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
-                    },
-
-                    // Segmen 1: Merah - Tidak Sama Sekali (Skala 1).
-                    {
-                        type: 'text',
-                        left: 18,
-                        top: 191,
-                        style: { text: '1', fill: '#0F172A', font: '600 11px Inter, sans-serif', textAlign: 'right' },
-                    },
-                    {
-                        type: 'rect',
-                        left: 28,
-                        top: 176,
-                        shape: { width: 22, height: 44 },
-                        style: { fill: '#B91C1C', stroke: '#1E293B', lineWidth: 1 },
-                    },
-                    {
-                        type: 'text',
-                        left: 58,
-                        top: 191,
-                        style: { text: 'Tidak Sama Sekali', fill: '#1E293B', font: '500 11px Inter, sans-serif' },
-                    },
-                ],
-            },
-        ],
         // Tooltip HTML saat kursor menyentuh segmen batang keselarasan bidang.
         tooltip: {
             ...baseOption().tooltip,
@@ -546,7 +403,7 @@ const heatmapOption = computed(() => {
             axisLine: { lineStyle: { color: '#CBD5E1' } },
             splitArea: { show: false },
         },
-        // Legenda warna kontinu dari merah (proporsi terendah) hingga hijau tua UKDW (proporsi tertinggi).
+        // Legenda warna kontinu dari hijau muda (proporsi terendah) hingga hijau tua UKDW (proporsi tertinggi).
         visualMap: {
             type: 'continuous',
             min: 1,
@@ -558,7 +415,7 @@ const heatmapOption = computed(() => {
             itemWidth: 18,
             itemHeight: 240,
             inRange: {
-                color: ['#B91C1C', '#EF4444', '#E2F3E7', '#2F7D4A', '#0D542B'],
+                color: analyticsSequentialPalette,
             },
             text: ['5 (Proporsi tertinggi)', '1 (Proporsi terendah)'],
             textGap: 10,
@@ -589,8 +446,10 @@ const heatmapOption = computed(() => {
                 borderColor: '#FFFFFF',
                 borderWidth: 1.5,
             },
+            // Angka tampil di setiap sel; ukuran dan warnanya diatur normalizeAnalyticsOption().
             label: {
-                show: false,
+                show: true,
+                formatter: ({ data }) => (data?.rawPercentage > 0 ? `${formatNumber(data.rawPercentage, 0)}%` : '-'),
             },
             emphasis: {
                 focus: 'none',
@@ -599,12 +458,6 @@ const heatmapOption = computed(() => {
                     borderWidth: 1.5,
                     shadowBlur: 0,
                     shadowColor: 'transparent',
-                },
-                label: {
-                    show: true,
-                    fontSize: 13,
-                    fontWeight: 800,
-                    formatter: ({ data }) => (data?.rawPercentage > 0 ? `${formatNumber(data.rawPercentage, 0)}%` : '-'),
                 },
             },
         }],
@@ -745,9 +598,9 @@ const lineMatchOption = computed(() => {
             type: 'line',
             data: list.map((i) => i.percentage),
             // Warna titik simpul: Hijau UKDW (#0D542B); ganti hex ini untuk mengubah warna titik.
-            itemStyle: { color: '#0D542B' },
+            itemStyle: { color: '#1E6B37' },
             // Gaya garis penghubung: tebal 3px, warna Hijau UKDW (#0D542B).
-            lineStyle: { width: 3, color: '#0D542B' },
+            lineStyle: { width: 3, color: '#1E6B37' },
             symbol: 'circle',
             symbolSize: 8,
             emphasis: { scale: 1.5 },
@@ -755,7 +608,7 @@ const lineMatchOption = computed(() => {
             label: {
                 show: true,
                 position: 'top',
-                color: '#0D542B',
+                color: '#1E6B37',
                 fontWeight: 'bold',
                 fontSize: 11,
                 formatter: ({ value }) => `${value}%`,
@@ -835,7 +688,7 @@ const univDonutOption = computed(() => {
             },
             label: {
                 show: true,
-                formatter: ({ data }) => `${formatPercentage(data.percentage)}`,
+                formatter: ({ data }) => `${data.name}\n${formatPercentage(data.percentage)} (${formatNumber(data.value, 0)})`,
                 fontSize: 11,
                 fontWeight: 'bold',
                 color: '#1E293B',
@@ -897,7 +750,7 @@ const views = computed(() => [
         option: stackedOption.value,
         tableData: stackedTable.value,
         // Tinggi dinamis minimal 380px atau bertambah 36px per prodi agar batang tidak rapat.
-        height: Math.max(380, prodis.value.length * 36 + 120),
+        height: Math.max(380, prodis.value.length * 44 + 120),
         analysis: {
             title: 'Kilas Keselarasan Kurikulum & Karier',
             statusBadge: 'Distribusi Keselarasan',

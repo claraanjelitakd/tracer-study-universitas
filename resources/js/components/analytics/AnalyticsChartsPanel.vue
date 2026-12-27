@@ -200,7 +200,7 @@ watch(() => props.selectedChart, () => {
                 <button
                     type="button"
                     @click="reloadPage"
-                    class="shrink-0 rounded-lg bg-[#0D542B] px-4 py-2 text-xs font-bold text-white hover:bg-[#08381c] transition-colors cursor-pointer"
+                    class="grafik-tombol shrink-0"
                 >
                     Muat Ulang Halaman
                 </button>

@@ -776,7 +776,7 @@ const handleDeleteSection = (section) => {
         text: `Apakah Anda yakin ingin menghapus bagian "${section.title}" beserta seluruh butir pertanyaan di dalamnya?`,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#DC2626',
+        confirmButtonColor: '#B42318',
         cancelButtonColor: '#6B7280',
         confirmButtonText: 'Ya, Hapus Bagian',
         cancelButtonText: 'Batal',
@@ -1061,7 +1061,7 @@ const handleDeleteQuestion = (question) => {
             : `Apakah Anda yakin ingin menghapus pertanyaan [${question.kode_pertanyaan}] "${previewText}..." beserta seluruh opsi jawabannya secara permanen?`,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#DC2626',
+        confirmButtonColor: '#B42318',
         cancelButtonColor: '#6B7280',
         confirmButtonText: hasAnswers ? 'Ya, Lepas dari Kuesioner' : 'Ya, Hapus Permanen',
         cancelButtonText: 'Batal',
@@ -1242,7 +1242,7 @@ const handleDeleteOption = (opt) => {
         text: `Apakah Anda yakin ingin menghapus opsi "${opt.option_text || opt.opsi}"?`,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#DC2626',
+        confirmButtonColor: '#B42318',
         cancelButtonColor: '#6B7280',
         confirmButtonText: 'Ya, Hapus Opsi',
         cancelButtonText: 'Batal',
@@ -1406,7 +1406,7 @@ const handleDeleteKuesioner = (k) => {
         html: `Apakah Anda yakin ingin menghapus <strong>"${k.title}"</strong>?<br><br><span class="text-xs text-rose-600">Perhatian: Seluruh seksi dan butir pertanyaan di dalam kuesioner ini akan ikut terhapus!</span>`,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#DC2626',
+        confirmButtonColor: '#B42318',
         cancelButtonColor: '#6B7280',
         confirmButtonText: 'Ya, Hapus Kuesioner',
         cancelButtonText: 'Batal',
@@ -1441,7 +1441,7 @@ const handleDeleteKuesioner = (k) => {
                                 <span>Dashboard</span>
                             </Link>
                             <span class="text-emerald-300/60">/</span>
-                            <span class="text-white font-bold bg-white/10 px-2 py-0.5 rounded-md">Kuesioner Universitas</span>
+                            <span class="text-white font-bold">Kuesioner Universitas</span>
                         </nav>
 
                         <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight">
@@ -1460,38 +1460,23 @@ const handleDeleteKuesioner = (k) => {
                     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div class="flex-1">
                             <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1">
-                                {{ activeKuesioner?.is_active ? 'Instrumen Kuesioner Induk Aktif' : 'Pratinjau Kuesioner Induk (Status Nonaktif)' }}
+                                Instrumen Kuesioner Induk
                             </label>
                             <div class="flex items-center gap-3 flex-wrap">
                                 <div class="px-3.5 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm font-bold text-[#0D542B] flex items-center gap-2">
                                     <span>{{ activeKuesioner?.title ? `[${activeKuesioner.year}] ${activeKuesioner.title}` : 'Belum Ada Kuesioner Terdaftar' }}</span>
-                                    <span v-if="activeKuesioner?.is_active" class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                        Aktif
-                                    </span>
-                                    <span v-else-if="activeKuesioner" class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-100 text-slate-600 border border-slate-300">
-                                        Nonaktif (Draft / Arsip)
-                                    </span>
                                 </div>
                                 <button
-                                    v-if="activeKuesioner && !activeKuesioner.is_active"
+                                    v-if="activeKuesioner"
                                     type="button"
+                                    role="switch"
+                                    :aria-checked="!!activeKuesioner.is_active"
                                     @click="handleToggleKuesionerActive(activeKuesioner)"
-                                    class="px-3 py-1.5 bg-[#0D542B] hover:bg-[#08381c] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer flex items-center gap-1.5"
-                                    title="Aktifkan kuesioner ini agar dapat diisi oleh alumni"
+                                    class="tombol tombol-sakelar"
+                                    :title="activeKuesioner.is_active ? 'Klik untuk menonaktifkan kuesioner ini (alumni tidak dapat mengisi)' : 'Klik untuk mengaktifkan kuesioner ini agar dapat diisi oleh alumni'"
                                 >
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                                    </svg>
-                                    <span>Aktifkan Kuesioner Ini</span>
-                                </button>
-                                <button
-                                    v-else-if="activeKuesioner && activeKuesioner.is_active"
-                                    type="button"
-                                    @click="handleToggleKuesionerActive(activeKuesioner)"
-                                    class="px-3 py-1.5 border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
-                                    title="Nonaktifkan kuesioner ini (alumni tidak dapat mengisi)"
-                                >
-                                    <span>Nonaktifkan</span>
+                                    <span class="sakelar" aria-hidden="true"></span>
+                                    {{ activeKuesioner.is_active ? 'Aktif' : 'Nonaktif' }}
                                 </button>
                             </div>
                         </div>
@@ -1521,16 +1506,12 @@ const handleDeleteKuesioner = (k) => {
                 </div>
 
                 <!-- Navigasi Tab (4 Bagian Terpadu) -->
-                <div class="flex border-b border-slate-200 space-x-4 overflow-x-auto pb-px">
+                <div class="grafik-pilihan">
                     <!-- Tab 1: Section -->
                     <button
                         @click="switchTab('sections')"
-                        class="pb-3 px-3 text-sm font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-2 shrink-0"
-                        :class="[
-                            activeTab === 'sections'
-                                ? 'border-[#0D542B] text-[#0D542B]'
-                                : 'border-transparent text-gray-500 hover:text-gray-700'
-                        ]"
+                        class="grafik-pilihan-item shrink-0"
+                        :class="{ 'grafik-pilihan-aktif': activeTab === 'sections' }"
                     >
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
@@ -1541,18 +1522,14 @@ const handleDeleteKuesioner = (k) => {
                     <!-- Tab 2: Pertanyaan Kuesioner Tracer -->
                     <button
                         @click="switchTab('tracer')"
-                        class="pb-3 px-3 text-sm font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-2 shrink-0"
-                        :class="[
-                            activeTab === 'tracer'
-                                ? 'border-[#0D542B] text-[#0D542B]'
-                                : 'border-transparent text-gray-500 hover:text-gray-700'
-                        ]"
+                        class="grafik-pilihan-item shrink-0"
+                        :class="{ 'grafik-pilihan-aktif': activeTab === 'tracer' }"
                     >
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                         </svg>
                         <span>Pertanyaan Kuesioner (Tracer)</span>
-                        <span class="ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full" :class="activeTab === 'tracer' ? 'bg-[#0D542B]/10 text-[#0D542B]' : 'bg-slate-100 text-gray-600'">
+                        <span class="ml-1 tabular-nums">
                             {{ stats.total_tracer_questions ?? 0 }}
                         </span>
                     </button>
@@ -1560,18 +1537,14 @@ const handleDeleteKuesioner = (k) => {
                     <!-- Tab 3: Pertanyaan Profil Alumni -->
                     <button
                         @click="switchTab('profile')"
-                        class="pb-3 px-3 text-sm font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-2 shrink-0"
-                        :class="[
-                            activeTab === 'profile'
-                                ? 'border-[#0D542B] text-[#0D542B]'
-                                : 'border-transparent text-gray-500 hover:text-gray-700'
-                        ]"
+                        class="grafik-pilihan-item shrink-0"
+                        :class="{ 'grafik-pilihan-aktif': activeTab === 'profile' }"
                     >
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                         </svg>
                         <span>Pertanyaan Profil Alumni</span>
-                        <span class="ml-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full" :class="activeTab === 'profile' ? 'bg-[#0D542B]/10 text-[#0D542B]' : 'bg-slate-100 text-gray-600'">
+                        <span class="ml-1 tabular-nums">
                             {{ stats.total_profile_questions ?? 0 }}
                         </span>
                     </button>
@@ -1579,12 +1552,8 @@ const handleDeleteKuesioner = (k) => {
                     <!-- Tab 4: Kelola Kuesioner Induk -->
                     <button
                         @click="switchTab('kuesioner')"
-                        class="pb-3 px-3 text-sm font-bold border-b-2 transition-colors cursor-pointer flex items-center gap-2 shrink-0"
-                        :class="[
-                            activeTab === 'kuesioner'
-                                ? 'border-[#0D542B] text-[#0D542B]'
-                                : 'border-transparent text-gray-500 hover:text-gray-700'
-                        ]"
+                        class="grafik-pilihan-item shrink-0"
+                        :class="{ 'grafik-pilihan-aktif': activeTab === 'kuesioner' }"
                     >
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" />
@@ -1610,7 +1579,7 @@ const handleDeleteKuesioner = (k) => {
                         <button
                             type="button"
                             @click="openSectionModal(null)"
-                            class="px-4 py-2 bg-[#0D542B] hover:bg-[#08381c] text-white text-xs font-bold rounded-lg shadow-2xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                            class="tombol"
                         >
                             <span>+ Tambah Section Baru</span>
                         </button>
@@ -1618,7 +1587,7 @@ const handleDeleteKuesioner = (k) => {
 
                     <!-- Tabel Section (2 Tone) -->
                     <div class="bg-white rounded-xl border border-gray-300 shadow-2xs overflow-hidden">
-                        <table class="w-full text-xs text-left">
+                        <table class="tabel-admin w-full text-xs text-left">
                             <thead class="bg-gray-100 text-gray-800 font-semibold border-b border-gray-300 text-[11px]">
                                 <tr>
                                     <th class="px-4 py-3 text-center w-20">Urutan</th>
@@ -1638,12 +1607,12 @@ const handleDeleteKuesioner = (k) => {
                                     <td class="px-4 py-3 text-center">
                                         <div class="flex items-center justify-center gap-1 font-bold text-gray-700">
                                             <span>#{{ sec.order }}</span>
-                                            <div class="flex flex-col gap-0.5 ml-1">
+                                            <div class="flex flex-col gap-1 ml-1">
                                                 <button
                                                     type="button"
                                                     @click="handleReorderSection(sec.id, 'up')"
                                                     :disabled="idx === 0"
-                                                    class="p-0.5 rounded text-gray-400 hover:text-emerald-700 disabled:opacity-30 cursor-pointer"
+                                                    class="tombol tombol-ikon tombol-sekunder tombol-urutan"
                                                     title="Naikkan Urutan"
                                                 >
                                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1654,7 +1623,7 @@ const handleDeleteKuesioner = (k) => {
                                                     type="button"
                                                     @click="handleReorderSection(sec.id, 'down')"
                                                     :disabled="idx === filteredSections.length - 1"
-                                                    class="p-0.5 rounded text-gray-400 hover:text-emerald-700 disabled:opacity-30 cursor-pointer"
+                                                    class="tombol tombol-ikon tombol-sekunder tombol-urutan"
                                                     title="Turunkan Urutan"
                                                 >
                                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1674,11 +1643,11 @@ const handleDeleteKuesioner = (k) => {
                                         {{ sec.subpertanyaans_count ?? 0 }} Pertanyaan
                                     </td>
                                     <td class="px-4 py-3 text-right">
-                                        <div class="flex items-center justify-end gap-1">
+                                        <div class="flex items-center justify-end gap-2">
                                             <button
                                                 type="button"
                                                 @click="openSectionModal(sec)"
-                                                class="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                                                class="tombol tombol-ikon tombol-sekunder"
                                                 title="Edit Section"
                                             >
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1688,7 +1657,7 @@ const handleDeleteKuesioner = (k) => {
                                             <button
                                                 type="button"
                                                 @click="handleDeleteSection(sec)"
-                                                class="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                                class="tombol tombol-ikon tombol-bahaya"
                                                 title="Hapus Section"
                                             >
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1741,14 +1710,14 @@ const handleDeleteKuesioner = (k) => {
                             <button
                                 type="button"
                                 @click="openBankModal"
-                                class="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-lg border border-slate-300 shadow-2xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                                class="tombol tombol-sekunder shrink-0"
                             >
                                 <span>Pilih dari Bank Pertanyaan</span>
                             </button>
                             <button
                                 type="button"
                                 @click="openQuestionModal(null, 'kuesioner')"
-                                class="px-4 py-2 bg-[#0D542B] hover:bg-[#08381c] text-white text-xs font-bold rounded-lg shadow-2xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                                class="tombol shrink-0"
                             >
                                 <span>+ Tambah Pertanyaan Baru</span>
                             </button>
@@ -1757,7 +1726,7 @@ const handleDeleteKuesioner = (k) => {
 
                     <!-- Tabel Pertanyaan Kuesioner Tracer (2 Tone) -->
                     <div class="bg-white rounded-xl border border-gray-300 shadow-2xs overflow-hidden">
-                        <table class="w-full text-xs text-left">
+                        <table class="tabel-admin w-full text-xs text-left">
                             <thead class="bg-gray-100 text-gray-800 font-semibold border-b border-gray-300 text-[11px]">
                                 <tr>
                                     <th class="px-3 py-3 text-center w-20">Urutan</th>
@@ -1779,12 +1748,12 @@ const handleDeleteKuesioner = (k) => {
                                     <td class="px-3 py-3.5 text-center">
                                         <div class="flex items-center justify-center gap-1 font-bold text-gray-700">
                                             <span>#{{ q.order }}</span>
-                                            <div class="flex flex-col gap-0.5 ml-1">
+                                            <div class="flex flex-col gap-1 ml-1">
                                                 <button
                                                     type="button"
                                                     @click="handleReorderQuestion(q.id, 'up')"
                                                     :disabled="idx === 0 || q.is_canonical"
-                                                    class="p-0.5 text-gray-400 hover:text-emerald-700 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                                                    class="tombol tombol-ikon tombol-sekunder tombol-urutan"
                                                     :title="q.is_canonical ? 'Urutan pertanyaan kanonik dikunci' : 'Naikkan Urutan'"
                                                 >
                                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1795,7 +1764,7 @@ const handleDeleteKuesioner = (k) => {
                                                     type="button"
                                                     @click="handleReorderQuestion(q.id, 'down')"
                                                     :disabled="idx === filteredTracerQuestions.length - 1 || q.is_canonical"
-                                                    class="p-0.5 text-gray-400 hover:text-emerald-700 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                                                    class="tombol tombol-ikon tombol-sekunder tombol-urutan"
                                                     :title="q.is_canonical ? 'Urutan pertanyaan kanonik dikunci' : 'Turunkan Urutan'"
                                                 >
                                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1807,7 +1776,7 @@ const handleDeleteKuesioner = (k) => {
                                     </td>
                                     <td class="px-3 py-3.5 font-mono font-bold" :class="q.is_canonical ? 'text-slate-600' : 'text-gray-900'">
                                         <span>{{ q.kode_pertanyaan }}</span>
-                                        <span v-if="q.is_canonical" class="mt-1 inline-block rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-slate-500">Terkunci</span>
+                                        <span v-if="q.is_canonical" class="inline-block mt-1 font-sans text-[10px] font-semibold text-slate-500">Terkunci</span>
                                     </td>
                                     <td class="px-4 py-3.5">
                                         <p class="font-bold text-gray-900 leading-snug">
@@ -1848,18 +1817,17 @@ const handleDeleteKuesioner = (k) => {
                                                     <button
                                                         type="button"
                                                         @click="openOptionModal(q, opt)"
-                                                        class="text-gray-500 hover:text-gray-900 font-medium cursor-pointer"
-                                                    >
-                                                        Edit
-                                                    </button>
-                                                    <span class="text-gray-300">|</span>
+                                                        title="Edit opsi"
+                                                        aria-label="Edit opsi"
+                                                        class="tombol tombol-ikon tombol-sekunder"
+                                                    ><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg></button>
                                                     <button
                                                         type="button"
                                                         @click="handleDeleteOption(opt)"
-                                                        class="text-gray-400 hover:text-rose-600 font-medium cursor-pointer"
-                                                    >
-                                                        Hapus
-                                                    </button>
+                                                        title="Hapus opsi"
+                                                        aria-label="Hapus opsi"
+                                                        class="tombol tombol-ikon tombol-bahaya"
+                                                    ><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button>
                                                 </div>
                                             </div>
 
@@ -1867,7 +1835,7 @@ const handleDeleteKuesioner = (k) => {
                                                 v-if="!q.is_canonical"
                                                 type="button"
                                                 @click="openOptionModal(q, null)"
-                                                class="px-2.5 py-1 text-[11px] font-semibold text-gray-700 bg-white hover:bg-gray-50 rounded border border-gray-300 flex items-center gap-1 cursor-pointer transition-colors mt-1"
+                                                class="tombol tombol-sekunder tombol-kecil mt-1"
                                             >
                                                 <span>+ Tambah Opsi Jawaban</span>
                                             </button>
@@ -1879,23 +1847,25 @@ const handleDeleteKuesioner = (k) => {
                                     <td class="px-3 py-3.5 text-center">
                                         <button
                                             type="button"
-                                            class="inline-flex min-w-[64px] items-center justify-center rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition-colors"
-                                            :class="q.is_active ? 'border-emerald-200 bg-emerald-50 text-[#0D542B] hover:bg-emerald-100' : 'border-gray-200 bg-gray-50 text-gray-500 hover:bg-gray-100'"
+                                            role="switch"
+                                            :aria-checked="!!q.is_active"
+                                            class="tombol tombol-sakelar"
                                             :title="q.is_active ? 'Klik untuk menonaktifkan pertanyaan' : 'Klik untuk mengaktifkan pertanyaan'"
                                             @click="handleToggleQuestionActive(q)"
                                         >
+                                            <span class="sakelar" aria-hidden="true"></span>
                                             {{ q.is_active ? 'Aktif' : 'Nonaktif' }}
                                         </button>
                                     </td>
                                     <td class="px-3 py-3.5 text-right">
-                                        <div class="flex items-center justify-end gap-1">
+                                        <div class="flex items-center justify-end gap-2">
                                             <button
                                                 type="button"
                                                 @click="openQuestionModal(q, 'kuesioner')"
-                                                class="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                                                class="tombol tombol-ikon tombol-sekunder"
                                                 :title="q.is_canonical ? 'Lihat Detail Pertanyaan (Read-Only)' : 'Edit Pertanyaan'"
                                             >
-                                                <svg v-if="q.is_canonical" class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <svg v-if="q.is_canonical" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                                                 </svg>
@@ -1907,7 +1877,7 @@ const handleDeleteKuesioner = (k) => {
                                                 v-if="!q.is_canonical"
                                                 type="button"
                                                 @click="handleDeleteQuestion(q)"
-                                                class="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                                class="tombol tombol-ikon tombol-bahaya"
                                                 title="Hapus Pertanyaan"
                                             >
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1977,7 +1947,7 @@ const handleDeleteKuesioner = (k) => {
                         <button
                             type="button"
                             @click="openQuestionModal(null, 'profil')"
-                            class="px-4 py-2 bg-[#0D542B] hover:bg-[#08381c] text-white text-xs font-bold rounded-lg shadow-2xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                            class="tombol shrink-0"
                         >
                             <span>+ Tambah Pertanyaan Profil</span>
                         </button>
@@ -1985,7 +1955,7 @@ const handleDeleteKuesioner = (k) => {
 
                     <!-- Tabel Pertanyaan Profil Alumni (2 Tone) -->
                     <div class="bg-white rounded-xl border border-gray-300 shadow-2xs overflow-hidden">
-                        <table class="w-full text-xs text-left">
+                        <table class="tabel-admin w-full text-xs text-left">
                             <thead class="bg-gray-100 text-gray-800 font-semibold border-b border-gray-300 text-[11px]">
                                 <tr>
                                     <th class="px-3 py-3 text-center w-20">Urutan</th>
@@ -2007,12 +1977,12 @@ const handleDeleteKuesioner = (k) => {
                                     <td class="px-3 py-3.5 text-center">
                                         <div class="flex items-center justify-center gap-1 font-bold text-gray-700">
                                             <span>#{{ q.order }}</span>
-                                            <div class="flex flex-col gap-0.5 ml-1">
+                                            <div class="flex flex-col gap-1 ml-1">
                                                 <button
                                                     type="button"
                                                     @click="handleReorderQuestion(q.id, 'up')"
                                                     :disabled="idx === 0 || q.is_canonical"
-                                                    class="p-0.5 text-gray-400 hover:text-emerald-700 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                                                    class="tombol tombol-ikon tombol-sekunder tombol-urutan"
                                                     :title="q.is_canonical ? 'Urutan pertanyaan profil kanonik dikunci' : 'Naikkan Urutan'"
                                                 >
                                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2023,7 +1993,7 @@ const handleDeleteKuesioner = (k) => {
                                                     type="button"
                                                     @click="handleReorderQuestion(q.id, 'down')"
                                                     :disabled="idx === filteredProfileQuestions.length - 1 || q.is_canonical"
-                                                    class="p-0.5 text-gray-400 hover:text-emerald-700 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                                                    class="tombol tombol-ikon tombol-sekunder tombol-urutan"
                                                     :title="q.is_canonical ? 'Urutan pertanyaan profil kanonik dikunci' : 'Turunkan Urutan'"
                                                 >
                                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2035,7 +2005,7 @@ const handleDeleteKuesioner = (k) => {
                                     </td>
                                     <td class="px-3 py-3.5 font-mono font-bold" :class="q.is_canonical ? 'text-slate-600' : 'text-gray-900'">
                                         <span>{{ q.kode_pertanyaan }}</span>
-                                        <span v-if="q.is_canonical" class="mt-1 inline-block rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-slate-500">Terkunci</span>
+                                        <span v-if="q.is_canonical" class="inline-block mt-1 font-sans text-[10px] font-semibold text-slate-500">Terkunci</span>
                                     </td>
                                     <td class="px-4 py-3.5">
                                         <p class="font-bold text-gray-900 leading-snug">
@@ -2048,13 +2018,13 @@ const handleDeleteKuesioner = (k) => {
                                             <span class="text-gray-300">&bull;</span>
                                             <span
                                                 :class="isShownInProfile(q) ? 'bg-emerald-50 text-[#0D542B] border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'"
-                                                class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border"
+                                                class="grafik-status text-[10px] font-semibold"
                                             >
                                                 {{ isShownInProfile(q) ? 'Ditampilkan' : 'Disembunyikan' }}
                                             </span>
                                             <span
                                                 v-if="isCompoundField(q.kode_pertanyaan)"
-                                                class="px-1.5 py-0.5 bg-slate-100 text-slate-700 rounded text-[10px] font-medium border border-slate-200"
+                                                class="text-slate-700 text-[10px] font-medium"
                                             >
                                                 Data Gabungan Alamat
                                             </span>
@@ -2086,18 +2056,17 @@ const handleDeleteKuesioner = (k) => {
                                                     <button
                                                         type="button"
                                                         @click="openOptionModal(q, opt)"
-                                                        class="text-gray-500 hover:text-gray-900 font-medium cursor-pointer"
-                                                    >
-                                                        Edit
-                                                    </button>
-                                                    <span class="text-gray-300">|</span>
+                                                        title="Edit opsi"
+                                                        aria-label="Edit opsi"
+                                                        class="tombol tombol-ikon tombol-sekunder"
+                                                    ><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg></button>
                                                     <button
                                                         type="button"
                                                         @click="handleDeleteOption(opt)"
-                                                        class="text-gray-400 hover:text-rose-600 font-medium cursor-pointer"
-                                                    >
-                                                        Hapus
-                                                    </button>
+                                                        title="Hapus opsi"
+                                                        aria-label="Hapus opsi"
+                                                        class="tombol tombol-ikon tombol-bahaya"
+                                                    ><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg></button>
                                                 </div>
                                             </div>
 
@@ -2105,7 +2074,7 @@ const handleDeleteKuesioner = (k) => {
                                                 v-if="!q.is_canonical"
                                                 type="button"
                                                 @click="openOptionModal(q, null)"
-                                                class="px-2.5 py-1 text-[11px] font-semibold text-gray-700 bg-white hover:bg-gray-50 rounded border border-gray-300 flex items-center gap-1 cursor-pointer transition-colors mt-1"
+                                                class="tombol tombol-sekunder tombol-kecil mt-1"
                                             >
                                                 <span>+ Tambah Opsi Jawaban</span>
                                             </button>
@@ -2117,23 +2086,25 @@ const handleDeleteKuesioner = (k) => {
                                     <td class="px-3 py-3.5 text-center">
                                         <button
                                             type="button"
-                                            class="inline-flex min-w-[64px] items-center justify-center rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition-colors"
-                                            :class="q.is_active ? 'border-emerald-200 bg-emerald-50 text-[#0D542B] hover:bg-emerald-100' : 'border-gray-200 bg-gray-50 text-gray-500 hover:bg-gray-100'"
+                                            role="switch"
+                                            :aria-checked="!!q.is_active"
+                                            class="tombol tombol-sakelar"
                                             :title="q.is_active ? 'Klik untuk menonaktifkan pertanyaan' : 'Klik untuk mengaktifkan pertanyaan'"
                                             @click="handleToggleQuestionActive(q)"
                                         >
+                                            <span class="sakelar" aria-hidden="true"></span>
                                             {{ q.is_active ? 'Aktif' : 'Nonaktif' }}
                                         </button>
                                     </td>
                                     <td class="px-3 py-3.5 text-right">
-                                        <div class="flex items-center justify-end gap-1">
+                                        <div class="flex items-center justify-end gap-2">
                                             <button
                                                 type="button"
                                                 @click="openQuestionModal(q, 'profil')"
-                                                class="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                                                class="tombol tombol-ikon tombol-sekunder"
                                                 :title="q.is_canonical ? 'Lihat Detail Pertanyaan Profil (Read-Only)' : 'Edit Pertanyaan'"
                                             >
-                                                <svg v-if="q.is_canonical" class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <svg v-if="q.is_canonical" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                                                 </svg>
@@ -2145,7 +2116,7 @@ const handleDeleteKuesioner = (k) => {
                                                 v-if="!q.is_canonical"
                                                 type="button"
                                                 @click="handleDeleteQuestion(q)"
-                                                class="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                                class="tombol tombol-ikon tombol-bahaya"
                                                 title="Hapus Pertanyaan"
                                             >
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2186,7 +2157,7 @@ const handleDeleteKuesioner = (k) => {
                         <button
                             type="button"
                             @click="openKuesionerModal(null)"
-                            class="px-4 py-2 bg-[#0D542B] hover:bg-[#08381c] text-white text-xs font-bold rounded-lg shadow-2xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                            class="tombol"
                         >
                             <span>+ Tambah Kuesioner Induk</span>
                         </button>
@@ -2194,7 +2165,7 @@ const handleDeleteKuesioner = (k) => {
 
                     <!-- Tabel Kuesioner Induk (2 Tone) -->
                     <div class="bg-white rounded-xl border border-gray-300 shadow-2xs overflow-hidden">
-                        <table class="w-full text-xs text-left">
+                        <table class="tabel-admin w-full text-xs text-left">
                             <thead class="bg-gray-100 text-gray-800 font-semibold border-b border-gray-300 text-[11px]">
                                 <tr>
                                     <th class="px-4 py-3 text-center w-24">Tahun</th>
@@ -2220,7 +2191,7 @@ const handleDeleteKuesioner = (k) => {
                                         {{ k.title }}
                                     </td>
                                     <td class="px-4 py-3 text-center">
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                        <span class="text-xs font-bold text-emerald-800">
                                             {{ k.target_response_rate ? Number(k.target_response_rate).toFixed(1) : '60.0' }}%
                                         </span>
                                     </td>
@@ -2228,36 +2199,27 @@ const handleDeleteKuesioner = (k) => {
                                         {{ k.description || '-' }}
                                     </td>
                                     <td class="px-4 py-3 text-center">
-                                        <span
-                                            v-if="k.is_active"
-                                            class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                        <button
+                                            type="button"
+                                            role="switch"
+                                            :aria-checked="!!k.is_active"
+                                            @click="handleToggleKuesionerActive(k)"
+                                            class="tombol tombol-sakelar"
+                                            :title="k.is_active ? 'Klik untuk menonaktifkan kuesioner' : 'Klik untuk menjadikan kuesioner ini aktif bagi alumni'"
                                         >
-                                            Aktif (Alumni)
-                                        </span>
-                                        <span
-                                            v-else
-                                            class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-gray-100 text-gray-600 border border-gray-200"
-                                        >
-                                            Nonaktif
-                                        </span>
+                                            <span class="sakelar" aria-hidden="true"></span>
+                                            {{ k.is_active ? 'Aktif' : 'Nonaktif' }}
+                                        </button>
                                     </td>
                                     <td class="px-4 py-3 text-center text-gray-700 font-medium text-xs">
                                         {{ k.sections_count ?? 0 }} Seksi
                                     </td>
                                     <td class="px-4 py-3 text-right">
-                                        <div class="flex items-center justify-end gap-1">
-                                            <button
-                                                type="button"
-                                                @click="handleToggleKuesionerActive(k)"
-                                                class="px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer mr-1"
-                                                :class="k.is_active ? 'border-gray-300 text-gray-700 bg-white hover:bg-gray-50' : 'border-[#0D542B] text-[#0D542B] bg-emerald-50 hover:bg-emerald-100'"
-                                            >
-                                                {{ k.is_active ? 'Nonaktifkan' : 'Jadikan Aktif' }}
-                                            </button>
+                                        <div class="flex items-center justify-end gap-2">
                                             <button
                                                 type="button"
                                                 @click="openKuesionerModal(k)"
-                                                class="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                                                class="tombol tombol-ikon tombol-sekunder"
                                                 title="Edit Kuesioner"
                                             >
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2267,7 +2229,7 @@ const handleDeleteKuesioner = (k) => {
                                             <button
                                                 type="button"
                                                 @click="handleDeleteKuesioner(k)"
-                                                class="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                                class="tombol tombol-ikon tombol-bahaya"
                                                 title="Hapus Kuesioner"
                                             >
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2302,7 +2264,7 @@ const handleDeleteKuesioner = (k) => {
                         <button
                             type="button"
                             @click="closeSectionModal"
-                            class="text-gray-400 hover:text-gray-600 p-1 rounded-md hover:bg-gray-100 transition-colors cursor-pointer"
+                            class="tombol tombol-ikon tombol-sekunder"
                         >
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -2366,14 +2328,14 @@ const handleDeleteKuesioner = (k) => {
                                 type="button"
                                 @click="closeSectionModal"
                                 :disabled="isSubmittingSection"
-                                class="px-3.5 py-2 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                                class="tombol tombol-sekunder"
                             >
                                 Batal
                             </button>
                             <button
                                 type="submit"
                                 :disabled="isSubmittingSection"
-                                class="px-4 py-2 text-xs font-semibold text-white bg-[#0D542B] hover:bg-[#08381c] rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50 shadow-xs"
+                                class="tombol"
                             >
                                 <svg v-if="isSubmittingSection" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -2405,7 +2367,7 @@ const handleDeleteKuesioner = (k) => {
                         <button
                             type="button"
                             @click="closeQuestionModal"
-                            class="rounded-lg p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
+                            class="tombol tombol-ikon tombol-sekunder"
                         >
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -2478,9 +2440,9 @@ const handleDeleteKuesioner = (k) => {
                                     v-model="questionFormData.profil_step"
                                     class="w-full px-3 py-2 border border-gray-300 rounded-lg text-xs bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B]"
                                 >
-                                    <option :value="2">Step 2 - Karier &amp; Jejaring (default)</option>
+                                    <option :value="2">Step 2 - Pekerjaan (default)</option>
                                     <option :value="1">Step 1 - Identitas &amp; Alamat</option>
-                                    <option :value="3">Step 3 - Akademik</option>
+                                    <option :value="3">Step 4 - Akademik</option>
                                 </select>
                                 <p class="mt-1 text-[10px] text-gray-500">Menentukan di tab mana pertanyaan ini muncul pada halaman Profil alumni.</p>
                             </div>
@@ -2562,7 +2524,7 @@ const handleDeleteKuesioner = (k) => {
                                 <button
                                     type="button"
                                     @click="addQuestionOption"
-                                    class="text-xs font-bold text-[#0D542B] hover:underline"
+                                    class="tombol tombol-sekunder tombol-kecil"
                                 >
                                     + Tambah Opsi
                                 </button>
@@ -2595,7 +2557,7 @@ const handleDeleteKuesioner = (k) => {
                                     <button
                                         type="button"
                                         @click="removeQuestionOption(optionIndex)"
-                                        class="rounded-lg border border-gray-300 px-2 text-gray-400 hover:border-rose-300 hover:text-rose-600"
+                                        class="tombol tombol-bahaya tombol-kecil"
                                         aria-label="Hapus opsi jawaban"
                                     >
                                         Hapus
@@ -2635,7 +2597,7 @@ const handleDeleteKuesioner = (k) => {
                                 type="button"
                                 @click="closeQuestionModal"
                                 :disabled="isSubmittingQuestion"
-                                class="px-3.5 py-2 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                                class="tombol tombol-sekunder"
                             >
                                 {{ editingIsCanonical ? 'Tutup' : 'Batal' }}
                             </button>
@@ -2643,7 +2605,7 @@ const handleDeleteKuesioner = (k) => {
                                 v-if="!editingIsCanonical"
                                 type="submit"
                                 :disabled="isSubmittingQuestion"
-                                class="px-4 py-2 text-xs font-semibold text-white bg-[#0D542B] hover:bg-[#08381c] rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50 shadow-xs"
+                                class="tombol"
                             >
                                 <svg v-if="isSubmittingQuestion" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -2675,7 +2637,7 @@ const handleDeleteKuesioner = (k) => {
                         <button
                             type="button"
                             @click="closeOptionModal"
-                            class="text-gray-400 hover:text-gray-600 p-1 rounded-md hover:bg-gray-100 transition-colors cursor-pointer"
+                            class="tombol tombol-ikon tombol-sekunder"
                         >
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -2742,14 +2704,14 @@ const handleDeleteKuesioner = (k) => {
                                 type="button"
                                 @click="closeOptionModal"
                                 :disabled="isSubmittingOption"
-                                class="px-3.5 py-2 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                                class="tombol tombol-sekunder"
                             >
                                 Batal
                             </button>
                             <button
                                 type="submit"
                                 :disabled="isSubmittingOption"
-                                class="px-4 py-2 text-xs font-semibold text-white bg-[#0D542B] hover:bg-[#08381c] rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50 shadow-xs"
+                                class="tombol"
                             >
                                 <svg v-if="isSubmittingOption" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -2781,7 +2743,7 @@ const handleDeleteKuesioner = (k) => {
                         <button
                             type="button"
                             @click="closeKuesionerModal"
-                            class="text-gray-400 hover:text-gray-600 p-1 rounded-md hover:bg-gray-100 transition-colors cursor-pointer"
+                            class="tombol tombol-ikon tombol-sekunder"
                         >
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -2880,14 +2842,14 @@ const handleDeleteKuesioner = (k) => {
                                 type="button"
                                 @click="closeKuesionerModal"
                                 :disabled="isSubmittingKuesioner"
-                                class="px-3.5 py-2 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                                class="tombol tombol-sekunder"
                             >
                                 Batal
                             </button>
                             <button
                                 type="submit"
                                 :disabled="isSubmittingKuesioner"
-                                class="px-4 py-2 text-xs font-semibold text-white bg-[#0D542B] hover:bg-[#08381c] rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50 shadow-xs"
+                                class="tombol"
                             >
                                 <svg v-if="isSubmittingKuesioner" class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -2919,7 +2881,7 @@ const handleDeleteKuesioner = (k) => {
                         <button
                             type="button"
                             @click="closeBankModal"
-                            class="text-gray-400 hover:text-gray-700 p-1 rounded-lg cursor-pointer"
+                            class="tombol tombol-ikon tombol-sekunder"
                         >
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -2987,16 +2949,16 @@ const handleDeleteKuesioner = (k) => {
                                 />
                                 <label :for="`bank-q-${item.id}`" class="flex-1 cursor-pointer min-w-0">
                                     <div class="flex flex-wrap items-center gap-1.5">
-                                        <span class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-700">
+                                        <span class="font-mono text-[11px] font-bold text-slate-700">
                                             {{ item.kode }}
                                         </span>
-                                        <span class="rounded bg-emerald-100/80 px-1.5 py-0.5 text-[10px] font-semibold text-[#0D542B]">
+                                        <span class="text-[10px] font-semibold text-[#0D542B]">
                                             Asal: {{ item.asal }}
                                         </span>
-                                        <span class="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
+                                        <span class="text-[10px] text-slate-500">
                                             {{ typeLabels[item.tipe] || item.tipe }}
                                         </span>
-                                        <span v-if="item.is_already_added" class="rounded bg-gray-200 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600">
+                                        <span v-if="item.is_already_added" class="text-[10px] font-semibold text-gray-600">
                                             Sudah Ada di Instrumen Universitas
                                         </span>
                                     </div>
@@ -3007,7 +2969,7 @@ const handleDeleteKuesioner = (k) => {
                                         <span
                                             v-for="(opt, optIdx) in item.options.slice(0, 4)"
                                             :key="optIdx"
-                                            class="rounded border border-gray-200 bg-white px-1.5 py-0.5 text-[10px] text-gray-600"
+                                            class="text-[10px] text-gray-600"
                                         >
                                             {{ opt.label }}
                                         </span>
@@ -3029,7 +2991,7 @@ const handleDeleteKuesioner = (k) => {
                             <button
                                 type="button"
                                 @click="closeBankModal"
-                                class="px-4 py-2 border border-gray-300 text-gray-700 text-xs font-semibold rounded-lg hover:bg-gray-100 transition-colors cursor-pointer"
+                                class="tombol tombol-sekunder"
                             >
                                 Tutup
                             </button>
@@ -3037,7 +2999,7 @@ const handleDeleteKuesioner = (k) => {
                                 type="button"
                                 :disabled="isSubmittingBank || selectedBankQuestionIds.length === 0"
                                 @click="submitBankSelection"
-                                class="px-4 py-2 bg-[#0D542B] hover:bg-[#08381c] text-white text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                                class="tombol"
                             >
                                 <span>Terapkan Pertanyaan ke Kuesioner</span>
                             </button>

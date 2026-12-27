@@ -689,7 +689,7 @@ watch(() => props.analytics, (newAnalytics) => {
 
             <div class="mt-5 space-y-5 px-5 pb-8 sm:px-8 w-full">
                 <!-- Filter utama: Program Studi, Dimensi/Topik Pertanyaan, Tahun Lulusan, Angkatan Masuk, dan Reset Filter. -->
-                <section class="bg-white p-5 shadow-lg shadow-slate-900/5">
+                <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-lg shadow-slate-900/5">
                     <div class="grid gap-4 xl:grid-cols-[minmax(16rem,1.6fr)_minmax(18rem,2fr)_10rem_11rem_auto] xl:items-end">
                         <!-- Dropdown 1: Pemilih Program Studi (dikunci otomatis jika login sebagai admin_prodi) -->
                         <label class="block min-w-0 text-xs font-bold uppercase tracking-wide text-slate-500">
@@ -697,7 +697,7 @@ watch(() => props.analytics, (newAnalytics) => {
                             <select
                                 v-model="selectedProdiId"
                                 :disabled="props.user?.role === 'admin_prodi'"
-                                class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B] disabled:cursor-not-allowed disabled:bg-slate-200"
+                                class="mt-2 block h-11 w-full rounded-lg bg-slate-100 px-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B] disabled:cursor-not-allowed disabled:bg-slate-200"
                                 @change="handleProdiChange"
                             >
                                 <option
@@ -717,7 +717,7 @@ watch(() => props.analytics, (newAnalytics) => {
                             <button
                                 id="select-section-id"
                                 type="button"
-                                class="mt-2 flex w-full items-center justify-between gap-2 rounded bg-slate-100 px-3 py-3 text-left text-sm font-bold text-slate-900 outline-none transition-colors hover:bg-slate-200/70 focus:bg-white focus:ring-2 focus:ring-[#0D542B] cursor-pointer"
+                                class="mt-2 flex h-11 w-full items-center justify-between gap-2 rounded-lg bg-slate-100 px-3 text-left text-sm font-bold text-slate-900 outline-none transition-colors hover:bg-slate-200/70 focus:bg-white focus:ring-2 focus:ring-[#0D542B] cursor-pointer"
                                 :aria-expanded="sectionDropdownOpen"
                                 @click="sectionDropdownOpen = !sectionDropdownOpen"
                             >
@@ -754,19 +754,19 @@ watch(() => props.analytics, (newAnalytics) => {
                         <!-- Dropdown 3: Filter Tahun Lulusan -->
                         <label class="block text-xs font-bold uppercase tracking-wide text-slate-500">
                             Tahun lulusan
-                            <select v-model="selectedYear" class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="scheduleLoad">
+                            <select v-model="selectedYear" class="mt-2 block h-11 w-full rounded-lg bg-slate-100 px-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="scheduleLoad">
                                 <option v-for="year in filters.available_years || ['ALL']" :key="year" :value="String(year)">{{ year === 'ALL' ? 'Semua Tahun' : year }}</option>
                             </select>
                         </label>
                         <!-- Dropdown 4: Filter Angkatan Masuk -->
                         <label class="block text-xs font-bold uppercase tracking-wide text-slate-500">
                             Angkatan masuk
-                            <select v-model="selectedAngkatan" class="mt-2 block w-full rounded bg-slate-100 px-3 py-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="scheduleLoad">
+                            <select v-model="selectedAngkatan" class="mt-2 block h-11 w-full rounded-lg bg-slate-100 px-3 text-sm font-bold normal-case text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#0D542B]" @change="scheduleLoad">
                                 <option v-for="angkatan in filters.available_angkatan || ['ALL']" :key="angkatan" :value="String(angkatan)">{{ angkatan === 'ALL' ? 'Semua Angkatan' : `Angkatan ${angkatan}` }}</option>
                             </select>
                         </label>
                         <!-- Tombol Reset Filter -->
-                        <button type="button" class="rounded bg-slate-100 px-4 py-3 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-200" @click="resetFilters">Reset filter</button>
+                        <button type="button" class="grafik-tombol grafik-tombol-filter" @click="resetFilters">Reset filter</button>
                     </div>
                     <div v-if="isLoading || loadError" class="mt-4 border-t border-slate-100 pt-3 text-sm">
                         <p v-if="isLoading" class="font-semibold text-[#0D542B]">Memperbarui analitik tanpa memuat ulang halaman.</p>
@@ -779,7 +779,7 @@ watch(() => props.analytics, (newAnalytics) => {
                     <p class="text-xs font-bold uppercase tracking-wide text-[#0D542B]">Status data program studi</p>
                     <h2 class="mt-2 text-xl font-extrabold">Data belum dapat divisualisasikan</h2>
                     <p class="mx-auto mt-2 max-w-2xl text-sm leading-6 text-slate-600">{{ currentAnalytics.message || 'Belum ada instrumen pertanyaan program studi yang dapat ditampilkan.' }}</p>
-                    <button type="button" class="mt-5 rounded bg-slate-100 px-4 py-2.5 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-200" @click="resetFilters">Reset filter</button>
+                    <button type="button" class="grafik-tombol mt-5" @click="resetFilters">Reset filter</button>
                 </section>
 
                 <template v-else>
@@ -803,7 +803,7 @@ watch(() => props.analytics, (newAnalytics) => {
                                         {{ card.value }}
                                     </dd>
                                 </div>
-                                <p class="mt-2.5 border-t border-slate-100 pt-2 text-xs leading-relaxed text-slate-500">{{ card.note }}</p>
+                                <p class="mt-2.5 min-h-12 border-t border-slate-100 pt-2 text-xs leading-relaxed text-slate-500">{{ card.note }}</p>
                             </div>
                         </div>
                     </section>
@@ -818,7 +818,7 @@ watch(() => props.analytics, (newAnalytics) => {
                                     <h2 class="mt-1 text-xl font-extrabold text-slate-900">{{ chart.title }}</h2>
                                     <p class="mt-1 text-xs leading-5 text-slate-500">{{ chart.caption }}</p>
                                     <!-- Skala Likert dijelaskan di dekat grafik agar tidak hilang di kartu header. -->
-                                    <p v-if="chart.type === 'likert'" class="mt-2 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-5 text-slate-600">
+                                    <p v-if="chart.type === 'likert'" class="mt-2 text-xs leading-5 text-slate-600">
                                         Skala Penilaian: 1 = Sangat Tidak Setuju, 2 = Tidak Setuju, 3 = Netral, 4 = Setuju, 5 = Sangat Setuju.
                                     </p>
                                 </template>
@@ -836,52 +836,57 @@ watch(() => props.analytics, (newAnalytics) => {
 
                             <!-- Bilah Aksi Terpadu: Grafik | Pivot | Data | Unduh Grafik | Laporan PDF -->
                             <div class="flex flex-wrap items-center gap-2 self-start lg:self-center shrink-0">
-                                <div class="flex items-center gap-1 rounded-lg bg-slate-100 p-1 border border-slate-200 text-xs no-print">
+                                <div class="grafik-aksi no-print">
                                     <!-- Tombol switch ke tab Grafik -->
-                                    <button
-                                        type="button"
-                                        class="rounded-md px-3 py-1.5 font-bold transition-all cursor-pointer whitespace-nowrap"
-                                        :class="activePanel === 'charts' ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80' : 'text-slate-600 hover:text-slate-900'"
-                                        @click="activePanel = 'charts'"
-                                    >
-                                        Grafik
-                                    </button>
-                                    <!-- Tombol switch ke tab Pivot Tabulasi -->
-                                    <button
-                                        type="button"
-                                        class="rounded-md px-3 py-1.5 font-bold transition-all cursor-pointer whitespace-nowrap"
-                                        :class="activePanel === 'pivot' ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80' : 'text-slate-600 hover:text-slate-900'"
-                                        @click="activePanel = 'pivot'"
-                                    >
-                                        Pivot
-                                    </button>
-                                    <!-- Tombol switch ke tab Data Responden Lengkap -->
-                                    <button
-                                        type="button"
-                                        class="rounded-md px-3 py-1.5 font-bold transition-all cursor-pointer whitespace-nowrap"
-                                        :class="activePanel === 'data' ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80' : 'text-slate-600 hover:text-slate-900'"
-                                        @click="activePanel = 'data'"
-                                    >
-                                        Data
-                                    </button>
-                                    <span class="mx-0.5 h-3.5 w-px bg-slate-300"></span>
+                                    <div class="grafik-pilihan" role="group" aria-label="Pilihan tampilan">
+                                        <button
+                                            type="button"
+                                            class="grafik-pilihan-item"
+                                            :class="{ 'grafik-pilihan-aktif': activePanel === 'charts' }"
+                                            :aria-pressed="activePanel === 'charts'"
+                                            @click="activePanel = 'charts'"
+                                        >
+                                            Grafik
+                                        </button>
+                                        <!-- Tombol switch ke tab Pivot Tabulasi -->
+                                        <button
+                                            type="button"
+                                            class="grafik-pilihan-item"
+                                            :class="{ 'grafik-pilihan-aktif': activePanel === 'pivot' }"
+                                            :aria-pressed="activePanel === 'pivot'"
+                                            @click="activePanel = 'pivot'"
+                                        >
+                                            Pivot
+                                        </button>
+                                        <!-- Tombol switch ke tab Data Responden Lengkap -->
+                                        <button
+                                            type="button"
+                                            class="grafik-pilihan-item"
+                                            :class="{ 'grafik-pilihan-aktif': activePanel === 'data' }"
+                                            :aria-pressed="activePanel === 'data'"
+                                            @click="activePanel = 'data'"
+                                        >
+                                            Data
+                                        </button>
+                                    </div>
                                     <!-- Tombol ekspor gambar grafik aktif ke PNG -->
                                     <button
                                         type="button"
-                                        class="rounded-md px-3 py-1.5 font-medium text-slate-700 hover:bg-white hover:text-[#0D542B] transition-all cursor-pointer whitespace-nowrap"
+                                        class="grafik-tombol"
                                         @click="handleDownloadProdiChart"
                                         title="Unduh gambar grafik saat ini (PNG)"
                                     >
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
                                         Unduh Grafik
                                     </button>
-                                    <span class="mx-0.5 h-3.5 w-px bg-slate-300"></span>
                                     <!-- Tombol ekspor laporan lengkap prodi ke PDF -->
                                     <button
                                         type="button"
-                                        class="rounded-md px-3 py-1.5 font-medium text-slate-700 hover:bg-white hover:text-[#0D542B] transition-all cursor-pointer whitespace-nowrap"
+                                        class="grafik-tombol"
                                         @click="printProdiReport"
                                         title="Unduh laporan analisis lengkap prodi ini (PDF)"
                                     >
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v15H6zM14 2v5h5M9 13h7M9 17h7" /></svg>
                                         Laporan PDF
                                     </button>
                                 </div>
@@ -914,7 +919,7 @@ watch(() => props.analytics, (newAnalytics) => {
                                 <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center border-b border-slate-100 pb-4">
                                     <div class="min-w-0">
                                         <div class="flex items-center gap-2">
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider" :class="selectedItem ? 'bg-emerald-100 text-[#0D542B]' : 'bg-slate-100 text-slate-700'">
+                                            <span class="grafik-label">
                                                 {{ selectedItem ? 'Fokus Analisis Terpilih' : (activeQuestionContext?.key ? 'Responden Grafik Aktif' : 'Seluruh Responden Bagian Aktif') }}
                                             </span>
                                             <span class="text-xs font-semibold text-slate-500">
@@ -931,7 +936,7 @@ watch(() => props.analytics, (newAnalytics) => {
                                     <div v-if="selectedItem" class="shrink-0">
                                         <button
                                             type="button"
-                                            class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+                                            class="grafik-tombol"
                                             @click="clearSelection"
                                         >
                                             Tampilkan Seluruh Responden
@@ -961,7 +966,7 @@ watch(() => props.analytics, (newAnalytics) => {
 
                                 <!-- Tabel Responden Drill-Down Lengkap -->
                                 <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200">
-                                    <table class="min-w-[1080px] w-full divide-y divide-slate-200 text-left text-xs">
+                                    <table class="tabel-admin min-w-[1080px] w-full divide-y divide-slate-200 text-left text-xs">
                                         <thead>
                                             <tr class="bg-slate-100 font-semibold text-slate-700">
                                                 <th class="w-12 px-3 py-3 text-center">No</th>
@@ -1032,7 +1037,7 @@ watch(() => props.analytics, (newAnalytics) => {
                                                         <!-- Detail Profil Alumni -->
                                                         <Link
                                                             :href="detailUrl(record)"
-                                                            class="p-1.5 text-slate-600 hover:text-[#0D542B] hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+                                                            class="tombol tombol-ikon tombol-sekunder"
                                                             title="Lihat Profil & Detail Kuesioner Alumni"
                                                         >
                                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
@@ -1042,7 +1047,7 @@ watch(() => props.analytics, (newAnalytics) => {
                                                             v-if="record.nomor_telepon"
                                                             :href="formatWhatsAppUrl(record)"
                                                             target="_blank"
-                                                            class="p-1.5 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+                                                            class="tombol tombol-ikon tombol-whatsapp"
                                                             title="Hubungi via WhatsApp"
                                                         >
                                                             <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z" /></svg>
@@ -1051,7 +1056,7 @@ watch(() => props.analytics, (newAnalytics) => {
                                                         <a
                                                             v-if="record.email"
                                                             :href="formatEmailUrl(record)"
-                                                            class="p-1.5 text-slate-600 hover:text-[#0D542B] hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+                                                            class="tombol tombol-ikon tombol-sekunder"
                                                             title="Kirim email"
                                                         >
                                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 00-2 2z" /></svg>
@@ -1062,7 +1067,7 @@ watch(() => props.analytics, (newAnalytics) => {
                                                             :href="record.linkedin_url"
                                                             target="_blank"
                                                             rel="noopener noreferrer"
-                                                            class="p-1.5 text-slate-600 hover:text-[#0077B5] hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                                                            class="tombol tombol-ikon tombol-linkedin"
                                                             title="Buka profil LinkedIn"
                                                         >
                                                             <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.58c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.68H9.34V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.32 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM3.54 9h3.56v11.45H3.54V9z" /></svg>
@@ -1076,6 +1081,7 @@ watch(() => props.analytics, (newAnalytics) => {
 
                                 <!-- Paginasi Drill-Down -->
                                 <PaginationControls
+                                    chart-style
                                     :total="filteredDrillRecords.length"
                                     :current-page="drillCurrentPage"
                                     :page-size="drillRowsPerPage"
@@ -1092,9 +1098,9 @@ watch(() => props.analytics, (newAnalytics) => {
 
                         <!-- Panel Data: Tab Tabel Data Responden Lengkap -->
                         <div v-else class="mt-5 space-y-4">
-                            <div v-if="selectedItem" class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900">
+                            <div v-if="selectedItem" class="grafik-filter-aktif">
                                 <span>Filter aktif: <strong>{{ selectedItemHeadline }}</strong></span>
-                                <button type="button" class="font-bold underline cursor-pointer" @click="clearSelection">Hapus filter</button>
+                                <button type="button" class="grafik-tombol grafik-tombol-kecil" @click="clearSelection">Hapus filter</button>
                             </div>
                             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                 <input v-model="tableSearch" type="search" class="block w-full max-w-md rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs text-slate-900 outline-none focus:border-[#0D542B] focus:bg-white focus:ring-1 focus:ring-[#0D542B]" placeholder="Cari nama, NIM, pertanyaan, pekerjaan, atau jawaban..." />
@@ -1103,7 +1109,7 @@ watch(() => props.analytics, (newAnalytics) => {
                                 </label>
                             </div>
                             <div class="overflow-x-auto rounded-lg border border-slate-200">
-                                <table class="min-w-[1080px] w-full divide-y divide-slate-200 text-left text-xs">
+                                <table class="tabel-admin min-w-[1080px] w-full divide-y divide-slate-200 text-left text-xs">
                                     <thead>
                                         <tr class="bg-slate-100 font-semibold text-slate-700">
                                             <th class="w-12 px-3 py-3 text-center">No</th>
@@ -1135,7 +1141,7 @@ watch(() => props.analytics, (newAnalytics) => {
                                             </td>
                                             <td v-for="col in sectionQuestionColumns" :key="`${row.key}-${col.kode}`" class="px-3 py-2.5 align-top text-slate-700">
                                                 <template v-if="row.answersByCode?.[col.kode]">
-                                                    <span class="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-800">
+                                                    <span class="grafik-status inline-flex items-center text-slate-800">
                                                         {{ row.answersByCode[col.kode].label }}
                                                     </span>
                                                     <p v-if="row.answersByCode[col.kode].lainnya" class="mt-1 text-[11px] leading-4 text-slate-500">
@@ -1146,16 +1152,16 @@ watch(() => props.analytics, (newAnalytics) => {
                                             </td>
                                             <td class="px-3 py-2.5 text-center whitespace-nowrap">
                                                 <div class="inline-flex items-center justify-center gap-1">
-                                                    <Link :href="detailUrl(row)" class="p-1.5 text-slate-600 hover:text-[#0D542B] hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer" title="Lihat Detail Alumni">
+                                                    <Link :href="detailUrl(row)" class="tombol tombol-ikon tombol-sekunder" title="Lihat Detail Alumni">
                                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
                                                     </Link>
-                                                    <a v-if="row.nomor_telepon" :href="formatWhatsAppUrl(row)" target="_blank" class="p-1.5 text-slate-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer" title="Hubungi via WhatsApp">
+                                                    <a v-if="row.nomor_telepon" :href="formatWhatsAppUrl(row)" target="_blank" class="tombol tombol-ikon tombol-whatsapp" title="Hubungi via WhatsApp">
                                                         <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z" /></svg>
                                                     </a>
-                                                    <a v-if="row.email" :href="formatEmailUrl(row)" class="p-1.5 text-slate-600 hover:text-[#0D542B] hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer" title="Kirim email">
+                                                    <a v-if="row.email" :href="formatEmailUrl(row)" class="tombol tombol-ikon tombol-sekunder" title="Kirim email">
                                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 00-2 2z" /></svg>
                                                     </a>
-                                                    <a v-if="isValidLinkedInProfileUrl(row.linkedin_url)" :href="row.linkedin_url" target="_blank" rel="noopener noreferrer" class="p-1.5 text-slate-600 hover:text-[#0077B5] hover:bg-blue-50 rounded-lg transition-colors cursor-pointer" title="Buka LinkedIn">
+                                                    <a v-if="isValidLinkedInProfileUrl(row.linkedin_url)" :href="row.linkedin_url" target="_blank" rel="noopener noreferrer" class="tombol tombol-ikon tombol-linkedin" title="Buka LinkedIn">
                                                         <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.58c0-1.33-.03-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.68H9.34V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.32 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM3.54 9h3.56v11.45H3.54V9z" /></svg>
                                                     </a>
                                                 </div>
@@ -1165,6 +1171,7 @@ watch(() => props.analytics, (newAnalytics) => {
                                 </table>
                             </div>
                             <PaginationControls
+                                chart-style
                                 :total="filteredRecords.length"
                                 :current-page="currentPage"
                                 :page-size="rowsPerPage"
@@ -1182,22 +1189,22 @@ watch(() => props.analytics, (newAnalytics) => {
                             <span class="text-xs font-extrabold uppercase tracking-wider text-[#0D542B]">Sumber dan metodologi perhitungan</span>
                             <p class="mt-0.5 text-xs text-slate-500">Rumus, penyebut, dan sumber tabel untuk visualisasi {{ chart.title }}.</p>
                         </div>
-                        <span class="rounded border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">{{ methodologyOpen ? 'Sembunyikan' : 'Tampilkan Rincian' }}</span>
+                        <span class="grafik-tombol grafik-tombol-kecil shrink-0">{{ methodologyOpen ? 'Sembunyikan' : 'Tampilkan Rincian' }}</span>
                     </summary>
 
                     <div class="mt-5 space-y-5 border-t border-slate-100 pt-5">
                         <div class="grid gap-4 lg:grid-cols-12">
-                            <section class="rounded-lg border border-emerald-200/80 bg-emerald-50/30 p-4 lg:col-span-7">
+                            <section class="rounded-lg border border-slate-200 bg-slate-50 p-4 lg:col-span-7">
                                 <p class="text-xs font-extrabold uppercase tracking-wider text-[#0D542B]">Rumus Perhitungan Utama</p>
-                                <p class="mt-2 rounded-md border border-emerald-200/60 bg-white p-3 font-mono text-xs font-semibold leading-relaxed text-slate-900 sm:text-sm">{{ chart.methodology?.formula || '-' }}</p>
+                                <p class="mt-2 rounded-md border border-slate-200 bg-white p-3 font-mono text-xs font-semibold leading-relaxed text-slate-900 sm:text-sm">{{ chart.methodology?.formula || '-' }}</p>
                                 <div class="mt-3 grid gap-3 text-xs sm:grid-cols-2"><div><span class="font-bold text-slate-700">Denominator (Pembagi):</span><p class="mt-0.5 leading-relaxed text-slate-600">{{ chart.methodology?.denominator || '-' }}</p></div><div><span class="font-bold text-slate-700">Basis Persentase / Skala:</span><p class="mt-0.5 leading-relaxed text-slate-600">{{ chart.metadata?.percentage_basis || '-' }}</p></div></div>
                             </section>
                             <section class="flex flex-col justify-between space-y-3 rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-xs lg:col-span-5"><div><p class="font-extrabold uppercase tracking-wider text-slate-700">Tipe Statistik &amp; Missing Data</p><p class="mt-1.5 leading-relaxed text-slate-600"><strong class="text-slate-900">{{ chart.metadata?.data_type || '-' }}.</strong> Sebanyak <strong class="text-slate-900">{{ formatNumber(chart.metadata?.missing_count, 0) }} alumni</strong> pada populasi terpilih belum masuk perhitungan.</p></div><div class="border-t border-slate-200/80 pt-2.5"><p class="font-bold text-slate-700">Ringkasan Sumber Data:</p><p class="mt-1 break-words font-mono text-[11px] leading-relaxed text-slate-600">{{ chart.methodology?.source || '-' }}</p></div><p class="border-t border-slate-200/80 pt-2 text-[11px] text-slate-500">Waktu kompilasi: <span class="font-semibold text-slate-700">{{ chart.metadata?.generated_at ? new Date(chart.metadata.generated_at).toLocaleString('id-ID') : '-' }}</span></p></section>
                         </div>
 
-                        <section v-if="chart.methodology?.charts?.length" class="space-y-2.5"><h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Rumus per butir visualisasi ({{ chart.methodology.charts.length }} butir)</h3><div class="grid gap-3 md:grid-cols-2"><article v-for="subChart in chart.methodology.charts" :key="subChart.key" class="rounded-lg border border-slate-200 bg-slate-50/50 p-3.5"><div class="flex items-center justify-between gap-2"><p class="text-xs font-extrabold text-slate-900">{{ subChart.title }}</p><span class="rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-bold text-[#0D542B]">{{ subChart.key }}</span></div><p class="mt-2 rounded border border-slate-200 bg-white px-2.5 py-2 font-mono text-xs leading-relaxed text-slate-800">{{ subChart.formula }}</p><p class="mt-2 text-[11px] text-slate-500"><span class="font-bold text-slate-700">Sumber:</span> <span class="font-mono text-slate-600">{{ subChart.source }}</span></p></article></div></section>
+                        <section v-if="chart.methodology?.charts?.length" class="space-y-2.5"><h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Rumus per butir visualisasi ({{ chart.methodology.charts.length }} butir)</h3><div class="grid gap-3 md:grid-cols-2"><article v-for="subChart in chart.methodology.charts" :key="subChart.key" class="rounded-lg border border-slate-200 bg-slate-50/50 p-3.5"><div class="flex items-center justify-between gap-2"><p class="text-xs font-extrabold text-slate-900">{{ subChart.title }}</p><span class="grafik-status font-mono text-[#0D542B]">{{ subChart.key }}</span></div><p class="mt-2 rounded border border-slate-200 bg-white px-2.5 py-2 font-mono text-xs leading-relaxed text-slate-800">{{ subChart.formula }}</p><p class="mt-2 text-[11px] text-slate-500"><span class="font-bold text-slate-700">Sumber:</span> <span class="font-mono text-slate-600">{{ subChart.source }}</span></p></article></div></section>
 
-                        <section v-if="chart.methodology?.tables?.length" class="space-y-2.5"><h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Daftar Tabel Database &amp; Kolom Pembentuk</h3><div class="overflow-x-auto rounded-lg border border-slate-200"><table class="min-w-[760px] w-full divide-y divide-slate-200 text-left text-xs"><thead class="bg-slate-50 font-bold text-slate-700"><tr><th class="w-48 px-3.5 py-2.5">Tabel</th><th class="w-80 px-3.5 py-2.5">Kolom</th><th class="px-3.5 py-2.5">Peran</th></tr></thead><tbody class="divide-y divide-slate-100 bg-white"><tr v-for="table in chart.methodology.tables" :key="table.table" class="hover:bg-slate-50/70"><td class="px-3.5 py-2 font-mono font-bold text-[#0D542B]">{{ table.table }}</td><td class="px-3.5 py-2 font-mono text-slate-700">{{ table.columns }}</td><td class="px-3.5 py-2 text-slate-600">{{ table.role }}</td></tr></tbody></table></div></section>
+                        <section v-if="chart.methodology?.tables?.length" class="space-y-2.5"><h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Daftar Tabel Database &amp; Kolom Pembentuk</h3><div class="overflow-x-auto rounded-lg border border-slate-200"><table class="tabel-admin min-w-[760px] w-full divide-y divide-slate-200 text-left text-xs"><thead class="bg-slate-50 font-bold text-slate-700"><tr><th class="w-48 px-3.5 py-2.5">Tabel</th><th class="w-80 px-3.5 py-2.5">Kolom</th><th class="px-3.5 py-2.5">Peran</th></tr></thead><tbody class="divide-y divide-slate-100 bg-white"><tr v-for="table in chart.methodology.tables" :key="table.table" class="hover:bg-slate-50/70"><td class="px-3.5 py-2 font-mono font-bold text-[#0D542B]">{{ table.table }}</td><td class="px-3.5 py-2 font-mono text-slate-700">{{ table.columns }}</td><td class="px-3.5 py-2 text-slate-600">{{ table.role }}</td></tr></tbody></table></div></section>
                     </div>
                 </details>
             </div>

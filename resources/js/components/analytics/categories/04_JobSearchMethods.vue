@@ -68,7 +68,7 @@ const barOption = computed(() => {
             value: count, // Nilai panjang batang (jumlah alumni).
             percentage: item.percentage || 0, // Persentase responden dari backend untuk tooltip.
             itemStyle: {
-                color: '#0D542B', // Warna batang saluran: Hijau UKDW. Jika ingin ganti warna batang, ubah kode hex di baris ini.
+                color: '#1E6B37', // Warna batang saluran: Hijau UKDW. Jika ingin ganti warna batang, ubah kode hex di baris ini.
                 opacity: selected ? 1 : 0.22, // Transparansi batang: 1 (jelas) jika dipilih/tidak ada filter, 0.22 (redup) untuk batang lain saat difilter.
                 borderRadius: [0, 4, 4, 0], // Kelengkungan sudut batang [kiri-atas, kanan-atas, kanan-bawah, kiri-bawah]; sisi kanan dibuat membulat 4px.
             },
@@ -155,7 +155,7 @@ const barOption = computed(() => {
                 show: true, // Menampilkan label angka langsung di ujung batang.
                 position: 'right', // Meletakkan teks jumlah alumni di sebelah kanan ujung batang.
                 distance: 8, // Jarak antara ujung kanan batang dan teks label (px).
-                formatter: ({ data }) => data.value > 0 ? `${formatNumber(data.value, 0)} (${formatPercentage(data.percentage)})` : '0', // Format teks label ujung batang n (persentase).
+                formatter: ({ data }) => data.value > 0 ? `${formatPercentage(data.percentage)} (${formatNumber(data.value, 0)})` : '0', // Format teks label ujung batang persentase (n).
                 fontSize: 11, // Ukuran huruf label di ujung batang.
                 fontWeight: 700, // Ketebalan huruf bold agar angka mudah dibaca.
                 color: '#0F172A', // Warna teks label ujung batang; ganti hex ini untuk mengubah warna angka di kanan batang.

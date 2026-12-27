@@ -115,7 +115,7 @@ const degreeBarOption = computed(() => {
             // Pengaturan gaya visual per batang (seragam hijau UKDW #0D542B di semua jenjang).
             itemStyle: {
                 // Warna batang diseragamkan memakai Hijau UKDW (#0D542B). Ubah kode hex di baris ini untuk mengganti warna batang.
-                color: '#0D542B',
+                color: '#1E6B37',
                 opacity: 1,
                 // Membulatkan sudut kanan batang sebesar 4px.
                 borderRadius: [0, 4, 4, 0],
@@ -187,13 +187,13 @@ const degreeBarOption = computed(() => {
                 // Jarak antara ujung batang dan teks label (8px).
                 distance: 8,
                 // Format teks label kanan: "<jumlah> (<persen>%)".
-                formatter: ({ data }) => `${formatNumber(data.value, 0)} (${formatPercentage(data.percentage)})`,
+                formatter: ({ data }) => `${formatPercentage(data.percentage)} (${formatNumber(data.value, 0)})`,
                 // Ukuran font label kanan.
                 fontSize: 11,
                 // Ketebalan huruf label kanan.
                 fontWeight: 'bold',
                 // Warna teks label kanan: Hijau UKDW (#0D542B). Ubah kode hex di baris ini untuk mengganti warna teks label.
-                color: '#0D542B',
+                color: '#1E6B37',
             },
         }],
         // Menyimpan tinggi dinamis grafik untuk dibaca oleh pembungkus grafik.
@@ -278,7 +278,7 @@ const fundingOption = computed(() => {
             // Pengaturan gaya visual batang.
             itemStyle: {
                 // Warna batang: Hijau UKDW (#0D542B). Ubah kode hex di baris ini untuk mengganti warna batang pembiayaan.
-                color: '#0D542B',
+                color: '#1E6B37',
                 // Opasitas penuh (1) jika dipilih, redup (0.22) jika kategori lain dipilih.
                 opacity: selected ? 1 : 0.22,
                 // Membulatkan sudut kanan batang sebesar 5px.
@@ -351,7 +351,7 @@ const fundingOption = computed(() => {
                 // Posisi label di kanan batang.
                 position: 'right',
                 // Format teks label kanan: "<jumlah> (<persen>%)".
-                formatter: ({ data }) => `${formatNumber(data.value, 0)} (${formatPercentage(data.percentage)})`,
+                formatter: ({ data }) => `${formatPercentage(data.percentage)} (${formatNumber(data.value, 0)})`,
                 // Ukuran font label kanan.
                 fontSize: 11,
                 // Ketebalan huruf label kanan.
@@ -578,12 +578,12 @@ const views = computed(() => [
 
         <!-- DRILL-DOWN PANEL: DAFTAR UNIVERSITAS TUJUAN PER JENJANG (SESUAI REQUEST PENGGUNA) -->
         <!-- Panel tampil langsung di bawah grafik (seamless inline context) tanpa perlu pindah tab -->
-        <div class="rounded-xl border border-emerald-200 bg-white p-5 shadow-sm">
+        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <!-- Header panel drill-down berisi judul jenjang aktif dan tombol pill pemilih jenjang -->
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-3">
                 <div>
                     <!-- Lencana penanda panel drill-down perguruan tinggi -->
-                    <span class="rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-[#0D542B] border border-emerald-200">
+                    <span class="grafik-label">
                         Drill-down Perguruan Tinggi
                     </span>
                     <!-- Judul dinamis menampilkan nama jenjang aktif dan total alumninya -->
@@ -598,15 +598,16 @@ const views = computed(() => [
                     </p>
                 </div>
                 <!-- Deretan tombol pill untuk memilih jenjang secara cepat di luar klik batang grafik -->
-                <div class="flex gap-1.5 flex-wrap">
+                <div class="grafik-pilihan">
                     <!-- Setiap tombol mewakili satu jenjang dari degreeSeries; klik memanggil handleDegreeSelect -->
                     <!-- Warna tombol aktif menggunakan hijau UKDW (#0D542B), sedangkan nonaktif menggunakan slate lembut -->
                     <button
                         v-for="deg in degreeSeries"
                         :key="deg.label"
                         type="button"
-                        class="px-2.5 py-1 text-xs font-semibold rounded transition"
-                        :class="activeSelectedDegree === deg.label ? 'bg-[#0D542B] text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
+                        class="grafik-pilihan-item"
+                        :class="{ 'grafik-pilihan-aktif': activeSelectedDegree === deg.label }"
+                        :aria-pressed="activeSelectedDegree === deg.label"
                         @click="handleDegreeSelect(deg.label)"
                     >
                         {{ deg.label === 'Lainnya' ? 'Lainnya (Profesi)' : deg.label }} ({{ deg.count }})
@@ -617,7 +618,7 @@ const views = computed(() => [
             <!-- TABEL DAFTAR PERGURUAN TINGGI & JUMLAH MAHASISWA -->
             <!-- Kontainer scroll horizontal agar tabel tetap rapi pada layar sempit -->
             <div class="mt-3 overflow-x-auto">
-                <table class="w-full text-left text-xs">
+                <table class="tabel-admin w-full text-left text-xs">
                     <!-- Header kolom tabel perguruan tinggi tujuan -->
                     <thead class="bg-slate-50 text-[11px] font-bold uppercase text-slate-600">
                         <tr>

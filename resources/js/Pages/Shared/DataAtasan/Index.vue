@@ -618,7 +618,7 @@ const exportUrl = computed(() => {
                         <nav class="mb-2.5 flex items-center gap-2 text-xs font-medium text-emerald-100">
                             <Link :href="`/${prefix}/dashboard`" class="transition-colors hover:text-white">Dashboard</Link>
                             <span class="text-emerald-300/60">/</span>
-                            <span class="rounded-md bg-white/10 px-2 py-0.5 font-bold text-white">Data Atasan</span>
+                            <span class="font-bold text-white">Data Atasan</span>
                         </nav>
                         <h1 class="text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:text-4xl">Master Data Atasan</h1>
                         <p class="mt-1.5 max-w-3xl text-xs font-normal leading-relaxed text-emerald-100/90 sm:text-sm">
@@ -629,17 +629,17 @@ const exportUrl = computed(() => {
                         <button
                             v-if="['superadmin', 'admin_biro3', 'admin_fakultas', 'admin_prodi'].includes(role)"
                             type="button"
-                            class="inline-flex w-fit items-center rounded-lg bg-[#FDC700] px-4 py-2 text-xs font-bold text-[#0D542B] transition-colors hover:bg-yellow-300"
+                            class="tombol w-fit"
                             @click="openCreateAtasanModal"
                         >
                             Tambah Data Atasan
                         </button>
                         <a
                             :href="exportUrl"
-                            class="inline-flex w-fit items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-xs font-bold text-[#0D542B] shadow-xs transition-colors hover:bg-emerald-50 cursor-pointer"
+                            class="tombol tombol-sekunder w-fit"
                             title="Unduh Rekap Data Atasan (.xls / .xlsx)"
                         >
-                            <svg class="w-4 h-4 text-[#0D542B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                             </svg>
                             <span>Download Data Atasan</span>
@@ -677,7 +677,7 @@ const exportUrl = computed(() => {
                 <div class="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
                     <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                         <span class="text-xs font-bold uppercase tracking-wider text-slate-900">Filter & Pencarian Data Atasan</span>
-                        <button v-if="hasActiveFilters" type="button" class="text-xs font-bold text-slate-500 transition-colors hover:text-[#0D542B]" @click="resetFilters">Reset Filter</button>
+                        <button v-if="hasActiveFilters" type="button" class="tombol tombol-sekunder tombol-kecil" @click="resetFilters">Reset Filter</button>
                     </div>
                     <!-- Baris utama filter identitas, tahun kelulusan, status karier F8 dinamis, dan status kuesioner atasan. -->
                     <div class="grid grid-cols-1 gap-3.5 text-xs sm:grid-cols-2 lg:grid-cols-6">
@@ -877,7 +877,7 @@ const exportUrl = computed(() => {
 
                 <!-- Tabel relasi alumni-atasan dengan action yang benar-benar tersedia. -->
                 <div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-2xs">
-                    <table class="w-full min-w-[1180px] border-collapse bg-white text-left text-xs">
+                    <table class="tabel-admin w-full min-w-[1180px] border-collapse bg-white text-left text-xs">
                         <thead>
                             <tr class="whitespace-nowrap border-b border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-800">
                                 <th class="w-12 border-r border-slate-200 px-3 py-3 text-center">No</th>
@@ -910,16 +910,16 @@ const exportUrl = computed(() => {
                                 <td class="border-r border-slate-100 px-3.5 py-3 font-medium text-slate-800">
                                     <div class="font-bold leading-snug text-slate-900">{{ record.perusahaan?.nama || 'Belum terhubung' }}</div>
                                     <div v-if="record.evaluasi?.standar_gaji_pertama || record.evaluasi?.jumlah_pegawai" class="mt-1 flex flex-wrap gap-1">
-                                        <span v-if="record.evaluasi?.standar_gaji_pertama" class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-[#0D542B]" title="Standar gaji pertama yang dilaporkan atasan">
+                                        <span v-if="record.evaluasi?.standar_gaji_pertama" class="text-[10px] font-bold text-[#0D542B]" title="Standar gaji pertama yang dilaporkan atasan">
                                             Gaji: {{ record.evaluasi.standar_gaji_pertama }}
                                         </span>
-                                        <span v-if="record.evaluasi?.jumlah_pegawai" class="rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600" title="Jumlah pegawai perusahaan">
+                                        <span v-if="record.evaluasi?.jumlah_pegawai" class="text-[10px] font-medium text-slate-600" title="Jumlah pegawai perusahaan">
                                             {{ record.evaluasi.jumlah_pegawai }} pegawai
                                         </span>
                                     </div>
                                 </td>
                                 <td class="border-r border-slate-100 px-3.5 py-3">
-                                    <span class="inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-semibold" :class="evaluationClass(record.evaluasi?.status)">{{ record.evaluasi?.status || 'Belum ada evaluasi' }}</span>
+                                    <span class="grafik-status text-[10px] font-semibold" :class="evaluationClass(record.evaluasi?.status)">{{ record.evaluasi?.status || 'Belum ada evaluasi' }}</span>
                                     <div v-if="record.evaluasi?.kesiapan_kerja" class="mt-1 text-[10px] font-medium text-slate-600">
                                         Kesiapan: <strong class="text-slate-800">{{ record.evaluasi.kesiapan_kerja }}</strong>
                                     </div>
@@ -927,13 +927,13 @@ const exportUrl = computed(() => {
                                 </td>
                                 <td class="px-4 py-3 text-center whitespace-nowrap">
                                     <div class="flex items-center justify-center gap-1.5">
-                                        <button type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900" title="Lihat detail data atasan" aria-label="Lihat detail data atasan" @click="openDetailModal(record)">
+                                        <button type="button" class="tombol tombol-ikon tombol-sekunder" title="Lihat detail data atasan" aria-label="Lihat detail data atasan" @click="openDetailModal(record)">
                                             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
                                         </button>
-                                        <button v-if="['superadmin', 'admin_biro3', 'admin_fakultas', 'admin_prodi'].includes(role) && record.atasan" type="button" class="inline-flex h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-[11px] font-bold text-slate-700 transition-colors hover:bg-slate-50 hover:text-[#0D542B]" title="Edit data atasan" @click="openEditAtasanModal(record)">
+                                        <button v-if="['superadmin', 'admin_biro3', 'admin_fakultas', 'admin_prodi'].includes(role) && record.atasan" type="button" class="tombol tombol-sekunder tombol-kecil" title="Edit data atasan" @click="openEditAtasanModal(record)">
                                             Edit
                                         </button>
-                                        <Link :href="alumniDetailPath(record.alumni.id)" class="inline-flex h-9 items-center justify-center rounded-lg bg-[#0D542B] px-3 text-[11px] font-bold text-white transition-colors hover:bg-[#08381c]">Lihat Profil Alumni</Link>
+                                        <Link :href="alumniDetailPath(record.alumni.id)" class="tombol tombol-sekunder tombol-kecil">Lihat Profil Alumni</Link>
                                     </div>
                                 </td>
                             </tr>
@@ -956,7 +956,7 @@ const exportUrl = computed(() => {
                         <p class="text-[11px] font-bold uppercase tracking-wider text-[#0D542B]">Master Data Atasan</p>
                         <h2 class="mt-1 text-lg font-bold text-slate-900">{{ atasanFormMode === 'create' ? 'Tambah Data Atasan' : 'Edit Data Atasan' }}</h2>
                     </div>
-                    <button type="button" class="rounded-lg border border-slate-200 px-3 py-1 text-sm text-slate-500 hover:bg-slate-50" aria-label="Tutup form data atasan" @click="closeAtasanFormModal">Tutup</button>
+                    <button type="button" class="tombol tombol-sekunder tombol-kecil" aria-label="Tutup form data atasan" @click="closeAtasanFormModal">Tutup</button>
                 </div>
                 <form class="space-y-4 px-5 py-5" @submit.prevent="submitAtasanForm">
                     <!-- Alumni (Searchable Selector) -->
@@ -969,14 +969,14 @@ const exportUrl = computed(() => {
                             <div class="min-w-0 flex-1 pr-2">
                                 <p class="text-xs font-bold text-slate-900 truncate">{{ selectedAlumni.nama }}</p>
                                 <p class="font-mono text-[11px] text-slate-500">{{ selectedAlumni.nim }} · {{ selectedAlumni.prodi || 'Program Studi' }}<span v-if="selectedAlumni.tahun_lulus"> · Lulus {{ selectedAlumni.tahun_lulus }}</span></p>
-                                <span v-if="selectedAlumni.has_atasan" class="mt-1 inline-block rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
+                                <span v-if="selectedAlumni.has_atasan" class="inline-block mt-1 text-[9px] font-bold text-amber-800">
                                     Sudah ada data atasan (akan diperbarui)
                                 </span>
-                                <span v-else class="mt-1 inline-block rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-600">
+                                <span v-else class="inline-block mt-1 text-[9px] font-medium text-slate-600">
                                     Belum ada data atasan
                                 </span>
                             </div>
-                            <button type="button" class="shrink-0 text-xs font-bold text-rose-600 hover:underline cursor-pointer" @click="clearSelectedAlumni">
+                            <button type="button" class="tombol tombol-sekunder tombol-kecil shrink-0" @click="clearSelectedAlumni">
                                 Ganti Alumni
                             </button>
                         </div>
@@ -1024,7 +1024,7 @@ const exportUrl = computed(() => {
                             <label class="block text-xs font-bold text-slate-700">Perusahaan / Organisasi</label>
                             <button
                                 type="button"
-                                class="text-[11px] font-bold text-[#0D542B] hover:underline cursor-pointer"
+                                class="tombol tombol-sekunder tombol-kecil"
                                 @click="openCreateCompanyModal"
                             >
                                 + Tambah Perusahaan Baru
@@ -1061,8 +1061,8 @@ const exportUrl = computed(() => {
 
                     <!-- Footer Tombol -->
                     <div class="flex justify-end gap-2 border-t border-slate-200 pt-4">
-                        <button type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer" @click="closeAtasanFormModal">Batal</button>
-                        <button type="submit" :disabled="isSubmittingAtasan || (!atasanForm.biodata_id && atasanFormMode === 'create')" class="rounded-lg bg-[#0D542B] px-4 py-2 text-xs font-bold text-white hover:bg-[#08381c] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer">{{ isSubmittingAtasan ? 'Menyimpan...' : 'Simpan Data Atasan' }}</button>
+                        <button type="button" class="tombol tombol-sekunder" @click="closeAtasanFormModal">Batal</button>
+                        <button type="submit" :disabled="isSubmittingAtasan || (!atasanForm.biodata_id && atasanFormMode === 'create')" class="tombol">{{ isSubmittingAtasan ? 'Menyimpan...' : 'Simpan Data Atasan' }}</button>
                     </div>
                 </form>
             </div>
@@ -1077,7 +1077,7 @@ const exportUrl = computed(() => {
                         <h3 class="text-base font-bold text-slate-800">Tambah Perusahaan Baru</h3>
                         <p class="text-xs text-slate-500 mt-0.5">Daftarkan institusi/kantor pusat baru (Status: Menunggu Verifikasi)</p>
                     </div>
-                    <button type="button" class="rounded-lg p-1.5 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer" @click="closeCreateCompanyModal">
+                    <button type="button" class="tombol tombol-ikon tombol-sekunder" @click="closeCreateCompanyModal">
                         <span class="sr-only">Tutup</span>
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
                     </button>
@@ -1179,8 +1179,8 @@ const exportUrl = computed(() => {
 
                     <!-- 6. Footer Tombol -->
                     <div class="flex items-center justify-end gap-2 border-t border-slate-200 pt-4">
-                        <button type="button" class="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer" @click="closeCreateCompanyModal">Batal</button>
-                        <button type="submit" :disabled="isSubmittingCompany" class="rounded-lg bg-[#0D542B] px-4 py-2 text-xs font-bold text-white hover:bg-[#08381c] disabled:opacity-60 cursor-pointer">{{ isSubmittingCompany ? 'Menyimpan...' : 'Simpan Perusahaan' }}</button>
+                        <button type="button" class="tombol tombol-sekunder" @click="closeCreateCompanyModal">Batal</button>
+                        <button type="submit" :disabled="isSubmittingCompany" class="tombol">{{ isSubmittingCompany ? 'Menyimpan...' : 'Simpan Perusahaan' }}</button>
                     </div>
                 </form>
             </div>
@@ -1193,10 +1193,10 @@ const exportUrl = computed(() => {
                 <div class="flex items-center justify-between border-b border-slate-200 px-6 py-4">
                     <div>
                         <div class="flex items-center gap-2">
-                            <span class="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0D542B]">
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#0D542B]">
                                 Evaluasi Pengguna Lulusan
                             </span>
-                            <span class="rounded-full border px-2.5 py-0.5 text-[10px] font-semibold" :class="evaluationClass(activeRecord.evaluasi?.status)">
+                            <span class="grafik-status text-[10px] font-semibold" :class="evaluationClass(activeRecord.evaluasi?.status)">
                                 {{ activeRecord.evaluasi?.status || 'Belum ada evaluasi' }}
                             </span>
                         </div>
@@ -1204,7 +1204,7 @@ const exportUrl = computed(() => {
                             Data Atasan & Hasil Evaluasi Kinerja Alumni
                         </h2>
                     </div>
-                    <button type="button" class="rounded-lg border border-slate-200 px-3 py-1 text-sm font-semibold text-slate-500 hover:bg-slate-50 transition-colors" aria-label="Tutup detail" @click="closeDetailModal">
+                    <button type="button" class="tombol tombol-sekunder tombol-kecil" aria-label="Tutup detail" @click="closeDetailModal">
                         Tutup
                     </button>
                 </div>
@@ -1255,7 +1255,7 @@ const exportUrl = computed(() => {
                                     </h3>
                                     <p class="mt-0.5 text-xs text-slate-400">Informasi organisasi dan skala ketenagakerjaan alumni yang dilaporkan atasan</p>
                                 </div>
-                                <span class="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                                <span class="text-[10px] font-bold text-slate-600">
                                     5 Butir Profil
                                 </span>
                             </div>
@@ -1291,7 +1291,7 @@ const exportUrl = computed(() => {
                             </h3>
                             <div class="mt-3 flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/60 p-4">
                                 <span class="text-xs font-medium text-slate-700">Kesiapan alumni memasuki dunia kerja menurut atasan:</span>
-                                <span class="rounded-full border px-3 py-1 text-xs font-bold" :class="getLikertBadgeStyle(activeRecord.evaluasi.kesiapan_kerja)">
+                                <span class="grafik-status text-xs font-bold" :class="getLikertBadgeStyle(activeRecord.evaluasi.kesiapan_kerja)">
                                     {{ activeRecord.evaluasi.kesiapan_kerja || 'Belum diisi' }}
                                 </span>
                             </div>
@@ -1306,13 +1306,13 @@ const exportUrl = computed(() => {
                                     </h3>
                                     <p class="mt-0.5 text-xs text-slate-400">Rincian jawaban evaluasi atasan terhadap 13 butir kompetensi lulusan</p>
                                 </div>
-                                <span class="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                                <span class="text-[10px] font-bold text-slate-600">
                                     13 Butir Penilaian
                                 </span>
                             </div>
 
                             <div class="mt-4 overflow-hidden rounded-lg border border-slate-200">
-                                <table class="w-full text-left text-xs">
+                                <table class="tabel-admin w-full text-left text-xs">
                                     <thead class="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-600">
                                         <tr>
                                             <th class="px-3.5 py-2.5 text-center w-12">No</th>
@@ -1326,7 +1326,7 @@ const exportUrl = computed(() => {
                                             <td class="px-3.5 py-2.5 text-center font-mono text-slate-400">{{ idx + 1 }}</td>
                                             <td class="px-3.5 py-2.5 font-medium text-slate-900">{{ item.pertanyaan }}</td>
                                             <td class="px-3.5 py-2.5 text-center">
-                                                <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-bold" :class="getLikertBadgeStyle(item.jawaban)">
+                                                <span class="grafik-status text-[11px] font-bold" :class="getLikertBadgeStyle(item.jawaban)">
                                                     {{ item.jawaban }}
                                                 </span>
                                             </td>
@@ -1348,7 +1348,7 @@ const exportUrl = computed(() => {
                                     </h3>
                                     <p class="mt-0.5 text-xs text-slate-400">Masukan kualitatif atasan untuk peningkatan kompetensi alumni UKDW</p>
                                 </div>
-                                <span class="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
+                                <span class="text-[10px] font-bold text-slate-600">
                                     Kritik & Saran
                                 </span>
                             </div>
@@ -1381,10 +1381,10 @@ const exportUrl = computed(() => {
                         </span>
                     </div>
                     <div class="flex gap-2">
-                        <button type="button" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors" @click="closeDetailModal">
+                        <button type="button" class="tombol tombol-sekunder" @click="closeDetailModal">
                             Tutup
                         </button>
-                        <Link :href="alumniDetailPath(activeRecord.alumni.id)" class="rounded-lg bg-[#0D542B] px-4 py-2 text-xs font-bold text-white hover:bg-[#08381c] transition-colors">
+                        <Link :href="alumniDetailPath(activeRecord.alumni.id)" class="tombol tombol-sekunder">
                             Buka Profil Alumni
                         </Link>
                     </div>

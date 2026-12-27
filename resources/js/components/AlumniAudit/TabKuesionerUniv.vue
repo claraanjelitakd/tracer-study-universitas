@@ -81,7 +81,7 @@ const filteredSections = computed(() => {
                 </div>
                 <div class="flex items-center gap-2">
                     <span 
-                        class="px-2.5 py-0.5 rounded text-[11px] font-semibold border"
+                        class="grafik-status text-[11px] font-semibold"
                         :class="evaluasi?.is_complete ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'"
                     >
                         Status: {{ evaluasi?.is_complete ? 'Selesai (100%)' : `Belum Lengkap (${evaluasi?.percentage || 0}%)` }}
@@ -122,7 +122,7 @@ const filteredSections = computed(() => {
         <!-- Tabel Data Kuesioner Universitas -->
         <div class="bg-white rounded-xl shadow-xs border border-slate-200 overflow-hidden">
             <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
+                <table class="tabel-admin w-full text-left border-collapse">
                     <thead>
                         <tr class="bg-slate-50 text-slate-700 border-b border-slate-200 text-[11px] uppercase font-bold tracking-wider">
                             <th class="w-12 text-center py-2.5 px-3 border-r border-slate-200">No</th>
@@ -141,13 +141,13 @@ const filteredSections = computed(() => {
                                 <td colspan="7" class="py-2.5 px-4 text-xs">
                                     <div class="flex items-center justify-between">
                                         <span>{{ section.title || section.section || ('Bagian ' + section.order) }}</span>
-                                        <span v-if="section.unanswered_mandatory_count > 0" class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                                        <span v-if="section.unanswered_mandatory_count > 0" class="text-[10px] font-bold text-rose-800">
                                             {{ section.unanswered_mandatory_count }} Wajib Belum Dijawab
                                         </span>
-                                        <span v-else-if="section.unanswered_optional_count > 0" class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                                        <span v-else-if="section.unanswered_optional_count > 0" class="text-[10px] font-bold text-amber-900">
                                             Wajib Lengkap ({{ section.unanswered_optional_count }} Opsional Kosong)
                                         </span>
-                                        <span v-else class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                        <span v-else class="text-[10px] font-semibold text-emerald-800">
                                             Lengkap (100%)
                                         </span>
                                     </div>
@@ -184,10 +184,10 @@ const filteredSections = computed(() => {
                                 </td>
 
                                 <td v-if="!q.is_header" class="text-center py-2 px-3 border-r border-slate-100">
-                                    <span v-if="q.is_mandatory" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                    <span v-if="q.is_mandatory" class="text-[10px] font-semibold text-amber-800">
                                         Wajib
                                     </span>
-                                    <span v-else class="px-2 py-0.5 rounded text-[10px] font-normal bg-slate-50 text-slate-500">
+                                    <span v-else class="text-[10px] font-normal text-slate-500">
                                         Opsional
                                     </span>
                                 </td>

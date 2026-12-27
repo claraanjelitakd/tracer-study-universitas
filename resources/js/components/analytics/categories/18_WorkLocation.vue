@@ -55,14 +55,14 @@ const validResponses = computed(() => props.chart?.summary?.answered_count || pr
 // -----------------------------------------------------------------------------
 // 1. HORIZONTAL BAR: Distribusi Provinsi Tempat Bekerja
 // -----------------------------------------------------------------------------
-// Memanggil factory horizontalBar() di analyticsChartOptions.js; ganti '#0D542B' di baris 54 jika ingin ubah warna batang.
+// Memanggil factory horizontalBar() di analyticsChartOptions.js; ganti '#1E6B37' di baris 54 jika ingin ubah warna batang.
 const barChart = computed(() => horizontalBar(
     series.value, // Data jumlah alumni per provinsi dari backend.
     props.chart?.type, // Tipe indikator agar seriesMetric() tahu field nilai yang dibaca.
     props.selectedLabel, // Provinsi terpilih agar batang lain diredupkan (opacity 0.22).
     validResponses.value, // Total responden valid untuk tooltip dan label N valid.
     'Jumlah Alumni', // Judul sumbu X dan kolom nilai pada tabel.
-    '#0D542B', // Warna solid batang (hijau UKDW); ubah kode hex ini untuk mengganti warna batang distribusi provinsi.
+    '#1E6B37', // Warna solid batang (hijau UKDW); ubah kode hex ini untuk mengganti warna batang distribusi provinsi.
 ));
 // Mengambil objek opsi ECharts batang horizontal.
 const barOption = computed(() => barChart.value.option);
@@ -117,7 +117,7 @@ const views = computed(() => [
         // Data tabel dari barTable.
         tableData: barTable.value,
         // Tinggi grafik dinamis: minimal 340px, maksimal 640px, bertambah 38px per provinsi; ubah angka ini untuk atur tinggi.
-        height: Math.max(340, Math.min(series.value.length * 38 + 90, 640)),
+        height: Math.max(340, Math.min(series.value.length * 44 + 90, 760)),
         // Kartu narasi ringkas (Kilas) berdasarkan provinsi peringkat teratas di series[0].
         analysis: {
             title: 'Kilas Provinsi Pusat Kerja',
@@ -171,7 +171,7 @@ const views = computed(() => [
         // Data tabel dari heatmapTable.
         tableData: heatmapTable.value,
         // Tinggi dinamis heatmap: minimal 360px, maksimal 580px, bertambah 34px per prodi.
-        height: Math.max(360, Math.min(prodisCount.value * 34 + 140, 580)),
+        height: Math.max(360, Math.min(prodisCount.value * 44 + 140, 760)),
         // Kartu narasi ringkas untuk heatmap.
         analysis: {
             title: 'Kilas Mobilitas Antarjurusan',

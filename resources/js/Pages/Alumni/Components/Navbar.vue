@@ -251,12 +251,12 @@ const handleLogout = () => {
 
         <!-- Menu Navigasi Mobile -->
         <!-- Navigasi horizontal tetap tersedia pada tablet kecil dan layar ponsel tanpa memaksa lebar halaman. -->
-        <div class="flex min-w-0 max-w-full gap-1 overflow-x-auto border-t border-slate-100 px-3 py-2 text-xs lg:hidden">
+        <div class="grid grid-cols-4 border-t border-slate-100 px-1 py-2 text-[13px] leading-tight lg:hidden">
             <Link
                 v-for="item in navigationItems"
                 :key="`mobile-${item.href}`"
                 :href="item.href"
-                class="relative whitespace-nowrap px-3 py-2 font-semibold text-slate-600 transition-colors hover:text-slate-950"
+                class="relative flex items-center justify-center text-center px-1 py-1 font-semibold text-slate-600 transition-colors hover:text-slate-950"
                 :class="item.active.value ? 'text-[#0D542B]' : ''"
                 :aria-current="item.active.value ? 'page' : undefined"
             >

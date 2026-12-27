@@ -499,7 +499,17 @@ const hiddenQuestionIds = computed(() => {
         // Aturan Khusus F504:
         // Jika Ya -> sembunyikan F506 (pencarian > 6 bulan)
         // Jika Tidak -> sembunyikan F502 & F505 (pencarian <= 6 bulan & gaji)
+        // Jika belum dijawab -> sembunyikan F502 & F506, kecuali sudah berisi jawaban tersimpan
         if (qCode === 'F504') {
+            if (isAnswerValEmpty(ans)) {
+                ['F502', 'F506'].forEach((wc) => {
+                    const followUp = codeToQuestion[wc];
+                    if (followUp && isAnswerValEmpty(form.answers[followUp.id])) {
+                        hidden.add(followUp.id);
+                    }
+                });
+                continue;
+            }
             if (ans !== undefined && ans !== null) {
                 const ansStr = (typeof ans === 'string' || typeof ans === 'number') ? ans.toString().trim().toLowerCase() : '';
                 if (ansStr === 'ya' || ansStr === '1' || ansStr.startsWith('ya')) {
@@ -1158,7 +1168,7 @@ watch(() => form.answers, (newAnswers) => {
 <template>
     <Head title="Kuesioner Tracer Study" />
 
-    <div class="min-h-screen bg-slate-50 font-sans text-gray-900 antialiased flex flex-col relative pb-20 md:pb-6">
+    <div class="form-alumni min-h-screen bg-slate-50 font-sans text-gray-900 antialiased flex flex-col relative pb-20 lg:pb-6">
         <!-- Header Atas: Navbar & Stepper Tahapan -->
         <header class="sticky top-0 z-50 w-full shadow-md bg-white">
             <!-- 1. Navbar Atas (Logo UKDW & Tombol Kembali) -->
@@ -1217,10 +1227,10 @@ watch(() => form.answers, (newAnswers) => {
                     />
 
                     <!-- 6. Daftar Pertanyaan Kuesioner Standar (Non-F2 & Non-F17) -->
-                    <div v-else class="space-y-4 sm:space-y-8">
+                    <div v-else class="space-y-4 sm:space-y-6">
                         <template v-for="(group, gIdx) in groupedQuestions" :key="'grp_' + gIdx">
                             <!-- Pertanyaan 3 Kolom Berdampingan (Khusus F6, F7, F7A) -->
-                            <div v-if="group.type === 'trio'" class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-stretch">
+                            <div v-if="group.type === 'trio'" class="baris-sejajar grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-stretch">
                                 <KartuPertanyaan 
                                     v-for="q in group.items"
                                     :key="q.id"
@@ -1234,7 +1244,7 @@ watch(() => form.answers, (newAnswers) => {
                             </div>
 
                             <!-- Pertanyaan 2 Kolom Berdampingan (Khusus F18b & F18c atau F6 & F7) -->
-                            <div v-else-if="group.type === 'pair'" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 items-stretch">
+                            <div v-else-if="group.type === 'pair'" class="baris-sejajar grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 items-stretch">
                                 <KartuPertanyaan 
                                     v-for="q in group.items"
                                     :key="q.id"

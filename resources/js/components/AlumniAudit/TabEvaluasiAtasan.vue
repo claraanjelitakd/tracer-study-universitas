@@ -259,12 +259,12 @@ const rataRataSkorKinerja = computed(() => {
                         </h3>
                         <span
                             v-if="evaluasiAtasan"
-                            class="px-2.5 py-0.5 rounded text-[11px] font-semibold border"
+                            class="grafik-status text-[11px] font-semibold"
                             :class="evaluasiAtasan.is_submitted ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-slate-100 text-slate-700 border-slate-200'"
                         >
                             {{ evaluasiAtasan.is_submitted ? 'Sudah Diisi (Lengkap)' : 'Menunggu Respon Atasan' }}
                         </span>
-                        <span v-else class="px-2.5 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                        <span v-else class="text-[11px] font-semibold text-slate-600">
                             Belum Ada Data Evaluasi
                         </span>
                     </div>
@@ -301,7 +301,7 @@ const rataRataSkorKinerja = computed(() => {
                 <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
                     <div class="flex items-center justify-between border-b border-slate-100 pb-2">
                         <span class="text-xs font-bold text-slate-900 uppercase tracking-wide">Pimpinan / Atasan Penilai</span>
-                        <span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold border border-slate-200">
+                        <span class="text-[10px] text-slate-700 font-semibold">
                             Atasan Langsung
                         </span>
                     </div>
@@ -329,7 +329,7 @@ const rataRataSkorKinerja = computed(() => {
                 <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-3">
                     <div class="flex items-center justify-between border-b border-slate-100 pb-2">
                         <span class="text-xs font-bold text-slate-900 uppercase tracking-wide">Penempatan Kerja & Studi Lanjut</span>
-                        <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-semibold border border-emerald-200">
+                        <span class="text-[10px] text-emerald-800 font-semibold">
                             {{ alumniPlacement.kategori_pekerjaan }}
                         </span>
                     </div>
@@ -452,7 +452,7 @@ const rataRataSkorKinerja = computed(() => {
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="space-y-1">
                         <div class="flex items-center gap-2">
-                            <span class="bg-slate-100 px-2 py-0.5 rounded text-[11px] font-mono font-bold text-slate-800 border border-slate-200">
+                            <span class="text-[11px] font-mono font-bold text-slate-800">
                                 {{ kesiapanKerjaItem.kode_pertanyaan }}
                             </span>
                             <h4 class="text-xs font-bold text-slate-900 uppercase tracking-wide">
@@ -489,17 +489,17 @@ const rataRataSkorKinerja = computed(() => {
                     </div>
 
                     <div class="flex items-center gap-2 flex-wrap">
-                        <span v-if="rataRataSkorKinerja" class="px-2.5 py-1 bg-slate-100 text-slate-800 text-[11px] font-semibold rounded">
+                        <span v-if="rataRataSkorKinerja" class="text-slate-800 text-[11px] font-semibold">
                             Rata-Rata Skor: {{ rataRataSkorKinerja }} / 5.0
                         </span>
-                        <span class="px-2.5 py-1 bg-slate-100 text-slate-700 text-[11px] font-medium rounded">
+                        <span class="text-slate-700 text-[11px] font-medium">
                             {{ aspekKinerjaItems.length }} Aspek
                         </span>
                     </div>
                 </div>
 
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-xs border-collapse">
+                    <table class="tabel-admin w-full text-left text-xs border-collapse">
                         <thead>
                             <tr class="bg-gray-100 text-slate-700 border-b border-slate-200 text-[11px] uppercase font-bold tracking-wider">
                                 <th class="py-2.5 px-3 text-center w-12 border-r border-slate-200">#</th>
@@ -522,7 +522,7 @@ const rataRataSkorKinerja = computed(() => {
                                     {{ idx + 1 }}
                                 </td>
                                 <td class="py-3 px-4 font-mono font-bold text-slate-800 border-r border-slate-100">
-                                    <span class="bg-slate-100 px-2 py-0.5 rounded text-[11px] text-slate-800 border border-slate-200">
+                                    <span class="text-[11px] text-slate-800">
                                         {{ item.kode_pertanyaan }}
                                     </span>
                                 </td>

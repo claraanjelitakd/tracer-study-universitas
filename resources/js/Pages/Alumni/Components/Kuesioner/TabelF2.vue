@@ -64,14 +64,14 @@ const isOptionChecked = (qId, opt) => {
         <!-- Header Pertanyaan F2 -->
         <div class="p-5 sm:p-7 md:p-8 pb-4 sm:pb-5 border-b border-gray-100">
             <div class="flex items-center gap-2 mb-1.5">
-                <span class="inline-block bg-[#005B3C] text-white text-[10px] sm:text-[11px] font-black uppercase px-2.5 py-0.5 rounded-md tracking-wider shadow-2xs">
+                <span class="inline-block shrink-0 whitespace-nowrap rounded border border-[#B7D2BF] bg-[#EAF2EC] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-[#0D542B]">
                     F2
                 </span>
-                <span class="text-[10px] sm:text-[11px] font-semibold text-gray-400">
+                <span class="text-xs font-semibold text-gray-400">
                     Penilaian Metode Pembelajaran
                 </span>
             </div>
-            <h2 class="text-base sm:text-xl md:text-2xl font-black text-gray-900 leading-snug tracking-tight">
+            <h2 class="text-base sm:text-xl md:text-2xl font-bold text-gray-900 leading-snug tracking-tight">
                 {{ headerQuestion?.subpertanyaan || headerQuestion?.question_text || 'Menurut anda seberapa besar penekanan pada metode pembelajaran di bawah ini dilaksanakan di program studi anda?' }}
             </h2>
             <p class="text-xs sm:text-sm text-gray-600 font-medium mt-1">
@@ -80,8 +80,8 @@ const isOptionChecked = (qId, opt) => {
         </div>
 
         <!-- Tabel Matriks Penilaian -->
-        <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse min-w-[620px]">
+        <div>
+            <table class="tabel-tumpuk-skala w-full text-left border-collapse">
                 <thead>
                     <tr class="bg-gray-50/90 border-b border-gray-200/80 text-gray-700 text-xs sm:text-sm">
                         <th class="py-3.5 px-4 align-top font-black uppercase text-gray-600 text-center w-12">No</th>
@@ -89,10 +89,10 @@ const isOptionChecked = (qId, opt) => {
                         <th 
                             v-for="opt in scaleOptions" 
                             :key="opt.score"
-                            class="py-3.5 px-2 align-top text-center font-black text-xs w-24 sm:w-28 whitespace-nowrap"
+                            class="py-3.5 px-2 align-top text-center font-black text-xs w-24 sm:w-28"
                         >
                             <div class="font-extrabold text-gray-900">{{ opt.score }}</div>
-                            <div class="text-[10px] sm:text-[11px] font-medium text-gray-500 leading-tight mt-0.5">
+                            <div class="text-xs font-medium text-gray-500 leading-tight mt-0.5">
                                 {{ opt.label }}
                             </div>
                         </th>
@@ -112,8 +112,8 @@ const isOptionChecked = (qId, opt) => {
 
                         <!-- Nama Metode -->
                         <td class="py-3.5 px-4">
-                            <div class="flex items-center gap-2">
-                                <span class="font-mono text-[11px] font-black px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 border border-gray-200/60 shrink-0">
+                            <div class="flex flex-col items-start gap-1.5">
+                                <span class="inline-block shrink-0 whitespace-nowrap rounded border border-[#B7D2BF] bg-[#EAF2EC] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-[#0D542B]">
                                     {{ q.kode_pertanyaan || q.code }}
                                 </span>
                                 <span class="font-bold text-gray-900 text-xs sm:text-sm md:text-base">
@@ -126,6 +126,7 @@ const isOptionChecked = (qId, opt) => {
                         <td 
                             v-for="opt in scaleOptions" 
                             :key="opt.score"
+                            :data-label="`${opt.score} = ${opt.label}`"
                             class="py-3.5 px-2 text-center"
                         >
                             <label class="cursor-pointer inline-flex items-center justify-center p-1 group">
@@ -141,7 +142,7 @@ const isOptionChecked = (qId, opt) => {
                                     class="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-bold text-xs sm:text-sm transition-all"
                                     :class="[
                                         isOptionChecked(q.id, opt)
-                                            ? 'bg-[#005B3C] text-white ring-2 ring-offset-1 ring-[#005B3C] shadow-sm scale-105 font-black'
+                                            ? 'bg-[#0D542B] text-white font-black'
                                             : 'bg-white text-gray-700 border border-gray-300 hover:bg-emerald-50 hover:border-emerald-500'
                                     ]"
                                 >

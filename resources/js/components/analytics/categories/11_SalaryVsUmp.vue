@@ -18,6 +18,7 @@ import { computed, ref } from 'vue';
 import AnalyticsTabbedContainer from '../AnalyticsTabbedContainer.vue';
 // Mengimpor opsi dasar ECharts dan helper pemformatan mata uang Rupiah, angka, serta persentase.
 import {
+    analyticsColors, // Aturan warna bersama semua grafik.
     baseOption,
     escapeHtml,
     formatFullCurrency,
@@ -176,10 +177,10 @@ const prodiSalaryOption = computed(() => {
                 type: 'line',
                 // Memetakan nilai Q1 beserta metadata prodi untuk klik drill-down.
                 data: list.map((i) => ({ value: i.q1, name: i.prodi, prodi: i.prodi, category: 'Kuartil 1' })),
-                // Warna titik simpul Q1: Slate sedang (#64748B); ganti hex ini untuk mengubah warna Q1.
-                itemStyle: { color: '#64748B' },
-                // Gaya garis Q1: tebal 2px, putus-putus ('dashed'), warna #64748B.
-                lineStyle: { width: 2, type: 'dashed', color: '#64748B' },
+                // Warna titik simpul Q1: hijau lembut.
+                itemStyle: { color: analyticsColors.scaleFour },
+                // Gaya garis Q1: tebal 2px, putus-putus ('dashed'), hijau lembut.
+                lineStyle: { width: 2, type: 'dashed', color: analyticsColors.scaleFour },
                 // Bentuk titik simpul lingkaran berdiameter 6px.
                 symbol: 'circle',
                 symbolSize: 6,
@@ -192,9 +193,9 @@ const prodiSalaryOption = computed(() => {
                 // Memetakan nilai median beserta metadata prodi untuk klik drill-down.
                 data: list.map((i) => ({ value: i.median, name: i.prodi, prodi: i.prodi, category: 'Median' })),
                 // Warna titik simpul Median: Hijau institusi UKDW (#0D542B); ganti hex ini untuk mengubah warna garis utama.
-                itemStyle: { color: '#0D542B' },
+                itemStyle: { color: '#1E6B37' },
                 // Gaya garis Median: lebih tebal (3.5px) dan solid agar menonjol sebagai garis utama.
-                lineStyle: { width: 3.5, color: '#0D542B' },
+                lineStyle: { width: 3.5, color: '#1E6B37' },
                 // Bentuk titik simpul lingkaran lebih besar (9px) dan membesar 1.5x saat di-hover.
                 symbol: 'circle',
                 symbolSize: 9,
@@ -207,7 +208,7 @@ const prodiSalaryOption = computed(() => {
                     position: 'top',
                     distance: 6,
                     // Warna teks label Hijau UKDW (#0D542B), tebal, ukuran 10px.
-                    color: '#0D542B',
+                    color: '#1E6B37',
                     fontWeight: 'bold',
                     fontSize: 10,
                     // Latar belakang label putih agar angka tetap terbaca jelas jika bersinggungan dengan garis Q3.
@@ -226,10 +227,10 @@ const prodiSalaryOption = computed(() => {
                 type: 'line',
                 // Memetakan nilai Q3 beserta metadata prodi.
                 data: list.map((i) => ({ value: i.q3, name: i.prodi, prodi: i.prodi, category: 'Kuartil 3' })),
-                // Warna titik simpul Q3: Slate gelap (#334155); ganti hex ini untuk mengubah warna Q3.
-                itemStyle: { color: '#334155' },
-                // Gaya garis Q3: tebal 2px, putus-putus ('dashed'), warna #334155.
-                lineStyle: { width: 2, type: 'dashed', color: '#334155' },
+                // Warna titik simpul Q3: hijau sedang.
+                itemStyle: { color: analyticsColors.scaleThree },
+                // Gaya garis Q3: tebal 2px, putus-putus ('dashed'), hijau sedang.
+                lineStyle: { width: 2, type: 'dashed', color: analyticsColors.scaleThree },
                 // Bentuk titik simpul lingkaran berdiameter 6px.
                 symbol: 'circle',
                 symbolSize: 6,
@@ -341,11 +342,10 @@ const prodiUmpOption = computed(() => {
                 stackOrder: 2,
                 // Ketebalan maksimal batang (26px); ubah angka ini jika ingin batang lebih tebal/tipis.
                 barMaxWidth: 26,
-                // Warna segmen Hijau Tua (#1E6B37) dengan garis pemisah putih 1px.
+                // Warna segmen Hijau UKDW (#0D542B) dengan garis pemisah putih 1px.
                 itemStyle: { color: '#1E6B37', borderColor: '#FFFFFF', borderWidth: 1 },
                 data: list.map((i) => ({ value: i.meetsPct, count: i.meets, total: i.total, prodi: i.prodi, name: 'Di atas 1,2× UMP' })),
-                // Label persentase di dalam segmen; hanya muncul jika >= 10% agar tidak bertabrakan.
-                label: { show: true, position: 'inside', formatter: ({ data }) => data.value >= 10 ? `${data.value}%` : '', color: '#FFFFFF', fontWeight: 'bold', fontSize: 10 },
+                label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
             },
             {
                 // Seri 2: Alumni dengan gaji di bawah ambang 1,2x UMP.
@@ -358,7 +358,7 @@ const prodiUmpOption = computed(() => {
                 // Warna segmen Merah (#B91C1C) dengan garis pemisah putih 1px.
                 itemStyle: { color: '#B91C1C', borderColor: '#FFFFFF', borderWidth: 1 },
                 data: list.map((i) => ({ value: i.belowPct, count: i.below, total: i.total, prodi: i.prodi, name: 'Di bawah 1,2× UMP' })),
-                label: { show: true, position: 'inside', formatter: ({ data }) => data.value >= 10 ? `${data.value}%` : '', color: '#FFFFFF', fontWeight: 'bold', fontSize: 10 },
+                label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
             },
             {
                 // Seri 3: Alumni yang datanya belum dapat dibandingkan (misal provinsi atau UMP belum terpetakan).
@@ -371,7 +371,7 @@ const prodiUmpOption = computed(() => {
                 // Warna segmen Slate Abu-abu (#CBD5E1) dengan teks label gelap (#1E293B) agar tetap kontras.
                 itemStyle: { color: '#CBD5E1', borderColor: '#FFFFFF', borderWidth: 1 },
                 data: list.map((i) => ({ value: i.notComparablePct, count: i.notComparable, total: i.total, prodi: i.prodi, name: 'Belum dapat dibandingkan' })),
-                label: { show: true, position: 'inside', formatter: ({ data }) => data.value >= 10 ? `${data.value}%` : '', color: '#1E293B', fontWeight: 'bold', fontSize: 10 },
+                label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
             },
         ],
     };
@@ -481,7 +481,7 @@ const provinceOption = computed(() => {
                 barMaxWidth: 24,
                 itemStyle: { color: '#1E6B37', borderColor: '#FFFFFF', borderWidth: 1 },
                 data: list.map((i) => ({ value: i.meetsPct, count: i.meets, total: i.total, province: i.province, name: 'Di atas 1,2× UMP' })),
-                label: { show: true, position: 'inside', formatter: ({ data }) => data.value >= 10 ? `${data.value}%` : '', color: '#FFFFFF', fontWeight: 'bold', fontSize: 10 },
+                label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
             },
             {
                 name: 'Di bawah 1,2× UMP',
@@ -491,7 +491,7 @@ const provinceOption = computed(() => {
                 barMaxWidth: 24,
                 itemStyle: { color: '#B91C1C', borderColor: '#FFFFFF', borderWidth: 1 },
                 data: list.map((i) => ({ value: i.belowPct, count: i.below, total: i.total, province: i.province, name: 'Di bawah 1,2× UMP' })),
-                label: { show: true, position: 'inside', formatter: ({ data }) => data.value >= 10 ? `${data.value}%` : '', color: '#FFFFFF', fontWeight: 'bold', fontSize: 10 },
+                label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
             },
             {
                 name: 'Belum dapat dibandingkan',
@@ -501,7 +501,7 @@ const provinceOption = computed(() => {
                 barMaxWidth: 24,
                 itemStyle: { color: '#CBD5E1', borderColor: '#FFFFFF', borderWidth: 1 },
                 data: list.map((i) => ({ value: i.notComparablePct, count: i.notComparable, total: i.total, province: i.province, name: 'Belum dapat dibandingkan' })),
-                label: { show: true, position: 'inside', formatter: ({ data }) => data.value >= 10 ? `${data.value}%` : '', color: '#1E293B', fontWeight: 'bold', fontSize: 10 },
+                label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
             },
         ],
     };
@@ -666,7 +666,7 @@ const views = computed(() => [
         option: prodiUmpOption.value,
         tableData: prodiUmpTable.value,
         // Tinggi dinamis minimal 380px atau bertambah 34px per prodi agar batang tidak rapat.
-        height: Math.max(380, prodisList.value.length * 34 + 110),
+        height: Math.max(380, prodisList.value.length * 44 + 110),
         analysis: dynamicUmpProdiAnalysis.value,
         drillDownColumns: salaryDrillDownCols,
     },
@@ -680,7 +680,7 @@ const views = computed(() => [
         option: provinceOption.value,
         tableData: provinceStatusTable.value,
         // Tinggi dinamis minimal 380px atau bertambah 32px per jumlah provinsi agar semua provinsi terbaca jelas.
-        height: Math.max(380, provinceStats.value.length * 32 + 100),
+        height: Math.max(380, provinceStats.value.length * 44 + 100),
         analysis: dynamicProvinceAnalysis.value,
         drillDownColumns: salaryDrillDownCols,
     },
@@ -707,7 +707,7 @@ const views = computed(() => [
             <div class="flex flex-col gap-2 border-b border-amber-200/60 pb-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <div class="flex items-center gap-2">
-                        <span class="rounded bg-amber-600 px-2.5 py-0.5 text-xs font-bold text-white">
+                        <span class="grafik-label">
                             Data Telusur Ambang
                         </span>
                         <h4 class="text-sm font-extrabold text-slate-900">
@@ -722,7 +722,7 @@ const views = computed(() => [
 
             <!-- Pembungkus tabel responsif agar bisa digulir horizontal di layar kecil -->
             <div class="mt-4 overflow-x-auto">
-                <table class="w-full text-left text-xs">
+                <table class="tabel-admin w-full text-left text-xs">
                     <!-- Kepala tabel daftar alumni di bawah ambang 1,2x UMP -->
                     <thead class="bg-amber-100/50 text-[11px] font-bold uppercase text-amber-950">
                         <tr>

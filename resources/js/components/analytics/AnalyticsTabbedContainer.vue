@@ -1519,10 +1519,10 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
         <!-- Header Kartu & Switcher Tab Visualisasi (Bebas dari Layout Shift & Tidak Terpotong) -->
         <div class="flex flex-col gap-3 border-b border-slate-100 pb-3">
             <!-- Baris Atas: Judul & Subjudul di Kiri, Bilah Aksi Toolbar di Kanan -->
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span v-if="indicatorBadge" class="rounded bg-white px-2 py-0.5 text-xs font-bold text-[#0D542B] border border-[#0D542B]/25">
+                        <span v-if="indicatorBadge" class="grafik-label">
                             {{ indicatorBadge }}
                         </span>
                         <h3 class="text-base font-extrabold text-slate-900">
@@ -1530,12 +1530,12 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                             <template v-else>{{ currentView.title }}</template>
                         </h3>
                         <!-- Pill Seleksi Aktif di Header (Bebas dari Layout Shift / Getar) -->
-                        <span v-if="activeSelectionLabel" class="inline-flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-xs">
+                        <span v-if="activeSelectionLabel" class="grafik-status inline-flex items-center gap-1.5">
                             <span class="text-slate-500 font-medium">Terpilih:</span>
                             <strong class="text-[#0D542B] font-bold">{{ activeSelectionLabel }}</strong>
                             <button
                                 type="button"
-                                class="ml-1 text-slate-400 hover:text-slate-700 font-bold cursor-pointer"
+                                class="grafik-tombol grafik-tombol-silang"
                                 title="Reset seleksi pilihan"
                                 @click="resetSelection"
                             >
@@ -1554,50 +1554,54 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                 </div>
 
                 <!-- Bilah Aksi Terpadu: Grafik | Data | Unduh Grafik | Unduh Excel | Laporan PDF (Selalu Utuh di Kanan) -->
-                <div class="flex items-center gap-1 rounded-lg bg-slate-100 p-1 border border-slate-200 no-print text-xs shrink-0 self-start sm:self-auto">
+                <div class="grafik-aksi no-print self-start xl:shrink-0 xl:self-auto">
+                    <div class="grafik-pilihan" role="group" aria-label="Pilihan tampilan">
+                        <button
+                            v-if="!currentViewIsTableOnly"
+                            type="button"
+                            class="grafik-pilihan-item"
+                            :class="{ 'grafik-pilihan-aktif': activeViewMode === 'chart' }"
+                            :aria-pressed="activeViewMode === 'chart'"
+                            @click="activeViewMode = 'chart'"
+                        >
+                            Grafik
+                        </button>
+                        <button
+                            type="button"
+                            class="grafik-pilihan-item"
+                            :class="{ 'grafik-pilihan-aktif': activeViewMode === 'table' }"
+                            :aria-pressed="activeViewMode === 'table'"
+                            @click="activeViewMode = 'table'"
+                        >
+                            Data
+                        </button>
+                    </div>
                     <button
                         v-if="!currentViewIsTableOnly"
                         type="button"
-                        class="rounded-md px-3 py-1.5 font-bold transition-all cursor-pointer whitespace-nowrap"
-                        :class="activeViewMode === 'chart' ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80' : 'text-slate-600 hover:text-slate-900'"
-                        @click="activeViewMode = 'chart'"
-                    >
-                        Grafik
-                    </button>
-                    <button
-                        type="button"
-                        class="rounded-md px-3 py-1.5 font-bold transition-all cursor-pointer whitespace-nowrap"
-                        :class="activeViewMode === 'table' ? 'bg-white text-slate-900 shadow-xs border border-slate-200/80' : 'text-slate-600 hover:text-slate-900'"
-                        @click="activeViewMode = 'table'"
-                    >
-                        Data
-                    </button>
-                    <span v-if="!currentViewIsTableOnly" class="mx-0.5 h-3.5 w-px bg-slate-300"></span>
-                    <button
-                        v-if="!currentViewIsTableOnly"
-                        type="button"
-                        class="rounded-md px-3 py-1.5 font-medium text-slate-700 hover:bg-white hover:text-[#0D542B] transition-all cursor-pointer whitespace-nowrap"
+                        class="grafik-tombol"
                         @click="handleDownloadChart"
                         title="Unduh gambar grafik saat ini (PNG)"
                     >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
                         Unduh Grafik
                     </button>
-                    <span class="mx-0.5 h-3.5 w-px bg-slate-300"></span>
                     <button
                         type="button"
-                        class="rounded-md px-3 py-1.5 font-medium text-slate-700 hover:bg-white hover:text-[#0D542B] transition-all cursor-pointer whitespace-nowrap"
+                        class="grafik-tombol"
                         @click="handleDownloadExcel"
                         title="Unduh seluruh data indikator ke format Excel (CSV)"
                     >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
                         Unduh Excel
                     </button>
-                    <span class="mx-0.5 h-3.5 w-px bg-slate-300"></span>
                     <button
                         type="button"
-                        class="rounded-md px-3 py-1.5 font-medium text-slate-700 hover:bg-white hover:text-[#0D542B] transition-all cursor-pointer whitespace-nowrap"
+                        class="grafik-tombol"
                         @click="handleDownloadPdf"
                         title="Unduh laporan analisis lengkap kategori ini (PDF)"
                     >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v15H6zM14 2v5h5M9 13h7M9 17h7" /></svg>
                         Laporan PDF
                     </button>
                 </div>
@@ -1605,13 +1609,14 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
 
             <!-- Baris Bawah: Switcher Antar Visualisasi (Memiliki Ruang Penuh & Scroll Halus Jika Panjang) -->
             <div v-if="views.length > 1" class="flex items-center overflow-x-auto pb-0.5 max-w-full">
-                <div class="flex items-center gap-1 rounded-lg bg-slate-100 p-1 border border-slate-200">
+                <div class="grafik-pilihan">
                     <button
                         v-for="view in views"
                         :key="view.key"
                         type="button"
-                        class="rounded-md px-3 py-1.5 text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
-                        :class="activeTabKey === view.key ? 'bg-white font-bold text-slate-900 shadow-xs border border-slate-200/80' : 'text-slate-600 hover:text-slate-900'"
+                        class="grafik-pilihan-item"
+                        :class="{ 'grafik-pilihan-aktif': activeTabKey === view.key }"
+                        :aria-pressed="activeTabKey === view.key"
                         @click="selectView(view)"
                     >
                         {{ view.tabLabel || view.title }}
@@ -1658,7 +1663,7 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                             <button
                                 v-if="wordCloudKeyword"
                                 type="button"
-                                class="rounded bg-white border border-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                                class="grafik-tombol grafik-tombol-kecil"
                                 @click="handleWordCloudReset"
                             >
                                 Hapus Filter
@@ -1666,7 +1671,7 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                         </div>
                     </div>
                     <div class="max-h-72 overflow-y-auto">
-                        <table class="w-full text-left text-xs text-slate-700">
+                        <table class="tabel-admin w-full text-left text-xs text-slate-700">
                             <thead class="sticky top-0 bg-slate-100 text-[11px] font-bold text-slate-600 uppercase border-b border-slate-200">
                                 <tr>
                                     <th v-for="col in currentView.tableData.columns" :key="col.key" class="px-3.5 py-2" :class="col.align === 'right' ? 'text-right' : 'text-left'">
@@ -1719,13 +1724,13 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                         {{ computedAnalysis.title }}
                     </span>
                     <div class="flex items-center gap-2">
-                        <span class="rounded px-2 py-0.5 text-[11px] font-bold" :class="computedAnalysis.badgeClass">
+                        <span class="grafik-status" :class="computedAnalysis.badgeClass">
                             {{ computedAnalysis.statusBadge }}
                         </span>
                         <button
                             v-if="activeSelectionLabel"
                             type="button"
-                            class="rounded border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#0D542B] hover:bg-emerald-50 cursor-pointer transition-colors"
+                            class="grafik-tombol grafik-tombol-kecil"
                             @click="resetSelection"
                         >
                             Kembali ke Analisis Keseluruhan
@@ -1745,11 +1750,11 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
             </div>
 
             <!-- Drill-Down Rincian Data Inline Saat Kategori Diklik -->
-            <div v-if="activeSelectionLabel && drillDownRecords.length > 0" class="rounded-xl border border-emerald-200 bg-emerald-50/20 p-4 transition-all">
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-emerald-200/60 pb-3">
+            <div v-if="activeSelectionLabel && drillDownRecords.length > 0" class="rounded-xl border border-slate-200 bg-white p-4 transition-all">
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-3">
                     <div>
                         <div class="flex items-center gap-2">
-                            <span class="rounded bg-[#0D542B] px-2 py-0.5 text-[11px] font-bold text-white">Rincian Data Terpilih</span>
+                            <span class="grafik-status text-[#0D542B]">Rincian Data Terpilih</span>
                             <span class="text-sm font-extrabold text-slate-900">{{ activeSelectionLabel }}</span>
                         </div>
                         <p class="mt-1 text-xs text-slate-600">
@@ -1761,7 +1766,7 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                         <select
                             v-if="hasAngkatanField"
                             v-model="globalAngkatanFilter"
-                            class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-800 outline-none focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B]"
+                            class="rounded-lg border border-slate-200 bg-white px-2.5 h-8 text-xs text-slate-800 outline-none focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B]"
                             aria-label="Filter angkatan masuk"
                         >
                             <option v-for="option in angkatanFilterOptions" :key="option.value" :value="option.value">
@@ -1772,7 +1777,7 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                         <template v-if="hasIkuOutcomeFields">
                             <select
                                 v-model="globalQualFilter"
-                                class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-800 outline-none focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B]"
+                                class="rounded-lg border border-slate-200 bg-white px-2.5 h-8 text-xs text-slate-800 outline-none focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B]"
                                 aria-label="Filter status kelayakan IKU"
                             >
                                 <option v-for="option in qualFilterOptions" :key="option.value" :value="option.value">
@@ -1781,7 +1786,7 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                             </select>
                             <select
                                 v-model="globalCareerFilter"
-                                class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-800 outline-none focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B]"
+                                class="rounded-lg border border-slate-200 bg-white px-2.5 h-8 text-xs text-slate-800 outline-none focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B]"
                                 aria-label="Filter kategori aktivitas"
                             >
                                 <option v-for="option in careerFilterOptions" :key="option.value" :value="option.value">
@@ -1793,19 +1798,20 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                             v-model="drillDownSearch"
                             type="text"
                             placeholder="Cari nama, NIM, prodi, instansi..."
-                            class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] sm:w-48"
+                            class="rounded-lg border border-slate-200 bg-white px-2.5 h-8 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] sm:w-48"
                         />
                         <button
                             type="button"
-                            class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#0D542B] hover:border-[#0D542B]/40 transition-colors shadow-2xs cursor-pointer whitespace-nowrap"
+                            class="grafik-tombol grafik-tombol-kecil"
                             @click="handleDownloadDetailCsv"
                             title="Unduh seluruh data yang sedang ditampilkan ke berkas Excel (CSV)"
                         >
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
                             Unduh Excel (CSV)
                         </button>
                         <button
                             type="button"
-                            class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer whitespace-nowrap"
+                            class="grafik-tombol grafik-tombol-kecil"
                             @click="resetSelection"
                         >
                             Kembali ke Analisis Keseluruhan
@@ -1830,32 +1836,32 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                                     <template v-if="column.key === 'career_status_label' || column.key === 'status_karier'">
                                         <span
                                             v-if="recordIsCombination(rec)"
-                                            class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 border border-indigo-200"
+                                            class="grafik-status inline-flex items-center text-slate-700"
                                             title="Alumni memiliki rekam jejak bekerja/wirausaha sekaligus studi lanjut"
                                         >
                                             Kombinasi: {{ rec[column.key] || 'Bekerja + Studi' }}
                                         </span>
                                         <span
                                             v-else-if="String(rec[column.key] || '').toLowerCase().includes('pendidikan') || String(rec[column.key] || '').toLowerCase().includes('studi')"
-                                            class="inline-flex items-center rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 border border-sky-200"
+                                            class="grafik-status inline-flex items-center text-slate-700"
                                         >
                                             Melanjutkan Studi
                                         </span>
                                         <span
                                             v-else-if="String(rec[column.key] || '').toLowerCase().includes('founder') || String(rec[column.key] || '').toLowerCase().includes('wirausaha')"
-                                            class="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-[#0D542B] border border-emerald-200"
+                                            class="grafik-status inline-flex items-center text-[#0D542B]"
                                         >
                                             Founder / Wirausaha
                                         </span>
                                         <span
                                             v-else-if="String(rec[column.key] || '').toLowerCase().includes('freelance')"
-                                            class="inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 border border-amber-200"
+                                            class="grafik-status inline-flex items-center text-amber-800"
                                         >
                                             Freelancer
                                         </span>
                                         <span
                                             v-else
-                                            class="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 border border-slate-200"
+                                            class="grafik-status inline-flex items-center text-slate-700"
                                         >
                                             {{ rec[column.key] || 'Karyawan' }}
                                         </span>
@@ -1864,19 +1870,19 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                                     <template v-else-if="column.key === 'salary_comparison'">
                                         <span
                                             v-if="rec[column.key] === 'above'"
-                                            class="inline-flex items-center rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-[#0D542B] border border-emerald-200"
+                                            class="grafik-status inline-flex items-center text-[#0D542B]"
                                         >
                                             Di atas 1,2× UMP (Memenuhi)
                                         </span>
                                         <span
                                             v-else-if="rec[column.key] === 'below'"
-                                            class="inline-flex items-center rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 border border-slate-200"
+                                            class="grafik-status inline-flex items-center text-slate-700"
                                         >
                                             Di bawah 1,2× UMP
                                         </span>
                                         <span
                                             v-else
-                                            class="inline-flex items-center rounded bg-slate-50 px-2 py-0.5 text-[11px] font-normal text-slate-500 border border-slate-200/60"
+                                            class="grafik-status inline-flex items-center text-slate-500"
                                         >
                                             Belum dapat dibandingkan
                                         </span>
@@ -1885,13 +1891,13 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                                     <template v-else-if="column.key === 'qualifies'">
                                         <span
                                             v-if="rec[column.key] === true || rec[column.key] === 'Ya'"
-                                            class="inline-flex items-center rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-[#0D542B] border border-emerald-200"
+                                            class="grafik-status inline-flex items-center text-[#0D542B]"
                                         >
                                             Ya
                                         </span>
                                         <span
                                             v-else
-                                            class="inline-flex items-center rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500 border border-slate-200"
+                                            class="grafik-status inline-flex items-center text-slate-500"
                                         >
                                             Tidak
                                         </span>
@@ -1905,7 +1911,7 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                             </tr>
                         </tbody>
                     </table>
-                    <table v-else class="w-full text-left text-xs">
+                    <table v-else class="tabel-admin w-full text-left text-xs">
                         <thead>
                             <tr class="border-b border-slate-200 bg-white/60 text-slate-600">
                                 <th class="p-2 font-bold">Nama Alumni</th>
@@ -1945,20 +1951,20 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                                         {{ rec.kabupaten || '-' }}
                                     </td>
                                     <td class="p-2 text-slate-700">
-                                        <span v-if="rec.nama_negara && rec.nama_negara !== '-'" class="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
+                                        <span v-if="rec.nama_negara && rec.nama_negara !== '-'" class="grafik-status text-slate-700">
                                             {{ rec.nama_negara }}
                                         </span>
                                         <span v-else>-</span>
                                     </td>
                                 </template>
                                 <td v-else-if="drillDownHasRegion" class="p-2 text-slate-600">
-                                    <span v-if="rec.wilayah && rec.wilayah !== '-'" class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                                    <span v-if="rec.wilayah && rec.wilayah !== '-'" class="grafik-status text-slate-700">
                                         {{ rec.wilayah }}
                                     </span>
-                                    <span v-else-if="rec.province_name && rec.province_name !== '-'" class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                                    <span v-else-if="rec.province_name && rec.province_name !== '-'" class="grafik-status text-slate-700">
                                         {{ rec.province_name }}
                                     </span>
-                                    <span v-else-if="rec.skala && rec.skala !== '-'" class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                                    <span v-else-if="rec.skala && rec.skala !== '-'" class="grafik-status text-slate-700">
                                         {{ rec.skala }}
                                     </span>
                                     <span v-else>-</span>
@@ -1971,7 +1977,8 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
 
                 <!-- Pagination drill-down mengikuti label dan kontrol bersama. -->
                 <PaginationControls
-                    class="mt-3 border-emerald-200/40 pt-2"
+                    chart-style
+                    class="mt-3 border-slate-200 pt-2"
                     :total="filteredDrillDownRecords.length"
                     :current-page="drillDownPage"
                     :page-size="drillDownPageSize"
@@ -1984,14 +1991,14 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
         <!-- TAMPILAN 2: MODE DATA RINGKASAN (TABEL) -->
         <div v-else class="mt-4 space-y-3">
             <!-- 1. Pivot per Program Studi -->
-            <div v-if="summaryRows.length > 0" class="overflow-x-auto rounded-lg border border-emerald-200 bg-white">
-                <div class="flex items-center justify-between border-b border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-[#0D542B]">
+            <div v-if="summaryRows.length > 0" class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                <div class="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-[#0D542B]">
                     <span>Pivot per Program Studi</span>
                     <span class="text-[11px] font-normal text-emerald-800">Distribusi rata-rata seluruh prodi</span>
                 </div>
-                <table class="w-full min-w-max text-left text-xs">
+                <table class="tabel-admin w-full min-w-max text-left text-xs">
                     <thead>
-                        <tr class="border-b border-emerald-100 bg-slate-50 text-slate-700">
+                        <tr class="border-b border-slate-200 bg-slate-50 text-slate-700">
                             <th v-for="column in summaryColumns" :key="column.key" class="p-2.5 font-bold" :class="column.align === 'right' ? 'text-right' : 'text-left'">
                                 {{ column.label }}
                             </th>
@@ -2005,7 +2012,7 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                         </tr>
                     </tbody>
                     <tfoot v-if="summaryTotalRow">
-                        <tr class="border-t-2 border-emerald-300 bg-emerald-50/80 font-bold text-slate-900">
+                        <tr class="border-t-2 border-slate-200 bg-slate-50 font-bold text-slate-900">
                             <td v-for="column in summaryColumns" :key="`total-${column.key}`" class="p-2.5" :class="column.align === 'right' ? 'text-right font-mono' : ''">
                                 {{ summaryTotalRow[column.key] ?? '-' }}
                             </td>
@@ -2020,7 +2027,7 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                     <span>Pivot per Kategori IPK</span>
                     <span class="text-[11px] font-normal text-slate-500">Distribusi rata-rata berdasarkan rentang IPK kumulatif</span>
                 </div>
-                <table class="w-full min-w-max text-left text-xs">
+                <table class="tabel-admin w-full min-w-max text-left text-xs">
                     <thead>
                         <tr class="border-b border-slate-200 bg-slate-50 text-slate-700">
                             <th v-for="column in summaryIpkColumns" :key="column.key" class="p-2.5 font-bold" :class="column.align === 'right' ? 'text-right' : 'text-left'">
@@ -2056,10 +2063,11 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                     <button
                         v-if="activeRows.length > 0"
                         type="button"
-                        class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#0D542B] hover:border-[#0D542B]/40 transition-colors shadow-2xs cursor-pointer whitespace-nowrap"
+                        class="grafik-tombol grafik-tombol-kecil"
                         @click="handleDownloadSummaryCsv"
                         title="Unduh tabel ringkasan ke format Excel (CSV)"
                     >
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
                         Unduh Excel Ringkasan
                     </button>
                 </div>
@@ -2069,7 +2077,7 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
             </div>
 
             <div class="overflow-x-auto rounded-lg border border-slate-200">
-                <table class="w-full text-left text-xs">
+                <table class="tabel-admin w-full text-left text-xs">
                     <thead>
                         <tr class="border-b border-slate-200 bg-slate-50 text-slate-700">
                             <th
@@ -2110,6 +2118,7 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
 
             <!-- Pagination tabel ringkasan mengikuti label dan kontrol bersama. -->
             <PaginationControls
+                chart-style
                 :total="activeRows.length"
                 :current-page="currentPage"
                 :page-size="rowsPerPage"
@@ -2123,9 +2132,9 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                     <div>
                         <div class="flex items-center gap-2">
                             <h4 class="text-sm font-extrabold text-slate-900">Rincian Data Individu</h4>
-                            <span v-if="activeSelectionLabel" class="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-[#0D542B] border border-emerald-200">
+                            <span v-if="activeSelectionLabel" class="grafik-status inline-flex items-center gap-1 text-[#0D542B]">
                                 Tersaring: {{ activeSelectionLabel }}
-                                <button type="button" class="ml-1 text-slate-400 hover:text-slate-700 cursor-pointer" title="Reset filter" @click="resetSelection">×</button>
+                                <button type="button" class="grafik-tombol grafik-tombol-silang" title="Reset filter" @click="resetSelection">×</button>
                             </span>
                         </div>
                         <p class="mt-0.5 text-xs text-slate-500">
@@ -2138,7 +2147,7 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                         <select
                             v-if="hasAngkatanField"
                             v-model="globalAngkatanFilter"
-                            class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-800 outline-none focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B]"
+                            class="rounded-lg border border-slate-200 bg-white px-2.5 h-8 text-xs text-slate-800 outline-none focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B]"
                             aria-label="Filter angkatan masuk"
                         >
                             <option v-for="option in angkatanFilterOptions" :key="option.value" :value="option.value">
@@ -2174,17 +2183,18 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                         />
                         <button
                             type="button"
-                            class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-[#0D542B] hover:border-[#0D542B]/40 transition-colors shadow-2xs cursor-pointer whitespace-nowrap"
+                            class="grafik-tombol grafik-tombol-kecil"
                             @click="handleDownloadDetailCsv"
                             title="Unduh seluruh rincian individu yang sedang ditampilkan ke berkas Excel (CSV)"
                         >
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
                             Unduh Excel (CSV)
                         </button>
                     </div>
                 </div>
 
                 <div class="overflow-x-auto rounded-lg border border-slate-200">
-                    <table class="min-w-full text-left text-xs">
+                    <table class="tabel-admin min-w-full text-left text-xs">
                         <thead>
                             <tr class="border-b border-slate-200 bg-slate-50 text-slate-700">
                                 <th
@@ -2209,32 +2219,32 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                                     <template v-if="column.key === 'career_status_label' || column.key === 'status_karier'">
                                         <span
                                             v-if="recordIsCombination(row)"
-                                            class="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 border border-indigo-200"
+                                            class="grafik-status inline-flex items-center text-slate-700"
                                             title="Alumni memiliki rekam jejak bekerja/wirausaha sekaligus studi lanjut"
                                         >
                                             Kombinasi: {{ row[column.key] || 'Bekerja + Studi' }}
                                         </span>
                                         <span
                                             v-else-if="String(row[column.key] || '').toLowerCase().includes('pendidikan') || String(row[column.key] || '').toLowerCase().includes('studi')"
-                                            class="inline-flex items-center rounded-md bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 border border-sky-200"
+                                            class="grafik-status inline-flex items-center text-slate-700"
                                         >
                                             Melanjutkan Studi
                                         </span>
                                         <span
                                             v-else-if="String(row[column.key] || '').toLowerCase().includes('founder') || String(row[column.key] || '').toLowerCase().includes('wirausaha')"
-                                            class="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-[#0D542B] border border-emerald-200"
+                                            class="grafik-status inline-flex items-center text-[#0D542B]"
                                         >
                                             Founder / Wirausaha
                                         </span>
                                         <span
                                             v-else-if="String(row[column.key] || '').toLowerCase().includes('freelance')"
-                                            class="inline-flex items-center rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 border border-amber-200"
+                                            class="grafik-status inline-flex items-center text-amber-800"
                                         >
                                             Freelancer
                                         </span>
                                         <span
                                             v-else
-                                            class="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 border border-slate-200"
+                                            class="grafik-status inline-flex items-center text-slate-700"
                                         >
                                             {{ row[column.key] || 'Karyawan' }}
                                         </span>
@@ -2243,19 +2253,19 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                                     <template v-else-if="column.key === 'salary_comparison'">
                                         <span
                                             v-if="row[column.key] === 'above'"
-                                            class="inline-flex items-center rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-[#0D542B] border border-emerald-200"
+                                            class="grafik-status inline-flex items-center text-[#0D542B]"
                                         >
                                             Di atas 1,2× UMP (Memenuhi)
                                         </span>
                                         <span
                                             v-else-if="row[column.key] === 'below'"
-                                            class="inline-flex items-center rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700 border border-slate-200"
+                                            class="grafik-status inline-flex items-center text-slate-700"
                                         >
                                             Di bawah 1,2× UMP
                                         </span>
                                         <span
                                             v-else
-                                            class="inline-flex items-center rounded bg-slate-50 px-2 py-0.5 text-[11px] font-normal text-slate-500 border border-slate-200/60"
+                                            class="grafik-status inline-flex items-center text-slate-500"
                                         >
                                             Belum dapat dibandingkan
                                         </span>
@@ -2263,13 +2273,13 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                                     <template v-else-if="column.key === 'qualifies'">
                                         <span
                                             v-if="row[column.key] === true || row[column.key] === 'Ya'"
-                                            class="inline-flex items-center rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-[#0D542B] border border-emerald-200"
+                                            class="grafik-status inline-flex items-center text-[#0D542B]"
                                         >
                                             Ya
                                         </span>
                                         <span
                                             v-else
-                                            class="inline-flex items-center rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 border border-slate-200"
+                                            class="grafik-status inline-flex items-center text-slate-600"
                                         >
                                             Tidak
                                         </span>
@@ -2290,6 +2300,7 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
 
                 <!-- Pagination tabel detail individu mengikuti label dan kontrol bersama. -->
                 <PaginationControls
+                    chart-style
                     :total="sortedDetailRows.length"
                     :current-page="detailPage"
                     :page-size="detailPageSize"

@@ -27,6 +27,7 @@ import { computed } from 'vue';
 import AnalyticsTabbedContainer from '../AnalyticsTabbedContainer.vue';
 // Mengimpor helper konfigurasi dasar ECharts dan pemformat angka/teks dari modul bersama.
 import {
+    analyticsColors, // Aturan warna bersama semua grafik.
     // Mengimpor fungsi opsi dasar ECharts (font, animasi, tooltip default).
     baseOption,
     // Mengimpor fungsi sanitasi HTML agar karakter khusus di tooltip aman dirender.
@@ -154,9 +155,7 @@ const prodiPipelineData = computed(() => {
 // -----------------------------------------------------------------------------
 // STACKED BAR: Pipeline Rekrutmen per Prodi (100% Horizontal Stacked)
 // Mengamati proporsi proses seleksi kerja: Mengirim Lamaran -> Direspons -> Diwawancara.
-// - Merah (#B91C1C): Mengirim Lamaran (F6)
-// - Kuning (#EAB308): Direspons (F7)
-// - Hijau (#0D542B): Diwawancara (F7a)
+// Tahapan proses bukan penilaian baik atau kurang, jadi memakai hijau muda ke hijau tua.
 // -----------------------------------------------------------------------------
 // Konfigurasi ECharts grafik batang bertumpuk 100% horizontal untuk pipeline rekrutmen per program studi.
 const pipelineStackedBarOption = computed(() => {
@@ -166,10 +165,8 @@ const pipelineStackedBarOption = computed(() => {
     const categories = ['Mengirim Lamaran', 'Direspons', 'Diwawancara'];
     // Kunci field nilai median/jumlah pada payload prodi_pipeline backend.
     const stageKeys = ['dilamar', 'merespon', 'wawancara'];
-    // Warna batang tiap tahap: Merah (#B91C1C), Kuning Emas (#EAB308), Hijau UKDW (#0D542B). Ubah di baris ini untuk mengganti warna tahap.
-    const colors = ['#B91C1C', '#EAB308', '#0D542B'];
-    // Warna teks persentase di dalam segmen batang (teks gelap #1E293B di atas kuning agar kontras terbaca).
-    const labelColors = ['#FFFFFF', '#1E293B', '#FFFFFF'];
+    // Warna batang tiap tahap: hijau pucat, hijau lembut, lalu hijau UKDW untuk tahap terakhir.
+    const colors = [analyticsColors.scaleThree, analyticsColors.scaleFour, analyticsColors.scaleFive];
     // Menghitung total gabungan 3 tahap per prodi untuk penyebut proporsi 100% stacked bar.
     const rows = list.map((item) => {
         const total = Number(item.dilamar || 0) + Number(item.merespon || 0) + Number(item.wawancara || 0);
@@ -255,20 +252,7 @@ const pipelineStackedBarOption = computed(() => {
                     color: colors[index],
                     borderRadius: index === 0 ? [4, 0, 0, 4] : (index === categories.length - 1 ? [0, 4, 4, 0] : [0, 0, 0, 0]),
                 },
-                // Label persentase dan jumlah di dalam segmen (disembunyikan otomatis jika lebar segmen < 8%).
-                label: {
-                    show: true,
-                    position: 'inside',
-                    formatter: ({ data }) => {
-                        const pct = data?.percentage;
-                        const count = data?.count;
-                        if (!pct || pct < 8) return '';
-                        return `${Math.ceil(pct)}% (${fmtCount(count)})`;
-                    },
-                    color: labelColors[index],
-                    fontWeight: 700,
-                    fontSize: 10,
-                },
+                label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
                 // Data segmen tiap prodi lengkap dengan persentase dan stageKey ('f6', 'f7', 'f7a').
                 data: rows.map((item) => {
                     const value = Number(item[key] || 0);
@@ -351,7 +335,7 @@ const scatter1Option = computed(() => {
                 scale: 1.8,
                 focus: 'self',
                 itemStyle: {
-                    borderColor: '#0D542B',
+                    borderColor: '#1E6B37',
                     borderWidth: 2,
                     opacity: 1,
                 },
@@ -369,7 +353,7 @@ const scatter1Option = computed(() => {
             showSymbol: false,
             lineStyle: {
                 type: 'dashed',
-                color: '#0D542B',
+                color: '#1E6B37',
                 width: 2.5,
             },
             tooltip: {
@@ -521,7 +505,7 @@ const scatter2Option = computed(() => {
                 scale: 1.8,
                 focus: 'self',
                 itemStyle: {
-                    borderColor: '#0D542B',
+                    borderColor: '#1E6B37',
                     borderWidth: 2,
                     opacity: 1,
                 },
@@ -539,7 +523,7 @@ const scatter2Option = computed(() => {
             showSymbol: false,
             lineStyle: {
                 type: 'dashed',
-                color: '#0D542B',
+                color: '#1E6B37',
                 width: 2.5,
             },
             tooltip: {
@@ -819,15 +803,7 @@ const conversionBarOption = computed(() => {
                     color: '#CBD5E1',
                     borderRadius: [4, 0, 0, 4],
                 },
-                label: {
-                    show: true,
-                    position: 'inside',
-                    // Sembunyikan teks persentase di dalam batang jika lebarnya < 10% agar tidak bertumpuk.
-                    formatter: ({ value, data }) => value >= 10 ? `${Math.ceil(value)}% (${formatNumber(data?.count || 0, 0)})` : '',
-                    color: '#1E293B',
-                    fontWeight: 600,
-                    fontSize: 11,
-                },
+                label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
                 data: [
                     { value: Number(pct1Belum.toFixed(1)), count: Math.max(0, st1.from_count - st1.to_count) },
                     { value: Number(pct2Belum.toFixed(1)), count: Math.max(0, st2.from_count - st2.to_count) },
@@ -840,17 +816,10 @@ const conversionBarOption = computed(() => {
                 barMaxWidth: 28,
                 itemStyle: {
                     // Warna segmen berhasil lolos: Hijau UKDW (#0D542B). Ubah kode hex ini untuk mengganti warna.
-                    color: '#0D542B',
+                    color: '#1E6B37',
                     borderRadius: [0, 4, 4, 0],
                 },
-                label: {
-                    show: true,
-                    position: 'inside',
-                    formatter: ({ value, data }) => value >= 10 ? `${Math.ceil(value)}% (${formatNumber(data?.count || 0, 0)})` : '',
-                    color: '#FFFFFF',
-                    fontWeight: 600,
-                    fontSize: 11,
-                },
+                label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
                 data: [
                     { value: Number(pct1.toFixed(1)), count: st1.to_count },
                     { value: Number(pct2.toFixed(1)), count: st2.to_count },
@@ -918,8 +887,8 @@ const stagesBarOption = computed(() => {
             value: Math.ceil(med),
             pct: Math.ceil((med / baseMedian) * 100),
             count: item.count,
-            // Ubah kode hex '#0D542B' di baris ini jika ingin mengganti warna batang Median Universitas.
-            itemStyle: { color: '#0D542B', borderRadius: [0, 4, 4, 0] },
+            // Ubah kode hex '#1E6B37' di baris ini jika ingin mengganti warna batang Median Universitas.
+            itemStyle: { color: '#1E6B37', borderRadius: [0, 4, 4, 0] },
         };
     });
 
@@ -965,7 +934,7 @@ const stagesBarOption = computed(() => {
                 position: 'right',
                 fontWeight: 'bold',
                 // Warna teks label angka kanan (#0D542B); ubah kode hex ini untuk mengganti warna label.
-                color: '#0D542B',
+                color: '#1E6B37',
                 formatter: ({ value, data }) => `${data?.pct ?? 0}% (${formatNumber(Math.ceil(value), 0)})`,
             },
         }],

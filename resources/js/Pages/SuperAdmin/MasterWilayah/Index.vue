@@ -359,7 +359,7 @@ const confirmDeleteProvinsi = (prov) => {
         html: `Apakah Anda yakin ingin menghapus data provinsi <b>${prov.nama_provinsi}</b> (Kode: <code>${prov.kode_provinsi}</code>)?`,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#DC2626',
+        confirmButtonColor: '#B42318',
         cancelButtonColor: '#6B7280',
         confirmButtonText: 'Ya, Hapus',
         cancelButtonText: 'Batal',
@@ -473,7 +473,7 @@ const confirmDeleteKabupaten = (kab) => {
         html: `Apakah Anda yakin ingin menghapus data <b>${kab.nama_kabupaten}</b> (Kode: <code>${kab.kode_kabupaten}</code>)?`,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#DC2626',
+        confirmButtonColor: '#B42318',
         cancelButtonColor: '#6B7280',
         confirmButtonText: 'Ya, Hapus',
         cancelButtonText: 'Batal',
@@ -574,7 +574,7 @@ const confirmDeleteUmp = (umpItem) => {
         html: `Apakah Anda yakin ingin menghapus ketetapan UMP <b>${umpItem.nama_provinsi}</b> tahun <b>${umpItem.tahun}</b>?`,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#DC2626',
+        confirmButtonColor: '#B42318',
         cancelButtonColor: '#6B7280',
         confirmButtonText: 'Ya, Hapus',
         cancelButtonText: 'Batal',
@@ -608,7 +608,7 @@ const confirmResetYearUmp = () => {
         html: `Apakah Anda yakin ingin menghapus <b>semua ketetapan UMP (${configuredCount} provinsi)</b> untuk tahun <b>${selectedYear.value}</b>?<br><br><span class="text-xs text-slate-500">Tindakan ini akan mengosongkan seluruh penetapan UMP pada tahun ${selectedYear.value}. Anda dapat menyalin atau mengaturnya kembali kapan saja.</span>`,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#DC2626',
+        confirmButtonColor: '#B42318',
         cancelButtonColor: '#6B7280',
         confirmButtonText: 'Ya, Hapus Semua',
         cancelButtonText: 'Batal',
@@ -795,7 +795,7 @@ const confirmDeleteNegara = (item) => {
         html: `Apakah Anda yakin ingin menghapus data negara <b>${item.nama_negara}</b> (${item.kode_negara})?`,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#DC2626',
+        confirmButtonColor: '#B42318',
         cancelButtonColor: '#6B7280',
         confirmButtonText: 'Ya, Hapus',
         cancelButtonText: 'Batal',
@@ -854,7 +854,7 @@ const confirmDeleteNegara = (item) => {
                             v-if="currentTab === 'provinsi'"
                             type="button"
                             @click="openCreateProvinsi"
-                            class="px-4 py-2 bg-white text-[#0D542B] hover:bg-emerald-50 font-bold text-xs rounded-lg transition-colors flex items-center gap-2 cursor-pointer shadow-sm"
+                            class="tombol"
                         >
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -866,7 +866,7 @@ const confirmDeleteNegara = (item) => {
                             v-if="currentTab === 'kabupaten'"
                             type="button"
                             @click="openCreateKabupaten"
-                            class="px-4 py-2 bg-white text-[#0D542B] hover:bg-emerald-50 font-bold text-xs rounded-lg transition-colors flex items-center gap-2 cursor-pointer shadow-sm"
+                            class="tombol"
                         >
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -878,7 +878,7 @@ const confirmDeleteNegara = (item) => {
                             v-if="currentTab === 'negara'"
                             type="button"
                             @click="openCreateNegara"
-                            class="px-4 py-2 bg-white text-[#0D542B] hover:bg-emerald-50 font-bold text-xs rounded-lg transition-colors flex items-center gap-2 cursor-pointer shadow-sm"
+                            class="tombol"
                         >
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -890,7 +890,7 @@ const confirmDeleteNegara = (item) => {
                             <button
                                 type="button"
                                 @click="openCreateUmp"
-                                class="px-4 py-2 bg-white text-[#0D542B] hover:bg-emerald-50 font-bold text-xs rounded-lg transition-colors flex items-center gap-2 cursor-pointer shadow-sm"
+                                class="tombol"
                             >
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -901,10 +901,10 @@ const confirmDeleteNegara = (item) => {
                             <button
                                 type="button"
                                 @click="openCopyYearModal"
-                                class="px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-lg text-xs font-semibold shadow-xs transition-colors cursor-pointer flex items-center gap-1.5"
+                                class="tombol tombol-sekunder"
                                 title="Salin ketetapan UMP dari satu tahun ke tahun lainnya"
                             >
-                                <svg class="w-4 h-4 text-emerald-100" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2" />
                                 </svg>
                                 <span>Salin UMP Tahun</span>
@@ -914,10 +914,10 @@ const confirmDeleteNegara = (item) => {
                                 v-if="stats.total_ump_configured > 0"
                                 type="button"
                                 @click="confirmResetYearUmp"
-                                class="px-3.5 py-2 bg-red-600/80 hover:bg-red-600 text-white border border-red-500/40 rounded-lg text-xs font-semibold shadow-xs transition-colors cursor-pointer flex items-center gap-1.5"
+                                class="tombol tombol-bahaya"
                                 :title="`Kosongkan seluruh penetapan UMP tahun ${selectedYear}`"
                             >
-                                <svg class="w-4 h-4 text-red-100" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                 </svg>
                                 <span>Reset UMP {{ selectedYear }}</span>
@@ -967,46 +967,46 @@ const confirmDeleteNegara = (item) => {
                     </div>
                 </div>
 
-                <!-- TABS NAVIGASI RESMI: 2-tone clean styling -->
-                <div class="bg-white p-2 rounded-xl border border-gray-300 shadow-2xs flex items-center gap-2 overflow-x-auto">
+                <!-- Navigasi tab -->
+                <div class="grafik-pilihan">
                     <button
                         type="button"
                         @click="switchTab('provinsi')"
-                        class="px-4 py-2 text-xs font-bold rounded-lg transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
-                        :class="currentTab === 'provinsi' ? 'bg-[#0D542B] text-white shadow-xs' : 'text-gray-600 hover:bg-gray-100'"
+                        class="grafik-pilihan-item"
+                        :class="{ 'grafik-pilihan-aktif': currentTab === 'provinsi' }"
                     >
                         <span>Master Provinsi</span>
-                        <span class="px-2 py-0.5 rounded text-[11px] font-semibold" :class="currentTab === 'provinsi' ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-700'">{{ stats.total_provinsi }}</span>
+                        <span class="tabular-nums">{{ stats.total_provinsi }}</span>
                     </button>
 
                     <button
                         type="button"
                         @click="switchTab('kabupaten')"
-                        class="px-4 py-2 text-xs font-bold rounded-lg transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
-                        :class="currentTab === 'kabupaten' ? 'bg-[#0D542B] text-white shadow-xs' : 'text-gray-600 hover:bg-gray-100'"
+                        class="grafik-pilihan-item"
+                        :class="{ 'grafik-pilihan-aktif': currentTab === 'kabupaten' }"
                     >
                         <span>Master Kabupaten / Kota</span>
-                        <span class="px-2 py-0.5 rounded text-[11px] font-semibold" :class="currentTab === 'kabupaten' ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-700'">{{ stats.total_kabupaten }}</span>
+                        <span class="tabular-nums">{{ stats.total_kabupaten }}</span>
                     </button>
 
                     <button
                         type="button"
                         @click="switchTab('negara')"
-                        class="px-4 py-2 text-xs font-bold rounded-lg transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
-                        :class="currentTab === 'negara' ? 'bg-[#0D542B] text-white shadow-xs' : 'text-gray-600 hover:bg-gray-100'"
+                        class="grafik-pilihan-item"
+                        :class="{ 'grafik-pilihan-aktif': currentTab === 'negara' }"
                     >
                         <span>Master Negara</span>
-                        <span class="px-2 py-0.5 rounded text-[11px] font-semibold" :class="currentTab === 'negara' ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-700'">{{ stats.total_negara || 0 }}</span>
+                        <span class="tabular-nums">{{ stats.total_negara || 0 }}</span>
                     </button>
 
                     <button
                         type="button"
                         @click="switchTab('ump')"
-                        class="px-4 py-2 text-xs font-bold rounded-lg transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
-                        :class="currentTab === 'ump' ? 'bg-[#0D542B] text-white shadow-xs' : 'text-gray-600 hover:bg-gray-100'"
+                        class="grafik-pilihan-item"
+                        :class="{ 'grafik-pilihan-aktif': currentTab === 'ump' }"
                     >
                         <span>Upah Minimum Provinsi (UMP)</span>
-                        <span class="px-2 py-0.5 rounded text-[11px] font-semibold" :class="currentTab === 'ump' ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-700'">Tahun {{ selectedYear }}</span>
+                        <span class="tabular-nums">Tahun {{ selectedYear }}</span>
                     </button>
                 </div>
 
@@ -1121,7 +1121,7 @@ const confirmDeleteNegara = (item) => {
                     <button
                         v-if="search || selectedProvinsiId || selectedBenua || (currentTab === 'ump' && filterStatusUmp !== 'all')"
                         @click="resetFilters"
-                        class="text-[#0D542B] font-semibold hover:underline cursor-pointer"
+                        class="tombol tombol-sekunder tombol-kecil"
                     >
                         Reset Filter
                     </button>
@@ -1131,7 +1131,7 @@ const confirmDeleteNegara = (item) => {
                 <!-- TABEL 1: MASTER PROVINSI                                -->
                 <!-- ======================================================== -->
                 <div v-if="currentTab === 'provinsi'" class="bg-white rounded-xl border border-gray-300 overflow-x-auto shadow-2xs">
-                    <table class="w-full min-w-full text-left border-collapse border border-gray-300 text-xs bg-white">
+                    <table class="tabel-admin w-full min-w-full text-left border-collapse border border-gray-300 text-xs bg-white">
                         <thead>
                             <tr class="bg-gray-100 text-gray-800 font-semibold border-b border-gray-300 text-[11px] whitespace-nowrap">
                                 <th class="border border-gray-300 px-2.5 py-2 text-center w-12 whitespace-nowrap">No</th>
@@ -1162,7 +1162,7 @@ const confirmDeleteNegara = (item) => {
                                     {{ prov.nama_provinsi }}
                                 </td>
                                 <td class="border border-gray-300 px-3 py-2 text-center">
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-gray-100 text-gray-700 border border-gray-200">
+                                    <span class="text-[11px] font-semibold text-gray-700">
                                         {{ prov.total_kabupaten }} Daerah
                                     </span>
                                 </td>
@@ -1172,7 +1172,7 @@ const confirmDeleteNegara = (item) => {
                                         <button
                                             type="button"
                                             @click="openEditProvinsi(prov)"
-                                            class="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                                            class="tombol tombol-ikon tombol-sekunder"
                                             title="Edit Provinsi"
                                         >
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1184,7 +1184,7 @@ const confirmDeleteNegara = (item) => {
                                         <button
                                             type="button"
                                             @click="confirmDeleteProvinsi(prov)"
-                                            class="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                            class="tombol tombol-ikon tombol-bahaya"
                                             title="Hapus Provinsi"
                                         >
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1203,7 +1203,7 @@ const confirmDeleteNegara = (item) => {
                 <!-- ======================================================== -->
                 <div v-if="currentTab === 'kabupaten'" class="space-y-4">
                     <div class="bg-white rounded-xl border border-gray-300 overflow-x-auto shadow-2xs">
-                        <table class="w-full min-w-full text-left border-collapse border border-gray-300 text-xs bg-white">
+                        <table class="tabel-admin w-full min-w-full text-left border-collapse border border-gray-300 text-xs bg-white">
                             <thead>
                                 <tr class="bg-gray-100 text-gray-800 font-semibold border-b border-gray-300 text-[11px] whitespace-nowrap">
                                     <th class="border border-gray-300 px-2.5 py-2 text-center w-12 whitespace-nowrap">No</th>
@@ -1234,7 +1234,7 @@ const confirmDeleteNegara = (item) => {
                                         {{ kab.nama_kabupaten }}
                                     </td>
                                     <td class="border border-gray-300 px-3 py-2 text-gray-700">
-                                        <span class="inline-flex items-center font-mono text-[11px] font-bold text-gray-700 bg-gray-100 px-1.5 py-0.5 rounded border border-gray-200 mr-1.5">
+                                        <span class="font-mono text-[11px] font-bold text-gray-700 mr-1.5">
                                             {{ kab.kode_provinsi }}
                                         </span>
                                         <span>{{ kab.nama_provinsi }}</span>
@@ -1245,7 +1245,7 @@ const confirmDeleteNegara = (item) => {
                                             <button
                                                 type="button"
                                                 @click="openEditKabupaten(kab)"
-                                                class="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                                                class="tombol tombol-ikon tombol-sekunder"
                                                 title="Edit Kabupaten/Kota"
                                             >
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1257,7 +1257,7 @@ const confirmDeleteNegara = (item) => {
                                             <button
                                                 type="button"
                                                 @click="confirmDeleteKabupaten(kab)"
-                                                class="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                                class="tombol tombol-ikon tombol-bahaya"
                                                 title="Hapus Kabupaten/Kota"
                                             >
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1272,14 +1272,14 @@ const confirmDeleteNegara = (item) => {
                     </div>
 
                     <!-- Pagination kabupaten/kota memakai kontrol bersama. -->
-                    <PaginationControls :pagination="kabupatens" summary-label="kabupaten/kota" />
+                    <PaginationControls class="px-4 pb-3" :pagination="kabupatens" summary-label="kabupaten/kota" />
                 </div>
 
                 <!-- ======================================================== -->
                 <!-- TABEL 3: STANDAR UMP PER PROVINSI                       -->
                 <!-- ======================================================== -->
                 <div v-if="currentTab === 'ump'" class="bg-white rounded-xl border border-gray-300 overflow-x-auto shadow-2xs">
-                    <table class="w-full min-w-full text-left border-collapse border border-gray-300 text-xs bg-white">
+                    <table class="tabel-admin w-full min-w-full text-left border-collapse border border-gray-300 text-xs bg-white">
                         <thead>
                             <tr class="bg-gray-100 text-gray-800 font-semibold border-b border-gray-300 text-[11px] whitespace-nowrap">
                                 <th class="border border-gray-300 px-2.5 py-2 text-center w-12 whitespace-nowrap">No</th>
@@ -1333,7 +1333,7 @@ const confirmDeleteNegara = (item) => {
                                             <button
                                                 type="button"
                                                 @click="openConfigureUmp(u)"
-                                                class="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                                                class="tombol tombol-ikon tombol-sekunder"
                                                 title="Ubah Ketetapan UMP"
                                             >
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1345,7 +1345,7 @@ const confirmDeleteNegara = (item) => {
                                             <button
                                                 type="button"
                                                 @click="confirmDeleteUmp(u)"
-                                                class="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                                class="tombol tombol-ikon tombol-bahaya"
                                                 title="Hapus Ketetapan UMP"
                                             >
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1359,7 +1359,7 @@ const confirmDeleteNegara = (item) => {
                                             v-else
                                             type="button"
                                             @click="openConfigureUmp(u)"
-                                            class="p-1.5 text-gray-600 hover:text-[#0D542B] hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+                                            class="tombol tombol-ikon tombol-sekunder"
                                             title="Tetapkan UMP"
                                         >
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1377,7 +1377,7 @@ const confirmDeleteNegara = (item) => {
                 <!-- TABEL 3: MASTER NEGARA                                  -->
                 <!-- ======================================================== -->
                 <div v-if="currentTab === 'negara'" class="bg-white rounded-xl border border-gray-300 overflow-x-auto shadow-2xs">
-                    <table class="w-full min-w-full text-left border-collapse border border-gray-300 text-xs bg-white">
+                    <table class="tabel-admin w-full min-w-full text-left border-collapse border border-gray-300 text-xs bg-white">
                         <thead>
                             <tr class="bg-gray-100 text-gray-800 font-semibold border-b border-gray-300 text-[11px] whitespace-nowrap">
                                 <th class="border border-gray-300 px-2.5 py-2 text-center w-12 whitespace-nowrap">No</th>
@@ -1404,10 +1404,10 @@ const confirmDeleteNegara = (item) => {
                                     {{ ((negaras.current_page - 1) * negaras.per_page) + idx + 1 }}
                                 </td>
                                 <td class="border border-gray-300 px-3 py-2 font-mono text-gray-900">
-                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold bg-slate-100 text-slate-800 border border-slate-300">
+                                    <span class="text-[11px] font-bold text-slate-800">
                                         {{ n.kode_negara }}
                                     </span>
-                                    <span v-if="n.kode_iso3" class="ml-1 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-50 text-gray-600 border border-gray-200">
+                                    <span v-if="n.kode_iso3" class="ml-1 text-[10px] font-medium text-gray-600">
                                         {{ n.kode_iso3 }}
                                     </span>
                                 </td>
@@ -1418,7 +1418,7 @@ const confirmDeleteNegara = (item) => {
                                     {{ n.nama_resmi || '-' }}
                                 </td>
                                 <td class="border border-gray-300 px-3 py-2">
-                                    <span v-if="n.benua" class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                    <span v-if="n.benua" class="text-[10px] font-semibold text-emerald-800">
                                         {{ n.benua }}
                                     </span>
                                     <span v-else class="text-gray-400">-</span>
@@ -1432,7 +1432,7 @@ const confirmDeleteNegara = (item) => {
                                         <button
                                             type="button"
                                             @click="openEditNegara(n)"
-                                            class="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                                            class="tombol tombol-ikon tombol-sekunder"
                                             title="Edit Data Negara"
                                         >
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1444,7 +1444,7 @@ const confirmDeleteNegara = (item) => {
                                         <button
                                             type="button"
                                             @click="confirmDeleteNegara(n)"
-                                            class="p-1.5 text-gray-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                            class="tombol tombol-ikon tombol-bahaya"
                                             title="Hapus Negara"
                                         >
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1458,7 +1458,7 @@ const confirmDeleteNegara = (item) => {
                     </table>
 
                     <!-- Pagination master negara memakai kontrol bersama. -->
-                    <PaginationControls :pagination="negaras" summary-label="negara" />
+                    <PaginationControls class="px-4 pb-3" :pagination="negaras" summary-label="negara" />
                 </div>
             </main>
         </div>
@@ -1481,7 +1481,7 @@ const confirmDeleteNegara = (item) => {
                     <button
                         type="button"
                         @click="showProvinsiModal = false"
-                        class="text-gray-400 hover:text-gray-600 cursor-pointer p-1 rounded-md hover:bg-gray-200/50"
+                        class="tombol tombol-ikon tombol-sekunder"
                     >
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -1521,14 +1521,14 @@ const confirmDeleteNegara = (item) => {
                         <button
                             type="button"
                             @click="showProvinsiModal = false"
-                            class="px-3.5 py-2 text-xs text-gray-600 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                            class="tombol tombol-sekunder"
                         >
                             Batal
                         </button>
                         <button
                             type="submit"
                             :disabled="isSubmitting"
-                            class="px-4 py-2 text-xs font-bold bg-[#0D542B] text-white rounded-lg hover:bg-[#0a4222] transition-colors cursor-pointer disabled:opacity-50 shadow-2xs"
+                            class="tombol"
                         >
                             {{ isSubmitting ? 'Menyimpan...' : (isEditingProvinsi ? 'Perbarui Provinsi' : 'Simpan Provinsi') }}
                         </button>
@@ -1555,7 +1555,7 @@ const confirmDeleteNegara = (item) => {
                     <button
                         type="button"
                         @click="showKabupatenModal = false"
-                        class="text-gray-400 hover:text-gray-600 cursor-pointer p-1 rounded-md hover:bg-gray-200/50"
+                        class="tombol tombol-ikon tombol-sekunder"
                     >
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -1611,14 +1611,14 @@ const confirmDeleteNegara = (item) => {
                         <button
                             type="button"
                             @click="showKabupatenModal = false"
-                            class="px-3.5 py-2 text-xs text-gray-600 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                            class="tombol tombol-sekunder"
                         >
                             Batal
                         </button>
                         <button
                             type="submit"
                             :disabled="isSubmitting"
-                            class="px-4 py-2 text-xs font-bold bg-[#0D542B] text-white rounded-lg hover:bg-[#0a4222] transition-colors cursor-pointer disabled:opacity-50 shadow-2xs"
+                            class="tombol"
                         >
                             {{ isSubmitting ? 'Menyimpan...' : (isEditingKabupaten ? 'Perbarui Kabupaten' : 'Simpan Kabupaten') }}
                         </button>
@@ -1645,7 +1645,7 @@ const confirmDeleteNegara = (item) => {
                     <button
                         type="button"
                         @click="showUmpModal = false"
-                        class="text-gray-400 hover:text-gray-600 cursor-pointer p-1 rounded-md hover:bg-gray-200/50"
+                        class="tombol tombol-ikon tombol-sekunder"
                     >
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -1696,7 +1696,7 @@ const confirmDeleteNegara = (item) => {
                                 required
                             />
                         </div>
-                        <div v-if="formUmp.besaran" class="mt-1 text-xs text-emerald-800 font-bold bg-emerald-50 px-2 py-1 rounded border border-emerald-200">
+                        <div v-if="formUmp.besaran" class="inline-block mt-1 text-xs text-emerald-800 font-bold">
                             Pratinjau: {{ formatRupiah(formUmp.besaran) }}
                         </div>
                     </div>
@@ -1717,14 +1717,14 @@ const confirmDeleteNegara = (item) => {
                         <button
                             type="button"
                             @click="showUmpModal = false"
-                            class="px-3.5 py-2 text-xs text-gray-600 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                            class="tombol tombol-sekunder"
                         >
                             Batal
                         </button>
                         <button
                             type="submit"
                             :disabled="isSubmitting"
-                            class="px-4 py-2 text-xs font-bold bg-[#0D542B] text-white rounded-lg hover:bg-[#0a4222] transition-colors cursor-pointer disabled:opacity-50 shadow-2xs"
+                            class="tombol"
                         >
                             {{ isSubmitting ? 'Menyimpan...' : 'Simpan Ketetapan UMP' }}
                         </button>
@@ -1751,7 +1751,7 @@ const confirmDeleteNegara = (item) => {
                     <button
                         type="button"
                         @click="showCopyYearModal = false"
-                        class="text-gray-400 hover:text-gray-600 cursor-pointer p-1 rounded-md hover:bg-gray-200/50"
+                        class="tombol tombol-ikon tombol-sekunder"
                     >
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -1812,14 +1812,14 @@ const confirmDeleteNegara = (item) => {
                         <button
                             type="button"
                             @click="showCopyYearModal = false"
-                            class="px-3.5 py-2 text-xs text-gray-600 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                            class="tombol tombol-sekunder"
                         >
                             Batal
                         </button>
                         <button
                             type="submit"
                             :disabled="isSubmitting"
-                            class="px-4 py-2 text-xs font-bold bg-[#0D542B] text-white rounded-lg hover:bg-[#0a4222] transition-colors cursor-pointer disabled:opacity-50 shadow-2xs"
+                            class="tombol"
                         >
                             {{ isSubmitting ? 'Memproses...' : 'Mulai Salin Data' }}
                         </button>
@@ -1847,7 +1847,7 @@ const confirmDeleteNegara = (item) => {
                     <button
                         type="button"
                         @click="showNegaraModal = false"
-                        class="text-gray-400 hover:text-gray-600 cursor-pointer p-1 rounded-md hover:bg-gray-200/50"
+                        class="tombol tombol-ikon tombol-sekunder"
                     >
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -1947,14 +1947,14 @@ const confirmDeleteNegara = (item) => {
                         <button
                             type="button"
                             @click="showNegaraModal = false"
-                            class="px-3.5 py-2 text-xs text-gray-600 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                            class="tombol tombol-sekunder"
                         >
                             Batal
                         </button>
                         <button
                             type="submit"
                             :disabled="isSubmitting"
-                            class="px-4 py-2 text-xs font-bold bg-[#0D542B] text-white rounded-lg hover:bg-[#0a4222] transition-colors cursor-pointer disabled:opacity-50 shadow-2xs"
+                            class="tombol"
                         >
                             {{ isSubmitting ? 'Menyimpan...' : (isEditingNegara ? 'Simpan Perubahan' : 'Tambahkan Negara') }}
                         </button>

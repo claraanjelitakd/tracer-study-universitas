@@ -55,7 +55,7 @@ const emit = defineEmits(['prev']);
             type="button"
             @click="emit('prev')"
             :disabled="activeSectionIndex === 0"
-            class="hidden md:flex fixed left-8 bottom-8 z-40 w-14 h-14 rounded-full justify-center items-center bg-[#FFD700] text-[#005B3C] shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all disabled:opacity-0 disabled:pointer-events-none group border-0 cursor-pointer"
+            class="hidden lg:flex fixed left-8 bottom-8 z-40 w-14 h-14 rounded-full justify-center items-center bg-[#FFD700] text-[#0D542B] shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all disabled:opacity-0 disabled:pointer-events-none group border-0 cursor-pointer"
             title="Kembali ke Bagian Sebelumnya"
         >
             <svg class="w-7 h-7 pr-0.5 group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -67,7 +67,7 @@ const emit = defineEmits(['prev']);
         <button 
             type="submit"
             :disabled="isProcessing"
-            class="hidden md:flex fixed right-8 bottom-8 z-40 w-14 h-14 rounded-full justify-center items-center bg-[#005B3C] text-white shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed group border-0 cursor-pointer"
+            class="hidden lg:flex fixed right-8 bottom-8 z-40 w-14 h-14 rounded-full justify-center items-center bg-[#0D542B] text-white shadow-lg hover:shadow-xl hover:scale-105 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed group border-0 cursor-pointer"
             :title="isLastVisibleSection ? 'Selesai & Simpan Seluruh Kuesioner' : 'Lanjutkan ke Bagian Berikutnya'"
         >
             <!-- Ikon Panah Kanan (>) ditampilkan jika belum di bagian terakhir -->
@@ -83,13 +83,13 @@ const emit = defineEmits(['prev']);
         <!-- =============================================================================================== -->
         <!-- 2. BOTTOM BAR NAVIGASI MOBILE / SMARTPHONE (Bilah Tetap di Bagian Bawah Layar)                  -->
         <!-- =============================================================================================== -->
-        <div class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 px-3 py-2 flex items-center justify-between gap-2 shadow-[0_-4px_16px_rgba(0,0,0,0.08)]">
+        <div class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-gray-200 px-3 py-2 flex items-center justify-between gap-2 shadow-[0_-4px_16px_rgba(0,0,0,0.08)]">
             <!-- 2.1 Tombol Kembali Mobile (<) -->
             <button 
                 type="button"
                 @click="emit('prev')"
                 :disabled="activeSectionIndex === 0"
-                class="px-3.5 py-2 rounded-xl flex items-center gap-1.5 bg-[#FFD700] text-[#005B3C] font-black text-xs shadow-xs active:scale-95 transition-all disabled:opacity-0 disabled:pointer-events-none cursor-pointer"
+                class="px-3.5 py-2 rounded-xl flex items-center gap-1.5 bg-[#FFD700] text-[#0D542B] font-black text-xs shadow-xs active:scale-95 transition-all disabled:opacity-0 disabled:pointer-events-none cursor-pointer"
             >
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5" d="M15 19l-7-7 7-7"></path>
@@ -98,7 +98,7 @@ const emit = defineEmits(['prev']);
             </button>
 
             <!-- 2.2 Indikator Bagian Mobile di Posisi Tengah -->
-            <span class="text-[11px] font-bold text-gray-500">
+            <span class="text-xs font-bold text-gray-500">
                 Bagian {{ activeSectionIndex + 1 }} / {{ totalSections }}
             </span>
 
@@ -106,7 +106,7 @@ const emit = defineEmits(['prev']);
             <button 
                 type="submit"
                 :disabled="isProcessing"
-                class="py-2 px-4 rounded-xl flex items-center justify-center gap-1.5 bg-[#005B3C] text-white font-black text-xs shadow-sm active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
+                class="py-2 px-4 rounded-xl flex items-center justify-center gap-1.5 bg-[#0D542B] text-white font-black text-xs shadow-sm active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
             >
                 <!-- Teks Lanjut / Selesai -->
                 <span v-if="!isLastVisibleSection">Lanjut</span>

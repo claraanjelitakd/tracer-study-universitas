@@ -784,7 +784,7 @@ const confirmDeleteCompany = (company) => {
         html: `Apakah Anda yakin ingin menghapus data instansi <b>"${company.nama_perusahaan}"</b>?<br><span class="text-xs text-slate-500 mt-2 block">Data yang dihapus tidak dapat dipulihkan kembali.</span>`,
         icon: 'warning',
         showCancelButton: true,
-        confirmButtonColor: '#DC2626',
+        confirmButtonColor: '#B42318',
         cancelButtonColor: '#6B7280',
         confirmButtonText: 'Ya, Hapus',
         cancelButtonText: 'Batal',
@@ -1455,7 +1455,7 @@ const rejectActiveUpdateRequest = () => {
                                 <span>Dashboard</span>
                             </Link>
                             <span class="text-emerald-300/60">/</span>
-                            <span class="text-white font-bold bg-white/10 px-2 py-0.5 rounded-md">Master Perusahaan</span>
+                            <span class="text-white font-bold">Master Perusahaan</span>
                         </nav>
 
                         <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight">
@@ -1471,7 +1471,7 @@ const rejectActiveUpdateRequest = () => {
                                 type="button"
                                 v-if="canCreate"
                                 @click="openCreateModal"
-                                class="px-4 py-2 bg-white text-[#0D542B] hover:bg-emerald-50 font-bold text-xs rounded-lg transition-colors flex items-center gap-2 cursor-pointer shadow-sm"
+                                class="tombol"
                                 title="Tambah entri perusahaan baru ke master data resmi"
                             >
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1486,81 +1486,71 @@ const rejectActiveUpdateRequest = () => {
 
             <!-- Main Content Container dengan Negative Top Margin (-mt-10) Menumpuk Header Hijau -->
             <main class="admin-page-main w-full -mt-10 px-4 sm:px-6 lg:px-8 space-y-6 pb-12">
-                <!-- 5 Kartu Statistik Interaktif & Filter Cepat (Bisa Diklik!) -->
+                <!-- 5 kartu statistik; penyaringan lewat tombol di bagian bawah kartu -->
                 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
                     <!-- 1. Total Institusi (Filter: Semua Status) -->
-                    <div
-                        @click="filterByStatus('all')"
-                        class="bg-white rounded-xl p-4.5 border cursor-pointer transition-all select-none"
-                        :class="statusFilter === 'all' ? 'border-[#0D542B] ring-1 ring-[#0D542B] shadow-xs' : 'border-slate-200 hover:border-slate-300 shadow-2xs'"
-                        title="Klik untuk menampilkan seluruh perusahaan"
-                    >
+                    <div class="flex flex-col bg-white rounded-xl p-4.5 border border-slate-200 shadow-xs">
                         <div class="flex items-center justify-between gap-1.5">
                             <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Perusahaan</p>
-                            <span v-if="statusFilter === 'all'" class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#0D542B] text-white">Aktif</span>
                         </div>
                         <p class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1.5">{{ stats.total_all }}</p>
                         <p class="text-xs text-slate-500 mt-1">Semua data terdaftar</p>
+                        <div class="mt-auto pt-3">
+                            <span v-if="statusFilter === 'all'" class="flex min-h-8 items-center text-xs font-bold text-[#0D542B]">Sedang ditampilkan</span>
+                            <button v-else type="button" @click="filterByStatus('all')" class="tombol tombol-sekunder tombol-kecil">Tampilkan</button>
+                        </div>
                     </div>
 
                     <!-- 2. Menunggu Peninjauan (Filter: Menunggu Verifikasi) -->
-                    <div
-                        @click="filterByStatus('Menunggu Verifikasi')"
-                        class="bg-white rounded-xl p-4.5 border cursor-pointer transition-all select-none flex flex-col justify-between"
-                        :class="statusFilter === 'Menunggu Verifikasi' ? 'border-[#0D542B] ring-1 ring-[#0D542B] shadow-xs' : 'border-slate-200 hover:border-slate-300 shadow-2xs'"
-                        title="Klik untuk memfilter perusahaan yang menunggu verifikasi"
-                    >
+                    <div class="flex flex-col bg-white rounded-xl p-4.5 border border-slate-200 shadow-xs">
                         <div class="flex items-center justify-between gap-1.5">
                             <p class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">Menunggu Peninjauan</p>
-                            <span v-if="statusFilter === 'Menunggu Verifikasi'" class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#0D542B] text-white">Aktif</span>
                         </div>
                         <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight mt-1.5">{{ stats.total_pending_all }}</p>
                         <p class="text-xs text-slate-500 mt-1">Perlu tindakan verifikasi</p>
+                        <div class="mt-auto pt-3">
+                            <span v-if="statusFilter === 'Menunggu Verifikasi'" class="flex min-h-8 items-center text-xs font-bold text-[#0D542B]">Sedang ditampilkan</span>
+                            <button v-else type="button" @click="filterByStatus('Menunggu Verifikasi')" class="tombol tombol-sekunder tombol-kecil">Tampilkan</button>
+                        </div>
                     </div>
 
                     <!-- 3. Master Terverifikasi (Filter: Terverifikasi) -->
-                    <div
-                        @click="filterByStatus('Terverifikasi')"
-                        class="bg-white rounded-xl p-4.5 border cursor-pointer transition-all select-none flex flex-col justify-between"
-                        :class="statusFilter === 'Terverifikasi' ? 'border-[#0D542B] ring-1 ring-[#0D542B] shadow-xs' : 'border-slate-200 hover:border-slate-300 shadow-2xs'"
-                        title="Klik untuk memfilter master perusahaan resmi terverifikasi"
-                    >
+                    <div class="flex flex-col bg-white rounded-xl p-4.5 border border-slate-200 shadow-xs">
                         <div class="flex items-center justify-between gap-1.5">
                             <p class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">Master Terverifikasi</p>
-                            <span v-if="statusFilter === 'Terverifikasi'" class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#0D542B] text-white">Aktif</span>
                         </div>
                         <p class="text-2xl sm:text-3xl font-extrabold text-[#0D542B] tracking-tight mt-1.5">{{ stats.total_verified }}</p>
                         <p class="text-xs text-slate-500 mt-1">Mitra sah universitas</p>
+                        <div class="mt-auto pt-3">
+                            <span v-if="statusFilter === 'Terverifikasi'" class="flex min-h-8 items-center text-xs font-bold text-[#0D542B]">Sedang ditampilkan</span>
+                            <button v-else type="button" @click="filterByStatus('Terverifikasi')" class="tombol tombol-sekunder tombol-kecil">Tampilkan</button>
+                        </div>
                     </div>
 
                     <!-- 4. Usulan Ditolak (Filter: Ditolak) -->
-                    <div
-                        @click="filterByStatus('Ditolak')"
-                        class="bg-white rounded-xl p-4.5 border cursor-pointer transition-all select-none flex flex-col justify-between"
-                        :class="statusFilter === 'Ditolak' ? 'border-[#0D542B] ring-1 ring-[#0D542B] shadow-xs' : 'border-slate-200 hover:border-slate-300 shadow-2xs'"
-                        title="Klik untuk memfilter pengajuan yang ditolak"
-                    >
+                    <div class="flex flex-col bg-white rounded-xl p-4.5 border border-slate-200 shadow-xs">
                         <div class="flex items-center justify-between gap-1.5">
                             <p class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">Usulan Ditolak</p>
-                            <span v-if="statusFilter === 'Ditolak'" class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#0D542B] text-white">Aktif</span>
                         </div>
                         <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight mt-1.5">{{ stats.total_rejected }}</p>
                         <p class="text-xs text-slate-500 mt-1">Tidak memenuhi syarat</p>
+                        <div class="mt-auto pt-3">
+                            <span v-if="statusFilter === 'Ditolak'" class="flex min-h-8 items-center text-xs font-bold text-[#0D542B]">Sedang ditampilkan</span>
+                            <button v-else type="button" @click="filterByStatus('Ditolak')" class="tombol tombol-sekunder tombol-kecil">Tampilkan</button>
+                        </div>
                     </div>
 
                     <!-- 5. Usulan Pembaruan Data Alumni (Filter: update_request) -->
-                    <div
-                        @click="filterByStatus('update_request')"
-                        class="bg-white rounded-xl p-4.5 border cursor-pointer transition-all select-none flex flex-col justify-between"
-                        :class="statusFilter === 'update_request' ? 'border-[#0D542B] ring-1 ring-[#0D542B] shadow-xs' : 'border-slate-200 hover:border-slate-300 shadow-2xs'"
-                        title="Klik untuk memfilter perusahaan dengan usulan pembaruan data dari alumni"
-                    >
+                    <div class="flex flex-col bg-white rounded-xl p-4.5 border border-slate-200 shadow-xs">
                         <div class="flex items-center justify-between gap-1.5">
                             <p class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">Usulan Pembaruan</p>
-                            <span v-if="statusFilter === 'update_request'" class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#0D542B] text-white">Aktif</span>
                         </div>
                         <p class="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight mt-1.5">{{ stats.total_update_requests || 0 }}</p>
                         <p class="text-xs text-slate-500 mt-1">Perbaikan data alumni</p>
+                        <div class="mt-auto pt-3">
+                            <span v-if="statusFilter === 'update_request'" class="flex min-h-8 items-center text-xs font-bold text-[#0D542B]">Sedang ditampilkan</span>
+                            <button v-else type="button" @click="filterByStatus('update_request')" class="tombol tombol-sekunder tombol-kecil">Tampilkan</button>
+                        </div>
                     </div>
                 </div>
 
@@ -1571,14 +1561,14 @@ const rejectActiveUpdateRequest = () => {
                             <span class="text-xs font-bold text-slate-900 uppercase tracking-wider">
                                 Filter & Pencarian Perusahaan
                             </span>
-                            <span v-if="statusFilter !== 'all'" class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-300">
+                            <span v-if="statusFilter !== 'all'" class="text-[10px] font-bold text-slate-700">
                                 Status: {{ statusFilter === 'update_request' ? 'Ada Usulan Pembaruan' : statusFilter }}
                             </span>
                         </div>
                         <button
                             v-if="hasActiveFilters"
                             @click="resetFilters"
-                            class="text-xs font-bold text-slate-500 hover:text-[#0D542B] transition-colors cursor-pointer"
+                            class="tombol tombol-sekunder tombol-kecil"
                         >
                             Reset Filter
                         </button>
@@ -1807,7 +1797,7 @@ const rejectActiveUpdateRequest = () => {
 
                 <!-- Tabel Data Master & Usulan Perusahaan (Rapi & Bersih) -->
                 <div class="bg-white border border-slate-200 rounded-2xl overflow-x-auto shadow-2xs">
-                    <table class="w-full min-w-full text-left border-collapse text-xs bg-white">
+                    <table class="tabel-admin w-full min-w-full text-left border-collapse text-xs bg-white">
                         <thead>
                             <tr class="bg-slate-50 text-slate-800 font-bold border-b border-slate-200 text-[11px] whitespace-nowrap">
                                 <th class="border-r border-slate-200 px-3 py-3 text-center w-12">No</th>
@@ -1876,7 +1866,7 @@ const rejectActiveUpdateRequest = () => {
                                             {{ getFilteredProdiAlumni(company).nim || '-' }} - {{ getAlumniProdi(getFilteredProdiAlumni(company)) }}
                                         </div>
                                         <div class="mt-1.5 flex flex-col gap-1">
-                                            <span class="inline-block text-[10px] font-semibold text-[#0D542B] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded leading-tight">
+                                            <span class="text-[10px] font-semibold text-[#0D542B] leading-tight">
                                                 {{ getAlumniFromFilteredProdi(company).length }} alumni {{ getSelectedProdiName() }} bekerja di sini
                                             </span>
                                             <span v-if="company.creator?.biodata && String(company.creator.biodata.kode_prodi) !== String(selectedProdiId)" class="text-[10px] text-slate-400">
@@ -1892,7 +1882,7 @@ const rejectActiveUpdateRequest = () => {
                                             {{ company.creator.biodata.nim || '-' }} - {{ getAlumniProdi(company.creator.biodata) }}
                                         </div>
                                         <div v-if="company.linkedin_reference" class="mt-1 flex flex-wrap items-center gap-1">
-                                            <span class="inline-block text-[10px] font-semibold text-sky-800 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded leading-tight">
+                                            <span class="text-[10px] font-semibold text-sky-800 leading-tight">
                                                 Sinkronisasi LinkedIn Alumni
                                             </span>
                                         </div>
@@ -1919,25 +1909,25 @@ const rejectActiveUpdateRequest = () => {
                                     <div class="mb-1">
                                         <span
                                             v-if="company.status_verifikasi === 'Terverifikasi'"
-                                            class="inline-block px-2.5 py-0.5 text-[10px] font-semibold rounded-full bg-emerald-50 text-[#0D542B] border border-emerald-200"
+                                            class="text-[10px] font-semibold text-[#0D542B]"
                                         >
                                             Terverifikasi
                                         </span>
                                         <span
                                             v-else-if="company.status_verifikasi === 'Menunggu Verifikasi'"
-                                            class="inline-block px-2.5 py-0.5 text-[10px] font-semibold rounded-full bg-gray-100 text-gray-700 border border-gray-200"
+                                            class="text-[10px] font-semibold text-gray-700"
                                         >
                                             Menunggu Peninjauan
                                         </span>
                                         <span
                                             v-else-if="company.status_verifikasi === 'Ditolak'"
-                                            class="inline-block px-2.5 py-0.5 text-[10px] font-semibold rounded-full bg-gray-100 text-gray-600 border border-gray-200"
+                                            class="text-[10px] font-semibold text-gray-600"
                                         >
                                             Ditolak
                                         </span>
                                         <span
                                             v-else
-                                            class="inline-block px-2.5 py-0.5 text-[10px] font-semibold rounded-full bg-gray-100 text-gray-700 border border-gray-200"
+                                            class="text-[10px] font-semibold text-gray-700"
                                         >
                                             {{ company.status_verifikasi }}
                                         </span>
@@ -1977,7 +1967,7 @@ const rejectActiveUpdateRequest = () => {
                                         v-if="company.pending_update_requests && company.pending_update_requests.length > 0"
                                         class="mt-2 pt-1.5 border-t border-slate-100 space-y-0.5"
                                     >
-                                        <span class="inline-block px-2 py-0.5 text-[10px] font-semibold rounded-full bg-slate-100 text-slate-700 border border-slate-300">
+                                        <span class="text-[10px] font-semibold text-slate-700">
                                             Ada Usulan Pembaruan{{ company.pending_update_requests.length > 1 ? ` (${company.pending_update_requests.length})` : '' }}
                                         </span>
                                         <div class="text-[10px] text-slate-500 truncate max-w-[190px]">
@@ -1999,7 +1989,7 @@ const rejectActiveUpdateRequest = () => {
                                                 <button
                                                     type="button"
                                                     @click="openRecommendationDetail(rec)"
-                                                    class="inline-flex items-center justify-center w-5 h-5 shrink-0 rounded border border-slate-300 text-slate-600 hover:text-[#0D542B] hover:border-[#0D542B] transition-colors cursor-pointer"
+                                                    class="tombol tombol-ikon tombol-sekunder shrink-0"
                                                     title="Lihat detail rekomendasi master"
                                                     aria-label="Lihat detail rekomendasi master"
                                                 >
@@ -2016,7 +2006,7 @@ const rejectActiveUpdateRequest = () => {
                                                 <button
                                                     type="button"
                                                     @click="openConsolidateModal(company, rec)"
-                                                    class="inline-flex items-center gap-1 px-2 py-0.5 bg-[#0D542B] hover:bg-[#08381c] text-white font-semibold rounded text-[10px] transition-colors cursor-pointer"
+                                                    class="tombol tombol-sekunder tombol-kecil"
                                                     title="Buka dialog konsolidasi master resmi"
                                                 >
                                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2051,7 +2041,7 @@ const rejectActiveUpdateRequest = () => {
                                             v-if="company.pending_update_requests && company.pending_update_requests.length > 0"
                                             type="button"
                                             @click="openUpdateRequestModal(company)"
-                                            class="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-[11px] font-bold text-slate-700 transition-colors hover:border-[#0D542B] hover:text-[#0D542B] cursor-pointer"
+                                            class="tombol tombol-sekunder tombol-kecil w-full"
                                             title="Tinjau perbandingan usulan pembaruan data dari alumni"
                                         >
                                             <span>Tinjau Usulan</span>
@@ -2060,11 +2050,11 @@ const rejectActiveUpdateRequest = () => {
                                         <button
                                             type="button"
                                             @click="openAlumniModal(company)"
-                                            class="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-[11px] font-bold text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
+                                            class="tombol tombol-sekunder tombol-kecil w-full"
                                             :title="`Lihat daftar alumni (${getCompanyAlumniCount(company)})`"
                                         >
                                             <span>Lihat daftar alumni</span>
-                                            <span class="rounded-full border border-slate-200 bg-white px-1.5 py-0.5 text-[10px]">{{ getCompanyAlumniCount(company) }}</span>
+                                            <span class="tabular-nums">{{ getCompanyAlumniCount(company) }}</span>
                                         </button>
 
                                         <!-- Ikon detail, sunting, dan hapus memiliki tooltip serta label aksesibilitas yang jelas. -->
@@ -2072,7 +2062,7 @@ const rejectActiveUpdateRequest = () => {
                                             <button
                                                 type="button"
                                                 @click="openReviewModal(company)"
-                                                class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+                                                class="tombol tombol-ikon tombol-sekunder"
                                                 title="Lihat detail perusahaan"
                                                 aria-label="Lihat detail perusahaan"
                                             >
@@ -2084,7 +2074,7 @@ const rejectActiveUpdateRequest = () => {
                                             <button
                                                 type="button"
                                                 @click="openEditModal(company)"
-                                                class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
+                                                class="tombol tombol-ikon tombol-sekunder"
                                                 title="Sunting data perusahaan"
                                                 aria-label="Sunting data perusahaan"
                                             >
@@ -2095,7 +2085,7 @@ const rejectActiveUpdateRequest = () => {
                                             <button
                                                 type="button"
                                                 @click="confirmDeleteCompany(company)"
-                                                class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-rose-700 cursor-pointer"
+                                                class="tombol tombol-ikon tombol-bahaya"
                                                 title="Hapus data perusahaan"
                                                 aria-label="Hapus data perusahaan"
                                             >
@@ -2144,7 +2134,7 @@ const rejectActiveUpdateRequest = () => {
                 <button
                     type="button"
                     @click="closeAlumniModal"
-                    class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200 transition-colors cursor-pointer"
+                    class="tombol tombol-ikon tombol-sekunder"
                 >
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -2174,7 +2164,7 @@ const rejectActiveUpdateRequest = () => {
 
             <!-- Badan Tabel Alumni -->
             <div class="overflow-y-auto p-4 flex-1">
-                <table class="w-full text-left border-collapse border border-slate-200 text-xs bg-white rounded-xl overflow-hidden">
+                <table class="tabel-admin w-full text-left border-collapse border border-slate-200 text-xs bg-white rounded-xl overflow-hidden">
                     <thead>
                         <tr class="bg-slate-50 text-slate-800 font-bold border-b border-slate-200 text-[11px]">
                             <th class="border border-slate-200 px-3 py-2 text-center w-10">No</th>
@@ -2219,7 +2209,7 @@ const rejectActiveUpdateRequest = () => {
                                 <Link
                                     v-if="alumni.id"
                                     :href="alumniDetailPath(alumni.id)"
-                                    class="inline-flex items-center justify-center p-1.5 text-blue-700 hover:bg-blue-50 rounded transition-colors"
+                                    class="tombol tombol-ikon tombol-sekunder"
                                     title="Lihat Detail Profil Alumni"
                                 >
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2239,7 +2229,7 @@ const rejectActiveUpdateRequest = () => {
                 <button
                     type="button"
                     @click="closeAlumniModal"
-                    class="px-5 py-2 bg-slate-700 hover:bg-slate-800 text-white font-bold rounded-xl text-xs transition-colors cursor-pointer"
+                    class="tombol tombol-sekunder"
                 >
                     Tutup
                 </button>
@@ -2268,7 +2258,7 @@ const rejectActiveUpdateRequest = () => {
                 <button
                     type="button"
                     @click="closeReviewModal"
-                    class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200 transition-colors cursor-pointer"
+                    class="tombol tombol-ikon tombol-sekunder"
                 >
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -2285,7 +2275,7 @@ const rejectActiveUpdateRequest = () => {
                             1. DATA USULAN INSTITUSI KERJA
                         </span>
                         <span
-                            class="px-2.5 py-0.5 rounded text-[11px] font-semibold border"
+                            class="grafik-status text-[11px] font-semibold"
                             :class="activeCompanyForReview.status_verifikasi === 'Terverifikasi' ? 'bg-slate-100 text-[#0D542B] border-[#0D542B]/40' : 'bg-slate-100 text-slate-800 border-slate-300'"
                         >
                             {{ activeCompanyForReview.status_verifikasi || 'Menunggu Peninjauan' }}
@@ -2328,7 +2318,7 @@ const rejectActiveUpdateRequest = () => {
                                 :href="activeCompanyForReview.linkedin_reference.company_linkedin_url"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                class="inline-flex items-center rounded-lg bg-[#0D542B] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#093d1f] transition-colors"
+                                class="tombol tombol-sekunder tombol-kecil"
                             >
                                 Halaman Perusahaan LinkedIn
                             </a>
@@ -2337,7 +2327,7 @@ const rejectActiveUpdateRequest = () => {
                                 :href="activeCompanyForReview.linkedin_reference.linkedin_url"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                class="inline-flex items-center rounded-lg bg-[#0D542B] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#093d1f] transition-colors"
+                                class="tombol tombol-sekunder tombol-kecil"
                             >
                                 Profil LinkedIn Alumni
                             </a>
@@ -2361,7 +2351,7 @@ const rejectActiveUpdateRequest = () => {
                         <button
                             type="button"
                             @click="showRawLinkedInJson = !showRawLinkedInJson"
-                            class="text-[11px] font-semibold text-[#0D542B] hover:underline cursor-pointer"
+                            class="tombol tombol-sekunder tombol-kecil"
                         >
                             {{ showRawLinkedInJson ? 'Sembunyikan Cuplikan Raw JSON' : 'Lihat Cuplikan Raw JSON Perusahaan' }}
                         </button>
@@ -2378,7 +2368,7 @@ const rejectActiveUpdateRequest = () => {
                         2. DATA ALUMNI TERKAIT / PENGAJU
                     </span>
                     <div class="border border-slate-200 rounded-xl overflow-hidden bg-white">
-                        <table class="w-full text-left border-collapse text-xs">
+                        <table class="tabel-admin w-full text-left border-collapse text-xs">
                             <thead>
                                 <tr class="bg-slate-50 text-slate-800 font-bold border-b border-slate-200 text-[11px]">
                                     <th class="px-3 py-2 border-r border-slate-200">Nama Lengkap Alumni</th>
@@ -2419,7 +2409,7 @@ const rejectActiveUpdateRequest = () => {
                                         <Link
                                             v-if="alumni.id"
                                             :href="alumniDetailPath(alumni.id)"
-                                            class="inline-flex items-center justify-center p-1 text-blue-700 hover:bg-blue-50 rounded transition-colors"
+                                            class="tombol tombol-ikon tombol-sekunder"
                                             title="Buka Profil Lengkap Alumni"
                                         >
                                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2459,7 +2449,7 @@ const rejectActiveUpdateRequest = () => {
                         v-else-if="activeCompanyForReview.recommendations && activeCompanyForReview.recommendations.length > 0"
                         class="border border-slate-200 rounded-xl overflow-hidden bg-white"
                     >
-                        <table class="w-full text-left border-collapse text-xs">
+                        <table class="tabel-admin w-full text-left border-collapse text-xs">
                             <thead>
                                 <tr class="bg-slate-50 text-slate-800 font-bold border-b border-slate-200 text-[11px]">
                                     <th class="px-3 py-2 border-r border-slate-200">Nama Master Resmi</th>
@@ -2479,7 +2469,7 @@ const rejectActiveUpdateRequest = () => {
                                             <button
                                                 type="button"
                                                 @click="openRecommendationDetail(rec)"
-                                                class="inline-flex items-center justify-center w-5 h-5 shrink-0 rounded border border-slate-300 text-slate-600 hover:text-[#0D542B] hover:border-[#0D542B] transition-colors cursor-pointer"
+                                                class="tombol tombol-ikon tombol-sekunder shrink-0"
                                                 title="Lihat detail rekomendasi master"
                                                 aria-label="Lihat detail rekomendasi master"
                                             >
@@ -2497,7 +2487,7 @@ const rejectActiveUpdateRequest = () => {
                                         <button
                                             type="button"
                                             @click="openConsolidateModal(activeCompanyForReview, rec)"
-                                            class="px-2.5 py-1 bg-[#0D542B] hover:bg-[#08381c] text-white font-bold rounded-lg text-[11px] transition-colors cursor-pointer"
+                                            class="tombol tombol-sekunder tombol-kecil"
                                         >
                                             Sinkronkan
                                         </button>
@@ -2518,7 +2508,7 @@ const rejectActiveUpdateRequest = () => {
                     <button
                         type="button"
                         @click="openEditModal(activeCompanyForReview)"
-                        class="px-4 py-2 bg-slate-700 hover:bg-slate-800 text-white font-bold rounded-xl text-xs transition-colors cursor-pointer"
+                        class="tombol tombol-sekunder"
                     >
                         Sunting Data
                     </button>
@@ -2536,7 +2526,7 @@ const rejectActiveUpdateRequest = () => {
                     <button
                         type="button"
                         @click="closeReviewModal"
-                        class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+                        class="tombol tombol-sekunder"
                     >
                         Tutup
                     </button>
@@ -2566,7 +2556,7 @@ const rejectActiveUpdateRequest = () => {
                 <button
                     type="button"
                     @click="closeConsolidateModal"
-                    class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200 transition-colors cursor-pointer"
+                    class="tombol tombol-ikon tombol-sekunder"
                 >
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -2621,7 +2611,7 @@ const rejectActiveUpdateRequest = () => {
                 <button
                     type="button"
                     @click="closeConsolidateModal"
-                    class="px-5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+                    class="tombol tombol-sekunder"
                 >
                     Batal
                 </button>
@@ -2629,7 +2619,7 @@ const rejectActiveUpdateRequest = () => {
                     type="button"
                     :disabled="isSubmittingConsolidate"
                     @click="submitConsolidate"
-                    class="px-6 py-2 bg-[#0D542B] hover:bg-[#08381c] text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer disabled:opacity-50"
+                    class="tombol"
                 >
                     {{ isSubmittingConsolidate ? 'Memproses Konsolidasi...' : 'Konfirmasi Konsolidasi Data' }}
                 </button>
@@ -2658,7 +2648,7 @@ const rejectActiveUpdateRequest = () => {
                 <button
                     type="button"
                     @click="closeRejectModal"
-                    class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200 transition-colors cursor-pointer"
+                    class="tombol tombol-ikon tombol-sekunder"
                 >
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -2681,21 +2671,21 @@ const rejectActiveUpdateRequest = () => {
                         <button
                             type="button"
                             @click="setQuickReason('Duplikat dengan master resmi yang sudah terdaftar')"
-                            class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg border border-slate-300 text-[10px] font-medium cursor-pointer"
+                            class="tombol tombol-sekunder tombol-kecil"
                         >
                             Duplikat Master
                         </button>
                         <button
                             type="button"
                             @click="setQuickReason('Nama perusahaan fiktif atau tidak valid')"
-                            class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg border border-slate-300 text-[10px] font-medium cursor-pointer"
+                            class="tombol tombol-sekunder tombol-kecil"
                         >
                             Nama Tidak Valid
                         </button>
                         <button
                             type="button"
                             @click="setQuickReason('Data alamat dan wilayah tidak lengkap/jelas')"
-                            class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg border border-slate-300 text-[10px] font-medium cursor-pointer"
+                            class="tombol tombol-sekunder tombol-kecil"
                         >
                             Data Tidak Lengkap
                         </button>
@@ -2718,7 +2708,7 @@ const rejectActiveUpdateRequest = () => {
                 <button
                     type="button"
                     @click="closeRejectModal"
-                    class="px-5 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+                    class="tombol tombol-sekunder"
                 >
                     Batal
                 </button>
@@ -2726,7 +2716,7 @@ const rejectActiveUpdateRequest = () => {
                     type="button"
                     :disabled="isSubmittingReject"
                     @click="submitReject"
-                    class="px-6 py-2 bg-rose-700 hover:bg-rose-800 text-white font-bold rounded-xl text-xs transition-colors shadow-xs cursor-pointer disabled:opacity-50"
+                    class="tombol tombol-bahaya tombol-bahaya-penuh"
                 >
                     {{ isSubmittingReject ? 'Menolak Usulan...' : 'Konfirmasi Tolak Usulan' }}
                 </button>
@@ -2759,7 +2749,7 @@ const rejectActiveUpdateRequest = () => {
                     type="button"
                     @click="closeCreateModal"
                     :disabled="isSubmittingCreate"
-                    class="text-slate-400 hover:text-slate-600 rounded-lg p-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                    class="tombol tombol-ikon tombol-sekunder"
                     title="Tutup dialog"
                 >
                     <span class="sr-only">Tutup</span>
@@ -2983,16 +2973,16 @@ const rejectActiveUpdateRequest = () => {
                         type="button"
                         @click="closeCreateModal"
                         :disabled="isSubmittingCreate"
-                        class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+                        class="tombol tombol-sekunder"
                     >
                         Batal
                     </button>
                     <button
                         type="submit"
                         :disabled="isSubmittingCreate"
-                        class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#0D542B] hover:bg-[#093d1f] transition-all shadow-xs shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="tombol shrink-0"
                     >
-                        <svg v-if="isSubmittingCreate" class="w-4 h-4 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+                        <svg v-if="isSubmittingCreate" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                         </svg>
@@ -3028,7 +3018,7 @@ const rejectActiveUpdateRequest = () => {
                     type="button"
                     @click="closeEditModal"
                     :disabled="isSubmittingEdit"
-                    class="text-slate-400 hover:text-slate-600 rounded-lg p-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                    class="tombol tombol-ikon tombol-sekunder"
                     title="Tutup dialog"
                 >
                     <span class="sr-only">Tutup</span>
@@ -3051,7 +3041,7 @@ const rejectActiveUpdateRequest = () => {
                             :href="activeLinkedInRef.company_linkedin_url"
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="inline-flex items-center rounded-lg bg-[#0D542B] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#093d1f] transition-colors"
+                            class="tombol tombol-sekunder tombol-kecil"
                         >
                             Buka Halaman Perusahaan LinkedIn
                         </a>
@@ -3060,7 +3050,7 @@ const rejectActiveUpdateRequest = () => {
                             :href="activeLinkedInRef.linkedin_url"
                             target="_blank"
                             rel="noopener noreferrer"
-                            class="inline-flex items-center rounded-lg bg-[#0D542B] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#093d1f] transition-colors"
+                            class="tombol tombol-sekunder tombol-kecil"
                         >
                             Buka Profil LinkedIn Alumni
                         </a>
@@ -3083,7 +3073,7 @@ const rejectActiveUpdateRequest = () => {
                         <button
                             type="button"
                             @click="showRawLinkedInJson = !showRawLinkedInJson"
-                            class="text-[11px] font-semibold text-[#0D542B] hover:underline cursor-pointer"
+                            class="tombol tombol-sekunder tombol-kecil"
                         >
                             {{ showRawLinkedInJson ? 'Sembunyikan Cuplikan Raw JSON' : 'Lihat Cuplikan Raw JSON Perusahaan' }}
                         </button>
@@ -3305,16 +3295,16 @@ const rejectActiveUpdateRequest = () => {
                         type="button"
                         @click="closeEditModal"
                         :disabled="isSubmittingEdit"
-                        class="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer disabled:opacity-50"
+                        class="tombol tombol-sekunder"
                     >
                         Batal
                     </button>
                     <button
                         type="submit"
                         :disabled="isSubmittingEdit"
-                        class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-[#0D542B] hover:bg-[#093d1f] transition-all shadow-xs shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        class="tombol shrink-0"
                     >
-                        <svg v-if="isSubmittingEdit" class="w-4 h-4 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+                        <svg v-if="isSubmittingEdit" class="w-4 h-4 animate-spin" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                         </svg>
@@ -3342,7 +3332,7 @@ const rejectActiveUpdateRequest = () => {
                     <button
                         type="button"
                         @click="closeRecommendationModal"
-                        class="p-1 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer"
+                        class="tombol tombol-ikon tombol-sekunder"
                     >
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -3365,7 +3355,7 @@ const rejectActiveUpdateRequest = () => {
                     <button
                         type="button"
                         @click="closeRecommendationModal"
-                        class="px-4 py-2 bg-[#0D542B] hover:bg-[#08381c] text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                        class="tombol tombol-sekunder"
                     >
                         Tutup
                     </button>
@@ -3396,7 +3386,7 @@ const rejectActiveUpdateRequest = () => {
                     <button
                         type="button"
                         @click="closeUpdateRequestModal"
-                        class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                        class="tombol tombol-ikon tombol-sekunder"
                         aria-label="Tutup modal"
                     >
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3416,15 +3406,15 @@ const rejectActiveUpdateRequest = () => {
                         :key="reqItem.id"
                         type="button"
                         @click="selectedUpdateRequestIndex = idx"
-                        class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold shrink-0 cursor-pointer transition-colors"
-                        :class="selectedUpdateRequestIndex === idx ? 'border-[#0D542B] bg-emerald-50 text-[#0D542B]' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'"
+                        class="grafik-pilihan-item shrink-0"
+                        :class="{ 'grafik-pilihan-aktif': selectedUpdateRequestIndex === idx }"
                     >
                         #{{ idx + 1 }} {{ reqItem.user?.name || 'Alumni' }}
                     </button>
                 </div>
 
                 <div class="overflow-y-auto px-6 py-4">
-                    <table class="w-full text-left border-collapse text-xs border border-slate-200 rounded-xl overflow-hidden">
+                    <table class="tabel-admin w-full text-left border-collapse text-xs border border-slate-200 rounded-xl overflow-hidden">
                         <thead>
                             <tr class="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold">
                                 <th class="px-3.5 py-2.5 border-r border-slate-200 w-44">Atribut</th>
@@ -3461,7 +3451,7 @@ const rejectActiveUpdateRequest = () => {
                         type="button"
                         @click="rejectActiveUpdateRequest"
                         :disabled="isSubmittingUpdateDecision"
-                        class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                        class="tombol tombol-bahaya"
                     >
                         Tolak Usulan
                     </button>
@@ -3469,7 +3459,7 @@ const rejectActiveUpdateRequest = () => {
                         type="button"
                         @click="approveActiveUpdateRequest"
                         :disabled="isSubmittingUpdateDecision"
-                        class="px-4 py-2 rounded-xl bg-[#0D542B] hover:bg-[#08381c] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                        class="tombol"
                     >
                         {{ isSubmittingUpdateDecision ? 'Memproses...' : 'Terapkan Pembaruan' }}
                     </button>

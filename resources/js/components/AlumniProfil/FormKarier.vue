@@ -19,6 +19,8 @@ import ProfilPertanyaanInput from '@/Components/AlumniProfil/ProfilPertanyaanInp
 // Sumber backend: `ProfilController::index()` / `AdminAlumniProfileService::buildFormData()`
 // ============================================================================
 const props = defineProps({
+    // Langkah profil yang sedang dibuka ('karier' atau 'jejaring'). Kosong berarti semua kartu tampil, dipakai halaman detail alumni oleh admin.
+    bagian: { type: String, default: '' },
     // Objek form Inertia (`useForm(props.formData)`) untuk menyimpan kategori pekerjaan, perusahaan, atasan, gaji, skills, dan studi lanjut.
     form: Object,
     // Daftar provinsi dari tabel `propinsi` untuk filter wilayah perusahaan.
@@ -1507,123 +1509,45 @@ onMounted(() => {
 onUnmounted(() => {
     document.removeEventListener('click', handleClickOutside);
 });
+
+// Ringkasan satu baris identitas kantor pusat yang tampil sebelum rinciannya dibuka.
+const ringkasanKantorPusat = computed(() => [
+    props.form.company_alamat || props.form.perusahaan_alamat,
+    props.form.company_jenis_perusahaan || props.form.perusahaan_jenis_perusahaan,
+    props.form.company_skala || props.form.perusahaan_skala,
+].filter(Boolean).join(', '));
 </script>
 
 <template>
-    <div class="space-y-8">
-
+    <div class="space-y-5 sm:space-y-8">
+        <!-- LANGKAH PEKERJAAN: status, detail pekerjaan, perusahaan, atasan, studi lanjut, dan pertanyaan tambahan -->
+        <div v-show="bagian !== 'jejaring'" class="space-y-5 sm:space-y-8">
         <!-- ================================================================= -->
-        <!-- CARD 1: MEDIA SOSIAL, KEAHLIAN & STATUS AKTIVITAS SAAT INI       -->
+        <!-- CARD STATUS: AKTIVITAS UTAMA SAAT INI -->
         <!-- ================================================================= -->
-        <div class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-gray-100">
-            <div class="flex items-center justify-between mb-6 pb-3 border-b border-gray-100">
+        <div class="bg-white rounded-2xl p-4 sm:p-8 shadow-xs border border-gray-100">
+            <div class="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 mb-6 pb-3 border-b border-gray-100">
                 <h2 class="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2">
-                    <span class="w-1.5 h-5 bg-[#0D542B] rounded-full inline-block"></span>
-                    Media Sosial & Profil Profesional
+                    <span class="w-1.5 h-5 bg-[#0D542B] rounded-full inline-block shrink-0"></span>
+                    Status Pekerjaan
                 </h2>
-                <span class="text-xs text-gray-400 font-medium">Jejaring alumni & karier</span>
+                <span class="max-sm:hidden text-xs text-gray-400 font-medium">Aktivitas utama saat ini</span>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <!-- Input: LinkedIn URL -->
-                <div v-if="isQuestionVisible('BIO_LINKEDIN_URL')">
-                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">
-                        {{ getQuestionLabel('BIO_LINKEDIN_URL', 'LinkedIn Profil URL') }} <span v-if="isQuestionRequired('BIO_LINKEDIN_URL')" class="text-rose-500 font-bold">*</span>
-                    </label>
-                    <input
-                        type="url"
-                        v-model="form.linkedin_url"
-                        autocomplete="off"
-                        class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
-                        placeholder="https://linkedin.com/in/username"
-                    />
-                </div>
-
-                <!-- Input: LinkedIn Username -->
-                <div v-if="isQuestionVisible('BIO_LINKEDIN_USER')">
-                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">
-                        {{ getQuestionLabel('BIO_LINKEDIN_USER', 'LinkedIn Username') }} <span v-if="isQuestionRequired('BIO_LINKEDIN_USER')" class="text-rose-500 font-bold">*</span>
-                    </label>
-                    <input
-                        type="text"
-                        v-model="form.linkedin_username"
-                        autocomplete="off"
-                        class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
-                        placeholder="username_linkedin"
-                    />
-                </div>
-
-                <!-- Input: Instagram URL -->
-                <div v-if="isQuestionVisible('BIO_INSTAGRAM_URL')">
-                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">
-                        {{ getQuestionLabel('BIO_INSTAGRAM_URL', 'Instagram Profil URL') }} <span v-if="isQuestionRequired('BIO_INSTAGRAM_URL')" class="text-rose-500 font-bold">*</span>
-                    </label>
-                    <input
-                        type="url"
-                        v-model="form.instagram_url"
-                        autocomplete="off"
-                        class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
-                        placeholder="https://instagram.com/username"
-                    />
-                </div>
-
-                <!-- Input: Facebook URL -->
-                <div v-if="isQuestionVisible('BIO_FACEBOOK_URL')">
-                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">
-                        {{ getQuestionLabel('BIO_FACEBOOK_URL', 'Facebook Profil URL') }} <span v-if="isQuestionRequired('BIO_FACEBOOK_URL')" class="text-rose-500 font-bold">*</span>
-                    </label>
-                    <input
-                        type="url"
-                        v-model="form.facebook_url"
-                        autocomplete="off"
-                        class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
-                        placeholder="https://facebook.com/username"
-                    />
-                </div>
-
-                <!-- Input: Keahlian (Skills) -->
-                <div v-if="isQuestionVisible('BIO_SKILLS')" class="md:col-span-2">
-                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5 flex items-center justify-between">
-                        <span>{{ getQuestionLabel('BIO_SKILLS', 'Keahlian (Skills)') }} <span v-if="isQuestionRequired('BIO_SKILLS')" class="text-rose-500 font-bold">*</span></span>
-                        <span class="text-[11px] font-normal text-gray-500">Sinkron dengan LinkedIn Skills</span>
-                    </label>
-                    <input
-                        type="text"
-                        v-model="form.skills"
-                        autocomplete="off"
-                        class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
-                        placeholder="Contoh: Software Engineering, Data Science, Python, Project Management..."
-                    />
-                </div>
-
-                <!-- Input: Pengalaman Kerja (Experience) -->
-                <div v-if="isQuestionVisible('BIO_EXPERIENCE')" class="md:col-span-2">
-                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5 flex items-center justify-between">
-                        <span>{{ getQuestionLabel('BIO_EXPERIENCE', 'Pengalaman Kerja (Experience)') }} <span v-if="isQuestionRequired('BIO_EXPERIENCE')" class="text-rose-500 font-bold">*</span></span>
-                        <span class="text-[11px] font-normal text-gray-500">Sinkron dengan LinkedIn Experiences</span>
-                    </label>
-                    <input
-                        type="text"
-                        v-model="form.experience"
-                        autocomplete="off"
-                        class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
-                        placeholder="Contoh: Software Engineer di PT Telkom Indonesia (2022 - Saat Ini)..."
-                    />
-                </div>
-
                 <!-- Pilihan Kategori Peran / Aktivitas Pekerjaan Saat Ini -->
-                <div class="md:col-span-2 pt-2">
+                <div class="md:col-span-2">
                     <div class="flex items-center justify-between mb-2">
                         <label class="block text-xs sm:text-sm font-bold text-gray-700">
                             {{ getQuestionLabel('F8', 'Status Pekerjaan / Aktivitas Utama') }} <span v-if="isQuestionRequired('F8')" class="text-rose-500 font-bold">*</span>
                         </label>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-2">
+                    <div class="baris-sejajar-dua grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                         <!-- Opsi 1: Bekerja (Karyawan / Pegawai) -->
                         <div
                             @click="selectRole('Pekerja')"
-                            class="p-4 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between relative group"
+                            class="kartu-sejajar-dua px-4 py-3 sm:p-4 rounded-2xl border cursor-pointer transition-all relative group"
                             :class="form.kategori_pekerjaan === 'Pekerja' ? 'border-[#0D542B] bg-slate-50 text-gray-900 shadow-xs ring-1 ring-[#0D542B]' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'"
                         >
                             <div class="flex items-center justify-between">
@@ -1637,7 +1561,7 @@ onUnmounted(() => {
                         <!-- Opsi 2: Wirausaha / Founder -->
                         <div
                             @click="selectRole('Wiraswasta')"
-                            class="p-4 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between relative group"
+                            class="kartu-sejajar-dua px-4 py-3 sm:p-4 rounded-2xl border cursor-pointer transition-all relative group"
                             :class="form.kategori_pekerjaan === 'Wiraswasta' ? 'border-[#0D542B] bg-slate-50 text-gray-900 shadow-xs ring-1 ring-[#0D542B]' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'"
                         >
                             <div class="flex items-center justify-between">
@@ -1651,7 +1575,7 @@ onUnmounted(() => {
                         <!-- Opsi 3: Sedang Mencari Kerja -->
                         <div
                             @click="selectRole('Mencari Kerja')"
-                            class="p-4 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between relative group"
+                            class="kartu-sejajar-dua px-4 py-3 sm:p-4 rounded-2xl border cursor-pointer transition-all relative group"
                             :class="form.kategori_pekerjaan === 'Mencari Kerja' ? 'border-[#0D542B] bg-slate-50 text-gray-900 shadow-xs ring-1 ring-[#0D542B]' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'"
                         >
                             <div class="flex items-center justify-between">
@@ -1665,7 +1589,7 @@ onUnmounted(() => {
                         <!-- Opsi 4: Belum Memungkinkan Bekerja -->
                         <div
                             @click="selectRole('Belum Memungkinkan Bekerja')"
-                            class="p-4 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between relative group"
+                            class="kartu-sejajar-dua px-4 py-3 sm:p-4 rounded-2xl border cursor-pointer transition-all relative group"
                             :class="['Belum Memungkinkan Bekerja', 'Tidak Bekerja'].includes(form.kategori_pekerjaan) ? 'border-[#0D542B] bg-slate-50 text-gray-900 shadow-xs ring-1 ring-[#0D542B]' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'"
                         >
                             <div class="flex items-center justify-between">
@@ -1679,7 +1603,7 @@ onUnmounted(() => {
                         <!-- Opsi 5: Melanjutkan Pendidikan -->
                         <div
                             @click="selectRole('Melanjutkan Pendidikan')"
-                            class="p-4 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between relative group"
+                            class="kartu-sejajar-dua px-4 py-3 sm:p-4 rounded-2xl border cursor-pointer transition-all relative group"
                             :class="form.kategori_pekerjaan === 'Melanjutkan Pendidikan' ? 'border-[#0D542B] bg-slate-50 text-gray-900 shadow-xs ring-1 ring-[#0D542B]' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300'"
                         >
                             <div class="flex items-center justify-between">
@@ -1700,7 +1624,37 @@ onUnmounted(() => {
                     </div>
                 </div>
 
-                <div v-if="['Pekerja', 'Wiraswasta'].includes(form.kategori_pekerjaan)" class="md:col-span-2 space-y-2">
+                <!-- Khusus Alumni Teologi / Filsafat Keilahian -->
+                <div v-if="alumniData?.prodi?.kode_prodi === '31' || alumniData?.nim?.startsWith('31')" class="md:col-span-2 bg-gray-50 p-4 rounded-xl border border-gray-200">
+                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">Jenis Pekerjaan (Khusus Alumni Filsafat Keilahian)</label>
+                    <div class="flex gap-6 mt-2">
+                        <label class="flex items-center space-x-2 cursor-pointer text-sm font-medium text-gray-700">
+                            <input type="radio" v-model="form.jenis_pekerjaan" value="Gerejawi" class="text-[#0D542B] focus:ring-[#0D542B]">
+                            <span>Gerejawi</span>
+                        </label>
+                        <label class="flex items-center space-x-2 cursor-pointer text-sm font-medium text-gray-700">
+                            <input type="radio" v-model="form.jenis_pekerjaan" value="Non Gerejawi" class="text-[#0D542B] focus:ring-[#0D542B]">
+                            <span>Non Gerejawi</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- CARD DETAIL PEKERJAAN: BIDANG, DIVISI, POSISI & PENDAPATAN -->
+        <!-- ================================================================= -->
+        <div v-if="['Pekerja', 'Wiraswasta'].includes(form.kategori_pekerjaan)" class="bg-white rounded-2xl p-4 sm:p-8 shadow-xs border border-gray-100">
+            <div class="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 mb-6 pb-3 border-b border-gray-100">
+                <h2 class="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2">
+                    <span class="w-1.5 h-5 bg-[#0D542B] rounded-full inline-block shrink-0"></span>
+                    Detail Pekerjaan
+                </h2>
+                <span class="max-sm:hidden text-xs text-gray-400 font-medium">Bidang, posisi & pendapatan</span>
+            </div>
+
+            <div class="isian-sama-tinggi grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div v-if="['Pekerja', 'Wiraswasta'].includes(form.kategori_pekerjaan)" class="space-y-2">
                     <label class="block text-xs sm:text-sm font-bold text-gray-700">
                         {{ getQuestionLabel('BIO_BIDANG_DIVISI', 'Bidang Pekerjaan') }} <span v-if="isQuestionRequired('BIO_BIDANG_DIVISI', false)" class="text-rose-500 font-bold">*</span>
                     </label>
@@ -1722,13 +1676,13 @@ onUnmounted(() => {
                         placeholder="Tuliskan bidang pekerjaan Anda"
                         class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
                     />
-                    <p class="text-[11px] text-gray-400">
+                    <p class="text-xs text-gray-400">
                         {{ getQuestionHint('BIO_BIDANG_DIVISI', 'Pilihan bidang pekerjaan pada profil alumni.') }}
                     </p>
                 </div>
 
                 <!-- Input divisi terpisah dari rumpun bidang pekerjaan untuk kebutuhan direktori dan analitik. -->
-                <div v-if="['Pekerja', 'Wiraswasta'].includes(form.kategori_pekerjaan)" class="md:col-span-2 space-y-2">
+                <div v-if="['Pekerja', 'Wiraswasta'].includes(form.kategori_pekerjaan)" class="space-y-2">
                     <label for="divisi" class="block text-xs sm:text-sm font-bold text-gray-700">
                         Divisi
                     </label>
@@ -1741,13 +1695,13 @@ onUnmounted(() => {
                         placeholder="Contoh: IT Support, Human Capital (HR), Accounting, Marketing"
                         class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
                     />
-                    <p class="text-[11px] text-gray-400">
+                    <p class="text-xs text-gray-400">
                         Tuliskan nama divisi, seksi, atau unit departemen tempat Anda bertugas saat ini.
                     </p>
                 </div>
 
                 <!-- Jika Karyawan/Pekerja: Posisi Jabatan Struktural (F2G) -->
-                <div v-if="form.kategori_pekerjaan === 'Pekerja'" class="md:col-span-2 space-y-2">
+                <div v-if="form.kategori_pekerjaan === 'Pekerja'" class="space-y-2">
                     <label class="block text-xs sm:text-sm font-bold text-gray-700">
                         {{ getQuestionLabel('F2G', 'Posisi Jabatan Struktural (F2G)') }} <span v-if="isQuestionRequired('F2G')" class="text-rose-500 font-bold">*</span>
                     </label>
@@ -1779,15 +1733,15 @@ onUnmounted(() => {
                             class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
                         />
                     </div>
-                    <p class="text-[11px] text-gray-400">
+                    <p class="text-xs text-gray-400">
                         {{ getQuestionHint('F2G', 'Tuliskan posisi jabatan struktural atau fungsional Anda di instansi/perusahaan tempat bekerja.') }}
                     </p>
                 </div>
 
                 <!-- Jika Wiraswasta: Posisi / Jabatan Wiraswasta (F5C) -->
-                <div v-else-if="form.kategori_pekerjaan === 'Wiraswasta'" class="md:col-span-2 space-y-4">
+                <div v-else-if="form.kategori_pekerjaan === 'Wiraswasta'" class="space-y-4">
                     <div>
-                        <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">
+                        <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-2">
                             {{ getQuestionLabel('F5C', 'Posisi / Jabatan Wiraswasta & Startup (F5C)') }} <span v-if="isQuestionRequired('F5C')" class="text-rose-500 font-bold">*</span>
                         </label>
                         <select
@@ -1813,8 +1767,730 @@ onUnmounted(() => {
                     </div>
                 </div>
 
+                <!-- Input Penghasilan / Take Home Pay (Hanya muncul jika bekerja atau wirausaha) -->
+                <div v-if="['Pekerja', 'Wiraswasta'].includes(form.kategori_pekerjaan) && isQuestionVisible('F505')" class="space-y-2">
+                    <label class="block text-xs sm:text-sm font-bold text-gray-700">
+                        {{ getQuestionLabel('F505', 'Rata-rata Pendapatan per Bulan (Take Home Pay)') }} <span v-if="isQuestionRequired('F505')" class="text-rose-500 font-bold">*</span>
+                    </label>
+                    <div
+                        class="relative flex items-center rounded-xl border border-gray-300 bg-white text-gray-900 shadow-xs focus-within:border-[#0D542B] focus-within:ring-1 focus-within:ring-[#0D542B] transition-colors overflow-hidden"
+                    >
+                        <span class="pl-4 pr-1 font-bold text-gray-400 select-none text-sm">Rp</span>
+                        <input
+                            type="text"
+                            v-model="formattedGaji"
+                            placeholder="Contoh: 5.000.000"
+                            class="min-w-0 w-full py-3 px-2 bg-transparent font-medium border-0 focus:ring-0 text-sm text-gray-900 placeholder-gray-400 outline-none"
+                        />
+                        <span class="pr-4 text-xs font-semibold text-gray-400 select-none whitespace-nowrap">/ bulan</span>
+                    </div>
+                    <p v-if="form.gaji && form.gaji > 0 && form.gaji < 1000" class="text-xs text-rose-500 font-semibold">
+                        Nominal gaji/pendapatan tidak dapat disimpan di bawah Rp 1.000 (minimal ribuan). Silakan lengkapi nominal.
+                    </p>
+                    <p v-else class="text-xs text-gray-400">
+                        <span v-if="form.gaji && form.gaji >= 1000" class="font-bold text-[#0D542B]">Terbaca: {{ formatRupiah(form.gaji) }} / bulan.</span>
+                        Format titik ribuan otomatis. <template v-if="isQuestionRequired('F505')">Wajib diisi (minimal Rp 1.000).</template><template v-else>Opsional (jika diisi minimal Rp 1.000).</template>
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- CARD 2: DATA PERUSAHAAN / INSTANSI TEMPAT BEKERJA (MASTER HEAD OFFICE) -->
+        <!-- ================================================================= -->
+        <div v-if="['Pekerja', 'Wiraswasta'].includes(form.kategori_pekerjaan)" class="bg-white rounded-2xl p-4 sm:p-8 shadow-xs border border-gray-100">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-6 border-b border-gray-100 gap-3">
+                <div>
+                    <h2 class="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2">
+                        <span class="w-1.5 h-5 bg-[#0D542B] rounded-full inline-block shrink-0"></span>
+                        Data {{ form.kategori_pekerjaan === 'Wiraswasta' ? 'Usaha / Bisnis' : 'Perusahaan / Tempat Bekerja' }} (Master Head Office)
+                    </h2>
+                    <p class="text-xs text-gray-400 mt-0.5">Cari langsung perusahaan kantor pusat terdaftar atau ajukan pendaftaran baru</p>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button
+                        type="button"
+                        @click="showWilayahFilter = !showWilayahFilter"
+                        class="px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                        :class="showWilayahFilter ? 'bg-emerald-50 border-emerald-300 text-[#0D542B]' : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100'"
+                    >
+                        <span>{{ showWilayahFilter ? 'Tutup Filter Wilayah' : 'Filter Wilayah Kantor Pusat' }}</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="space-y-5">
+                <!-- ============================================================= -->
+                <!-- 1. FILTER WILAYAH TAMBAHAN (OPSIONAL - COLLAPSIBLE)           -->
+                <!-- ============================================================= -->
+                <div v-if="showWilayahFilter" class="p-4 rounded-xl border border-gray-200 bg-gray-50/70 space-y-3 animate-in fade-in duration-150">
+                    <div class="flex items-center justify-between flex-wrap gap-2">
+                        <span class="text-xs font-bold text-gray-700">Filter Tambahan Wilayah Kantor Pusat (Head Office):</span>
+                        <div class="flex items-center gap-2">
+                            <button
+                                type="button"
+                                @click="form.company_jenis_lokasi = 'Dalam Negeri'"
+                                class="px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer"
+                                :class="form.company_jenis_lokasi === 'Dalam Negeri' ? 'bg-[#0D542B] text-white' : 'bg-white border border-gray-200 text-gray-600'"
+                            >
+                                Dalam Negeri
+                            </button>
+                            <button
+                                type="button"
+                                @click="form.company_jenis_lokasi = 'Luar Negeri'"
+                                class="px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer"
+                                :class="form.company_jenis_lokasi === 'Luar Negeri' ? 'bg-[#0D542B] text-white' : 'bg-white border border-gray-200 text-gray-600'"
+                            >
+                                Luar Negeri
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Filter Luar Negeri (searchable ringkas) -->
+                    <div v-if="form.company_jenis_lokasi === 'Luar Negeri'" class="relative" ref="negaraContainerRef">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-semibold text-gray-600">Negara Kantor Pusat:</span>
+                            <button v-if="selectedNegaraName" type="button" @click="clearNegara" class="text-xs text-rose-600 font-bold cursor-pointer hover:underline">Reset</button>
+                        </div>
+                        <div
+                            @click="showNegaraDropdown = !showNegaraDropdown; if (showNegaraDropdown) searchNegaraQuery = '';"
+                            class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs cursor-pointer flex justify-between items-center shadow-2xs hover:border-[#0D542B] transition-colors"
+                        >
+                            <span v-if="selectedNegaraName" class="text-gray-900 font-semibold truncate">{{ selectedNegaraName }}</span>
+                            <span v-else class="text-gray-400">Pilih Negara di Luar Negeri...</span>
+                            <svg class="w-3.5 h-3.5 text-gray-400 shrink-0 ml-2 transition-transform duration-200" :class="{'rotate-180': showNegaraDropdown}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+                        <div v-if="showNegaraDropdown" class="absolute z-50 w-full mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden">
+                            <div class="p-2 border-b border-gray-100 bg-gray-50/80">
+                                <div class="relative">
+                                    <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
+                                        <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                                    </div>
+                                    <input
+                                        type="text"
+                                        v-model="searchNegaraQuery"
+                                        class="w-full pl-8 pr-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white focus:ring-1 focus:ring-[#0D542B] focus:border-[#0D542B] outline-none"
+                                        placeholder="Cari negara..."
+                                    >
+                                </div>
+                            </div>
+                            <ul class="max-h-48 overflow-y-auto divide-y divide-gray-50 text-xs">
+                                <li
+                                    v-if="selectedNegaraName"
+                                    @click="clearNegara"
+                                    class="px-3 py-2 hover:bg-rose-50 text-rose-600 cursor-pointer font-bold transition-colors"
+                                >
+                                    Kosongkan Pilihan Negara
+                                </li>
+                                <li
+                                    v-for="neg in filteredNegaras"
+                                    :key="neg.id"
+                                    @click="selectNegara(neg)"
+                                    class="px-3 py-2 hover:bg-slate-50 hover:text-[#0D542B] cursor-pointer transition-colors"
+                                    :class="{'bg-slate-100 text-[#0D542B] font-semibold': selectedNegaraName === neg.nama_negara}"
+                                >
+                                    {{ neg.nama_negara }} ({{ neg.kode_negara }})
+                                </li>
+                                <li v-if="filteredNegaras.length === 0" class="px-3 py-3 text-center text-gray-400">
+                                    Negara tidak ditemukan.
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Filter Dalam Negeri (searchable ringkas) -->
+                    <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="relative" ref="provinsiContainerRef">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-semibold text-gray-600">Provinsi Kantor Pusat:</span>
+                                <button v-if="form.company_kode_provinsi" type="button" @click="clearProvinsi" class="text-xs text-rose-600 font-bold cursor-pointer hover:underline">Reset</button>
+                            </div>
+                            <div
+                                @click="showProvinsiDropdown = !showProvinsiDropdown; if (showProvinsiDropdown) searchProvinsiQuery = '';"
+                                class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs cursor-pointer flex justify-between items-center shadow-2xs hover:border-[#0D542B] transition-colors"
+                            >
+                                <span v-if="selectedProvinceName" class="text-gray-900 font-semibold truncate">{{ selectedProvinceName }}</span>
+                                <span v-else class="text-gray-400">Semua Provinsi...</span>
+                                <svg class="w-3.5 h-3.5 text-gray-400 shrink-0 ml-2 transition-transform duration-200" :class="{'rotate-180': showProvinsiDropdown}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </div>
+                            <div v-if="showProvinsiDropdown" class="absolute z-50 w-full mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden">
+                                <div class="p-2 border-b border-gray-100 bg-gray-50/80">
+                                    <div class="relative">
+                                        <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
+                                            <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                                        </div>
+                                        <input
+                                            type="text"
+                                            v-model="searchProvinsiQuery"
+                                            class="w-full pl-8 pr-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white focus:ring-1 focus:ring-[#0D542B] focus:border-[#0D542B] outline-none"
+                                            placeholder="Cari provinsi..."
+                                        >
+                                    </div>
+                                </div>
+                                <ul class="max-h-48 overflow-y-auto divide-y divide-gray-50 text-xs">
+                                    <li
+                                        v-if="form.company_kode_provinsi"
+                                        @click="clearProvinsi"
+                                        class="px-3 py-2 hover:bg-rose-50 text-rose-600 cursor-pointer font-bold transition-colors"
+                                    >
+                                        Semua Provinsi
+                                    </li>
+                                    <li
+                                        v-for="prov in filteredProvinces"
+                                        :key="prov.kode_provinsi"
+                                        @click="selectProvinsi(prov)"
+                                        class="px-3 py-2 hover:bg-slate-50 hover:text-[#0D542B] cursor-pointer transition-colors"
+                                        :class="{'bg-slate-100 text-[#0D542B] font-semibold': String(form.company_kode_provinsi) === String(prov.kode_provinsi)}"
+                                    >
+                                        {{ prov.nama_provinsi }}
+                                    </li>
+                                    <li v-if="filteredProvinces.length === 0" class="px-3 py-3 text-center text-gray-400">
+                                        Provinsi tidak ditemukan.
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div class="relative" ref="kabupatenContainerRef">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-semibold text-gray-600">Kabupaten/Kota Kantor Pusat:</span>
+                                <button v-if="form.company_kode_kabupaten" type="button" @click="clearKabupaten" class="text-xs text-rose-600 font-bold cursor-pointer hover:underline">Reset</button>
+                            </div>
+                            <div
+                                @click="if (form.company_kode_provinsi) { showKabupatenDropdown = !showKabupatenDropdown; if (showKabupatenDropdown) searchKabupatenQuery = ''; }"
+                                class="w-full rounded-xl border px-3 py-2 text-xs flex justify-between items-center shadow-2xs transition-colors"
+                                :class="!form.company_kode_provinsi ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed' : 'bg-white text-gray-900 border-gray-300 hover:border-[#0D542B] cursor-pointer'"
+                            >
+                                <span v-if="selectedKabupatenName" class="text-gray-900 font-semibold truncate">{{ selectedKabupatenName }}</span>
+                                <span v-else class="text-gray-400">{{ form.company_kode_provinsi ? 'Semua Kabupaten/Kota...' : 'Pilih provinsi terlebih dahulu' }}</span>
+                                <svg class="w-3.5 h-3.5 text-gray-400 shrink-0 ml-2 transition-transform duration-200" :class="{'rotate-180': showKabupatenDropdown}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                            </div>
+                            <div v-if="showKabupatenDropdown && form.company_kode_provinsi" class="absolute z-50 w-full mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden">
+                                <div class="p-2 border-b border-gray-100 bg-gray-50/80">
+                                    <div class="relative">
+                                        <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
+                                            <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                                        </div>
+                                        <input
+                                            type="text"
+                                            v-model="searchKabupatenQuery"
+                                            class="w-full pl-8 pr-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white focus:ring-1 focus:ring-[#0D542B] focus:border-[#0D542B] outline-none"
+                                            placeholder="Cari kota/kabupaten..."
+                                        >
+                                    </div>
+                                </div>
+                                <ul class="max-h-48 overflow-y-auto divide-y divide-gray-50 text-xs">
+                                    <li
+                                        v-if="form.company_kode_kabupaten"
+                                        @click="clearKabupaten"
+                                        class="px-3 py-2 hover:bg-rose-50 text-rose-600 cursor-pointer font-bold transition-colors"
+                                    >
+                                        Semua Kabupaten/Kota
+                                    </li>
+                                    <li
+                                        v-for="kab in filteredKabupatens"
+                                        :key="kab.kode_kabupaten"
+                                        @click="selectKabupaten(kab)"
+                                        class="px-3 py-2 hover:bg-slate-50 hover:text-[#0D542B] cursor-pointer transition-colors"
+                                        :class="{'bg-slate-100 text-[#0D542B] font-semibold': String(form.company_kode_kabupaten) === String(kab.kode_kabupaten)}"
+                                    >
+                                        {{ kab.nama_kabupaten }}
+                                    </li>
+                                    <li v-if="filteredKabupatens.length === 0" class="px-3 py-3 text-center text-gray-400">
+                                        Kabupaten/kota tidak ditemukan.
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ============================================================= -->
+                <!-- 2. PENCARIAN LANGSUNG NAMA PERUSAHAAN (MASTER HEAD OFFICE)    -->
+                <!-- ============================================================= -->
+                <div class="relative" ref="companyContainerRef">
+                    <div class="flex flex-wrap items-center justify-between gap-x-3 mb-1.5">
+                        <label class="block text-xs sm:text-sm font-bold text-gray-700">
+                            Nama {{ form.kategori_pekerjaan === 'Wiraswasta' ? 'Usaha / Perusahaan' : 'Perusahaan / Instansi' }} (Master Head Office) <span v-if="isQuestionRequired('F2E')" class="text-rose-500 font-bold">*</span>
+                        </label>
+                        <span v-if="form.nama_perusahaan" class="text-xs font-semibold text-[#0D542B]">
+                            Perusahaan Terpilih
+                        </span>
+                    </div>
+
+                    <div class="flex flex-wrap items-stretch gap-2">
+                        <div
+                            @click="showCompanyDropdown = !showCompanyDropdown; if (showCompanyDropdown) searchCompanyQuery = '';"
+                            class="basis-full sm:basis-0 min-w-0 flex-1 rounded-xl border border-gray-300 bg-white text-gray-900 px-4 py-3 text-sm font-medium cursor-pointer flex justify-between items-center shadow-xs hover:border-[#0D542B] transition-colors"
+                        >
+                            <span v-if="form.nama_perusahaan" class="text-gray-900 font-semibold truncate">{{ form.nama_perusahaan }}</span>
+                            <span v-else class="text-gray-400">
+                                Cari nama perusahaan kantor pusat (contoh: Dinas Komunikasi dan Informatika DIY, Bank Mandiri, Google)...
+                            </span>
+                            <svg class="w-4 h-4 text-gray-400 shrink-0 ml-2 transition-transform duration-200" :class="{'rotate-180': showCompanyDropdown}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+
+                        <!-- Tombol Kosongkan Pilihan (Jika Sudah Terpilih) -->
+                        <button
+                            v-if="form.nama_perusahaan"
+                            type="button"
+                            @click="clearCompany"
+                            class="px-3.5 py-3 bg-gray-100 hover:bg-rose-50 text-gray-600 hover:text-rose-600 rounded-xl transition-colors flex-1 sm:flex-none justify-center whitespace-nowrap text-xs font-bold border border-gray-200 cursor-pointer flex items-center gap-1 shadow-2xs"
+                            title="Kosongkan Pilihan Perusahaan"
+                        >
+                            <span>Kosongkan</span>
+                        </button>
+
+                        <!-- Tombol Tambah Perusahaan Baru -->
+                        <button
+                            type="button"
+                            @click="openAddCompanyModal"
+                            class="px-4 py-3 bg-[#0D542B] hover:bg-[#093d1f] text-white rounded-xl transition-colors flex-1 sm:flex-none justify-center whitespace-nowrap text-xs font-bold flex items-center gap-1 shadow-xs cursor-pointer"
+                            title="Tambah Perusahaan Baru"
+                        >
+                            <span>+ Tambah Baru</span>
+                        </button>
+                    </div>
+
+                    <!-- Dropdown List Perusahaan -->
+                    <div v-if="showCompanyDropdown" class="absolute z-50 w-full mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden">
+                        <div class="p-2.5 border-b border-gray-100 bg-gray-50/80">
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                                </div>
+                                <input
+                                    type="text"
+                                    v-model="searchCompanyQuery"
+                                    class="w-full pl-9 pr-3 py-1.5 border border-gray-200 rounded-lg text-sm bg-white focus:ring-1 focus:ring-[#0D542B] focus:border-[#0D542B] outline-none"
+                                    placeholder="Ketik untuk mencari nama perusahaan, kota, atau negara..."
+                                    autofocus
+                                >
+                            </div>
+                        </div>
+
+                        <ul class="max-h-64 overflow-y-auto divide-y divide-gray-50">
+                            <!-- Opsi Kosongkan di Dalam List Dropdown -->
+                            <li
+                                v-if="form.nama_perusahaan"
+                                @click="clearCompany"
+                                class="px-4 py-2.5 hover:bg-rose-50 text-rose-600 cursor-pointer text-xs font-bold flex items-center gap-1.5 transition-colors"
+                            >
+                                <span>Kosongkan Pilihan Perusahaan</span>
+                            </li>
+
+                            <li
+                                v-for="company in filteredCompanies"
+                                :key="company.id"
+                                @click="selectCompany(company)"
+                                class="px-4 py-3 hover:bg-slate-50 hover:text-[#0D542B] cursor-pointer text-sm font-medium transition-colors flex justify-between items-center"
+                                :class="{'bg-slate-100 text-[#0D542B] font-semibold': form.nama_perusahaan === company.nama_perusahaan}"
+                            >
+                                <div>
+                                    <span class="block text-gray-800" :class="{'text-[#0D542B] font-bold': form.nama_perusahaan === company.nama_perusahaan}">
+                                        {{ company.nama_perusahaan }}
+                                    </span>
+                                    <span class="text-xs text-gray-400" v-if="company.jenis_lokasi === 'Luar Negeri' || (company.kode_negara && company.kode_negara !== 'ID')">
+                                        Luar Negeri · {{ negaras?.find(n => n.kode_negara === company.kode_negara)?.nama_negara || company.kode_negara || 'Luar Negeri' }}
+                                    </span>
+                                    <span class="text-xs text-gray-400" v-else-if="company.kode_provinsi">
+                                        Dalam Negeri · {{ provinces?.find(p => p.kode_provinsi == company.kode_provinsi)?.nama_provinsi || '' }}
+                                        {{ company.kode_kabupaten ? ' - ' + (kabupatens?.find(k => k.kode_kabupaten == company.kode_kabupaten)?.nama_kabupaten || '') : '' }}
+                                    </span>
+                                </div>
+                                <span v-if="company.status_verifikasi === 'Terverifikasi'" class="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded font-semibold shrink-0 ml-2 border border-emerald-200">
+                                    Terverifikasi Resmi
+                                </span>
+                                <span v-else-if="company.status_verifikasi === 'Ditolak'" class="text-xs text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded font-semibold shrink-0 ml-2 border border-rose-200">
+                                    Ditolak
+                                </span>
+                                <span v-else class="text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded font-semibold shrink-0 ml-2 border border-amber-200">
+                                    Menunggu Verifikasi
+                                </span>
+                            </li>
+
+                            <!-- State Jika Tidak Ada Perusahaan Ditemukan -->
+                            <li v-if="filteredCompanies.length === 0" class="px-4 py-6 text-center text-sm text-gray-500">
+                                <div class="font-medium text-gray-600">Perusahaan tidak ditemukan dalam master data.</div>
+                                <button type="button" @click="openAddCompanyModal" class="mt-2 text-xs font-bold text-[#0D542B] hover:underline cursor-pointer">
+                                    + Tambah Perusahaan Baru Sekarang
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- ============================================================= -->
+                <!-- 3. DETAIL MASTER HEAD OFFICE TERPILIH (TERKUNCI / DISABLED)   -->
+                <!-- ============================================================= -->
+                <div v-if="form.nama_perusahaan?.trim()" class="space-y-4 pt-2">
+                    <!-- Banner Informasi Master Head Office -->
+                    <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 text-xs text-emerald-950 leading-relaxed shadow-2xs">
+                        <div class="flex items-center justify-between mb-1.5 flex-wrap gap-2">
+                            <span class="font-extrabold text-sm text-[#0D542B] flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-[#0D542B]"></span>
+                                Identitas Resmi Kantor Pusat (Master Head Office)
+                            </span>
+                            <span v-if="form.company_status_verifikasi === 'Terverifikasi'" class="px-2.5 py-0.5 rounded-md bg-emerald-100 text-[#0D542B] font-bold text-xs border border-emerald-300">
+                                Terverifikasi Resmi
+                            </span>
+                            <span v-else-if="form.company_status_verifikasi === 'Ditolak'" class="px-2.5 py-0.5 rounded-md bg-rose-100 text-rose-800 font-bold text-xs border border-rose-300">
+                                Ditolak Admin
+                            </span>
+                            <span v-else class="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-800 font-bold text-xs border border-amber-300">
+                                Menunggu Verifikasi
+                            </span>
+                        </div>
+                        <p v-if="form.company_status_verifikasi === 'Ditolak'" class="mb-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+                            Pengajuan perusahaan ini ditolak oleh Admin. Silakan klik "Kosongkan" lalu pilih perusahaan master yang terverifikasi atau ajukan perusahaan baru dengan data yang benar.
+                        </p>
+                        <p class="text-sm">{{ ringkasanKantorPusat }}</p>
+                    </div>
+
+                    <!-- Rincian dilipat agar halaman tidak penuh; otomatis terbuka saat formulir hanya bisa dibaca -->
+                    <details class="lipat-info lipat-rincian" :open="readonly">
+                        <summary>Lihat detail kantor pusat atau usulkan pembaruan</summary>
+                        <div class="space-y-4">
+                            <p>
+                                Data di bawah ini merupakan identitas kantor pusat (Head Office) resmi dari pangkalan data universitas dan dikunci secara otomatis demi konsistensi data institusi. Jika Anda bertugas di kantor cabang atau bekerja secara remote, wilayah penugasan operasional Anda dicatat pada bagian <strong>Kontak & Alamat Domisili</strong>.
+                            </p>
+
+                            <!-- Form Controls Lengkap dalam Status Disabled / Terkunci -->
+                            <div class="space-y-4 bg-gray-50/80 p-5 sm:p-6 rounded-2xl border border-gray-200 shadow-2xs">
+                                <!-- Jenis Lokasi Kantor Pusat -->
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1.5">
+                                        Jenis Lokasi Kantor Pusat
+                                    </label>
+                                    <div class="flex items-center gap-6">
+                                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-not-allowed select-none">
+                                            <input
+                                                type="radio"
+                                                disabled
+                                                :checked="(form.company_jenis_lokasi || 'Dalam Negeri') === 'Dalam Negeri'"
+                                                class="text-[#0D542B] border-gray-300 cursor-not-allowed"
+                                            />
+                                            <span>Dalam Negeri (Indonesia)</span>
+                                        </label>
+                                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-not-allowed select-none">
+                                            <input
+                                                type="radio"
+                                                disabled
+                                                :checked="form.company_jenis_lokasi === 'Luar Negeri'"
+                                                class="text-[#0D542B] border-gray-300 cursor-not-allowed"
+                                            />
+                                            <span>Luar Negeri (Abroad)</span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <!-- Wilayah Kantor Pusat (Luar Negeri vs Dalam Negeri) -->
+                                <div v-if="form.company_jenis_lokasi === 'Luar Negeri'">
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">
+                                        Negara Kantor Pusat
+                                    </label>
+                                    <input
+                                        type="text"
+                                        disabled
+                                        :value="selectedNegaraName || form.company_kode_negara || '-'"
+                                        :class="lockedInputClass"
+                                    />
+                                </div>
+                                <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 mb-1">
+                                            Provinsi Kantor Pusat
+                                        </label>
+                                        <input
+                                            type="text"
+                                            disabled
+                                            :value="selectedProvinceName || (provinces?.find(p => p.kode_provinsi == form.company_kode_provinsi)?.nama_provinsi) || '-'"
+                                            :class="lockedInputClass"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 mb-1">
+                                            Kabupaten / Kota Kantor Pusat
+                                        </label>
+                                        <input
+                                            type="text"
+                                            disabled
+                                            :value="selectedKabupatenName || (kabupatens?.find(k => k.kode_kabupaten == form.company_kode_kabupaten)?.nama_kabupaten) || '-'"
+                                            :class="lockedInputClass"
+                                        />
+                                    </div>
+                                </div>
+
+                                <!-- Nama Perusahaan / Instansi (Master Head Office) -->
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">
+                                        Nama Perusahaan / Instansi (Master Head Office)
+                                    </label>
+                                    <input
+                                        type="text"
+                                        disabled
+                                        :value="form.nama_perusahaan"
+                                        :class="lockedInputClass"
+                                    />
+                                </div>
+
+                                <!-- Jenis dan skala perusahaan berdampingan -->
+                                <div class="baris-sejajar-dua grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <!-- Jenis Perusahaan / Instansi (F11) -->
+                                    <div class="kartu-sejajar-dua">
+                                        <label class="block self-end text-xs font-bold text-gray-700 mb-1">
+                                            Apa jenis perusahaan/instansi/institusi tempat Anda bekerja sekarang? (F11)
+                                        </label>
+                                        <input
+                                            type="text"
+                                            disabled
+                                            :value="form.company_jenis_perusahaan || form.perusahaan_jenis_perusahaan || 'Perusahaan swasta'"
+                                            :class="lockedInputClass"
+                                        />
+                                    </div>
+
+                                    <!-- Skala Perusahaan / Instansi / Institusi (F2H / F5D) -->
+                                    <div class="kartu-sejajar-dua">
+                                        <label class="block self-end text-xs font-bold text-gray-700 mb-1">
+                                            Skala Perusahaan / Instansi / Institusi (F2H / F5D)
+                                        </label>
+                                        <input
+                                            type="text"
+                                            disabled
+                                            :value="form.company_skala || form.perusahaan_skala || 'Regional/Lokal'"
+                                            :class="lockedInputClass"
+                                        />
+                                    </div>
+                                </div>
+
+                                <!-- Alamat Kantor Pusat (F2F) -->
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">
+                                        Alamat Kantor Pusat (Head Office)
+                                    </label>
+                                    <textarea
+                                        disabled
+                                        rows="2"
+                                        :value="form.company_alamat || form.perusahaan_alamat || '-'"
+                                        :class="lockedInputClass"
+                                        class="resize-none"
+                                    ></textarea>
+                                </div>
+
+                                <!-- Kode Pos & No. Telp / Fax Perusahaan -->
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 mb-1">
+                                            Kode Pos Kantor / Lokasi Usaha
+                                        </label>
+                                        <input
+                                            type="text"
+                                            disabled
+                                            :value="form.company_kode_pos || form.perusahaan_kode_pos || form.zipcode || '-'"
+                                            :class="lockedInputClass"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 mb-1">
+                                            No. Telp / Fax Perusahaan
+                                        </label>
+                                        <input
+                                            type="text"
+                                            disabled
+                                            :value="form.company_no_telp_fax || form.perusahaan_no_telp_fax || '-'"
+                                            :class="lockedInputClass"
+                                        />
+                                    </div>
+                                </div>
+
+                                <!-- Website / Homepage Perusahaan -->
+                                <div>
+                                    <label class="block text-xs font-bold text-gray-700 mb-1">
+                                        Website / Homepage Perusahaan
+                                    </label>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <input
+                                            type="text"
+                                            disabled
+                                            :value="form.company_homepage || form.perusahaan_homepage || '-'"
+                                            :class="lockedInputClass"
+                                            class="basis-full sm:basis-0 min-w-0 flex-1"
+                                        />
+                                        <a
+                                            v-if="form.company_homepage || form.perusahaan_homepage"
+                                            :href="form.company_homepage || form.perusahaan_homepage"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="px-3.5 py-2.5 rounded-xl bg-white border border-gray-300 hover:border-[#0D542B] text-xs font-bold text-[#0D542B] shadow-2xs hover:bg-slate-50 transition-colors shrink-0"
+                                            title="Kunjungi website resmi perusahaan"
+                                        >
+                                            Buka Situs
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Tombol Ajukan Usulan Pembaruan Data Kantor Pusat -->
+                            <div class="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-xl border border-dashed border-gray-300 bg-white">
+                                <div class="text-xs text-gray-500">
+                                    Ada data kantor pusat yang belum lengkap atau berpindah (misal: website/telepon belum tercatat)?
+                                </div>
+                                <button
+                                    type="button"
+                                    @click="openRequestUpdateModal"
+                                    class="px-3.5 py-2 rounded-xl border border-[#0D542B]/30 bg-emerald-50 hover:bg-emerald-100 text-[#0D542B] text-xs font-bold transition-colors cursor-pointer shrink-0"
+                                >
+                                    + Usulkan Pembaruan Data Kantor Pusat
+                                </button>
+                            </div>
+                        </div>
+                    </details>
+                </div>
+
+                <!-- State Petunjuk jika belum memilih perusahaan -->
+                <div v-else class="p-6 bg-gray-50 rounded-2xl border border-dashed border-gray-200 text-center">
+                    <div class="text-xs text-gray-500 font-medium max-w-md mx-auto">
+                        Ketik nama perusahaan kantor pusat (Head Office) pada kolom pencarian di atas untuk memilih instansi resmi atau klik <strong>+ Tambah Baru</strong> jika perusahaan belum terdaftar.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- CARD 3: DATA ATASAN LANGSUNG / PIMPINAN                           -->
+        <!-- (Hanya untuk Pekerja & Wiraswasta)                                -->
+        <!-- ================================================================= -->
+        <div v-if="['Pekerja', 'Wiraswasta'].includes(form.kategori_pekerjaan) && (isQuestionVisible('F2E1') || isQuestionVisible('F2E2') || isQuestionVisible('F2E3'))" class="bg-white rounded-2xl p-4 sm:p-8 shadow-xs border border-gray-100">
+            <div class="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 mb-2 pb-3 border-b border-gray-100">
+                <h2 class="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2">
+                    <span class="w-1.5 h-5 bg-[#0D542B] rounded-full inline-block shrink-0"></span>
+                    Data Atasan Langsung
+                </h2>
+                <span class="text-xs text-gray-400 font-medium">Survei Pengguna Lulusan</span>
+            </div>
+
+            <p class="text-xs text-gray-400 mb-6">
+                Data pimpinan/atasan digunakan untuk keperluan survei evaluasi kepuasan pengguna lulusan oleh universitas.
+            </p>
+
+            <!-- Banner Otomatis: Owner / Founder / Wiraswasta (Netral Gray) -->
+            <div v-if="isOwner" class="bg-gray-50 border border-gray-200 text-gray-600 rounded-xl p-3.5 text-xs flex items-center gap-2.5 mb-5 font-medium shadow-2xs">
+                <span>Karena Anda memilih posisi <strong>Owner / Wiraswasta</strong>, kolom Data Atasan Langsung di bawah ini otomatis diisi dengan data diri Anda.</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div v-if="isQuestionVisible('F2E1')" class="md:col-span-2">
+                    <label for="input_nama_atasan_langsung" class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">
+                        {{ getQuestionLabel('F2E1', 'Nama Lengkap Atasan') }} <span v-if="isQuestionRequired('F2E1')" class="text-rose-500 font-bold">*</span>
+                    </label>
+                    <input
+                        id="input_nama_atasan_langsung"
+                        name="nama_atasan"
+                        type="text"
+                        v-model="form.nama_atasan"
+                        autocomplete="off"
+                        class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
+                        placeholder="Contoh: Ir. Bambang Trihatmojo"
+                    />
+                </div>
+
+                <div v-if="isQuestionVisible('F2E3')">
+                    <label for="input_email_atasan_langsung" class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">
+                        {{ getQuestionLabel('F2E3', 'Email Atasan') }} <span v-if="isQuestionRequired('F2E3')" class="text-rose-500 font-bold">*</span>
+                    </label>
+                    <input
+                        id="input_email_atasan_langsung"
+                        name="email_atasan"
+                        type="email"
+                        v-model="form.email_atasan"
+                        autocomplete="off"
+                        class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
+                        placeholder="atasan@perusahaan.co.id"
+                    />
+                </div>
+
+                <div v-if="isQuestionVisible('F2E2')">
+                    <label for="input_telepon_atasan_langsung" class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">
+                        {{ getQuestionLabel('F2E2', 'Nomor Telepon Atasan') }} <span v-if="isQuestionRequired('F2E2')" class="text-rose-500 font-bold">*</span>
+                    </label>
+                    <input
+                        id="input_telepon_atasan_langsung"
+                        name="telepon_atasan"
+                        type="tel"
+                        v-model="form.telepon_atasan"
+                        autocomplete="off"
+                        class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
+                        placeholder="081234567890"
+                    />
+                </div>
+            </div>
+
+            <!-- Panel Aksi: Tombol Kirim Email ke Atasan (Manual On-Demand) -->
+            <div class="mt-6 pt-5 border-t border-gray-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-gray-50/80 p-4 sm:p-5 rounded-2xl border border-gray-200">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs sm:text-sm font-bold text-gray-900">Undangan Evaluasi Atasan</span>
+                        <span
+                            v-if="evaluasiAtasan?.is_submitted"
+                            class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#0D542B] text-white"
+                        >
+                            Atasan Sudah Mengisi
+                        </span>
+                        <span
+                            v-else-if="evaluasiAtasan?.has_invitation"
+                            class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-[#0D542B] border border-[#0D542B]/30"
+                        >
+                            Tautan Siap / Terkirim
+                        </span>
+                        <span
+                            v-else
+                            class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-gray-100 text-gray-600 border border-gray-200"
+                        >
+                            Belum Terkirim
+                        </span>
+                    </div>
+                    <details class="lipat-info mt-1">
+                        <summary>Email tidak terkirim otomatis. Kenapa?</summary>
+                        <div>
+                            Email survei evaluasi tidak dikirim secara otomatis saat menyimpan profil untuk mencegah kesalahan penulisan email. Klik tombol di samping setelah Anda memastikan alamat email atasan sudah benar.
+                        </div>
+                    </details>
+                </div>
+
+                <button
+                    type="button"
+                    @click="handleKirimEmailAtasan"
+                    :disabled="sendingEmail || Boolean(evaluasiAtasan?.is_submitted)"
+                    class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#0D542B] hover:bg-[#093d1f] transition-all shadow-xs shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                    <svg v-if="sendingEmail" class="w-4 h-4 animate-spin text-white" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <svg v-else class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                    </svg>
+                    <span>{{ sendingEmail ? 'Mengirim...' : (evaluasiAtasan?.has_invitation ? 'Kirim Ulang Email ke Atasan' : 'Kirim Email ke Atasan') }}</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- ================================================================= -->
+        <!-- CARD STUDI LANJUT -->
+        <!-- ================================================================= -->
+        <div class="bg-white rounded-2xl p-4 sm:p-8 shadow-xs border border-gray-100">
+            <div class="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 mb-6 pb-3 border-b border-gray-100">
+                <h2 class="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2">
+                    <span class="w-1.5 h-5 bg-[#0D542B] rounded-full inline-block shrink-0"></span>
+                    Studi Lanjut
+                </h2>
+                <span class="text-xs text-gray-400 font-medium">Opsional, bisa sambil bekerja</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <!-- Opsi Tambahan / Toggle: Sedang Melanjutkan Studi -->
-                <div class="md:col-span-2 pt-1">
+                <div class="md:col-span-2">
                     <div
                         @click="toggleMelanjutkanStudi"
                         class="p-4 rounded-2xl border cursor-pointer transition-all flex items-center justify-between group"
@@ -1911,65 +2587,17 @@ onUnmounted(() => {
                         </div>
                     </div>
                 </div>
-
-                <!-- Input Penghasilan / Take Home Pay (Hanya muncul jika bekerja atau wirausaha) -->
-                <div v-if="['Pekerja', 'Wiraswasta'].includes(form.kategori_pekerjaan) && isQuestionVisible('F505')" class="md:col-span-2">
-                    <div class="flex items-center justify-between mb-1.5 flex-wrap gap-1">
-                        <label class="block text-xs sm:text-sm font-bold text-gray-700 !mb-0">
-                            {{ getQuestionLabel('F505', 'Rata-rata Pendapatan per Bulan (Take Home Pay)') }} <span v-if="isQuestionRequired('F505')" class="text-rose-500 font-bold">*</span>
-                        </label>
-                        <span v-if="form.gaji && form.gaji >= 1000" class="text-xs text-[#0D542B] font-bold inline-flex items-center gap-1">
-                            Terbaca: <strong>{{ formatRupiah(form.gaji) }}</strong> / bulan
-                        </span>
-                        <span v-else-if="form.gaji && form.gaji > 0 && form.gaji < 1000" class="text-xs text-rose-600 font-bold inline-flex items-center gap-1">
-                            Minimal Rp 1.000 (tidak bisa disimpan jika di bawah 1.000)
-                        </span>
-                    </div>
-                    <div
-                        class="relative flex items-center rounded-xl border border-gray-300 bg-white text-gray-900 shadow-xs focus-within:border-[#0D542B] focus-within:ring-1 focus-within:ring-[#0D542B] transition-colors overflow-hidden"
-                    >
-                        <span class="pl-4 pr-1 font-bold text-gray-400 select-none text-base">Rp</span>
-                        <input
-                            type="text"
-                            v-model="formattedGaji"
-                            placeholder="Contoh: 5.000.000"
-                            class="w-full py-3.5 px-3 bg-transparent font-medium font-mono border-0 focus:ring-0 text-base sm:text-lg text-gray-900 placeholder-gray-300 tracking-wide outline-none"
-                        />
-                        <span class="pr-4 text-xs font-semibold text-gray-400 select-none">/ bulan</span>
-                    </div>
-                    <p v-if="form.gaji && form.gaji > 0 && form.gaji < 1000" class="text-[11px] text-rose-500 mt-1 font-semibold">
-                        Nominal gaji/pendapatan tidak dapat disimpan di bawah Rp 1.000 (minimal ribuan). Silakan lengkapi nominal.
-                    </p>
-                    <p v-else class="text-[11px] text-gray-400 mt-1">
-                        Format titik ribuan otomatis. <template v-if="isQuestionRequired('F505')">Wajib diisi (minimal Rp 1.000).</template><template v-else>Opsional (jika diisi minimal Rp 1.000).</template>
-                    </p>
-                </div>
-
-                <!-- Khusus Alumni Teologi / Filsafat Keilahian -->
-                <div v-if="alumniData?.prodi?.kode_prodi === '31' || alumniData?.nim?.startsWith('31')" class="md:col-span-2 bg-gray-50 p-4 rounded-xl border border-gray-200">
-                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">Jenis Pekerjaan (Khusus Alumni Filsafat Keilahian)</label>
-                    <div class="flex gap-6 mt-2">
-                        <label class="flex items-center space-x-2 cursor-pointer text-sm font-medium text-gray-700">
-                            <input type="radio" v-model="form.jenis_pekerjaan" value="Gerejawi" class="text-[#0D542B] focus:ring-[#0D542B]">
-                            <span>Gerejawi</span>
-                        </label>
-                        <label class="flex items-center space-x-2 cursor-pointer text-sm font-medium text-gray-700">
-                            <input type="radio" v-model="form.jenis_pekerjaan" value="Non Gerejawi" class="text-[#0D542B] focus:ring-[#0D542B]">
-                            <span>Non Gerejawi</span>
-                        </label>
-                    </div>
-                </div>
             </div>
         </div>
 
         <!-- ================================================================= -->
         <!-- CARD TAMBAHAN: PERTANYAAN PROFIL DARI SUPERADMIN                 -->
         <!-- ================================================================= -->
-        <div v-if="profileQuestions.length > 0" class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-gray-100">
-            <div class="flex items-center justify-between mb-6 pb-3 border-b border-gray-100">
+        <div v-if="profileQuestions.length > 0" class="bg-white rounded-2xl p-4 sm:p-8 shadow-xs border border-gray-100">
+            <div class="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 mb-6 pb-3 border-b border-gray-100">
                 <div>
                     <h2 class="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2">
-                        <span class="w-1.5 h-5 bg-[#0D542B] rounded-full inline-block"></span>
+                        <span class="w-1.5 h-5 bg-[#0D542B] rounded-full inline-block shrink-0"></span>
                         Informasi Tambahan Profil
                     </h2>
                     <p class="text-xs text-gray-400 mt-1">Pertanyaan tambahan yang dikonfigurasi oleh Superadmin.</p>
@@ -1985,670 +2613,110 @@ onUnmounted(() => {
                 />
             </div>
         </div>
-
-        <!-- ================================================================= -->
-        <!-- CARD 2: DATA PERUSAHAAN / INSTANSI TEMPAT BEKERJA (MASTER HEAD OFFICE) -->
-        <!-- ================================================================= -->
-        <div v-if="['Pekerja', 'Wiraswasta'].includes(form.kategori_pekerjaan)" class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-gray-100">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 mb-6 border-b border-gray-100 gap-3">
-                <div>
-                    <h2 class="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2">
-                        <span class="w-1.5 h-5 bg-[#0D542B] rounded-full inline-block"></span>
-                        Data {{ form.kategori_pekerjaan === 'Wiraswasta' ? 'Usaha / Bisnis' : 'Perusahaan / Tempat Bekerja' }} (Master Head Office)
-                    </h2>
-                    <p class="text-xs text-gray-400 mt-0.5">Cari langsung perusahaan kantor pusat terdaftar atau ajukan pendaftaran baru</p>
-                </div>
-
-                <div class="flex items-center gap-2">
-                    <button
-                        type="button"
-                        @click="showWilayahFilter = !showWilayahFilter"
-                        class="px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
-                        :class="showWilayahFilter ? 'bg-emerald-50 border-emerald-300 text-[#0D542B]' : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100'"
-                    >
-                        <span>{{ showWilayahFilter ? 'Tutup Filter Wilayah' : 'Filter Wilayah Kantor Pusat' }}</span>
-                    </button>
-                </div>
-            </div>
-
-            <div class="space-y-5">
-                <!-- ============================================================= -->
-                <!-- 1. FILTER WILAYAH TAMBAHAN (OPSIONAL - COLLAPSIBLE)           -->
-                <!-- ============================================================= -->
-                <div v-if="showWilayahFilter" class="p-4 rounded-xl border border-gray-200 bg-gray-50/70 space-y-3 animate-in fade-in duration-150">
-                    <div class="flex items-center justify-between flex-wrap gap-2">
-                        <span class="text-xs font-bold text-gray-700">Filter Tambahan Wilayah Kantor Pusat (Head Office):</span>
-                        <div class="flex items-center gap-2">
-                            <button
-                                type="button"
-                                @click="form.company_jenis_lokasi = 'Dalam Negeri'"
-                                class="px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer"
-                                :class="form.company_jenis_lokasi === 'Dalam Negeri' ? 'bg-[#0D542B] text-white' : 'bg-white border border-gray-200 text-gray-600'"
-                            >
-                                Dalam Negeri
-                            </button>
-                            <button
-                                type="button"
-                                @click="form.company_jenis_lokasi = 'Luar Negeri'"
-                                class="px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer"
-                                :class="form.company_jenis_lokasi === 'Luar Negeri' ? 'bg-[#0D542B] text-white' : 'bg-white border border-gray-200 text-gray-600'"
-                            >
-                                Luar Negeri
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Filter Luar Negeri (searchable ringkas) -->
-                    <div v-if="form.company_jenis_lokasi === 'Luar Negeri'" class="relative" ref="negaraContainerRef">
-                        <div class="flex items-center justify-between mb-1">
-                            <span class="text-xs font-semibold text-gray-600">Negara Kantor Pusat:</span>
-                            <button v-if="selectedNegaraName" type="button" @click="clearNegara" class="text-[11px] text-rose-600 font-bold cursor-pointer hover:underline">Reset</button>
-                        </div>
-                        <div
-                            @click="showNegaraDropdown = !showNegaraDropdown; if (showNegaraDropdown) searchNegaraQuery = '';"
-                            class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs cursor-pointer flex justify-between items-center shadow-2xs hover:border-[#0D542B] transition-colors"
-                        >
-                            <span v-if="selectedNegaraName" class="text-gray-900 font-semibold truncate">{{ selectedNegaraName }}</span>
-                            <span v-else class="text-gray-400">Pilih Negara di Luar Negeri...</span>
-                            <svg class="w-3.5 h-3.5 text-gray-400 shrink-0 ml-2 transition-transform duration-200" :class="{'rotate-180': showNegaraDropdown}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                        </div>
-                        <div v-if="showNegaraDropdown" class="absolute z-50 w-full mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden">
-                            <div class="p-2 border-b border-gray-100 bg-gray-50/80">
-                                <div class="relative">
-                                    <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
-                                        <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                                    </div>
-                                    <input
-                                        type="text"
-                                        v-model="searchNegaraQuery"
-                                        class="w-full pl-8 pr-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white focus:ring-1 focus:ring-[#0D542B] focus:border-[#0D542B] outline-none"
-                                        placeholder="Cari negara..."
-                                    >
-                                </div>
-                            </div>
-                            <ul class="max-h-48 overflow-y-auto divide-y divide-gray-50 text-xs">
-                                <li
-                                    v-if="selectedNegaraName"
-                                    @click="clearNegara"
-                                    class="px-3 py-2 hover:bg-rose-50 text-rose-600 cursor-pointer font-bold transition-colors"
-                                >
-                                    Kosongkan Pilihan Negara
-                                </li>
-                                <li
-                                    v-for="neg in filteredNegaras"
-                                    :key="neg.id"
-                                    @click="selectNegara(neg)"
-                                    class="px-3 py-2 hover:bg-slate-50 hover:text-[#0D542B] cursor-pointer transition-colors"
-                                    :class="{'bg-slate-100 text-[#0D542B] font-semibold': selectedNegaraName === neg.nama_negara}"
-                                >
-                                    {{ neg.nama_negara }} ({{ neg.kode_negara }})
-                                </li>
-                                <li v-if="filteredNegaras.length === 0" class="px-3 py-3 text-center text-gray-400">
-                                    Negara tidak ditemukan.
-                                </li>
-                            </ul>
-                        </div>
-                    </div>
-
-                    <!-- Filter Dalam Negeri (searchable ringkas) -->
-                    <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div class="relative" ref="provinsiContainerRef">
-                            <div class="flex items-center justify-between mb-1">
-                                <span class="text-xs font-semibold text-gray-600">Provinsi Kantor Pusat:</span>
-                                <button v-if="form.company_kode_provinsi" type="button" @click="clearProvinsi" class="text-[11px] text-rose-600 font-bold cursor-pointer hover:underline">Reset</button>
-                            </div>
-                            <div
-                                @click="showProvinsiDropdown = !showProvinsiDropdown; if (showProvinsiDropdown) searchProvinsiQuery = '';"
-                                class="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs cursor-pointer flex justify-between items-center shadow-2xs hover:border-[#0D542B] transition-colors"
-                            >
-                                <span v-if="selectedProvinceName" class="text-gray-900 font-semibold truncate">{{ selectedProvinceName }}</span>
-                                <span v-else class="text-gray-400">Semua Provinsi...</span>
-                                <svg class="w-3.5 h-3.5 text-gray-400 shrink-0 ml-2 transition-transform duration-200" :class="{'rotate-180': showProvinsiDropdown}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                            </div>
-                            <div v-if="showProvinsiDropdown" class="absolute z-50 w-full mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden">
-                                <div class="p-2 border-b border-gray-100 bg-gray-50/80">
-                                    <div class="relative">
-                                        <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
-                                            <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                                        </div>
-                                        <input
-                                            type="text"
-                                            v-model="searchProvinsiQuery"
-                                            class="w-full pl-8 pr-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white focus:ring-1 focus:ring-[#0D542B] focus:border-[#0D542B] outline-none"
-                                            placeholder="Cari provinsi..."
-                                        >
-                                    </div>
-                                </div>
-                                <ul class="max-h-48 overflow-y-auto divide-y divide-gray-50 text-xs">
-                                    <li
-                                        v-if="form.company_kode_provinsi"
-                                        @click="clearProvinsi"
-                                        class="px-3 py-2 hover:bg-rose-50 text-rose-600 cursor-pointer font-bold transition-colors"
-                                    >
-                                        Semua Provinsi
-                                    </li>
-                                    <li
-                                        v-for="prov in filteredProvinces"
-                                        :key="prov.kode_provinsi"
-                                        @click="selectProvinsi(prov)"
-                                        class="px-3 py-2 hover:bg-slate-50 hover:text-[#0D542B] cursor-pointer transition-colors"
-                                        :class="{'bg-slate-100 text-[#0D542B] font-semibold': String(form.company_kode_provinsi) === String(prov.kode_provinsi)}"
-                                    >
-                                        {{ prov.nama_provinsi }}
-                                    </li>
-                                    <li v-if="filteredProvinces.length === 0" class="px-3 py-3 text-center text-gray-400">
-                                        Provinsi tidak ditemukan.
-                                    </li>
-                                </ul>
-                            </div>
-                        </div>
-
-                        <div class="relative" ref="kabupatenContainerRef">
-                            <div class="flex items-center justify-between mb-1">
-                                <span class="text-xs font-semibold text-gray-600">Kabupaten/Kota Kantor Pusat:</span>
-                                <button v-if="form.company_kode_kabupaten" type="button" @click="clearKabupaten" class="text-[11px] text-rose-600 font-bold cursor-pointer hover:underline">Reset</button>
-                            </div>
-                            <div
-                                @click="if (form.company_kode_provinsi) { showKabupatenDropdown = !showKabupatenDropdown; if (showKabupatenDropdown) searchKabupatenQuery = ''; }"
-                                class="w-full rounded-xl border px-3 py-2 text-xs flex justify-between items-center shadow-2xs transition-colors"
-                                :class="!form.company_kode_provinsi ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed' : 'bg-white text-gray-900 border-gray-300 hover:border-[#0D542B] cursor-pointer'"
-                            >
-                                <span v-if="selectedKabupatenName" class="text-gray-900 font-semibold truncate">{{ selectedKabupatenName }}</span>
-                                <span v-else class="text-gray-400">{{ form.company_kode_provinsi ? 'Semua Kabupaten/Kota...' : 'Pilih provinsi terlebih dahulu' }}</span>
-                                <svg class="w-3.5 h-3.5 text-gray-400 shrink-0 ml-2 transition-transform duration-200" :class="{'rotate-180': showKabupatenDropdown}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                            </div>
-                            <div v-if="showKabupatenDropdown && form.company_kode_provinsi" class="absolute z-50 w-full mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden">
-                                <div class="p-2 border-b border-gray-100 bg-gray-50/80">
-                                    <div class="relative">
-                                        <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none">
-                                            <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                                        </div>
-                                        <input
-                                            type="text"
-                                            v-model="searchKabupatenQuery"
-                                            class="w-full pl-8 pr-2.5 py-1.5 border border-gray-200 rounded-lg text-xs bg-white focus:ring-1 focus:ring-[#0D542B] focus:border-[#0D542B] outline-none"
-                                            placeholder="Cari kota/kabupaten..."
-                                        >
-                                    </div>
-                                </div>
-                                <ul class="max-h-48 overflow-y-auto divide-y divide-gray-50 text-xs">
-                                    <li
-                                        v-if="form.company_kode_kabupaten"
-                                        @click="clearKabupaten"
-                                        class="px-3 py-2 hover:bg-rose-50 text-rose-600 cursor-pointer font-bold transition-colors"
-                                    >
-                                        Semua Kabupaten/Kota
-                                    </li>
-                                    <li
-                                        v-for="kab in filteredKabupatens"
-                                        :key="kab.kode_kabupaten"
-                                        @click="selectKabupaten(kab)"
-                                        class="px-3 py-2 hover:bg-slate-50 hover:text-[#0D542B] cursor-pointer transition-colors"
-                                        :class="{'bg-slate-100 text-[#0D542B] font-semibold': String(form.company_kode_kabupaten) === String(kab.kode_kabupaten)}"
-                                    >
-                                        {{ kab.nama_kabupaten }}
-                                    </li>
-                                    <li v-if="filteredKabupatens.length === 0" class="px-3 py-3 text-center text-gray-400">
-                                        Kabupaten/kota tidak ditemukan.
-                                    </li>
-                                </ul>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- ============================================================= -->
-                <!-- 2. PENCARIAN LANGSUNG NAMA PERUSAHAAN (MASTER HEAD OFFICE)    -->
-                <!-- ============================================================= -->
-                <div class="relative" ref="companyContainerRef">
-                    <div class="flex items-center justify-between mb-1.5">
-                        <label class="block text-xs sm:text-sm font-bold text-gray-700">
-                            Nama {{ form.kategori_pekerjaan === 'Wiraswasta' ? 'Usaha / Perusahaan' : 'Perusahaan / Instansi' }} (Master Head Office) <span v-if="isQuestionRequired('F2E')" class="text-rose-500 font-bold">*</span>
-                        </label>
-                        <span v-if="form.nama_perusahaan" class="text-xs font-semibold text-[#0D542B]">
-                            Perusahaan Terpilih
-                        </span>
-                    </div>
-
-                    <div class="flex items-center gap-2">
-                        <div
-                            @click="showCompanyDropdown = !showCompanyDropdown; if (showCompanyDropdown) searchCompanyQuery = '';"
-                            class="flex-1 rounded-xl border border-gray-300 bg-white text-gray-900 px-4 py-3 text-sm font-medium cursor-pointer flex justify-between items-center shadow-xs hover:border-[#0D542B] transition-colors"
-                        >
-                            <span v-if="form.nama_perusahaan" class="text-gray-900 font-semibold truncate">{{ form.nama_perusahaan }}</span>
-                            <span v-else class="text-gray-400">
-                                Cari nama perusahaan kantor pusat (contoh: Dinas Komunikasi dan Informatika DIY, Bank Mandiri, Google)...
-                            </span>
-                            <svg class="w-4 h-4 text-gray-400 shrink-0 ml-2 transition-transform duration-200" :class="{'rotate-180': showCompanyDropdown}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                        </div>
-
-                        <!-- Tombol Kosongkan Pilihan (Jika Sudah Terpilih) -->
-                        <button
-                            v-if="form.nama_perusahaan"
-                            type="button"
-                            @click="clearCompany"
-                            class="px-3.5 py-3 bg-gray-100 hover:bg-rose-50 text-gray-600 hover:text-rose-600 rounded-xl transition-colors shrink-0 text-xs font-bold border border-gray-200 cursor-pointer flex items-center gap-1 shadow-2xs"
-                            title="Kosongkan Pilihan Perusahaan"
-                        >
-                            <span>Kosongkan</span>
-                        </button>
-
-                        <!-- Tombol Tambah Perusahaan Baru -->
-                        <button
-                            type="button"
-                            @click="openAddCompanyModal"
-                            class="px-4 py-3 bg-[#0D542B] hover:bg-[#093d1f] text-white rounded-xl transition-colors shrink-0 text-xs font-bold flex items-center gap-1 shadow-xs cursor-pointer"
-                            title="Tambah Perusahaan Baru"
-                        >
-                            <span>+ Tambah Baru</span>
-                        </button>
-                    </div>
-
-                    <!-- Dropdown List Perusahaan -->
-                    <div v-if="showCompanyDropdown" class="absolute z-50 w-full mt-1.5 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden">
-                        <div class="p-2.5 border-b border-gray-100 bg-gray-50/80">
-                            <div class="relative">
-                                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                    <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                                </div>
-                                <input
-                                    type="text"
-                                    v-model="searchCompanyQuery"
-                                    class="w-full pl-9 pr-3 py-1.5 border border-gray-200 rounded-lg text-sm bg-white focus:ring-1 focus:ring-[#0D542B] focus:border-[#0D542B] outline-none"
-                                    placeholder="Ketik untuk mencari nama perusahaan, kota, atau negara..."
-                                    autofocus
-                                >
-                            </div>
-                        </div>
-
-                        <ul class="max-h-64 overflow-y-auto divide-y divide-gray-50">
-                            <!-- Opsi Kosongkan di Dalam List Dropdown -->
-                            <li
-                                v-if="form.nama_perusahaan"
-                                @click="clearCompany"
-                                class="px-4 py-2.5 hover:bg-rose-50 text-rose-600 cursor-pointer text-xs font-bold flex items-center gap-1.5 transition-colors"
-                            >
-                                <span>Kosongkan Pilihan Perusahaan</span>
-                            </li>
-
-                            <li
-                                v-for="company in filteredCompanies"
-                                :key="company.id"
-                                @click="selectCompany(company)"
-                                class="px-4 py-3 hover:bg-slate-50 hover:text-[#0D542B] cursor-pointer text-sm font-medium transition-colors flex justify-between items-center"
-                                :class="{'bg-slate-100 text-[#0D542B] font-semibold': form.nama_perusahaan === company.nama_perusahaan}"
-                            >
-                                <div>
-                                    <span class="block text-gray-800" :class="{'text-[#0D542B] font-bold': form.nama_perusahaan === company.nama_perusahaan}">
-                                        {{ company.nama_perusahaan }}
-                                    </span>
-                                    <span class="text-xs text-gray-400" v-if="company.jenis_lokasi === 'Luar Negeri' || (company.kode_negara && company.kode_negara !== 'ID')">
-                                        Luar Negeri · {{ negaras?.find(n => n.kode_negara === company.kode_negara)?.nama_negara || company.kode_negara || 'Luar Negeri' }}
-                                    </span>
-                                    <span class="text-xs text-gray-400" v-else-if="company.kode_provinsi">
-                                        Dalam Negeri · {{ provinces?.find(p => p.kode_provinsi == company.kode_provinsi)?.nama_provinsi || '' }}
-                                        {{ company.kode_kabupaten ? ' - ' + (kabupatens?.find(k => k.kode_kabupaten == company.kode_kabupaten)?.nama_kabupaten || '') : '' }}
-                                    </span>
-                                </div>
-                                <span v-if="company.status_verifikasi === 'Terverifikasi'" class="text-xs text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded font-semibold shrink-0 ml-2 border border-emerald-200">
-                                    Terverifikasi Resmi
-                                </span>
-                                <span v-else-if="company.status_verifikasi === 'Ditolak'" class="text-xs text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded font-semibold shrink-0 ml-2 border border-rose-200">
-                                    Ditolak
-                                </span>
-                                <span v-else class="text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded font-semibold shrink-0 ml-2 border border-amber-200">
-                                    Menunggu Verifikasi
-                                </span>
-                            </li>
-
-                            <!-- State Jika Tidak Ada Perusahaan Ditemukan -->
-                            <li v-if="filteredCompanies.length === 0" class="px-4 py-6 text-center text-sm text-gray-500">
-                                <div class="font-medium text-gray-600">Perusahaan tidak ditemukan dalam master data.</div>
-                                <button type="button" @click="openAddCompanyModal" class="mt-2 text-xs font-bold text-[#0D542B] hover:underline cursor-pointer">
-                                    + Tambah Perusahaan Baru Sekarang
-                                </button>
-                            </li>
-                        </ul>
-                    </div>
-                </div>
-
-                <!-- ============================================================= -->
-                <!-- 3. DETAIL MASTER HEAD OFFICE TERPILIH (TERKUNCI / DISABLED)   -->
-                <!-- ============================================================= -->
-                <div v-if="form.nama_perusahaan?.trim()" class="space-y-4 pt-2">
-                    <!-- Banner Informasi Master Head Office -->
-                    <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 text-xs text-emerald-950 leading-relaxed shadow-2xs">
-                        <div class="flex items-center justify-between mb-1.5 flex-wrap gap-2">
-                            <span class="font-extrabold text-sm text-[#0D542B] flex items-center gap-1.5">
-                                <span class="w-2 h-2 rounded-full bg-[#0D542B]"></span>
-                                Identitas Resmi Kantor Pusat (Master Head Office)
-                            </span>
-                            <span v-if="form.company_status_verifikasi === 'Terverifikasi'" class="px-2.5 py-0.5 rounded-md bg-emerald-100 text-[#0D542B] font-bold text-[10px] border border-emerald-300">
-                                Terverifikasi Resmi
-                            </span>
-                            <span v-else-if="form.company_status_verifikasi === 'Ditolak'" class="px-2.5 py-0.5 rounded-md bg-rose-100 text-rose-800 font-bold text-[10px] border border-rose-300">
-                                Ditolak Admin
-                            </span>
-                            <span v-else class="px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-800 font-bold text-[10px] border border-amber-300">
-                                Menunggu Verifikasi
-                            </span>
-                        </div>
-                        <p v-if="form.company_status_verifikasi === 'Ditolak'" class="mb-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
-                            Pengajuan perusahaan ini ditolak oleh Admin. Silakan klik "Kosongkan" lalu pilih perusahaan master yang terverifikasi atau ajukan perusahaan baru dengan data yang benar.
-                        </p>
-                        Data di bawah ini merupakan identitas kantor pusat (Head Office) resmi dari pangkalan data universitas dan dikunci secara otomatis demi konsistensi data institusi. Jika Anda bertugas di kantor cabang atau bekerja secara remote, wilayah penugasan operasional Anda dicatat pada bagian <strong>Kontak & Alamat Domisili</strong>.
-                    </div>
-
-                    <!-- Form Controls Lengkap dalam Status Disabled / Terkunci -->
-                    <div class="space-y-4 bg-gray-50/80 p-5 sm:p-6 rounded-2xl border border-gray-200 shadow-2xs">
-                        <!-- Jenis Lokasi Kantor Pusat -->
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 mb-1.5">
-                                Jenis Lokasi Kantor Pusat
-                            </label>
-                            <div class="flex items-center gap-6">
-                                <label class="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-not-allowed select-none">
-                                    <input
-                                        type="radio"
-                                        disabled
-                                        :checked="(form.company_jenis_lokasi || 'Dalam Negeri') === 'Dalam Negeri'"
-                                        class="text-[#0D542B] border-gray-300 cursor-not-allowed"
-                                    />
-                                    <span>Dalam Negeri (Indonesia)</span>
-                                </label>
-                                <label class="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-not-allowed select-none">
-                                    <input
-                                        type="radio"
-                                        disabled
-                                        :checked="form.company_jenis_lokasi === 'Luar Negeri'"
-                                        class="text-[#0D542B] border-gray-300 cursor-not-allowed"
-                                    />
-                                    <span>Luar Negeri (Abroad)</span>
-                                </label>
-                            </div>
-                        </div>
-
-                        <!-- Wilayah Kantor Pusat (Luar Negeri vs Dalam Negeri) -->
-                        <div v-if="form.company_jenis_lokasi === 'Luar Negeri'">
-                            <label class="block text-xs font-bold text-gray-700 mb-1">
-                                Negara Kantor Pusat
-                            </label>
-                            <input
-                                type="text"
-                                disabled
-                                :value="selectedNegaraName || form.company_kode_negara || '-'"
-                                :class="lockedInputClass"
-                            />
-                        </div>
-                        <div v-else class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs font-bold text-gray-700 mb-1">
-                                    Provinsi Kantor Pusat
-                                </label>
-                                <input
-                                    type="text"
-                                    disabled
-                                    :value="selectedProvinceName || (provinces?.find(p => p.kode_provinsi == form.company_kode_provinsi)?.nama_provinsi) || '-'"
-                                    :class="lockedInputClass"
-                                />
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-gray-700 mb-1">
-                                    Kabupaten / Kota Kantor Pusat
-                                </label>
-                                <input
-                                    type="text"
-                                    disabled
-                                    :value="selectedKabupatenName || (kabupatens?.find(k => k.kode_kabupaten == form.company_kode_kabupaten)?.nama_kabupaten) || '-'"
-                                    :class="lockedInputClass"
-                                />
-                            </div>
-                        </div>
-
-                        <!-- Nama Perusahaan / Instansi (Master Head Office) -->
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 mb-1">
-                                Nama Perusahaan / Instansi (Master Head Office)
-                            </label>
-                            <input
-                                type="text"
-                                disabled
-                                :value="form.nama_perusahaan"
-                                :class="lockedInputClass"
-                            />
-                        </div>
-
-                        <!-- Jenis Perusahaan / Instansi (F11) -->
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 mb-1">
-                                Apa jenis perusahaan/instansi/institusi tempat Anda bekerja sekarang? (F11)
-                            </label>
-                            <input
-                                type="text"
-                                disabled
-                                :value="form.company_jenis_perusahaan || form.perusahaan_jenis_perusahaan || 'Perusahaan swasta'"
-                                :class="lockedInputClass"
-                            />
-                        </div>
-
-                        <!-- Skala Perusahaan / Instansi / Institusi (F2H / F5D) -->
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 mb-1">
-                                Skala Perusahaan / Instansi / Institusi (F2H / F5D)
-                            </label>
-                            <input
-                                type="text"
-                                disabled
-                                :value="form.company_skala || form.perusahaan_skala || 'Regional/Lokal'"
-                                :class="lockedInputClass"
-                            />
-                        </div>
-
-                        <!-- Alamat Kantor Pusat (F2F) -->
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 mb-1">
-                                Alamat Kantor Pusat (Head Office)
-                            </label>
-                            <textarea
-                                disabled
-                                rows="2"
-                                :value="form.company_alamat || form.perusahaan_alamat || '-'"
-                                :class="lockedInputClass"
-                                class="resize-none"
-                            ></textarea>
-                        </div>
-
-                        <!-- Kode Pos & No. Telp / Fax Perusahaan -->
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs font-bold text-gray-700 mb-1">
-                                    Kode Pos Kantor / Lokasi Usaha
-                                </label>
-                                <input
-                                    type="text"
-                                    disabled
-                                    :value="form.company_kode_pos || form.perusahaan_kode_pos || form.zipcode || '-'"
-                                    :class="lockedInputClass"
-                                />
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-gray-700 mb-1">
-                                    No. Telp / Fax Perusahaan
-                                </label>
-                                <input
-                                    type="text"
-                                    disabled
-                                    :value="form.company_no_telp_fax || form.perusahaan_no_telp_fax || '-'"
-                                    :class="lockedInputClass"
-                                />
-                            </div>
-                        </div>
-
-                        <!-- Website / Homepage Perusahaan -->
-                        <div>
-                            <label class="block text-xs font-bold text-gray-700 mb-1">
-                                Website / Homepage Perusahaan
-                            </label>
-                            <div class="flex items-center gap-2">
-                                <input
-                                    type="text"
-                                    disabled
-                                    :value="form.company_homepage || form.perusahaan_homepage || '-'"
-                                    :class="lockedInputClass"
-                                    class="flex-1"
-                                />
-                                <a
-                                    v-if="form.company_homepage || form.perusahaan_homepage"
-                                    :href="form.company_homepage || form.perusahaan_homepage"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    class="px-3.5 py-2.5 rounded-xl bg-white border border-gray-300 hover:border-[#0D542B] text-xs font-bold text-[#0D542B] shadow-2xs hover:bg-slate-50 transition-colors shrink-0"
-                                    title="Kunjungi website resmi perusahaan"
-                                >
-                                    Buka Situs
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Tombol Ajukan Usulan Pembaruan Data Kantor Pusat -->
-                    <div class="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 rounded-xl border border-dashed border-gray-300 bg-white">
-                        <div class="text-xs text-gray-500">
-                            Ada data kantor pusat yang belum lengkap atau berpindah (misal: website/telepon belum tercatat)?
-                        </div>
-                        <button
-                            type="button"
-                            @click="openRequestUpdateModal"
-                            class="px-3.5 py-2 rounded-xl border border-[#0D542B]/30 bg-emerald-50 hover:bg-emerald-100 text-[#0D542B] text-xs font-bold transition-colors cursor-pointer shrink-0"
-                        >
-                            + Usulkan Pembaruan Data Kantor Pusat
-                        </button>
-                    </div>
-                </div>
-
-                <!-- State Petunjuk jika belum memilih perusahaan -->
-                <div v-else class="p-6 bg-gray-50 rounded-2xl border border-dashed border-gray-200 text-center">
-                    <div class="text-xs text-gray-500 font-medium max-w-md mx-auto">
-                        Ketik nama perusahaan kantor pusat (Head Office) pada kolom pencarian di atas untuk memilih instansi resmi atau klik <strong>+ Tambah Baru</strong> jika perusahaan belum terdaftar.
-                    </div>
-                </div>
-            </div>
         </div>
 
+        <!-- LANGKAH JEJARING: media sosial, keahlian, dan pengalaman -->
+        <div v-show="bagian !== 'karier'">
         <!-- ================================================================= -->
-        <!-- CARD 3: DATA ATASAN LANGSUNG / PIMPINAN                           -->
-        <!-- (Hanya untuk Pekerja & Wiraswasta)                                -->
+        <!-- CARD JEJARING: MEDIA SOSIAL & KEAHLIAN -->
         <!-- ================================================================= -->
-        <div v-if="['Pekerja', 'Wiraswasta'].includes(form.kategori_pekerjaan) && (isQuestionVisible('F2E1') || isQuestionVisible('F2E2') || isQuestionVisible('F2E3'))" class="bg-white rounded-2xl p-6 sm:p-8 shadow-xs border border-gray-100">
-            <div class="flex items-center justify-between mb-2 pb-3 border-b border-gray-100">
+        <div class="bg-white rounded-2xl p-4 sm:p-8 shadow-xs border border-gray-100">
+            <div class="flex items-center justify-between flex-wrap gap-x-3 gap-y-1 mb-6 pb-3 border-b border-gray-100">
                 <h2 class="text-lg sm:text-xl font-bold text-gray-900 flex items-center gap-2">
-                    <span class="w-1.5 h-5 bg-[#0D542B] rounded-full inline-block"></span>
-                    Data Atasan Langsung
+                    <span class="w-1.5 h-5 bg-[#0D542B] rounded-full inline-block shrink-0"></span>
+                    Media Sosial & Profil Profesional
                 </h2>
-                <span class="text-xs text-gray-400 font-medium">Survei Pengguna Lulusan</span>
-            </div>
-
-            <p class="text-xs text-gray-400 mb-6">
-                Data pimpinan/atasan digunakan untuk keperluan survei evaluasi kepuasan pengguna lulusan oleh universitas.
-            </p>
-
-            <!-- Banner Otomatis: Owner / Founder / Wiraswasta (Netral Gray) -->
-            <div v-if="isOwner" class="bg-gray-50 border border-gray-200 text-gray-600 rounded-xl p-3.5 text-xs flex items-center gap-2.5 mb-5 font-medium shadow-2xs">
-                <span>Karena Anda memilih posisi <strong>Owner / Wiraswasta</strong>, kolom Data Atasan Langsung di bawah ini otomatis diisi dengan data diri Anda.</span>
+                <span class="max-sm:hidden text-xs text-gray-400 font-medium">Jejaring alumni & karier</span>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div v-if="isQuestionVisible('F2E1')" class="md:col-span-2">
-                    <label for="input_nama_atasan_langsung" class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">
-                        {{ getQuestionLabel('F2E1', 'Nama Lengkap Atasan') }} <span v-if="isQuestionRequired('F2E1')" class="text-rose-500 font-bold">*</span>
+                <!-- Input: LinkedIn URL -->
+                <div v-if="isQuestionVisible('BIO_LINKEDIN_URL')">
+                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">
+                        {{ getQuestionLabel('BIO_LINKEDIN_URL', 'LinkedIn Profil URL') }} <span v-if="isQuestionRequired('BIO_LINKEDIN_URL')" class="text-rose-500 font-bold">*</span>
                     </label>
                     <input
-                        id="input_nama_atasan_langsung"
-                        name="nama_atasan"
+                        type="url"
+                        v-model="form.linkedin_url"
+                        autocomplete="off"
+                        class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
+                        placeholder="https://linkedin.com/in/username"
+                    />
+                </div>
+
+                <!-- Input: LinkedIn Username -->
+                <div v-if="isQuestionVisible('BIO_LINKEDIN_USER')">
+                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">
+                        {{ getQuestionLabel('BIO_LINKEDIN_USER', 'LinkedIn Username') }} <span v-if="isQuestionRequired('BIO_LINKEDIN_USER')" class="text-rose-500 font-bold">*</span>
+                    </label>
+                    <input
                         type="text"
-                        v-model="form.nama_atasan"
+                        v-model="form.linkedin_username"
                         autocomplete="off"
                         class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
-                        placeholder="Contoh: Ir. Bambang Trihatmojo"
+                        placeholder="username_linkedin"
                     />
                 </div>
 
-                <div v-if="isQuestionVisible('F2E3')">
-                    <label for="input_email_atasan_langsung" class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">
-                        {{ getQuestionLabel('F2E3', 'Email Atasan') }} <span v-if="isQuestionRequired('F2E3')" class="text-rose-500 font-bold">*</span>
+                <!-- Input: Instagram URL -->
+                <div v-if="isQuestionVisible('BIO_INSTAGRAM_URL')">
+                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">
+                        {{ getQuestionLabel('BIO_INSTAGRAM_URL', 'Instagram Profil URL') }} <span v-if="isQuestionRequired('BIO_INSTAGRAM_URL')" class="text-rose-500 font-bold">*</span>
                     </label>
                     <input
-                        id="input_email_atasan_langsung"
-                        name="email_atasan"
-                        type="email"
-                        v-model="form.email_atasan"
+                        type="url"
+                        v-model="form.instagram_url"
                         autocomplete="off"
                         class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
-                        placeholder="atasan@perusahaan.co.id"
+                        placeholder="https://instagram.com/username"
                     />
                 </div>
 
-                <div v-if="isQuestionVisible('F2E2')">
-                    <label for="input_telepon_atasan_langsung" class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">
-                        {{ getQuestionLabel('F2E2', 'Nomor Telepon Atasan') }} <span v-if="isQuestionRequired('F2E2')" class="text-rose-500 font-bold">*</span>
+                <!-- Input: Facebook URL -->
+                <div v-if="isQuestionVisible('BIO_FACEBOOK_URL')">
+                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5">
+                        {{ getQuestionLabel('BIO_FACEBOOK_URL', 'Facebook Profil URL') }} <span v-if="isQuestionRequired('BIO_FACEBOOK_URL')" class="text-rose-500 font-bold">*</span>
                     </label>
                     <input
-                        id="input_telepon_atasan_langsung"
-                        name="telepon_atasan"
-                        type="tel"
-                        v-model="form.telepon_atasan"
+                        type="url"
+                        v-model="form.facebook_url"
                         autocomplete="off"
-                        class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-mono font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
-                        placeholder="081234567890"
+                        class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
+                        placeholder="https://facebook.com/username"
+                    />
+                </div>
+
+                <!-- Input: Keahlian (Skills) -->
+                <div v-if="isQuestionVisible('BIO_SKILLS')" class="md:col-span-2">
+                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5 flex flex-wrap items-center justify-between gap-x-3">
+                        <span>{{ getQuestionLabel('BIO_SKILLS', 'Keahlian (Skills)') }} <span v-if="isQuestionRequired('BIO_SKILLS')" class="text-rose-500 font-bold">*</span></span>
+                        <span class="text-xs font-normal text-gray-500">Sinkron dengan LinkedIn Skills</span>
+                    </label>
+                    <input
+                        type="text"
+                        v-model="form.skills"
+                        autocomplete="off"
+                        class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
+                        placeholder="Contoh: Software Engineering, Data Science, Python, Project Management..."
+                    />
+                </div>
+
+                <!-- Input: Pengalaman Kerja (Experience) -->
+                <div v-if="isQuestionVisible('BIO_EXPERIENCE')" class="md:col-span-2">
+                    <label class="block text-xs sm:text-sm font-bold text-gray-700 mb-1.5 flex flex-wrap items-center justify-between gap-x-3">
+                        <span>{{ getQuestionLabel('BIO_EXPERIENCE', 'Pengalaman Kerja (Experience)') }} <span v-if="isQuestionRequired('BIO_EXPERIENCE')" class="text-rose-500 font-bold">*</span></span>
+                        <span class="text-xs font-normal text-gray-500">Sinkron dengan LinkedIn Experiences</span>
+                    </label>
+                    <input
+                        type="text"
+                        v-model="form.experience"
+                        autocomplete="off"
+                        class="block w-full border border-gray-300 bg-white text-gray-900 rounded-xl shadow-xs px-4 py-3 text-sm font-medium transition-colors focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] outline-none"
+                        placeholder="Contoh: Software Engineer di PT Telkom Indonesia (2022 - Saat Ini)..."
                     />
                 </div>
             </div>
-
-            <!-- Panel Aksi: Tombol Kirim Email ke Atasan (Manual On-Demand) -->
-            <div class="mt-6 pt-5 border-t border-gray-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-gray-50/80 p-4 sm:p-5 rounded-2xl border border-gray-200">
-                <div>
-                    <div class="flex items-center gap-2">
-                        <span class="text-xs sm:text-sm font-bold text-gray-900">Undangan Evaluasi Atasan</span>
-                        <span
-                            v-if="evaluasiAtasan?.is_submitted"
-                            class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#0D542B] text-white"
-                        >
-                            Atasan Sudah Mengisi
-                        </span>
-                        <span
-                            v-else-if="evaluasiAtasan?.has_invitation"
-                            class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-[#0D542B] border border-[#0D542B]/30"
-                        >
-                            Tautan Siap / Terkirim
-                        </span>
-                        <span
-                            v-else
-                            class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-gray-100 text-gray-600 border border-gray-200"
-                        >
-                            Belum Terkirim
-                        </span>
-                    </div>
-                    <p class="text-xs text-gray-500 mt-1 max-w-xl leading-relaxed">
-                        Email survei evaluasi tidak dikirim secara otomatis saat menyimpan profil untuk mencegah kesalahan penulisan email. Klik tombol di samping setelah Anda memastikan alamat email atasan sudah benar.
-                    </p>
-                </div>
-
-                <button
-                    type="button"
-                    @click="handleKirimEmailAtasan"
-                    :disabled="sendingEmail || Boolean(evaluasiAtasan?.is_submitted)"
-                    class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#0D542B] hover:bg-[#093d1f] transition-all shadow-xs shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                    <svg v-if="sendingEmail" class="w-4 h-4 animate-spin text-white" fill="none" viewBox="0 0 24 24">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    <svg v-else class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                    </svg>
-                    <span>{{ sendingEmail ? 'Mengirim...' : (evaluasiAtasan?.has_invitation ? 'Kirim Ulang Email ke Atasan' : 'Kirim Email ke Atasan') }}</span>
-                </button>
-            </div>
+        </div>
         </div>
 
         <!-- ============================================================= -->
@@ -2658,6 +2726,7 @@ onUnmounted(() => {
             <div
                 v-if="isAddCompanyModalOpen"
                 class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+                :class="{ 'form-alumni': bagian }"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="modal-add-company-title"
@@ -2995,6 +3064,7 @@ onUnmounted(() => {
             <div
                 v-if="isRequestUpdateModalOpen"
                 class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+                :class="{ 'form-alumni': bagian }"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="modal-request-update-title"

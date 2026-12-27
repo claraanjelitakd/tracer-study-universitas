@@ -389,12 +389,12 @@ const filteredTraceMapping = computed(() => {
                     </h3>
                     <span 
                         v-if="linkedinSyncResult"
-                        class="px-2.5 py-0.5 rounded text-[11px] font-semibold border"
+                        class="grafik-status text-[11px] font-semibold"
                         :class="linkedinSyncResult.status === 'approved' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : (linkedinSyncResult.status === 'pending' ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-rose-50 text-rose-800 border-rose-200')"
                     >
                         Status: {{ linkedinSyncResult.status === 'approved' ? 'Disetujui (Approved)' : (linkedinSyncResult.status === 'pending' ? 'Pending Review' : 'Ditolak (Rejected)') }}
                     </span>
-                    <span v-else class="px-2.5 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                    <span v-else class="text-[11px] font-semibold text-slate-600">
                         Belum Ada Data Sinkronisasi
                     </span>
                 </div>
@@ -410,13 +410,13 @@ const filteredTraceMapping = computed(() => {
                     type="button"
                     @click="handlePlotAgain"
                     :disabled="isPlottingAgain"
-                    class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition flex items-center gap-1.5 cursor-pointer disabled:opacity-60 border border-slate-200"
+                    class="tombol tombol-sekunder"
                     title="Terapkan ulang snapshot LinkedIn tanpa menghapus riwayat lama"
                 >
                     <svg v-if="!isPlottingAgain" class="w-3.5 h-3.5 fill-current shrink-0" viewBox="0 0 24 24">
                         <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/>
                     </svg>
-                    <svg v-else class="animate-spin w-3.5 h-3.5 text-slate-700 shrink-0" fill="none" viewBox="0 0 24 24">
+                    <svg v-else class="animate-spin w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
                     </svg>
@@ -429,13 +429,13 @@ const filteredTraceMapping = computed(() => {
                     type="button" 
                     @click="handleDirectLinkedInSync"
                     :disabled="isDirectSyncing"
-                    class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition flex items-center gap-1.5 cursor-pointer disabled:opacity-60 border border-slate-200"
+                    class="tombol tombol-sekunder"
                     title="Sinkronkan data LinkedIn alumni ini secara langsung"
                 >
                     <svg v-if="!isDirectSyncing" class="w-3.5 h-3.5 fill-current shrink-0" viewBox="0 0 24 24">
                         <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.238 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/>
                     </svg>
-                    <svg v-else class="animate-spin w-3.5 h-3.5 text-slate-700 shrink-0" fill="none" viewBox="0 0 24 24">
+                    <svg v-else class="animate-spin w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
                     </svg>
@@ -447,7 +447,7 @@ const filteredTraceMapping = computed(() => {
                     v-if="linkedinSyncResult?.scraped_data"
                     type="button" 
                     @click="showRawJson = !showRawJson" 
-                    class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition flex items-center gap-1.5 cursor-pointer border border-slate-200"
+                    class="tombol tombol-sekunder"
                 >
                     <span>{{ showRawJson ? 'Tutup JSON' : 'Lihat JSON' }}</span>
                 </button>
@@ -457,7 +457,7 @@ const filteredTraceMapping = computed(() => {
                 <Link 
                     v-if="!readonly"
                     :href="syncBasePath + '?alumni_id=' + alumni.id + '&search=' + encodeURIComponent(alumni.nim || alumni.nama || '')"
-                    class="px-3.5 py-2 bg-[#0D542B] hover:bg-[#0A4322] text-white text-xs font-semibold rounded-lg transition flex items-center gap-1.5 shadow-2xs"
+                    class="tombol tombol-sekunder"
                     title="Buka direktori lengkap LinkedIn Sync"
                 >
                     <span>Menu LinkedIn Sync &rarr;</span>
@@ -473,7 +473,7 @@ const filteredTraceMapping = computed(() => {
                 <button 
                     type="button" 
                     @click="copyRawJson"
-                    class="text-xs text-slate-300 hover:text-white underline cursor-pointer"
+                    class="tombol tombol-sekunder tombol-kecil"
                 >
                     Salin ke Clipboard
                 </button>
@@ -491,7 +491,7 @@ const filteredTraceMapping = computed(() => {
                     </h4>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-xs text-left border-collapse">
+                    <table class="tabel-admin w-full text-xs text-left border-collapse">
                         <tbody class="divide-y divide-slate-100 text-slate-700">
                             <tr class="divide-x divide-slate-100">
                                 <td class="w-48 py-2.5 px-4 font-semibold bg-slate-50/60 text-slate-600">Target URL Profil</td>
@@ -530,26 +530,25 @@ const filteredTraceMapping = computed(() => {
             <!-- SUB-NAVIGASI TAB BERSATU -->
             <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
                 <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                    <div class="inline-flex rounded-lg bg-slate-200/60 p-1 text-xs">
+                    <div class="grafik-pilihan">
                         <button
                             type="button"
                             @click="activeLinkedinTab = 'penyesuaian'"
-                            :class="activeLinkedinTab === 'penyesuaian' ? 'bg-[#0D542B] text-white font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
-                            class="px-3 py-1.5 rounded-md transition cursor-pointer"
+                            :class="{ 'grafik-pilihan-aktif': activeLinkedinTab === 'penyesuaian' }"
+                            class="grafik-pilihan-item"
                         >
                             Perbandingan & Usulan Data
                         </button>
                         <button
                             type="button"
                             @click="activeLinkedinTab = 'riwayat_karier'"
-                            :class="activeLinkedinTab === 'riwayat_karier' ? 'bg-[#0D542B] text-white font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
-                            class="px-3 py-1.5 rounded-md transition cursor-pointer flex items-center gap-1.5"
+                            :class="{ 'grafik-pilihan-aktif': activeLinkedinTab === 'riwayat_karier' }"
+                            class="grafik-pilihan-item"
                         >
                             <span>Riwayat Karier & Pendidikan</span>
                             <span 
                                 v-if="(linkedinSyncResult.preview?.experience || []).length" 
-                                class="px-1.5 py-0.2 rounded-full text-[10px]"
-                                :class="activeLinkedinTab === 'riwayat_karier' ? 'bg-white/20 text-white' : 'bg-slate-300 text-slate-700'"
+                                class="tabular-nums"
                             >
                                 {{ (linkedinSyncResult.preview?.experience || []).length }}
                             </span>
@@ -557,14 +556,13 @@ const filteredTraceMapping = computed(() => {
                         <button
                             type="button"
                             @click="activeLinkedinTab = 'riwayat_sync'"
-                            :class="activeLinkedinTab === 'riwayat_sync' ? 'bg-[#0D542B] text-white font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
-                            class="px-3 py-1.5 rounded-md transition cursor-pointer flex items-center gap-1.5"
+                            :class="{ 'grafik-pilihan-aktif': activeLinkedinTab === 'riwayat_sync' }"
+                            class="grafik-pilihan-item"
                         >
                             <span>Riwayat Sinkronisasi (Log)</span>
                             <span 
                                 v-if="linkedinHistory.length" 
-                                class="px-1.5 py-0.2 rounded-full text-[10px]"
-                                :class="activeLinkedinTab === 'riwayat_sync' ? 'bg-white/20 text-white' : 'bg-slate-300 text-slate-700'"
+                                class="tabular-nums"
                             >
                                 {{ linkedinHistory.length }}
                             </span>
@@ -572,14 +570,13 @@ const filteredTraceMapping = computed(() => {
                         <button
                             type="button"
                             @click="activeLinkedinTab = 'audit_trace'"
-                            :class="activeLinkedinTab === 'audit_trace' ? 'bg-[#0D542B] text-white font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
-                            class="px-3 py-1.5 rounded-md transition cursor-pointer flex items-center gap-1.5"
+                            :class="{ 'grafik-pilihan-aktif': activeLinkedinTab === 'audit_trace' }"
+                            class="grafik-pilihan-item"
                         >
                             <span>Tabel Pemetaan Kolom Database</span>
                             <span 
                                 v-if="filteredTraceMapping.length" 
-                                class="px-1.5 py-0.2 rounded-full text-[10px]"
-                                :class="activeLinkedinTab === 'audit_trace' ? 'bg-white/20 text-white' : 'bg-slate-300 text-slate-700'"
+                                class="tabular-nums"
                             >
                                 {{ filteredTraceMapping.length }}
                             </span>
@@ -598,7 +595,7 @@ const filteredTraceMapping = computed(() => {
 
                     <!-- Tabel Komparatif Master Data -->
                     <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                        <table class="w-full text-left text-xs border-collapse">
+                        <table class="tabel-admin w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr class="bg-slate-50 text-slate-700 border-b border-slate-200 text-[11px] uppercase font-bold tracking-wider">
                                     <th class="py-3 px-4 w-40">Atribut Profil</th>
@@ -613,25 +610,25 @@ const filteredTraceMapping = computed(() => {
                                     <td class="py-3 px-4 font-semibold text-slate-900 bg-slate-50/50">Tipe Pekerjaan</td>
                                     <td class="py-3 px-4 font-medium">{{ alumni.kategori_pekerjaan || '- Belum diisi -' }}</td>
                                     <td class="py-3 px-4">
-                                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200">
+                                        <span class="text-[11px] font-semibold text-sky-800">
                                             Karyawan
                                         </span>
                                     </td>
                                     <td class="py-3 px-4">
-                                        <div class="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-100 text-[11px]">
+                                        <div class="grafik-pilihan">
                                             <button
                                                 type="button"
                                                 @click="approveForm.tipe_pekerjaan = 'pekerja'"
-                                                :class="approveForm.tipe_pekerjaan === 'pekerja' ? 'bg-[#0D542B] text-white font-bold' : 'text-slate-600'"
-                                                class="px-2.5 py-1 rounded-md transition cursor-pointer"
+                                                :class="{ 'grafik-pilihan-aktif': approveForm.tipe_pekerjaan === 'pekerja' }"
+                                                class="grafik-pilihan-item"
                                             >
                                                 Karyawan
                                             </button>
                                             <button
                                                 type="button"
                                                 @click="approveForm.tipe_pekerjaan = 'wirausaha'"
-                                                :class="approveForm.tipe_pekerjaan === 'wirausaha' ? 'bg-[#0D542B] text-white font-bold' : 'text-slate-600'"
-                                                class="px-2.5 py-1 rounded-md transition cursor-pointer"
+                                                :class="{ 'grafik-pilihan-aktif': approveForm.tipe_pekerjaan === 'wirausaha' }"
+                                                class="grafik-pilihan-item"
                                             >
                                                 Wirausaha
                                             </button>
@@ -772,7 +769,7 @@ const filteredTraceMapping = computed(() => {
                                                 :key="'st-' + sIdx"
                                                 type="button"
                                                 @click="approveForm.sync_studi_lanjut = true; approveForm.pendidikan_tingkat = st.degree_normalized || st.degree || ''; approveForm.perguruan_tinggi = st.school || ''; approveForm.pendidikan_prodi = st.field_of_study || '';"
-                                                class="px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 transition-colors cursor-pointer"
+                                                class="tombol tombol-sekunder tombol-kecil"
                                             >
                                                 {{ st.school }} ({{ st.degree_normalized || st.degree || 'Lanjut' }})
                                             </button>
@@ -813,7 +810,7 @@ const filteredTraceMapping = computed(() => {
                             type="button"
                             @click="handleRejectStaging"
                             :disabled="isRejectingSync || isApprovingSync"
-                            class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition cursor-pointer disabled:opacity-50"
+                            class="tombol tombol-bahaya"
                         >
                             <span v-if="isRejectingSync">Menolak...</span>
                             <span v-else>Tolak (Reject)</span>
@@ -822,9 +819,9 @@ const filteredTraceMapping = computed(() => {
                             type="button"
                             @click="handleApproveStagingWithForm"
                             :disabled="isApprovingSync || isRejectingSync"
-                            class="px-4 py-2 bg-[#0D542B] hover:bg-[#0A4322] text-white text-xs font-bold rounded-lg transition shadow-2xs cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                            class="tombol"
                         >
-                            <svg v-if="!isApprovingSync" class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <svg v-if="!isApprovingSync" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
                             </svg>
                             <span>{{ isApprovingSync ? 'Menerapkan Data...' : 'Setujui & Terapkan Data' }}</span>
@@ -856,7 +853,7 @@ const filteredTraceMapping = computed(() => {
                             </span>
                         </div>
                         <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                            <table class="w-full text-left text-xs border-collapse">
+                            <table class="tabel-admin w-full text-left text-xs border-collapse">
                                 <thead>
                                     <tr class="bg-slate-50 text-slate-700 border-b border-slate-200 text-[11px] uppercase font-bold tracking-wider">
                                         <th class="py-2.5 px-3 text-center w-10">No</th>
@@ -876,7 +873,7 @@ const filteredTraceMapping = computed(() => {
                                         <td class="py-3 px-3 text-center font-mono text-slate-400">{{ idx + 1 }}</td>
                                         <td class="py-3 px-3">
                                             <div class="font-bold text-slate-900">{{ exp.position || '-' }}</div>
-                                            <span v-if="exp.is_current" class="inline-block mt-0.5 px-2 py-0.2 bg-emerald-100 text-emerald-800 text-[10px] font-bold rounded">
+                                            <span v-if="exp.is_current" class="inline-block mt-0.5 text-emerald-800 text-[10px] font-bold">
                                                 Pekerjaan Saat Ini
                                             </span>
                                             <p v-if="exp.description" class="text-[11px] text-slate-500 mt-1 line-clamp-2" :title="exp.description">
@@ -894,7 +891,7 @@ const filteredTraceMapping = computed(() => {
                                                 v-if="linkedinSyncResult.status === 'pending'"
                                                 type="button"
                                                 @click="applyCareerToForm(exp)"
-                                                class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold rounded transition cursor-pointer"
+                                                class="tombol tombol-sekunder tombol-kecil"
                                                 title="Terapkan jabatan dan perusahaan ini ke usulan data"
                                             >
                                                 Gunakan
@@ -923,7 +920,7 @@ const filteredTraceMapping = computed(() => {
                             </span>
                         </div>
                         <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                            <table class="w-full text-left text-xs border-collapse">
+                            <table class="tabel-admin w-full text-left text-xs border-collapse">
                                 <thead>
                                     <tr class="bg-slate-50 text-slate-700 border-b border-slate-200 text-[11px] uppercase font-bold tracking-wider">
                                         <th class="py-2.5 px-3 text-center w-10">No</th>
@@ -962,13 +959,13 @@ const filteredTraceMapping = computed(() => {
                         <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wide">
                             Log Seluruh Sinkronisasi LinkedIn Alumni Ini
                         </h4>
-                        <span class="text-xs font-mono font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
+                        <span class="text-xs font-mono font-bold text-slate-600">
                             {{ linkedinHistory.length }} Riwayat
                         </span>
                     </div>
 
                     <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                        <table class="w-full text-left text-xs border-collapse">
+                        <table class="tabel-admin w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr class="bg-slate-50 text-slate-700 border-b border-slate-200 text-[11px] uppercase font-bold tracking-wider">
                                     <th class="py-2.5 px-3">Waktu Scrape</th>
@@ -994,7 +991,7 @@ const filteredTraceMapping = computed(() => {
                                     </td>
                                     <td class="py-3 px-3 whitespace-nowrap">
                                         <span 
-                                            class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider"
+                                            class="grafik-status text-[10px] font-bold uppercase tracking-wider"
                                             :class="hist.status === 'approved' ? 'bg-emerald-100 text-emerald-800' : (hist.status === 'pending' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800')"
                                         >
                                             {{ hist.status }}
@@ -1040,7 +1037,7 @@ const filteredTraceMapping = computed(() => {
                     </div>
 
                     <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                        <table class="w-full text-left text-xs border-collapse">
+                        <table class="tabel-admin w-full text-left text-xs border-collapse">
                             <thead>
                                 <tr class="bg-slate-50 text-slate-700 border-b border-slate-200 text-[10px] uppercase font-bold tracking-wider">
                                     <th class="py-2.5 px-3 text-center w-10">#</th>
@@ -1063,7 +1060,7 @@ const filteredTraceMapping = computed(() => {
                                         {{ idx + 1 }}
                                     </td>
                                     <td class="py-2.5 px-3 font-mono font-bold text-slate-900">
-                                        <span class="bg-slate-100 px-2 py-0.5 rounded text-[11px] text-slate-800 border border-slate-200">
+                                        <span class="text-[11px] text-slate-800">
                                             {{ row.key }}
                                         </span>
                                     </td>
@@ -1082,11 +1079,11 @@ const filteredTraceMapping = computed(() => {
                                     </td>
                                     <td class="py-2.5 px-3 bg-slate-50/50">
                                         <div class="flex items-center gap-1 flex-wrap font-mono text-[10px]">
-                                            <span class="px-1.5 py-0.5 bg-[#0D542B] text-white font-bold rounded">
+                                            <span class="text-[#0D542B] font-bold">
                                                 {{ row.target_table }}
                                             </span>
                                             <span class="text-slate-400 font-bold">&rarr;</span>
-                                            <span class="px-1.5 py-0.5 bg-slate-200 text-slate-800 font-bold rounded">
+                                            <span class="text-slate-800 font-bold">
                                                 {{ row.target_column }}
                                             </span>
                                         </div>
@@ -1102,7 +1099,7 @@ const filteredTraceMapping = computed(() => {
                                     </td>
                                     <td class="py-2.5 px-3 text-center">
                                         <span 
-                                            class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider inline-block whitespace-nowrap"
+                                            class="grafik-status text-[10px] font-bold uppercase tracking-wider whitespace-nowrap"
                                             :class="{
                                                 'bg-emerald-100 text-emerald-800': row.badge === 'emerald',
                                                 'bg-sky-100 text-sky-800': row.badge === 'sky',
@@ -1132,7 +1129,7 @@ const filteredTraceMapping = computed(() => {
             <div class="space-y-1">
                 <div class="flex items-center gap-2">
                     <h4 class="font-bold text-slate-900 text-sm">Belum Ada Riwayat Scraping LinkedIn untuk Alumni Ini</h4>
-                    <span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-600">Belum Disinkron</span>
+                    <span class="text-[10px] font-semibold text-slate-600">Belum Disinkron</span>
                 </div>
                 <p class="text-xs text-slate-500 leading-relaxed max-w-2xl">
                     Data profil LinkedIn belum pernah diambil dari engine Apify. 
@@ -1146,7 +1143,7 @@ const filteredTraceMapping = computed(() => {
                     type="button"
                     @click="handleDirectLinkedInSync"
                     :disabled="isDirectSyncing"
-                    class="px-4 py-2 bg-[#0D542B] hover:bg-[#08381c] text-white text-xs font-bold rounded-lg transition flex items-center gap-2 shadow-xs cursor-pointer disabled:opacity-60"
+                    class="tombol"
                 >
                     <svg v-if="!isDirectSyncing" class="w-3.5 h-3.5 fill-current shrink-0" viewBox="0 0 24 24"><path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"/></svg>
                     <span>{{ isDirectSyncing ? 'Mengambil Data...' : 'Ambil Data LinkedIn Sekarang' }}</span>
@@ -1154,7 +1151,7 @@ const filteredTraceMapping = computed(() => {
                 <!--
                 <Link
                     :href="syncBasePath + '?alumni_id=' + alumni.id"
-                    class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg transition cursor-pointer border border-slate-200"
+                    class="tombol tombol-sekunder"
                 >
                     Buka Menu LinkedIn Sync
                 </Link>

@@ -3,6 +3,9 @@ import { createInertiaApp, router } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import PigoLoader from './components/ui/pigo-loader.vue';
 import FloatingTableScroll from './components/ui/FloatingTableScroll.vue';
+import { pasangPilihanBaris } from './utils/barisTabel';
+
+pasangPilihanBaris();
 
 // Global loading state (hanya aktif saat navigasi rute/perpindahan halaman berlangsung)
 const isNavigating = ref(false);

@@ -204,7 +204,7 @@ const openDetailModal = (log) => {
                         <button
                             v-if="search || selectedAction"
                             @click="resetFilters"
-                            class="absolute right-2.5 top-1.5 text-gray-400 hover:text-gray-600 text-xs font-bold"
+                            class="tombol tombol-silang tombol-sekunder absolute right-1 top-1"
                             title="Reset Filter"
                         >
                             &times;
@@ -215,7 +215,7 @@ const openDetailModal = (log) => {
                 <!-- Table View -->
                 <div class="bg-white rounded-xl border border-gray-300 shadow-2xs overflow-hidden">
                     <div class="overflow-x-auto">
-                        <table class="w-full min-w-full text-left border-collapse border border-gray-300 text-xs bg-white">
+                        <table class="tabel-admin w-full min-w-full text-left border-collapse border border-gray-300 text-xs bg-white">
                         <thead>
                             <tr class="bg-gray-100 text-gray-800 font-semibold border-b border-gray-300 text-[11px] whitespace-nowrap">
                                 <th class="border border-gray-300 px-2.5 py-2 text-center w-12 whitespace-nowrap">No</th>
@@ -252,7 +252,7 @@ const openDetailModal = (log) => {
                                     <div v-else class="italic text-gray-400">Sistem / Pengunjung</div>
                                 </td>
                                 <td class="border border-gray-300 px-3 py-2">
-                                    <span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase tracking-wider bg-gray-100 text-gray-700 border border-gray-300 inline-block">
+                                    <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-gray-700">
                                         {{ log.action }}
                                     </span>
                                 </td>
@@ -265,7 +265,7 @@ const openDetailModal = (log) => {
                                 <td class="border border-gray-300 px-2.5 py-2 text-center">
                                     <button
                                         @click="openDetailModal(log)"
-                                        class="p-1.5 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg transition-colors cursor-pointer"
+                                        class="tombol tombol-ikon tombol-sekunder"
                                         title="Lihat Detail Log"
                                     >
                                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -280,7 +280,7 @@ const openDetailModal = (log) => {
                 </div>
 
                     <!-- Pagination log aktivitas memakai label Bahasa Indonesia dan nomor halaman ringkas. -->
-                    <PaginationControls :pagination="logs" summary-label="log aktivitas" />
+                    <PaginationControls class="px-4 pb-3" :pagination="logs" summary-label="log aktivitas" />
                 </div>
 
             </main>

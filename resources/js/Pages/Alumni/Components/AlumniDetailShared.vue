@@ -286,17 +286,14 @@ const isSuperAdminRole = computed(() => {
 
                             <div>
                                 <!-- Badges Header Solid UKDW -->
-                                <div class="flex flex-wrap items-center gap-2.5 mb-2">
-                                    <span class="px-3.5 py-1 bg-[#FDC700] text-black font-bold text-xs rounded-full">
+                                <div class="flex flex-wrap items-center gap-x-5 gap-y-1 mb-2">
+                                    <span class="text-white font-bold text-xs">
                                         Yudisium: {{ statusYudisium }}
                                     </span>
-                                    <span class="px-3.5 py-1 bg-black/20 text-white font-medium text-xs rounded-full">
+                                    <span class="text-white font-medium text-xs">
                                         Periode: {{ semesterKelulusan }}
                                     </span>
-                                    <span 
-                                        class="px-3.5 py-1 text-xs font-bold rounded-full"
-                                        :class="evaluasi.is_complete ? 'bg-white text-[#0D542B]' : 'bg-[#FDC700] text-black'"
-                                    >
+                                    <span class="text-white font-bold text-xs">
                                         Status Tracer: {{ evaluasi.status }}
                                     </span>
                                 </div>
@@ -316,10 +313,10 @@ const isSuperAdminRole = computed(() => {
                             <a
                                 v-if="!readonly"
                                 :href="`/${prefix}/alumni/${alumni.id}/export-excel`"
-                                class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#FDC700] hover:bg-[#e5b400] text-black text-xs font-extrabold rounded-xl transition-all shadow-sm cursor-pointer"
+                                class="tombol"
                                 title="Download seluruh butir pertanyaan & jawaban mahasiswa ini ke file Excel (CSV)"
                             >
-                                <svg class="w-4 h-4 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                                 <span>Download Excel (CSV)</span>
                             </a>
                         </div>

@@ -15,6 +15,8 @@ const props = defineProps({
     pageSize: { type: Number, default: 10 },
     summaryLabel: { type: String, default: 'data' },
     showSummary: { type: Boolean, default: true },
+    // Memakai gaya tombol halaman grafik (kuning = aksi, hijau = halaman aktif).
+    chartStyle: { type: Boolean, default: false },
 });
 
 // Event perubahan halaman untuk pagination lokal; pagination server memakai URL dari Laravel.
@@ -134,7 +136,7 @@ const goToLocalPage = (page) => {
 <template>
     <nav
         v-if="totalPages > 1"
-        class="flex flex-col gap-3 border-t border-slate-200 pt-3 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-between"
+        class="flex flex-col gap-3 border-t border-slate-200 pt-3 text-xs text-slate-600 sm:flex-row sm:items-center sm:justify-end sm:gap-4"
         aria-label="Navigasi halaman tabel"
     >
         <span v-if="showSummary">
@@ -142,19 +144,19 @@ const goToLocalPage = (page) => {
             dari <strong class="font-semibold text-slate-800">{{ range.total }}</strong> {{ summaryLabel }}
         </span>
 
-        <div class="flex flex-wrap items-center gap-1.5" :class="{ 'sm:ml-auto': !showSummary }">
+        <div class="flex flex-wrap items-center gap-1.5">
             <template v-if="isServerPagination">
                 <Link
                     v-if="directionalLink('previous').url"
                     :href="directionalLink('previous').url"
                     preserve-scroll
-                    class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                    class="tombol tombol-sekunder tombol-kecil"
                 >
                     Sebelumnya
                 </Link>
                 <span
                     v-else
-                    class="cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-1.5 font-semibold text-slate-400"
+                    class="tombol tombol-sekunder tombol-kecil" aria-disabled="true"
                 >
                     Sebelumnya
                 </span>
@@ -165,14 +167,14 @@ const goToLocalPage = (page) => {
                         v-else-if="serverPageLinks.get(item)?.url"
                         :href="serverPageLinks.get(item).url"
                         preserve-scroll
-                        class="min-w-8 rounded-lg border px-2.5 py-1.5 text-center font-semibold transition-colors"
-                        :class="serverPageLinks.get(item).active ? 'border-[#0D542B] bg-[#0D542B] text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'"
+                        class="tombol tombol-kecil tombol-halaman"
+                        :class="{ 'tombol-halaman-aktif': serverPageLinks.get(item).active }"
                     >
                         {{ item }}
                     </Link>
                     <span
                         v-else
-                        class="min-w-8 rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-center font-semibold text-slate-400"
+                        class="tombol tombol-kecil tombol-halaman" aria-disabled="true"
                     >
                         {{ item }}
                     </span>
@@ -182,13 +184,13 @@ const goToLocalPage = (page) => {
                     v-if="directionalLink('next').url"
                     :href="directionalLink('next').url"
                     preserve-scroll
-                    class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                    class="tombol tombol-sekunder tombol-kecil"
                 >
                     Selanjutnya
                 </Link>
                 <span
                     v-else
-                    class="cursor-not-allowed rounded-lg border border-slate-200 bg-slate-100 px-3 py-1.5 font-semibold text-slate-400"
+                    class="tombol tombol-sekunder tombol-kecil" aria-disabled="true"
                 >
                     Selanjutnya
                 </span>
@@ -197,7 +199,7 @@ const goToLocalPage = (page) => {
             <template v-else>
                 <button
                     type="button"
-                    class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                    :class="chartStyle ? 'grafik-tombol' : 'tombol tombol-sekunder tombol-kecil'"
                     :disabled="activePage <= 1"
                     @click="goToLocalPage(activePage - 1)"
                 >
@@ -208,8 +210,10 @@ const goToLocalPage = (page) => {
                     <button
                         v-else
                         type="button"
-                        class="min-w-8 rounded-lg border px-2.5 py-1.5 text-center font-semibold transition-colors"
-                        :class="item === activePage ? 'border-[#0D542B] bg-[#0D542B] text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'"
+                        :class="chartStyle
+                            ? ['grafik-halaman', { 'grafik-halaman-aktif': item === activePage }]
+                            : ['tombol tombol-kecil tombol-halaman', { 'tombol-halaman-aktif': item === activePage }]"
+                        :aria-current="item === activePage ? 'page' : undefined"
                         @click="goToLocalPage(item)"
                     >
                         {{ item }}
@@ -217,7 +221,7 @@ const goToLocalPage = (page) => {
                 </template>
                 <button
                     type="button"
-                    class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                    :class="chartStyle ? 'grafik-tombol' : 'tombol tombol-sekunder tombol-kecil'"
                     :disabled="activePage >= totalPages"
                     @click="goToLocalPage(activePage + 1)"
                 >

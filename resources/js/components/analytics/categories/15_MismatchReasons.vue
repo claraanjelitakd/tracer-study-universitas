@@ -71,7 +71,7 @@ const barOption = computed(() => {
             // Gaya visual batang individual; ganti warna atau kelengkungan sudut batang di blok ini.
             itemStyle: {
                 // Warna batang utama menggunakan hijau institusi UKDW (#0D542B); ganti hex ini jika ingin mengubah warna batang.
-                color: '#0D542B',
+                color: '#1E6B37',
                 // Transparansi batang: 1 (penuh) jika dipilih/netral, 0.22 (redup) jika user memilih alasan lain.
                 opacity: selected ? 1 : 0.22,
                 // Kelengkungan sudut kanan atas dan kanan bawah batang (4px) agar tampilan batang horizontal lebih halus.
@@ -93,7 +93,7 @@ const barOption = computed(() => {
             // Jarak tepi atas kanvas (24px).
             top: 24,
             // Jarak tepi bawah kanvas (30px).
-            bottom: 30,
+            bottom: 44,
             // Memastikan label sumbu Y dan X ikut dihitung dalam area grid sehingga tidak terpotong keluar kanvas.
             containLabel: true,
         },
@@ -103,6 +103,9 @@ const barOption = computed(() => {
             type: 'value',
             // Judul sumbu X yang tampil di ujung sumbu horizontal.
             name: 'Jumlah Alumni',
+            // Judul sumbu di tengah bawah, sama seperti grafik lain dan tidak terpotong di tepi kanan.
+            nameLocation: 'middle',
+            nameGap: 28,
             // Garis bantu vertikal putus-putus berwarna abu-abu lembut (#E2E8F0) agar pembacaan nilai lebih mudah.
             splitLine: { lineStyle: { color: '#E2E8F0', type: 'dashed' } },
         },
@@ -161,7 +164,7 @@ const barOption = computed(() => {
                 // Posisi label di sebelah kanan ujung batang.
                 position: 'right',
                 // Format teks label: tampilkan "jumlah (persentase%)" jika > 0, atau "0" jika kosong.
-                formatter: ({ data }) => data.value > 0 ? `${formatNumber(data.value, 0)} (${formatPercentage(data.percentage)})` : '0',
+                formatter: ({ data }) => data.value > 0 ? `${formatPercentage(data.percentage)} (${formatNumber(data.value, 0)})` : '0',
                 // Ukuran huruf label angka (10px).
                 fontSize: 10,
                 // Warna teks label angka menggunakan slate sedang (#475569).
@@ -243,7 +246,7 @@ const views = computed(() => {
             // Data tabel pendamping yang sudah dibangun di computed barTable.
             tableData: barTable.value,
             // Tinggi kanvas grafik dinamis (minimal 560px atau bertambah 38px per baris opsi); ubah rumus ini jika grafik terasa terlalu sempit/tinggi.
-            height: Math.max(560, series.value.length * 38 + 90),
+            height: Math.max(560, series.value.length * 44 + 90),
             // Konfigurasi kartu narasi "Kilas Analisis" yang otomatis menghitung alasan terbanyak dan alasan urutan kedua.
             analysis: {
                 // Judul kartu narasi analisis.

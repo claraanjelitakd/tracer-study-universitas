@@ -26,7 +26,8 @@ import AnalyticsTabbedContainer from '../AnalyticsTabbedContainer.vue';
 // Mengimpor utilitas palet, konfigurasi dasar grafik, dan pemformatan teks/angka dari modul bersama.
 import {
     // Mengimpor palet skala warna ordinal 5 tingkat (merah hingga hijau tua).
-    analyticsScalePalette,
+    analyticsColors,
+    analyticsSequentialPalette,
     // Mengimpor fungsi opsi dasar ECharts (font, animasi, tooltip default).
     baseOption,
     // Mengimpor fungsi sanitasi HTML agar karakter khusus di tooltip aman dirender.
@@ -68,92 +69,21 @@ const records = computed(() => props.chart?.records || []);
 const validResponses = computed(() => props.chart?.summary?.answered_count || records.value.length);
 
 // Peta warna tetap per sektor tempat bekerja agar warna kategori konsisten di grafik stacked bar dan legendanya.
-// Jika ingin mengganti warna salah satu sektor tempat bekerja, ubah kode hex pada baris kategori terkait di bawah ini.
+// Jika ingin mengganti warna salah satu sektor, pilih warna lain dari analyticsColors pada baris kategori terkait.
 const workplaceColorMap = {
-    // Merah untuk sektor Wiraswasta/perusahaan sendiri.
-    'Wiraswasta/perusahaan sendiri': '#B91C1C',
-    // Oranye untuk sektor Perusahaan swasta.
-    'Perusahaan swasta': '#EA580C',
-    // Kuning emas untuk sektor BUMN/BUMD.
-    'BUMN/BUMD': '#FACC15',
-    // Hijau muda untuk sektor Organisasi non-profit/LSM.
-    'Organisasi non-profit/LSM': '#5EBA7D',
-    // Hijau tua untuk sektor Instansi pemerintah.
-    'Instansi pemerintah': '#1E6B37',
-    // Slate/abu-abu netral untuk kategori Lainnya.
-    'Lainnya': '#94A3B8',
+    // Lima warna tema yang sama dengan grafik lain; warna hanya membedakan kategori.
+    'Wiraswasta/perusahaan sendiri': analyticsColors.scaleOne,
+    'Perusahaan swasta': analyticsColors.scaleTwo,
+    'BUMN/BUMD': analyticsColors.scaleThree,
+    'Organisasi non-profit/LSM': analyticsColors.scaleFour,
+    'Instansi pemerintah': analyticsColors.scaleFive,
+    'Institusi/Organisasi Multilateral': analyticsColors.greenPale,
+    'Lainnya': analyticsColors.empty,
 };
-// Fungsi helper untuk mengambil warna kategori dari workplaceColorMap (fallback ke abu-abu slate #64748B jika tidak terdaftar).
-const getWorkplaceColor = (cat) => workplaceColorMap[cat] || '#64748B';
-
-// Fungsi pemendek label sektor khusus untuk legenda vertikal agar teks tidak bertabrakan dengan area batang grafik.
-// Jika ingin mengubah singkatan teks di legenda kanan stacked bar, ubah nilai string di objek ini.
-const workplaceLegendLabel = (label) => ({
-    'Perusahaan swasta': 'Perusahaan swasta',
-    'Instansi pemerintah': 'Instansi pemerintah',
-    'Organisasi non-profit/LSM': 'Organisasi nirlaba/LSM',
-    'BUMN/BUMD': 'BUMN/BUMD',
-    'Wiraswasta/perusahaan sendiri': 'Wiraswasta',
-    'Institusi/Organisasi Multilateral': 'Multilateral',
-    'Lainnya': 'Lainnya',
-}[label] || label);
-
-// Fungsi pembangun komponen ECharts `graphic` berupa legenda kategori vertikal di sisi kanan grafik stacked bar.
-// Mengikuti tata letak Indikator 02 tanpa memberi makna peringkat nilai pada kategori nominal F11.
-const workplaceStackLegend = (categories) => {
-    // Menentukan tinggi tiap baris kotak legenda: lebih rapat (36px) jika kategori > 5 agar muat vertikal.
-    const rowHeight = categories.length > 5 ? 36 : 44;
-    // Menghitung total tinggi blok legenda untuk menentukan posisi tengah judul vertikal.
-    const totalHeight = categories.length * rowHeight;
-    // Membalik urutan kategori agar urutan dari atas ke bawah cocok dengan tumpukan batang.
-    const reversedCategories = [...categories].reverse();
-    // Elemen pertama: judul vertikal "Jenis tempat kerja" yang diputar 90 derajat di sebelah kiri kotak warna.
-    const children = [{
-        type: 'text',
-        left: 0,
-        top: Math.max(0, (totalHeight / 2) - 8),
-        rotation: -Math.PI / 2,
-        style: {
-            text: 'Jenis tempat kerja',
-            fill: '#0F172A',
-            font: 'bold 11px Inter, sans-serif',
-            textAlign: 'center',
-        },
-    }];
-
-    // Melakukan perulangan setiap kategori untuk menggambar kotak warna (rect) dan label teksnya.
-    reversedCategories.forEach((category, index) => {
-        // Mengambil warna resmi kategori dari workplaceColorMap.
-        const color = getWorkplaceColor(category);
-        // Menghitung posisi vertikal (top) baris legenda ke-index.
-        const top = index * rowHeight;
-        // Menambahkan elemen kotak warna dan teks label ke array children graphic.
-        children.push(
-            {
-                // Bentuk persegi panjang penanda warna kategori.
-                type: 'rect',
-                left: 28,
-                top,
-                shape: { width: 22, height: rowHeight },
-                style: { fill: color, stroke: '#1E293B', lineWidth: 1 },
-            },
-            {
-                // Teks nama kategori ringkas di sebelah kanan kotak warna.
-                type: 'text',
-                left: 58,
-                top: top + Math.max(10, (rowHeight / 2) - 6),
-                style: {
-                    text: workplaceLegendLabel(category),
-                    fill: '#1E293B',
-                    font: '500 11px Inter, sans-serif',
-                },
-            },
-        );
-    });
-
-    // Mengembalikan grup elemen graphic yang ditempatkan di kanan tengah area kanvas.
-    return [{ type: 'group', right: 18, top: 'middle', children }];
-};
+// Posisi kategori pada batang bertumpuk mengikuti urutan workplaceColorMap; kategori abu-abu paling kiri.
+const workplaceOrder = (cat) => (cat === 'Lainnya' ? -1 : Object.keys(workplaceColorMap).indexOf(cat));
+// Fungsi helper untuk mengambil warna kategori dari workplaceColorMap (fallback ke abu-abu jika tidak terdaftar).
+const getWorkplaceColor = (cat) => workplaceColorMap[cat] || analyticsColors.empty;
 
 // -----------------------------------------------------------------------------
 // 1. BAR CHART: Proporsi Jenis Tempat Bekerja Universitas (Horizontal Bar)
@@ -184,7 +114,7 @@ const barOption = computed(() => {
             // Gaya visual batang individual.
             itemStyle: {
                 // Warna batang: Hijau UKDW (#0D542B). Ubah kode hex di baris ini untuk mengganti warna batang grafik utama.
-                color: '#0D542B',
+                color: '#1E6B37',
                 // Opasitas penuh (1) jika aktif, redup (0.22) jika kategori lain sedang dipilih.
                 opacity: selected ? 1 : 0.22,
                 // Membulatkan sudut kanan batang sebesar 4px.
@@ -273,7 +203,7 @@ const barOption = computed(() => {
                 // Jarak label dari ujung batang (8px).
                 distance: 8,
                 // Format isi label: jumlah alumni diikuti persentase.
-                formatter: ({ data }) => `${formatNumber(data.value, 0)} (${formatPercentage(data.percentage)})`,
+                formatter: ({ data }) => `${formatPercentage(data.percentage)} (${formatNumber(data.value, 0)})`,
                 // Ukuran font label.
                 fontSize: 11,
                 // Ketebalan font label.
@@ -370,9 +300,6 @@ const prodis = computed(() => prodiSeries.value.length > 0
     ? prodiSeries.value.map((item) => item.prodi)
     : [...new Set(records.value.map((r) => r.nama_prodi || 'Tanpa prodi'))].sort());
 
-// Palet warna diskret 5 tingkat untuk sel heatmap: merah (proporsi terendah) hingga hijau tua (proporsi tertinggi).
-// Ubah array kode hex di baris ini jika ingin mengganti gradasi warna heatmap.
-const workplaceHeatmapPalette = ['#B91C1C', '#EF4444', '#E2F3E7', '#2F7D4A', '#0D542B'];
 // Mengumpulkan daftar unik seluruh kategori tempat bekerja yang memiliki minimal 1 responden agar komposisi prodi genap 100%.
 const categories = computed(() => {
     // Mengambil kategori aktif dari data agregat per program studi.
@@ -518,7 +445,7 @@ const heatmapOption = computed(() => {
             axisLine: { lineStyle: { color: '#CBD5E1' } },
             splitArea: { show: false },
         },
-        // Peta warna kontinu (skala 1-5) di sebelah kanan matriks; ubah inRange.color lewat workplaceHeatmapPalette.
+        // Peta warna kontinu (skala 1-5) di sebelah kanan matriks; ubah inRange.color lewat analyticsSequentialPalette.
         visualMap: {
             type: 'continuous',
             min: 1,
@@ -530,7 +457,7 @@ const heatmapOption = computed(() => {
             itemWidth: 18,
             itemHeight: 240,
             inRange: {
-                color: workplaceHeatmapPalette,
+                color: analyticsSequentialPalette,
             },
             text: ['5 (Proporsi tertinggi)', '1 (Proporsi terendah)'],
             textGap: 10,
@@ -561,9 +488,10 @@ const heatmapOption = computed(() => {
                 borderColor: '#FFFFFF',
                 borderWidth: 1.5,
             },
-            // Label sel disembunyikan secara default dan baru muncul saat disorot (emphasis) agar matriks bersih.
+            // Angka tampil di setiap sel; ukuran dan warnanya diatur normalizeAnalyticsOption().
             label: {
-                show: false,
+                show: true,
+                formatter: ({ data }) => (data?.percentage > 0 ? `${formatNumber(data.percentage, 0)}%` : '-'),
             },
             // Efek saat kursor mengarah ke sel: tampilkan persentase tebal di tengah sel.
             emphasis: {
@@ -573,12 +501,6 @@ const heatmapOption = computed(() => {
                     borderWidth: 1.5,
                     shadowBlur: 0,
                     shadowColor: 'transparent',
-                },
-                label: {
-                    show: true,
-                    formatter: ({ data }) => (data?.percentage > 0 ? `${formatNumber(data.percentage, 0)}%` : '-'),
-                    fontSize: 12,
-                    fontWeight: 800,
                 },
             },
         }],
@@ -629,8 +551,8 @@ const heatmapTable = computed(() => {
 const stackedOption = computed(() => {
     // Daftar program studi untuk sumbu Y.
     const listProdis = prodis.value;
-    // Daftar kategori sektor tempat kerja.
-    const cats = categories.value;
+    // Urutan segmen mengikuti urutan warna tema (abu-abu, merah ... hijau tua) seperti grafik lain.
+    const cats = [...categories.value].sort((left, right) => workplaceOrder(left) - workplaceOrder(right));
     // Peta total responden tiap prodi (dari prodiSeries backend atau hitung manual dari records).
     const prodiTotals = Object.fromEntries(prodiSeries.value.length > 0
         ? prodiSeries.value.map((item) => [item.prodi, item.total])
@@ -675,16 +597,7 @@ const stackedOption = computed(() => {
             stackOrder: index + 1,
             // Ketebalan maksimum batang bertumpuk (26px); ubah angka 26 ini untuk mengatur ketebalan batang.
             barMaxWidth: 26,
-            // Label persentase di dalam segmen batang (hanya muncul jika lebar segmen >= 2%).
-            label: {
-                show: true,
-                position: 'inside',
-                formatter: (params) => params.value >= 2 ? `${formatNumber(params.value, 1)}%` : '',
-                fontSize: 10,
-                // Menggunakan teks gelap (#1E293B) di atas warna kuning emas BUMN/BUMD agar tetap kontras terbaca.
-                color: cat === 'BUMN/BUMD' ? '#1E293B' : '#FFFFFF',
-                fontWeight: 'bold',
-            },
+            label: { show: true, position: 'inside' }, // Isi, ukuran, dan warna angka diatur terpusat di normalizeAnalyticsOption().
             // Gaya segmen batang: warna dari workplaceColorMap dengan batas garis putih 1px antar-segmen.
             itemStyle: {
                 color,
@@ -706,12 +619,10 @@ const stackedOption = computed(() => {
         ...baseOption(validResponses.value),
         // Palet tema mengikuti urutan kategori aktual agar warna tetap konsisten saat filter aktif.
         themePalette: cats.map((cat) => getWorkplaceColor(cat)),
-        // Legenda bawaan ECharts dimatikan karena digantikan oleh legenda kustom `graphic` di kanan.
-        legend: {
-            show: false,
-        },
-        // Margin area plot; right: 244 memberi ruang cukup untuk legenda vertikal kustom di sisi kanan.
-        grid: { left: 24, right: 244, top: 24, bottom: 32, containLabel: true },
+        // Legenda memakai gaya bersama (bilah tegak di kanan) dari normalizeAnalyticsOption().
+        legend: { show: true },
+        // Margin area plot; ruang atas untuk legenda ditambahkan otomatis oleh normalizer.
+        grid: { left: 24, right: 36, top: 24, bottom: 32, containLabel: true },
         // Sumbu X (horizontal): skala 0% sampai 100% dengan garis bantu putus-putus.
         xAxis: {
             type: 'value',
@@ -735,8 +646,6 @@ const stackedOption = computed(() => {
                 return `<strong>${escapeHtml(data.prodi)}</strong><br>Instansi: <strong>${escapeHtml(data.category)}</strong><br>Jumlah: <strong>${data.count} alumni</strong> (dari total n=${data.total})<br>Proporsi: <strong>${data.value}%</strong>`;
             },
         },
-        // Menempelkan legenda kategori vertikal kustom di sisi kanan grafik.
-        graphic: workplaceStackLegend(cats),
         // Daftar seri batang bertumpuk per kategori sektor.
         series: seriesList,
     };
@@ -826,7 +735,7 @@ const views = computed(() => {
             // Data tabel ringkasan dari stackedTable.
             tableData: stackedTable.value,
             // Tinggi kanvas dinamis sesuai jumlah prodi; ubah angka di baris ini untuk mengatur tinggi grafik stacked bar.
-            height: Math.max(400, prodis.value.length * 36 + 120),
+            height: Math.max(400, prodis.value.length * 44 + 120),
             // Narasi kartu analisis "Kilas" untuk tab komposisi per prodi.
             analysis: {
                 title: 'Kilas Pola Sektor Antarjurusan',
