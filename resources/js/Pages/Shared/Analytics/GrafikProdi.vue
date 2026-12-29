@@ -8,10 +8,14 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import Sidebar from '../Components/Sidebar.vue';
+import AnalyticsFocusBanner from '@/components/analytics/AnalyticsFocusBanner.vue';
+import AnalyticsDownloadIcon from '@/components/analytics/AnalyticsDownloadIcon.vue';
 import ProdiAnalyticsChartsPanel from '@/components/prodi-analytics/ProdiAnalyticsChartsPanel.vue';
 import ProdiPivotTable from '@/components/prodi-analytics/ProdiPivotTable.vue';
 import PaginationControls from '@/components/PaginationControls.vue';
+import { cardRoundingNote, formatCardPercentage } from '@/components/analytics/analyticsChartOptions';
 import { generateAnalyticsPdf } from '@/utils/analyticsPdfExporter';
+import { exportToCsv } from '@/utils/csvExporter';
 
 // Props awal yang dikirim dari ProdiAnalyticsController@index melalui Inertia (berisi profil user login dan payload analitik prodi).
 const props = defineProps({
@@ -180,15 +184,15 @@ const kpiCards = computed(() => {
     const activeStat = activeItem.stat || {}; // Statistik khusus pertanyaan pilihan yang sedang disorot.
     const totalRespondents = Number(summary.value.total_respondents || 0);
     const populationCount = Number(summary.value.population_count || 0);
-    const responsePct = populationCount > 0 ? ((totalRespondents / populationCount) * 100).toFixed(1).replace('.', ',') : '0';
+    const responsePct = formatCardPercentage(populationCount > 0 ? (totalRespondents / populationCount) * 100 : 0);
 
     // Kasus 1: Bagian bertipe skala Likert (1-5).
     if (chart.value.type === 'likert') {
         return [
-            { label: 'Responden Evaluasi', value: formatNumber(totalRespondents, 0), note: `${responsePct}% dari ${formatNumber(populationCount, 0)} alumni terdata` },
+            { label: 'Responden Evaluasi', value: formatNumber(totalRespondents, 0), note: `${responsePct} dari ${formatNumber(populationCount, 0)} alumni terdata` },
             { label: 'Jawaban Valid', value: formatNumber(summary.value.valid_answers, 0), note: `${summary.value.total_questions || 0} butir pada bagian aktif` },
             { label: 'Rata-rata Skor (Mean)', value: `${summary.value.average_score || 0} / 5`, note: 'Rerata seluruh skor valid (skala 1-5)' },
-            { label: 'Tingkat Kepuasan', value: `${summary.value.satisfaction_rate || 0}%`, note: 'Proporsi skor 4 (Setuju) & 5 (Sangat Setuju)' },
+            { label: 'Tingkat Kepuasan', value: formatCardPercentage(summary.value.satisfaction_rate), exact: summary.value.satisfaction_rate, note: 'Proporsi skor 4 (Setuju) & 5 (Sangat Setuju)' },
         ];
     }
 
@@ -196,21 +200,21 @@ const kpiCards = computed(() => {
     if (chart.value.type === 'choice') {
         const validCount = Number(activeStat.valid_count || 0);
         const topCount = Number(activeStat.top_count || 0);
-        const topPct = validCount > 0 ? ((topCount / validCount) * 100).toFixed(1).replace('.', ',') : '0';
+        const topPct = formatCardPercentage(validCount > 0 ? (topCount / validCount) * 100 : 0);
         return [
-            { label: 'Responden Evaluasi', value: formatNumber(totalRespondents, 0), note: `${responsePct}% dari ${formatNumber(populationCount, 0)} alumni terdata` },
+            { label: 'Responden Evaluasi', value: formatNumber(totalRespondents, 0), note: `${responsePct} dari ${formatNumber(populationCount, 0)} alumni terdata` },
             { label: 'Pertanyaan Aktif', value: activeItem.title || '-', note: `${formatNumber(summary.value.total_questions, 0)} pertanyaan pilihan pada bagian aktif` },
-            { label: 'Pilihan Terbanyak', value: activeStat.top_choice || '-', note: `${formatNumber(topCount, 0)} (${topPct}%) dari ${formatNumber(validCount, 0)} jawaban` },
+            { label: 'Pilihan Terbanyak', value: activeStat.top_choice || '-', note: `${formatNumber(topCount, 0)} (${topPct}) dari ${formatNumber(validCount, 0)} jawaban` },
             { label: 'Jawaban Valid', value: formatNumber(validCount, 0), note: `Dari ${formatNumber(totalRespondents, 0)} responden bagian aktif` },
         ];
     }
 
     // Kasus 3: Fallback untuk bagian bertipe pertanyaan terbuka / isian bebas.
     return [
-        { label: 'Responden Evaluasi', value: formatNumber(totalRespondents, 0), note: `${responsePct}% dari ${formatNumber(populationCount, 0)} alumni terdata` },
+        { label: 'Responden Evaluasi', value: formatNumber(totalRespondents, 0), note: `${responsePct} dari ${formatNumber(populationCount, 0)} alumni terdata` },
         { label: 'Pertanyaan Aktif', value: formatNumber(summary.value.total_questions, 0), note: 'Pertanyaan terbuka pada bagian aktif' },
         { label: 'Jawaban Terisi', value: formatNumber(summary.value.total_feedbacks, 0), note: 'Masukan tekstual yang dapat dibaca' },
-        { label: 'Tingkat Respons', value: `${summary.value.response_rate || 0}%`, note: `${formatNumber(totalRespondents, 0)} dari ${formatNumber(populationCount, 0)} alumni` },
+        { label: 'Tingkat Respons', value: formatCardPercentage(summary.value.response_rate), exact: summary.value.response_rate, note: `${formatNumber(totalRespondents, 0)} dari ${formatNumber(populationCount, 0)} alumni` },
     ];
 });
 
@@ -347,6 +351,9 @@ const handlePivotSelectCategory = (selection) => {
     drillCurrentPage.value = 1;
     drillSearch.value = '';
 };
+
+// Tampilan aktif di panel grafik; Word Cloud punya daftar responden sendiri sehingga tabel umum disembunyikan.
+const activeVisualization = ref('chart');
 
 // Menyimpan tab pertanyaan aktif agar kartu KPI dan tabel responden selalu mengikuti pertanyaan yang sedang dibuka.
 const handleQuestionContext = (item) => {
@@ -625,6 +632,30 @@ const printProdiReport = () => {
     });
 };
 
+// Mengunduh jawaban responden bagian aktif, satu baris per alumni seperti pada tab Data.
+const handleDownloadExcel = () => {
+    const questions = sectionQuestionColumns.value;
+    const columns = [
+        { key: 'nim', label: 'NIM' },
+        { key: 'nama', label: 'Nama Alumni' },
+        { key: 'tahun_lulus', label: 'Tahun Lulus' },
+        { key: 'nama_perusahaan', label: 'Perusahaan' },
+        { key: 'posisi_jabatan', label: 'Jabatan' },
+        { key: 'divisi', label: 'Divisi' },
+        { key: 'bidang_pekerjaan', label: 'Bidang Pekerjaan' },
+        ...questions.map((question) => ({ key: `jawaban_${question.kode}`, label: question.aspek })),
+    ];
+    const rows = filteredRecords.value.map((row) => {
+        const answers = questions.map(({ kode }) => {
+            const answer = row.answersByCode?.[kode];
+            return [`jawaban_${kode}`, answer?.lainnya ? `${answer.label} (Isian lainnya: ${answer.lainnya})` : answer?.label];
+        });
+        return { ...row, ...Object.fromEntries(answers) };
+    });
+    const safeTitle = `data-prodi-${currentProdi.value?.nama_prodi || ''}-${chart.value?.title || 'analitik'}`.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    exportToCsv(columns, rows, `${safeTitle}.csv`);
+};
+
 // Mengunduh canvas grafik aktif sebagai berkas gambar PNG langsung dari browser.
 const handleDownloadProdiChart = () => {
     const canvas = document.querySelector('main figure canvas, main canvas');
@@ -795,13 +826,16 @@ watch(() => props.analytics, (newAnalytics) => {
                             <div v-for="card in kpiCards" :key="card.label" class="relative flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4.5">
                                 <div>
                                     <dt class="text-[11px] font-bold uppercase tracking-wider text-slate-500">{{ card.label }}</dt>
-                                    <dd
-                                        class="mt-1.5 break-words whitespace-normal font-extrabold tracking-tight text-slate-900"
-                                        :class="String(card.value || '').length > 18 ? 'text-sm leading-snug sm:text-base' : (String(card.value || '').length > 10 ? 'text-xl leading-tight sm:text-2xl' : 'text-2xl sm:text-3xl')"
-                                        :title="String(card.value)"
-                                    >
-                                        {{ card.value }}
-                                    </dd>
+                                    <div class="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                                        <dd
+                                            class="break-words whitespace-normal font-extrabold tracking-tight text-slate-900"
+                                            :class="String(card.value || '').length > 18 ? 'text-sm leading-snug sm:text-base' : (String(card.value || '').length > 10 ? 'text-xl leading-tight sm:text-2xl' : 'text-2xl sm:text-3xl')"
+                                            :title="String(card.value)"
+                                        >
+                                            {{ card.value }}
+                                        </dd>
+                                        <p v-if="cardRoundingNote(card.exact)" class="whitespace-nowrap text-[11px] text-slate-500">{{ cardRoundingNote(card.exact) }}</p>
+                                    </div>
                                 </div>
                                 <p class="mt-2.5 min-h-12 border-t border-slate-100 pt-2 text-xs leading-relaxed text-slate-500">{{ card.note }}</p>
                             </div>
@@ -834,7 +868,7 @@ watch(() => props.analytics, (newAnalytics) => {
                                 </template>
                             </div>
 
-                            <!-- Bilah Aksi Terpadu: Grafik | Pivot | Data | Unduh Grafik | Laporan PDF -->
+                            <!-- Bilah Aksi Terpadu: Grafik | Pivot | Data | Unduh Grafik | Unduh Excel | Laporan PDF -->
                             <div class="flex flex-wrap items-center gap-2 self-start lg:self-center shrink-0">
                                 <div class="grafik-aksi no-print">
                                     <!-- Tombol switch ke tab Grafik -->
@@ -876,8 +910,17 @@ watch(() => props.analytics, (newAnalytics) => {
                                         @click="handleDownloadProdiChart"
                                         title="Unduh gambar grafik saat ini (PNG)"
                                     >
-                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
+                                        <AnalyticsDownloadIcon type="grafik" />
                                         Unduh Grafik
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="grafik-tombol"
+                                        @click="handleDownloadExcel"
+                                        title="Unduh jawaban responden bagian ini sesuai pilihan aktif (Excel/CSV)"
+                                    >
+                                        <AnalyticsDownloadIcon type="excel" />
+                                        Unduh Excel
                                     </button>
                                     <!-- Tombol ekspor laporan lengkap prodi ke PDF -->
                                     <button
@@ -886,19 +929,21 @@ watch(() => props.analytics, (newAnalytics) => {
                                         @click="printProdiReport"
                                         title="Unduh laporan analisis lengkap prodi ini (PDF)"
                                     >
-                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v15H6zM14 2v5h5M9 13h7M9 17h7" /></svg>
+                                        <AnalyticsDownloadIcon type="pdf" />
                                         Laporan PDF
                                     </button>
                                 </div>
                             </div>
                         </div>
 
+                        <AnalyticsFocusBanner v-if="selectedItem" class="mt-5" :label="selectedItemHeadline" @reset="clearSelection" />
+
                         <!-- Panel grafik menampilkan visualisasi, analisis, dan drill-down inline. -->
                         <div v-if="activePanel === 'charts'" class="mt-5 space-y-6">
                             <div class="min-w-0">
                                 <!-- Hub panel grafik prodi: @select menyaring tabel drill-down; @context-change menyelaraskan KPI dengan pertanyaan aktif -->
-                                <ProdiAnalyticsChartsPanel :items="visualizations" :section-order="selectedSectionOrder" :chart-type="chart.type" @select="handleChartSelect" @context-change="handleQuestionContext" />
-                                <p class="mt-3 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500">
+                                <ProdiAnalyticsChartsPanel :items="visualizations" :section-order="selectedSectionOrder" :chart-type="chart.type" @select="handleChartSelect" @context-change="handleQuestionContext" @visualization-change="activeVisualization = $event" />
+                                <p v-if="activeVisualization !== 'word_cloud'" class="mt-3 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500">
                                     <span class="font-semibold text-[#0D542B]">Petunjuk:</span>
                                     Klik batang atau kategori grafik untuk memfilter rincian responden secara langsung di bawah ini.
                                 </p>
@@ -914,7 +959,7 @@ watch(() => props.analytics, (newAnalytics) => {
                             </section>
 
                             <!-- Seamless Inline Context: Rincian Data Responden Drill-Down Lengkap (disembunyikan pada tipe teks karena sudah ada daftar kartu di HopesAndFeedback) -->
-                            <section v-if="chart.type !== 'text'" class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+                            <section v-if="chart.type !== 'text' && activeVisualization !== 'word_cloud'" class="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
                                 <!-- Header Banner Fokus Analisis / Status Drill-Down -->
                                 <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center border-b border-slate-100 pb-4">
                                     <div class="min-w-0">
@@ -932,15 +977,6 @@ watch(() => props.analytics, (newAnalytics) => {
                                         <p class="mt-1 text-xs text-slate-500">
                                             {{ selectedItem ? 'Menampilkan alumni yang membentuk nilai/pilihan ini dengan highlight jawaban yang dipilih.' : 'Klik segmen grafik di atas atau butir pada pivot untuk memfokuskan data responden tertentu.' }}
                                         </p>
-                                    </div>
-                                    <div v-if="selectedItem" class="shrink-0">
-                                        <button
-                                            type="button"
-                                            class="grafik-tombol"
-                                            @click="clearSelection"
-                                        >
-                                            Tampilkan Seluruh Responden
-                                        </button>
                                     </div>
                                 </div>
 
@@ -1098,10 +1134,6 @@ watch(() => props.analytics, (newAnalytics) => {
 
                         <!-- Panel Data: Tab Tabel Data Responden Lengkap -->
                         <div v-else class="mt-5 space-y-4">
-                            <div v-if="selectedItem" class="grafik-filter-aktif">
-                                <span>Filter aktif: <strong>{{ selectedItemHeadline }}</strong></span>
-                                <button type="button" class="grafik-tombol grafik-tombol-kecil" @click="clearSelection">Hapus filter</button>
-                            </div>
                             <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                 <input v-model="tableSearch" type="search" class="block w-full max-w-md rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs text-slate-900 outline-none focus:border-[#0D542B] focus:bg-white focus:ring-1 focus:ring-[#0D542B]" placeholder="Cari nama, NIM, pertanyaan, pekerjaan, atau jawaban..." />
                                 <label class="flex items-center gap-2 text-xs text-slate-500">Per halaman:

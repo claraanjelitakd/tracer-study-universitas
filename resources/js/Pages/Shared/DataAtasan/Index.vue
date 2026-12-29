@@ -679,193 +679,227 @@ const exportUrl = computed(() => {
                         <span class="text-xs font-bold uppercase tracking-wider text-slate-900">Filter & Pencarian Data Atasan</span>
                         <button v-if="hasActiveFilters" type="button" class="tombol tombol-sekunder tombol-kecil" @click="resetFilters">Reset Filter</button>
                     </div>
-                    <!-- Baris utama filter identitas, tahun kelulusan, status karier F8 dinamis, dan status kuesioner atasan. -->
-                    <div class="grid grid-cols-1 gap-3.5 text-xs sm:grid-cols-2 lg:grid-cols-6">
-                        <div>
-                            <label class="mb-1 block text-[11px] font-bold uppercase text-slate-600">Cari Alumni / Atasan</label>
-                            <input v-model="search" type="search" placeholder="Nama, NIM, atau atasan..." class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B]" @input="handleSearch" />
+                    <div class="filter-panel">
+                        <div class="filter-kepala">
+                            <div class="filter-isian">
+                                <label>Cari Alumni / Atasan</label>
+                                <input v-model="search" type="search" placeholder="Nama, NIM, atau atasan..." @input="handleSearch" />
+                            </div>
+                            <div class="filter-isian">
+                                <label>Data per halaman</label>
+                                <select v-model.number="perPage" @change="applyFilters">
+                                    <option :value="10">10</option>
+                                    <option :value="25">25</option>
+                                    <option :value="50">50</option>
+                                </select>
+                            </div>
                         </div>
-                        <div v-if="showProdiFilter">
-                            <label class="mb-1 block text-[11px] font-bold uppercase text-slate-600">Program Studi</label>
-                            <select v-model="selectedProdiId" class="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B]" @change="applyFilters">
-                                <option value="">Semua Program Studi</option>
-                                <option v-for="prodi in prodis" :key="prodi.kode_prodi" :value="prodi.kode_prodi">{{ prodi.kode_prodi }} · {{ prodi.nama_prodi }}</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="mb-1 block text-[11px] font-bold uppercase text-slate-600">Tahun Kelulusan</label>
-                            <select v-model="selectedTahun" class="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B]" @change="applyFilters">
-                                <option value="">Semua Tahun</option>
-                                <option v-for="th in (filterOptions.tahun || [])" :key="th" :value="th">
-                                    Tahun {{ th }}
-                                </option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="mb-1 block text-[11px] font-bold uppercase text-slate-600">Status Karier (F8)</label>
-                            <select v-model="selectedStatusKarier" class="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B]" @change="applyFilters">
-                                <option value="">Semua Status Karier</option>
-                                <option v-for="statusOpt in (filterOptions.status_karier || [])" :key="statusOpt.value" :value="statusOpt.value">
-                                    {{ statusOpt.label }}
-                                </option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="mb-1 block text-[11px] font-bold uppercase text-slate-600">Status Kuesioner Atasan</label>
-                            <select v-model="selectedStatusEvaluasi" class="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B]" @change="applyFilters">
-                                <option value="">Semua Status</option>
-                                <option value="sudah">Sudah Mengisi</option>
-                                <option value="belum">Belum Mengisi</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="mb-1 block text-[11px] font-bold uppercase text-slate-600">Data per halaman</label>
-                            <select v-model.number="perPage" class="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B]" @change="applyFilters">
-                                <option :value="10">10</option>
-                                <option :value="25">25</option>
-                                <option :value="50">50</option>
-                            </select>
-                        </div>
-                    </div>
 
-                    <!-- Kelompok 1: Lokasi Saat Ini Alumni (Domisili / Penugasan) dari tabel `biodata`. -->
-                    <div class="border-t border-slate-100 pt-3">
-                        <p class="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">Lokasi Saat Ini Alumni (Domisili / Penugasan)</p>
-                        <div class="grid grid-cols-1 gap-3.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
-                            <div>
-                                <label class="mb-1 block text-[11px] font-bold uppercase text-slate-600">Provinsi Saat Ini</label>
-                                <select v-model="selectedProvinsi" class="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B]" @change="handleProvinsiChange">
-                                    <option value="">Semua Provinsi</option>
-                                    <option v-for="prov in (filterOptions.provinsi || [])" :key="prov.kode_provinsi" :value="prov.kode_provinsi">
-                                        {{ prov.nama_provinsi }}
-                                    </option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-[11px] font-bold uppercase text-slate-600">Kabupaten / Kota Saat Ini</label>
-                                <select v-model="selectedKabupaten" class="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B]" @change="applyFilters">
-                                    <option value="">Semua Kabupaten / Kota</option>
-                                    <option v-for="kab in filteredKabupatenOptions" :key="kab.kode_kabupaten" :value="kab.kode_kabupaten">
-                                        {{ kab.nama_kabupaten }}
-                                    </option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
+                        <div class="filter-susunan">
+                            <!-- Kelompok 1: prodi, tahun kelulusan, dan status karier alumni. -->
+                            <section class="filter-kelompok filter-kelompok-lebar">
+                                <h3 class="filter-judul">Alumni</h3>
+                                <div class="filter-isi">
+                                    <div v-if="showProdiFilter" class="filter-isian filter-lebar">
+                                        <label>Program Studi</label>
+                                        <select v-model="selectedProdiId" @change="applyFilters">
+                                            <option value="">Semua Program Studi</option>
+                                            <option v-for="prodi in prodis" :key="prodi.kode_prodi" :value="prodi.kode_prodi">{{ prodi.kode_prodi }} · {{ prodi.nama_prodi }}</option>
+                                        </select>
+                                    </div>
 
-                    <!-- Kelompok 2: Lokasi Kantor Pusat Perusahaan (Head Office) & Atribut Pekerjaan. -->
-                    <div class="border-t border-slate-100 pt-3">
-                        <p class="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">Perusahaan (Head Office) & Bidang Kerja</p>
-                        <div class="grid grid-cols-1 gap-3.5 text-xs sm:grid-cols-2 lg:grid-cols-4">
-                            <div>
-                                <label class="mb-1 block text-[11px] font-bold uppercase text-slate-600">Negara Head Office</label>
-                                <select v-model="selectedNegara" class="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B]" @change="handleNegaraChange">
-                                    <option value="">Semua Negara</option>
-                                    <option value="LUAR_NEGERI">Luar Negeri (Semua)</option>
-                                    <option v-for="neg in (filterOptions.negara || [])" :key="neg.kode_negara" :value="neg.kode_negara">
-                                        {{ neg.nama_negara }}
-                                    </option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-[11px] font-bold uppercase text-slate-600">Provinsi Head Office</label>
-                                <select v-model="selectedProvinsiPerusahaan" class="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B]" @change="handleProvinsiPerusahaanChange">
-                                    <option value="">Semua Provinsi</option>
-                                    <option v-for="prov in (filterOptions.head_office_provinsi || [])" :key="prov.kode_provinsi" :value="prov.kode_provinsi">
-                                        {{ prov.nama_provinsi }}
-                                    </option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-[11px] font-bold uppercase text-slate-600">Kabupaten Head Office</label>
-                                <select v-model="selectedKabupatenPerusahaan" class="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B]" @change="applyFilters">
-                                    <option value="">Semua Kabupaten / Kota</option>
-                                    <option v-for="kab in filteredHeadOfficeKabupatenOptions" :key="kab.kode_kabupaten" :value="kab.kode_kabupaten">
-                                        {{ kab.nama_kabupaten }}
-                                    </option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-[11px] font-bold uppercase text-slate-600">Perusahaan (Head Office)</label>
-                                <div class="relative">
-                                    <input
-                                        v-model="companySearch"
-                                        type="search"
-                                        placeholder="Cari & pilih kantor pusat..."
-                                        class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 pr-7 text-xs font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B]"
-                                        @focus="showCompanyFilterDropdown = true"
-                                        @blur="setTimeout(() => { showCompanyFilterDropdown = false; }, 180)"
-                                        @input="handleSearch"
-                                    />
-                                    <button
-                                        type="button"
-                                        class="absolute inset-y-0 right-0 px-2 text-slate-400 hover:text-slate-600"
-                                        aria-label="Buka pilihan instansi kantor pusat"
-                                        @click="showCompanyFilterDropdown = !showCompanyFilterDropdown"
-                                    >
-                                        <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 9-7 7-7-7"/></svg>
-                                    </button>
-                                    <div
-                                        v-if="showCompanyFilterDropdown"
-                                        class="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg text-xs"
-                                    >
-                                        <button
-                                            type="button"
-                                            class="block w-full rounded-lg px-3 py-2 text-left font-bold text-slate-700 hover:bg-slate-50"
-                                            @mousedown.prevent="clearCompanyFilter"
-                                        >
-                                            Semua Perusahaan / Head Office
-                                        </button>
-                                        <button
-                                            v-for="comp in filteredCompanyFilterOptions"
-                                            :key="comp.id"
-                                            type="button"
-                                            class="block w-full rounded-lg px-3 py-2 text-left text-slate-700 hover:bg-emerald-50 hover:text-[#0D542B]"
-                                            @mousedown.prevent="selectCompanyFilter(comp.nama_perusahaan)"
-                                        >
-                                            <div class="font-semibold">{{ comp.nama_perusahaan }}</div>
-                                            <div v-if="comp.lokasi || comp.alamat" class="text-[10px] text-slate-500 truncate">{{ comp.lokasi || comp.alamat }}</div>
-                                        </button>
-                                        <p v-if="filteredCompanyFilterOptions.length === 0" class="px-3 py-2 text-xs text-slate-500 italic">Perusahaan tidak ditemukan pada filter aktif.</p>
+                                    <div class="filter-isian">
+                                        <label>Tahun Kelulusan</label>
+                                        <select v-model="selectedTahun" @change="applyFilters">
+                                            <option value="">Semua Tahun</option>
+                                            <option v-for="th in (filterOptions.tahun || [])" :key="th" :value="th">
+                                                Tahun {{ th }}
+                                            </option>
+                                        </select>
+                                    </div>
+
+                                    <div class="filter-isian">
+                                        <label>Status Karier (F8)</label>
+                                        <select v-model="selectedStatusKarier" @change="applyFilters">
+                                            <option value="">Semua Status Karier</option>
+                                            <option v-for="statusOpt in (filterOptions.status_karier || [])" :key="statusOpt.value" :value="statusOpt.value">
+                                                {{ statusOpt.label }}
+                                            </option>
+                                        </select>
                                     </div>
                                 </div>
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-[11px] font-bold uppercase text-slate-600">Jenis Perusahaan</label>
-                                <select v-model="selectedJenisPerusahaan" class="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B]" @change="applyFilters">
-                                    <option value="">Semua Jenis</option>
-                                    <option v-for="jenisOpt in (filterOptions.jenis_perusahaan || [])" :key="jenisOpt" :value="jenisOpt">
-                                        {{ jenisOpt }}
-                                    </option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-[11px] font-bold uppercase text-slate-600">Skala Perusahaan</label>
-                                <select v-model="selectedSkala" class="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B]" @change="applyFilters">
-                                    <option value="">Semua Skala</option>
-                                    <option v-for="skalaOpt in (filterOptions.skala || [])" :key="skalaOpt" :value="skalaOpt">
-                                        {{ skalaOpt }}
-                                    </option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-[11px] font-bold uppercase text-slate-600">Bidang</label>
-                                <select v-model="selectedBidang" class="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B]" @change="applyFilters">
-                                    <option value="">Semua Bidang</option>
-                                    <option v-for="bidangOpt in (filterOptions.bidang || [])" :key="bidangOpt" :value="bidangOpt">
-                                        {{ bidangOpt }}
-                                    </option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="mb-1 block text-[11px] font-bold uppercase text-slate-600">Unit / Divisi</label>
-                                <select v-model="selectedUnit" class="w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-medium focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#0D542B]" @change="applyFilters">
-                                    <option value="">Semua Unit / Divisi</option>
-                                    <option v-for="unitOpt in (filterOptions.unit || [])" :key="unitOpt" :value="unitOpt">
-                                        {{ unitOpt }}
-                                    </option>
-                                </select>
-                            </div>
+                            </section>
+                            <!-- Kelompok 2: kelengkapan kuesioner atasan. -->
+                            <section class="filter-kelompok">
+                                <h3 class="filter-judul">Status Pengisian</h3>
+                                <div class="filter-isi">
+                                    <div class="filter-isian">
+                                        <label>Kuesioner Atasan</label>
+                                        <select v-model="selectedStatusEvaluasi" @change="applyFilters">
+                                            <option value="">Semua Status</option>
+                                            <option value="sudah">Sudah Mengisi</option>
+                                            <option value="belum">Belum Mengisi</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </section>
+                            <!-- Kelompok 3: perusahaan tempat alumni bekerja. -->
+                            <section class="filter-kelompok filter-kelompok-lebar">
+                                <h3 class="filter-judul">Perusahaan</h3>
+                                <div class="filter-isi">
+                                    <div class="filter-isian filter-lebar">
+                                        <label>Perusahaan (Head Office)</label>
+                                        <div class="relative">
+                                            <input
+                                                v-model="companySearch"
+                                                type="search"
+                                                placeholder="Cari & pilih kantor pusat..."
+                                                @focus="showCompanyFilterDropdown = true"
+                                                @blur="showCompanyFilterDropdown = false"
+                                                @input="handleSearch"
+                                            />
+                                            <button
+                                                type="button"
+                                                class="absolute inset-y-0 right-0 px-2 text-slate-400 hover:text-slate-600"
+                                                aria-label="Buka pilihan instansi kantor pusat"
+                                                @mousedown.prevent
+                                                @click="showCompanyFilterDropdown = !showCompanyFilterDropdown"
+                                            >
+                                                <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m19 9-7 7-7-7"/></svg>
+                                            </button>
+                                            <div
+                                                v-if="showCompanyFilterDropdown"
+                                                class="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg text-xs"
+                                            >
+                                                <button
+                                                    type="button"
+                                                    class="block w-full rounded-lg px-3 py-2 text-left font-bold text-slate-700 hover:bg-slate-50"
+                                                    @mousedown.prevent="clearCompanyFilter"
+                                                >
+                                                    Semua Perusahaan / Head Office
+                                                </button>
+                                                <button
+                                                    v-for="comp in filteredCompanyFilterOptions"
+                                                    :key="comp.id"
+                                                    type="button"
+                                                    class="block w-full rounded-lg px-3 py-2 text-left text-slate-700 hover:bg-emerald-50 hover:text-[#0D542B]"
+                                                    @mousedown.prevent="selectCompanyFilter(comp.nama_perusahaan)"
+                                                >
+                                                    <div class="font-semibold">{{ comp.nama_perusahaan }}</div>
+                                                    <div v-if="comp.lokasi || comp.alamat" class="text-[10px] text-slate-500 truncate">{{ comp.lokasi || comp.alamat }}</div>
+                                                </button>
+                                                <p v-if="filteredCompanyFilterOptions.length === 0" class="px-3 py-2 text-xs text-slate-500 italic">Perusahaan tidak ditemukan pada filter aktif.</p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="filter-isian">
+                                        <label>Jenis Perusahaan</label>
+                                        <select v-model="selectedJenisPerusahaan" @change="applyFilters">
+                                            <option value="">Semua Jenis</option>
+                                            <option v-for="jenisOpt in (filterOptions.jenis_perusahaan || [])" :key="jenisOpt" :value="jenisOpt">
+                                                {{ jenisOpt }}
+                                            </option>
+                                        </select>
+                                    </div>
+
+                                    <div class="filter-isian">
+                                        <label>Skala Perusahaan</label>
+                                        <select v-model="selectedSkala" @change="applyFilters">
+                                            <option value="">Semua Skala</option>
+                                            <option v-for="skalaOpt in (filterOptions.skala || [])" :key="skalaOpt" :value="skalaOpt">
+                                                {{ skalaOpt }}
+                                            </option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </section>
+                            <!-- Kelompok 4: bidang dan unit kerja alumni. -->
+                            <section class="filter-kelompok">
+                                <h3 class="filter-judul">Bidang Kerja</h3>
+                                <div class="filter-isi">
+                                    <div class="filter-isian">
+                                        <label>Bidang</label>
+                                        <select v-model="selectedBidang" @change="applyFilters">
+                                            <option value="">Semua Bidang</option>
+                                            <option v-for="bidangOpt in (filterOptions.bidang || [])" :key="bidangOpt" :value="bidangOpt">
+                                                {{ bidangOpt }}
+                                            </option>
+                                        </select>
+                                    </div>
+
+                                    <div class="filter-isian">
+                                        <label>Unit / Divisi</label>
+                                        <select v-model="selectedUnit" @change="applyFilters">
+                                            <option value="">Semua Unit / Divisi</option>
+                                            <option v-for="unitOpt in (filterOptions.unit || [])" :key="unitOpt" :value="unitOpt">
+                                                {{ unitOpt }}
+                                            </option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </section>
+                            <!-- Kelompok 5: wilayah kantor pusat dari tabel perusahaan. -->
+                            <section class="filter-kelompok filter-kelompok-lebar">
+                                <h3 class="filter-judul">Lokasi Kantor Pusat Perusahaan (Head Office)</h3>
+                                <div class="filter-isi">
+                                    <div class="filter-isian">
+                                        <label>Negara</label>
+                                        <select v-model="selectedNegara" @change="handleNegaraChange">
+                                            <option value="">Semua Negara</option>
+                                            <option value="LUAR_NEGERI">Luar Negeri (Semua)</option>
+                                            <option v-for="neg in (filterOptions.negara || [])" :key="neg.kode_negara" :value="neg.kode_negara">
+                                                {{ neg.nama_negara }}
+                                            </option>
+                                        </select>
+                                    </div>
+
+                                    <div class="filter-isian">
+                                        <label>Provinsi</label>
+                                        <select v-model="selectedProvinsiPerusahaan" @change="handleProvinsiPerusahaanChange">
+                                            <option value="">Semua Provinsi</option>
+                                            <option v-for="prov in (filterOptions.head_office_provinsi || [])" :key="prov.kode_provinsi" :value="prov.kode_provinsi">
+                                                {{ prov.nama_provinsi }}
+                                            </option>
+                                        </select>
+                                    </div>
+
+                                    <div class="filter-isian">
+                                        <label>Kabupaten / Kota</label>
+                                        <select v-model="selectedKabupatenPerusahaan" @change="applyFilters">
+                                            <option value="">Semua Kabupaten / Kota</option>
+                                            <option v-for="kab in filteredHeadOfficeKabupatenOptions" :key="kab.kode_kabupaten" :value="kab.kode_kabupaten">
+                                                {{ kab.nama_kabupaten }}
+                                            </option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </section>
+                            <!-- Kelompok 6: lokasi alumni dari tabel biodata. -->
+                            <section class="filter-kelompok">
+                                <h3 class="filter-judul">Lokasi Saat Ini (Domisili / Penugasan)</h3>
+                                <div class="filter-isi">
+                                    <div class="filter-isian">
+                                        <label>Provinsi</label>
+                                        <select v-model="selectedProvinsi" @change="handleProvinsiChange">
+                                            <option value="">Semua Provinsi</option>
+                                            <option v-for="prov in (filterOptions.provinsi || [])" :key="prov.kode_provinsi" :value="prov.kode_provinsi">
+                                                {{ prov.nama_provinsi }}
+                                            </option>
+                                        </select>
+                                    </div>
+
+                                    <div class="filter-isian">
+                                        <label>Kabupaten / Kota</label>
+                                        <select v-model="selectedKabupaten" @change="applyFilters">
+                                            <option value="">Semua Kabupaten / Kota</option>
+                                            <option v-for="kab in filteredKabupatenOptions" :key="kab.kode_kabupaten" :value="kab.kode_kabupaten">
+                                                {{ kab.nama_kabupaten }}
+                                            </option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </section>
                         </div>
                     </div>
                 </div>

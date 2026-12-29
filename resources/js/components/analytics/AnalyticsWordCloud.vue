@@ -3,7 +3,8 @@
  * Komponen Visualisasi Word Cloud Interaktif (Tag/Wordle Cloud).
  *
  * Mengolah sekumpulan teks bebas (jawaban terbuka, opsi lainnya, aspirasi, saran)
- * menjadi awan kata dinamis berbasis SVG vektor resolusi tinggi.
+ * menjadi awan kata yang digambar Apache ECharts (seri custom) lewat AnalyticsEChart.vue.
+ * Paket echarts-wordcloud tidak dipakai karena hanya mendukung ECharts 5, sedangkan proyek ini memakai ECharts 6.
  *
  * Fitur Utama:
  * 1. Ekstraksi otomatis kata kunci & eliminasi stop words bahasa Indonesia & Inggris.
@@ -13,6 +14,8 @@
  * 5. Interaksi hover dengan tooltip frekuensi dan klik untuk filter inline seketika.
  */
 import { computed, ref, watch } from 'vue';
+import AnalyticsEChart from './AnalyticsEChart.vue';
+import { escapeHtml } from './analyticsChartOptions';
 
 // Properti masukan dari komponen induk untuk sumber data dan tampilan word cloud.
 const props = defineProps({
@@ -23,7 +26,7 @@ const props = defineProps({
     // Array kata yang sudah terformat ({ text, count, value }) jika tidak mengekstrak dari teks.
     words: { type: Array, default: () => [] },
     // Tinggi minimum kontainer visualisasi dalam piksel (dipakai saat empty state).
-    height: { type: Number, default: 380 },
+    height: { type: Number, default: 420 },
     // Kata yang sedang aktif terpilih untuk cross-filtering tabel rincian di bawah grafik.
     selectedWord: { type: String, default: '' },
     // Judul utama di pojok kiri atas kartu word cloud.
@@ -32,7 +35,7 @@ const props = defineProps({
     subtitle: { type: String, default: '' },
     // Teks pesan yang tampil saat belum ada data kata untuk ditampilkan.
     emptyText: { type: String, default: 'Belum ada data teks untuk ditampilkan dalam word cloud.' },
-    // Batas maksimal kata unik yang dirender di kanvas SVG agar tidak terlalu padat.
+    // Batas maksimal kata unik yang dirender di kanvas agar tidak terlalu padat.
     maxWords: { type: Number, default: 150 },
 });
 
@@ -41,20 +44,17 @@ const emit = defineEmits(['select', 'reset']);
 
 // State lokal kata yang dipilih dan tooltip
 const activeWord = ref(props.selectedWord || '');
-// State untuk menyimpan kata yang sedang disorot kursor.
-const hoveredWord = ref(null);
-// Keterangan warna kata dari yang paling sering ke paling jarang; warnanya sama dengan tingkat pada layoutWords.
-const colorLegend = [
-    { label: 'Paling dominan', color: '#1E6B37' },
-    { label: 'Topik utama', color: '#5EBA7D' },
-    { label: 'Frekuensi tinggi', color: '#CA8A04' },
-    { label: 'Sedang', color: '#EA580C' },
-    { label: 'Rendah', color: '#B91C1C' },
+// Tingkat warna dibaca dari jumlah kemunculan kata dibanding kata terbanyak (`minShare`), bukan dari nomor urut,
+// sehingga kata yang jumlahnya sama selalu berwarna sama.
+const wordTiers = [
+    { label: 'Paling dominan', color: '#1E6B37', fontWeight: 900, minShare: 0.8 },
+    { label: 'Topik utama', color: '#5EBA7D', fontWeight: 900, minShare: 0.6 },
+    { label: 'Frekuensi tinggi', color: '#CA8A04', fontWeight: 800, minShare: 0.4 }, // Kuning tema digelapkan agar terbaca di latar putih.
+    { label: 'Sedang', color: '#EA580C', fontWeight: 700, minShare: 0.2 },
+    { label: 'Rendah', color: '#B91C1C', fontWeight: 600, minShare: 0 },
 ];
-// State untuk menyimpan posisi koordinat tooltip word cloud.
-const tooltipPos = ref({ x: 0, y: 0 });
-// Referensi elemen DOM pembungkus word cloud untuk menghitung posisi tooltip.
-const containerRef = ref(null);
+// Referensi grafik ECharts untuk mengunduh gambar dan menyisipkannya ke laporan PDF.
+const chartRef = ref(null);
 // State untuk menyimpan kata kunci pencarian di toolbar word cloud.
 const searchQuery = ref('');
 
@@ -164,20 +164,19 @@ const filteredWords = computed(() => {
     return processedWords.value.filter((w) => w.text.toLowerCase().includes(q)).slice(0, props.maxWords);
 });
 
+// Font kata; dipakai saat mengukur dan menggambar agar ukurannya sama.
+const wordFontFamily = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
+
 // Hitung tata letak visual Word Cloud (koordinat X, Y, rotasi, ukuran font, dan warna tiap kata).
 const layoutWords = computed(() => {
     const list = filteredWords.value;
     if (list.length === 0) return [];
 
-    // Dimensi virtual kanvas SVG (viewBox 800x400) beserta titik tengahnya.
-    const width = 800;
-    const height = 400;
-    const centerX = width / 2;
-    const centerY = height / 2;
+    // Jumlah kata terbanyak dari semua kata, agar warna tidak berubah saat pencarian dipakai.
+    const maxCount = Math.max(...processedWords.value.map((word) => word.count), 1);
 
-    // Frekuensi tertinggi dan terendah untuk normalisasi rasio ukuran font (0 s.d. 1).
-    const maxCount = Math.max(...list.map((w) => w.count), 1);
-    const minCount = Math.min(...list.map((w) => w.count), 1);
+    // Konteks kanvas sementara untuk mengukur lebar kata.
+    const measureContext = document.createElement('canvas').getContext('2d');
 
     // Menyimpan kotak pembatas (bounding box) kata-kata yang sudah ditempatkan agar tidak bertabrakan.
     const placedBoxes = [];
@@ -193,47 +192,11 @@ const layoutWords = computed(() => {
     };
 
     return list.map((item, index) => {
-        // Rentang ukuran font kontras & pembeda visual tajam sesuai permintaan:
-        // Semakin banyak frekuensinya -> semakin BESAR dan TEBAL (hingga 62px, font-black 900)
-        // Semakin sedikit frekuensinya -> semakin KECIL dan LEMBUT (11px - 14px, font-medium 500)
-        const ratio = maxCount === minCount ? 1 : (item.count - minCount) / (maxCount - minCount);
-
-        let fontSize;
-        let fontWeight;
-        let color;
-        let tierLabel;
-
-        if (index === 0) {
-            // Peringkat 1 (paling dominan): tampil paling besar di tengah kanvas.
-            fontSize = Math.min(62, Math.max(48, Math.round(48 + ratio * 14))); // Ukuran 48px-62px.
-            fontWeight = '900';
-            color = '#1E6B37'; // Warna teks: hijau tua tema grafik.
-            tierLabel = 'Topik Paling Dominan'; // Label tier pada tooltip.
-        } else if (index < 3) {
-            // Peringkat 2 - 3: topik utama dengan ukuran besar & warna kontras.
-            fontSize = Math.min(46, Math.max(34, Math.round(34 + ratio * 12))); // Ukuran 34px-46px.
-            fontWeight = '900';
-            color = '#5EBA7D'; // Hijau muda tema grafik.
-            tierLabel = 'Topik Utama'; // Label tier pada tooltip.
-        } else if (index < 8) {
-            // Peringkat 4 - 7: frekuensi tinggi dengan satu warna per tingkat.
-            fontSize = Math.round(24 + Math.pow(ratio, 1.1) * 10); // Ukuran 24px - 34px.
-            fontWeight = '800';
-            color = '#CA8A04'; // Kuning tema grafik, digelapkan agar tulisan terbaca di latar putih.
-            tierLabel = 'Frekuensi Tinggi'; // Label tier pada tooltip.
-        } else if (index < 20) {
-            // Peringkat 8 - 19: frekuensi sedang.
-            fontSize = Math.round(15 + Math.pow(ratio, 1.4) * 7); // Ukuran 15px - 21px.
-            fontWeight = '700';
-            color = '#EA580C'; // Oranye tema grafik.
-            tierLabel = 'Frekuensi Sedang'; // Label tier pada tooltip.
-        } else {
-            // Peringkat 20 ke atas (frekuensi sedikit: 1 - 2 responden): ukuran kecil.
-            fontSize = Math.round(11 + Math.pow(ratio, 1.8) * 3); // Ukuran 11px - 13px.
-            fontWeight = '500';
-            color = '#B91C1C'; // Merah tema grafik.
-            tierLabel = 'Frekuensi Rendah'; // Label tier pada tooltip.
-        }
+        // Ukuran huruf sebanding dengan jumlah kemunculan; ukuran akhir diperbesar atau diperkecil agar pas di kartu.
+        const share = item.count / maxCount;
+        const tier = wordTiers.find(({ minShare }) => share >= minShare);
+        const fontSize = 16 + share * 40;
+        const { fontWeight } = tier;
 
         // Rotasi: 80% horizontal (0°), 20% vertikal (-90° atau 90°)
         // Kata top 3 selalu horizontal agar fokus utama jelas terbaca
@@ -242,75 +205,20 @@ const layoutWords = computed(() => {
             rotate = index % 2 === 0 ? -90 : 90;
         }
 
-        // Estimasi dimensi kotak teks berdasarkan panjang kata dan ukuran font
-        const textLen = item.text.length;
-        const approxCharWidth = fontSize * 0.58;
-        const boxWidth = rotate === 0 ? textLen * approxCharWidth : fontSize * 1.25;
-        const boxHeight = rotate === 0 ? fontSize * 1.25 : textLen * approxCharWidth;
+        // Dimensi kotak teks diukur dari font sebenarnya agar kata tidak saling menempel
+        measureContext.font = `${fontWeight} ${fontSize}px ${wordFontFamily}`;
+        const textWidth = measureContext.measureText(item.text).width + 4;
+        const boxWidth = rotate === 0 ? textWidth : fontSize * 1.25;
+        const boxHeight = rotate === 0 ? fontSize * 1.25 : textWidth;
 
-        // Penempatan spiral Archimedes (r = a * theta)
-        let posX = centerX;
-        let posY = centerY;
-        let placed = false;
-
-        if (index === 0) {
-            posX = centerX;
-            posY = centerY;
-            placed = true;
-        } else {
-            const step = 0.38;
-            const spiralGrowth = 3.6;
-            let theta = (index * 1.35) % (Math.PI * 2);
-            let radius = 10;
-
-            const marginX = 20;
-            const marginY = 18;
-
-            for (let stepIdx = 0; stepIdx < 450; stepIdx++) {
-                radius = spiralGrowth * theta;
-                // Sedikit elips mendatar agar sesuai proporsi layar (16:9 / 2:1)
-                const currentX = centerX + Math.cos(theta) * radius * 1.9;
-                const currentY = centerY + Math.sin(theta) * radius * 0.7;
-
-                const candidateBox = {
-                    x: currentX - boxWidth / 2,
-                    y: currentY - boxHeight / 2,
-                    w: boxWidth + 6,
-                    h: boxHeight + 4,
-                };
-
-                // Pastikan berada di dalam batas kanvas yang aman tanpa terpotong
-                const insideBounds =
-                    candidateBox.x >= marginX &&
-                    candidateBox.x + candidateBox.w <= width - marginX &&
-                    candidateBox.y >= marginY &&
-                    candidateBox.y + candidateBox.h <= height - marginY;
-
-                if (insideBounds) {
-                    const hasCollision = placedBoxes.some((box) => intersects(box, candidateBox));
-                    if (!hasCollision) {
-                        posX = currentX;
-                        posY = currentY;
-                        placed = true;
-                        break;
-                    }
-                }
-
-                theta += step;
-            }
-        }
-
-        // Jika spiral penuh, posisikan dengan offset deterministik yang dijamin aman di dalam batas kanvas
-        if (!placed) {
-            const angle = (index / list.length) * Math.PI * 2;
-            const halfW = boxWidth / 2 + 18;
-            const halfH = boxHeight / 2 + 15;
-            const maxRadiusX = Math.max(40, centerX - halfW);
-            const maxRadiusY = Math.max(30, centerY - halfH);
-            const rRatio = 0.45 + ((index % 6) * 0.08);
-
-            posX = Math.min(width - halfW, Math.max(halfW, centerX + Math.cos(angle) * (maxRadiusX * rRatio)));
-            posY = Math.min(height - halfH, Math.max(halfH, centerY + Math.sin(angle) * (maxRadiusY * rRatio)));
+        // Penempatan spiral dari tengah ke luar sampai ada tempat kosong; mendatar mengikuti bentuk kartu
+        let posX = 0;
+        let posY = 0;
+        for (let theta = 0; ; theta += 0.3) {
+            posX = Math.cos(theta) * theta * 2.4;
+            posY = Math.sin(theta) * theta;
+            const candidateBox = { x: posX - boxWidth / 2, y: posY - boxHeight / 2, w: boxWidth + 6, h: boxHeight + 4 };
+            if (!placedBoxes.some((box) => intersects(box, candidateBox))) break;
         }
 
         placedBoxes.push({
@@ -332,58 +240,111 @@ const layoutWords = computed(() => {
             fontSize,
             fontWeight,
             rotate,
-            color,
-            tierLabel,
-            isTop: index < 5,
+            tier,
         };
     });
 });
 
-// Area SVG dipotong pas di sekeliling kata agar kata memenuhi lebar kartu, juga saat katanya sedikit.
-const cloudViewBox = computed(() => {
+// Area kata dipotong pas di sekeliling kata agar memenuhi lebar kartu, juga saat katanya sedikit.
+const cloudBounds = computed(() => {
     const words = layoutWords.value;
-    if (words.length === 0) return '0 0 800 400';
     const padding = 16;
     const left = Math.min(...words.map((word) => word.boxX)) - padding;
     const top = Math.min(...words.map((word) => word.boxY)) - padding;
     const right = Math.max(...words.map((word) => word.boxX + word.boxW)) + padding;
     const bottom = Math.max(...words.map((word) => word.boxY + word.boxH)) + padding;
-    // Batas minimal mencegah satu atau dua kata menjadi terlalu besar.
-    const width = Math.max(right - left, 420);
-    const height = Math.max(bottom - top, 180);
-    return `${(left + right - width) / 2} ${(top + bottom - height) / 2} ${width} ${height}`;
+    return {
+        centerX: (left + right) / 2,
+        centerY: (top + bottom) / 2,
+        // Batas minimal mencegah satu atau dua kata menjadi terlalu besar.
+        width: Math.max(right - left, 420),
+        height: Math.max(bottom - top, 180),
+    };
 });
 
-// Penanganan hover kata untuk menampilkan tooltip presisi anti-potong
-const handleWordHover = (event, word) => {
-    hoveredWord.value = word;
-    if (containerRef.value) {
-        const rect = containerRef.value.getBoundingClientRect();
-        const rawX = event.clientX - rect.left;
-        const rawY = event.clientY - rect.top;
+// Memeriksa apakah sebuah kata adalah kata yang sedang dipilih.
+const isActiveWord = (word) => activeWord.value.toLowerCase() === word.text.toLowerCase();
 
-        // Cegah tooltip terpotong di tepi kiri/kanan kartu
-        const clampedX = Math.min(rect.width - 130, Math.max(130, rawX));
-
-        // Auto-flip: Jika kursor berada di 75px teratas kartu, tampilkan tooltip di bawah kursor
-        // Jika kursor berada lebih ke bawah, tampilkan di atas kursor
-        const isNearTop = rawY < 75;
-
-        tooltipPos.value = {
-            x: clampedX,
-            y: isNearTop ? rawY + 18 : rawY - 12,
-            placement: isNearTop ? 'bottom' : 'top',
-        };
-    }
+// Menggambar satu kata: kotak area klik (sekaligus penanda kata terpilih) dan teksnya.
+const renderWord = (params, api, word, bounds, isActive, isDimmed) => {
+    // Lebar mengikuti grid (sisa kanan untuk legenda); tinggi memakai seluruh kanvas.
+    const area = { x: params.coordSys.x, width: params.coordSys.width, y: 8, height: api.getHeight() - 16 };
+    const scale = Math.min(area.width / bounds.width, area.height / bounds.height);
+    const boxWidth = word.boxW * scale;
+    const boxHeight = word.boxH * scale;
+    return {
+        type: 'group',
+        x: area.x + area.width / 2 + (word.x - bounds.centerX) * scale,
+        y: area.y + area.height / 2 + (word.y - bounds.centerY) * scale,
+        children: [
+            {
+                type: 'rect',
+                shape: { x: -boxWidth / 2, y: -boxHeight / 2, width: boxWidth, height: boxHeight, r: 6 },
+                style: isActive ? { fill: '#ECFDF5', stroke: '#0D542B', lineWidth: 1.5 } : { fill: 'transparent' },
+            },
+            {
+                type: 'text',
+                rotation: (-word.rotate * Math.PI) / 180,
+                style: {
+                    text: word.text,
+                    fill: word.tier.color,
+                    opacity: isDimmed ? 0.3 : 1,
+                    fontSize: word.fontSize * scale,
+                    fontWeight: word.fontWeight,
+                    fontFamily: wordFontFamily,
+                    align: 'center',
+                    verticalAlign: 'middle',
+                },
+                emphasis: { style: { opacity: 1 } },
+            },
+        ],
+    };
 };
 
-// Menghapus status sorotan kata saat kursor meninggalkan elemen teks.
-const handleWordLeave = () => {
-    hoveredWord.value = null;
-};
+// Keterangan warna beserta jumlah kemunculannya; tingkat yang tidak punya kata tidak ditampilkan.
+const legendItems = computed(() => wordTiers.flatMap((tier) => {
+    const counts = layoutWords.value.filter((word) => word.tier === tier).map((word) => word.count);
+    if (counts.length === 0) return [];
+    const lowest = Math.min(...counts);
+    const highest = Math.max(...counts);
+    return [{ label: `${tier.label}: ${lowest === highest ? lowest : `${lowest}-${highest}`} kali`, color: tier.color }];
+}).reverse());
+
+// Opsi ECharts awan kata. Legenda memakai legendItems agar bentuk dan letaknya sama dengan grafik lain.
+const cloudOption = computed(() => {
+    const words = layoutWords.value;
+    const bounds = cloudBounds.value;
+    const hasActiveWord = words.some(isActiveWord);
+    return {
+        animation: false,
+        grid: { left: 8, right: 8, top: 8, bottom: 8 },
+        xAxis: { type: 'value', min: 0, max: 1, show: false },
+        yAxis: { type: 'value', min: 0, max: 1, show: false },
+        tooltip: {
+            trigger: 'item',
+            confine: true,
+            formatter: ({ dataIndex }) => {
+                const word = words[dataIndex];
+                return word ? `<strong>${escapeHtml(word.text)}</strong>: ${word.count} kali<br>${word.tier.label}<br>Klik kata untuk menyaring rincian responden` : '';
+            },
+        },
+        legendItems: legendItems.value,
+        series: [{
+            type: 'custom',
+            data: words.map((word) => ({ name: word.text, value: [0.5, 0.5, word.count] })),
+            renderItem: (params, api) => {
+                const word = words[params.dataIndex];
+                const isActive = isActiveWord(word);
+                return renderWord(params, api, word, bounds, isActive, hasActiveWord && !isActive);
+            },
+        }],
+    };
+});
 
 // Penanganan klik kata untuk cross-filtering
-const handleWordClick = (word) => {
+const handleWordClick = ({ seriesType, dataIndex }) => {
+    const word = seriesType === 'custom' ? layoutWords.value[dataIndex] : null;
+    if (!word) return;
     if (activeWord.value === word.text) {
         activeWord.value = '';
         emit('reset');
@@ -393,15 +354,16 @@ const handleWordClick = (word) => {
     }
 };
 
-// Reset seleksi kata
-const resetWordFilter = () => {
-    activeWord.value = '';
-    emit('reset');
-};
+// Method yang sama dengan AnalyticsEChart agar tombol Unduh Grafik dan Laporan PDF juga berlaku untuk awan kata.
+defineExpose({
+    downloadPng: (filename) => chartRef.value?.downloadPng(filename),
+    getImageDataUrl: () => chartRef.value?.getImageDataUrl() ?? null,
+});
+
 </script>
 
 <template>
-    <div ref="containerRef" class="relative flex flex-col rounded-xl border border-slate-200 bg-white p-4 transition-all">
+    <div class="relative flex flex-col rounded-xl border border-slate-200 bg-white p-4 transition-all">
         <!-- Header Word Cloud & Toolbar -->
         <div class="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-3">
             <!-- Bagian kiri header: judul dan ringkasan jumlah kata yang tampil -->
@@ -416,23 +378,8 @@ const resetWordFilter = () => {
                 </p>
             </div>
 
-            <!-- Toolbar Pencarian Kata & Indikator Kata Aktif di pojok kanan header -->
+            <!-- Toolbar pencarian kata; kata terpilih tampil di kotak fokus milik komponen induk -->
             <div class="flex flex-wrap items-center gap-2">
-                <!-- Pill indikator kata yang sedang diklik (teks hijau UKDW #0D542B tanpa kotak agar tidak mirip tombol) -->
-                <div v-if="activeWord" class="flex items-center gap-1.5 text-xs">
-                    <span class="text-slate-600">Kata terpilih:</span>
-                    <strong class="text-[#0D542B] font-bold">{{ activeWord }}</strong>
-                    <!-- Tombol silang (x) untuk menghapus filter kata aktif -->
-                    <button
-                        type="button"
-                        class="grafik-tombol grafik-tombol-silang"
-                        title="Hapus filter kata"
-                        @click="resetWordFilter"
-                    >
-                        ×
-                    </button>
-                </div>
-
                 <!-- Kotak input pencarian kata kunci di dalam Word Cloud -->
                 <div class="relative">
                     <!-- Input teks dengan border fokus hijau UKDW (#0D542B) -->
@@ -455,105 +402,20 @@ const resetWordFilter = () => {
             </div>
         </div>
 
-        <!-- Kanvas SVG Word Cloud (Bebas overflow-hidden agar elemen SVG & margin tidak terpotong) -->
-        <div v-if="layoutWords.length > 0" class="relative w-full flex flex-col sm:flex-row items-center justify-center gap-4 bg-radial from-slate-50/60 to-transparent rounded-lg">
-            <svg
-                :viewBox="cloudViewBox"
-                class="w-full min-w-0 flex-1 select-none"
-                :style="{ height: `${height}px` }"
-                xmlns="http://www.w3.org/2000/svg"
-            >
-                <!-- Render Tiap Kata dengan Hit Target Stabil Bebas Jitter -->
-                <g
-                    v-for="word in layoutWords"
-                    :key="word.text"
-                    class="cursor-pointer word-cloud-group"
-                    @mouseenter="handleWordHover($event, word)"
-                    @mouseleave="handleWordLeave"
-                    @click="handleWordClick(word)"
-                >
-                    <!-- Background Pill Saat Kata Aktif Dipilih -->
-                    <rect
-                        v-if="activeWord && activeWord.toLowerCase() === word.text.toLowerCase()"
-                        :x="word.boxX"
-                        :y="word.boxY"
-                        :width="word.boxW"
-                        :height="word.boxH"
-                        rx="6"
-                        ry="6"
-                        fill="#ECFDF5"
-                        stroke="#0D542B"
-                        stroke-width="1.5"
-                    />
-
-                    <!-- Hit-Box Transparan untuk Target Klik yang Stabil (Mencegah Kursor Keluar-Masuk Antarhuruf) -->
-                    <rect
-                        :x="word.boxX"
-                        :y="word.boxY"
-                        :width="word.boxW"
-                        :height="word.boxH"
-                        fill="transparent"
-                    />
-
-                    <!-- Elemen Teks Vektor Statis (Bebas dari Lonjakan Ukuran Font/Transform) -->
-                    <text
-                        :x="word.x"
-                        :y="word.y"
-                        :font-size="word.fontSize"
-                        :fill="word.color"
-                        :transform="word.rotate !== 0 ? `rotate(${word.rotate}, ${word.x}, ${word.y})` : undefined"
-                        text-anchor="middle"
-                        dominant-baseline="central"
-                        font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
-                        :font-weight="word.fontWeight"
-                        :letter-spacing="word.isTop ? '-0.5px' : '0'"
-                        class="transition-opacity duration-150 select-none"
-                        :class="[
-                            activeWord && activeWord.toLowerCase() === word.text.toLowerCase()
-                                ? 'opacity-100'
-                                : activeWord
-                                ? 'opacity-30 hover:opacity-90'
-                                : 'opacity-100'
-                        ]"
-                    >
-                        {{ word.text }}
-                    </text>
-                </g>
-            </svg>
-            <!-- Keterangan warna di kanan, bentuknya sama dengan grafik lain -->
-            <ul class="shrink-0 pr-2 text-xs font-medium text-slate-700" aria-label="Keterangan warna kata">
-                <li v-for="item in colorLegend" :key="item.label" class="flex h-11 items-center gap-1.5">
-                    <span class="h-full w-[22px] border border-slate-800" :style="{ backgroundColor: item.color }"></span>
-                    <span>{{ item.label }}</span>
-                </li>
-            </ul>
-        </div>
+        <!-- Awan kata ECharts; keterangan warna ada di kanan kanvas seperti grafik lain -->
+        <AnalyticsEChart
+            v-if="layoutWords.length > 0"
+            ref="chartRef"
+            :option="cloudOption"
+            :height="height"
+            :aria-label="title || 'Word cloud jawaban responden'"
+            @select="handleWordClick"
+        />
 
         <!-- Empty State HANYA jika tidak ada data kata yang valid -->
         <div v-else class="flex flex-col items-center justify-center p-10 text-center rounded-lg bg-slate-50 border border-dashed border-slate-200" :style="{ minHeight: `${height}px` }">
             <p class="text-sm font-semibold text-slate-700">{{ emptyText }}</p>
             <p class="mt-1 text-xs text-slate-500">Kata kunci akan otomatis terbentang ketika responden mengisi opsi ini.</p>
-        </div>
-
-        <!-- Tooltip Interaktif Hover di Level Kartu (latar gelap slate-900, teks putih, mendukung auto-flip atas/bawah) -->
-        <div
-            v-if="hoveredWord"
-            class="pointer-events-none absolute z-50 -translate-x-1/2 rounded-md border border-slate-700 bg-slate-900/95 px-2.5 py-1.5 text-xs text-white shadow-xl backdrop-blur-xs transition-opacity duration-150"
-            :class="tooltipPos.placement === 'top' ? '-translate-y-full' : ''"
-            :style="{ left: `${tooltipPos.x}px`, top: `${tooltipPos.y}px` }"
-        >
-            <!-- Baris pertama tooltip: nama kata, badge jumlah kemunculan, dan label tier -->
-            <div class="font-bold flex items-center gap-1.5">
-                <span>{{ hoveredWord.text }}</span>
-                <!-- Badge frekuensi kemunculan kata berwarna emerald -->
-                <span class="grafik-status text-emerald-300 font-extrabold">
-                    {{ hoveredWord.count }} kali
-                </span>
-                <!-- Label tingkatan frekuensi (Dominan / Utama / Tinggi / Sedang / Rendah) -->
-                <span class="text-[10px] text-slate-300 font-normal">({{ hoveredWord.tierLabel }})</span>
-            </div>
-            <!-- Baris kedua tooltip: petunjuk interaksi klik -->
-            <div class="text-[10px] text-slate-400 mt-0.5">Klik kata untuk memfilter rincian responden</div>
         </div>
 
         <!-- Keterangan Interaksi -->
@@ -569,15 +431,3 @@ const resetWordFilter = () => {
         </div>
     </div>
 </template>
-
-<style scoped>
-/* Mencegah teks kata di dalam SVG ikut terblok/terseleksi saat user mengklik cepat */
-.word-cloud-group {
-    user-select: none;
-}
-/* Memastikan kata yang disorot kursor tampil dengan opasitas penuh 100% */
-.word-cloud-group:hover text {
-    opacity: 1;
-}
-</style>
-

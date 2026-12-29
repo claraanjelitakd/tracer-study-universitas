@@ -527,6 +527,16 @@ const hiddenQuestionIds = computed(() => {
             continue;
         }
 
+        // Aturan Khusus F3:
+        // Jika "Saya tidak mencari kerja" -> sembunyikan F4 (cara mencari pekerjaan)
+        // Harus selaras dengan KelengkapanTracerService::getSkippedQuestionCodes().
+        if (qCode === 'F3') {
+            const selectedF3 = (ans && typeof ans === 'object' ? ans.selected : ans) ?? '';
+            if (selectedF3.toString().toLowerCase().includes('tidak mencari') && codeToQuestion['F4']) {
+                hidden.add(codeToQuestion['F4'].id);
+            }
+        }
+
         const options = q.detils || q.options;
         if (!options || options.length === 0) continue;
         if (ans === undefined || ans === null || ans === '') continue;

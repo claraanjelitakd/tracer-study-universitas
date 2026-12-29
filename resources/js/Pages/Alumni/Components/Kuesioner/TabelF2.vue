@@ -112,8 +112,8 @@ const isOptionChecked = (qId, opt) => {
 
                         <!-- Nama Metode -->
                         <td class="py-3.5 px-4">
-                            <div class="flex flex-col items-start gap-1.5">
-                                <span class="inline-block shrink-0 whitespace-nowrap rounded border border-[#B7D2BF] bg-[#EAF2EC] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-[#0D542B]">
+                            <div class="leading-snug md:flex md:items-baseline md:gap-2.5">
+                                <span class="mr-2 inline-block min-w-12 shrink-0 whitespace-nowrap text-center tabular-nums md:mr-0 rounded border border-[#B7D2BF] bg-[#EAF2EC] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-[#0D542B]">
                                     {{ q.kode_pertanyaan || q.code }}
                                 </span>
                                 <span class="font-bold text-gray-900 text-xs sm:text-sm md:text-base">

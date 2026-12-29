@@ -8,6 +8,7 @@
  */
 import { computed, ref, watch } from 'vue';
 import AnalyticsEChart from '@/components/analytics/AnalyticsEChart.vue';
+import AnalyticsFocusBanner from '@/components/analytics/AnalyticsFocusBanner.vue';
 import AnalyticsWordCloud from '@/components/analytics/AnalyticsWordCloud.vue';
 import { buildChoiceOption, choiceAnalysis, choiceChartHeight } from '../prodiChartOptions';
 
@@ -18,7 +19,7 @@ const props = defineProps({
 });
 
 // Event klik pilihan diteruskan ke tabel drill-down halaman induk.
-const emit = defineEmits(['select', 'context-change']);
+const emit = defineEmits(['select', 'context-change', 'visualization-change']);
 
 // ALUR 7: key item disimpan sebagai tab aktif. Saat tab diklik, activeItem
 // berubah sehingga ECharts menerima data pertanyaan yang berbeda.
@@ -51,6 +52,8 @@ const otherWordCloud = computed(() => activeItem.value?.other_word_cloud || {});
 
 // Menetapkan tampilan terpisah agar Word Cloud tidak memenuhi grafik distribusi utama.
 const activeVisualization = ref('chart');
+// Memberi tahu halaman induk agar tabel responden umum tidak dobel dengan daftar milik Word Cloud.
+watch(activeVisualization, (value) => emit('visualization-change', value), { immediate: true });
 
 // Word Cloud tetap ditawarkan jika opsi Lainnya tersedia, meskipun belum ada teks.
 const hasOtherWordCloud = computed(() => (otherWordCloud.value.texts || [])
@@ -173,33 +176,24 @@ const handleSelect = (params) => {
 
             <!-- Semua jawaban Lainnya dibaca sebagai teks, bukan angka kategori. -->
             <div v-if="activeVisualization === 'word_cloud' && hasOtherWordCloud" class="space-y-4">
+                <AnalyticsFocusBanner
+                    v-if="selectedWordCloudKeyword"
+                    :label="`Kata &quot;${selectedWordCloudKeyword}&quot;`"
+                    :note="`${filteredOtherResponses.length} alumni ditemukan`"
+                    @reset="handleWordCloudReset"
+                />
+
                 <AnalyticsWordCloud
                     :texts="otherWordCloud.texts"
                     :records="otherWordCloud.records || []"
                     title="Word Cloud Isian Lainnya"
                     subtitle="Kata yang paling sering muncul dari isian bebas alumni."
                     :selected-word="selectedWordCloudKeyword"
-                    :height="300"
+                    :height="420"
                     :max-words="100"
                     @select="handleWordCloudSelect"
                     @reset="handleWordCloudReset"
                 />
-
-                <!-- Indikator Filter Kata Aktif -->
-                <div v-if="selectedWordCloudKeyword" class="grafik-filter-aktif">
-                    <div class="flex items-center gap-2 text-slate-700">
-                        <span class="font-semibold text-slate-500">Menyaring respon dengan kata kunci:</span>
-                        <span class="font-bold text-[#0D542B]">{{ selectedWordCloudKeyword }}</span>
-                        <span class="text-slate-500">({{ filteredOtherResponses.length }} alumni ditemukan)</span>
-                    </div>
-                    <button
-                        type="button"
-                        class="grafik-tombol grafik-tombol-kecil"
-                        @click="handleWordCloudReset"
-                    >
-                        Tampilkan Semua Respon
-                    </button>
-                </div>
 
                 <!-- Tabel Responden Isian Bebas -->
                 <div class="space-y-3">

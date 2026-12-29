@@ -300,4 +300,27 @@ class KuesionerBranchingCompletenessTest extends TestCase
         $this->assertNotNull($univStatus);
         $this->assertEquals($univStatus->total_mandatory_univ, $univStatus->answered_mandatory_univ, 'Total mandatory dan answered pada view harus 100% sama untuk pencari kerja.');
     }
+
+    public function test_f4_is_skipped_only_when_f3_is_not_searching(): void
+    {
+        // Jadikan F4 wajib agar pengaruhnya pada status kelengkapan ikut teruji.
+        $f4Id = KuesionerPertanyaan::where('kode_pertanyaan', 'F4')->value('id');
+        DB::table('kuesioner_section_pertanyaan')->where('pertanyaan_id', $f4Id)->update(['wajib' => 1]);
+
+        $this->saveAnswer('F8', 'Bekerja (full time/part time)');
+
+        $isF4Missing = function (): bool {
+            $eval = KelengkapanTracerService::evaluasiKuesionerWajib($this->biodata);
+
+            return collect($eval['missing_questions'])->contains(fn ($item) => str_starts_with($item, 'F4 '));
+        };
+
+        $this->saveAnswer('F3', 'Saya tidak mencari kerja');
+        $this->assertFalse($isF4Missing(), 'F4 tidak boleh ditagih jika alumni tidak mencari kerja.');
+
+        foreach (['Sebelum lulus', 'Sesudah lulus ... bulan: 3'] as $answer) {
+            $this->saveAnswer('F3', $answer);
+            $this->assertTrue($isF4Missing(), "F4 harus tetap ditagih untuk jawaban F3: {$answer}");
+        }
+    }
 }

@@ -142,7 +142,7 @@ const filteredProdiSections = computed(() => {
                     <tbody>
                         <template v-for="section in filteredProdiSections" :key="section.id">
                             <!-- Header Bagian Prodi -->
-                            <tr class="bg-amber-50 text-amber-950 border-y border-amber-200 font-bold">
+                            <tr class="bg-slate-100 text-slate-900 border-y border-slate-300 font-bold">
                                 <td colspan="7" class="py-2.5 px-4 text-xs">
                                     <span>{{ section.title }}</span>
                                     <span v-if="section.description" class="font-normal text-slate-600 ml-1">
@@ -157,7 +157,7 @@ const filteredProdiSections = computed(() => {
                                 :key="q.id"
                                 :class="[
                                     q.is_header 
-                                        ? 'bg-amber-50/40 text-amber-950 font-bold border-b border-slate-200'
+                                        ? 'bg-slate-50 text-slate-900 font-bold border-b border-slate-200'
                                         : 'bg-white hover:bg-slate-50/70 border-b border-slate-100'
                                 ]"
                                 class="transition-colors text-xs text-slate-800"
@@ -169,7 +169,7 @@ const filteredProdiSections = computed(() => {
                                     {{ q.code || '-' }}
                                 </td>
 
-                                <td v-if="q.is_header" colspan="5" class="py-2 px-4 font-bold text-amber-950 text-xs">
+                                <td v-if="q.is_header" colspan="5" class="py-2 px-4 font-bold text-slate-900 text-xs">
                                     {{ q.question_text }}
                                 </td>
                                 <td v-else class="py-2 px-4 font-medium text-slate-900 border-r border-slate-100 leading-relaxed">

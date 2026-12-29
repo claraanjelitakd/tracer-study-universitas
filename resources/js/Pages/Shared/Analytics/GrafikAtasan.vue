@@ -15,13 +15,18 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import Sidebar from '../Components/Sidebar.vue';
 import AnalyticsEChart from '@/components/analytics/AnalyticsEChart.vue';
+import AnalyticsFocusBanner from '@/components/analytics/AnalyticsFocusBanner.vue';
+import AnalyticsDownloadIcon from '@/components/analytics/AnalyticsDownloadIcon.vue';
 import PaginationControls from '@/components/PaginationControls.vue';
 import {
     baseOption,
     escapeHtml,
     formatNumber,
+    cardRoundingNote,
+    formatCardPercentage,
 } from '@/components/analytics/analyticsChartOptions';
 import { generateAnalyticsPdf } from '@/utils/analyticsPdfExporter';
+import { exportToCsv } from '@/utils/csvExporter';
 
 // Props awal berisi payload evaluasi atasan dari `AtasanAnalyticsController` via `AtasanAnalyticsService::build()`.
 const props = defineProps({
@@ -789,6 +794,28 @@ const printCategoryReport = () => {
     });
 };
 
+// Mengunduh data responden (sesuai pilihan grafik dan pencarian) beserta jawaban tiap aspek.
+const handleDownloadExcel = () => {
+    const questions = [
+        ...likertItems.value.map((item) => ({ kode: item.kode, label: item.label || item.aspek })),
+        { kode: 'tingkat_kesiapan_kerja', label: 'Tingkat Kesiapan Kerja' },
+    ];
+    const columns = [
+        { key: 'nim', label: 'NIM' },
+        { key: 'nama', label: 'Nama Alumni' },
+        { key: 'nama_prodi', label: 'Program Studi' },
+        { key: 'nama_perusahaan', label: 'Perusahaan / Instansi' },
+        { key: 'nama_atasan', label: 'Nama Atasan Langsung' },
+        { key: 'average_score', label: 'Rata-rata Skor' },
+        ...questions.map(({ kode, label }) => ({ key: `jawaban_${kode}`, label })),
+    ];
+    const rows = filteredRecords.value.map((record) => ({
+        ...record,
+        ...Object.fromEntries(questions.map(({ kode }) => [`jawaban_${kode}`, getRecordAnswer(record, kode)])),
+    }));
+    exportToCsv(columns, rows, `data-evaluasi-atasan-${selectedIndicatorKey.value}-${selectedYear.value}.csv`.toLowerCase());
+};
+
 // Referensi komponen EChart untuk memanggil downloadPng() dan getImageDataUrl().
 const echartRef = ref(null);
 
@@ -952,14 +979,19 @@ onBeforeUnmount(() => {
                                 { label: 'Populasi Evaluasi', value: formatNumber(summary.population), note: 'Undangan pada filter aktif' },
                                 { label: 'Sudah Mengisi', value: formatNumber(summary.submitted), note: 'Evaluasi masuk dan valid' },
                                 { label: 'Belum Mengisi', value: formatNumber(summary.pending), note: 'Menunggu jawaban atasan' },
-                                { label: 'Response Rate', value: `${formatNumber(summary.response_rate, 1)}%`, note: 'Evaluasi masuk / populasi' },
+                                { label: 'Response Rate', value: formatCardPercentage(summary.response_rate), exact: summary.response_rate, note: 'Evaluasi masuk / populasi' },
                                 { label: 'Rata-rata Skor', value: summary.average_score ? `${summary.average_score} / 5` : '-', note: 'Skor agregat aspek Likert' },
                             ]"
                             :key="card.label"
                             class="flex min-h-28 flex-col justify-between rounded-xl border border-slate-200 bg-white p-4"
                         >
-                            <dt class="text-[11px] font-bold uppercase tracking-wider text-slate-500">{{ card.label }}</dt>
-                            <dd class="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">{{ card.value }}</dd>
+                            <div>
+                                <dt class="text-[11px] font-bold uppercase tracking-wider text-slate-500">{{ card.label }}</dt>
+                                <div class="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                                    <dd class="text-2xl font-extrabold tracking-tight text-slate-900">{{ card.value }}</dd>
+                                    <p v-if="cardRoundingNote(card.exact)" class="whitespace-nowrap text-[11px] text-slate-500">{{ cardRoundingNote(card.exact) }}</p>
+                                </div>
+                            </div>
                             <p class="mt-2 min-h-12 2xl:min-h-0 border-t border-slate-100 pt-2 text-xs leading-relaxed text-slate-500">{{ card.note }}</p>
                         </div>
                     </div>
@@ -1020,7 +1052,7 @@ onBeforeUnmount(() => {
                                         </p>
                                     </div>
 
-                                    <!-- Bilah Aksi Terpadu: Grafik | Data | Unduh Grafik | Laporan PDF -->
+                                    <!-- Bilah Aksi Terpadu: Grafik | Data | Unduh Grafik | Unduh Excel | Laporan PDF -->
                                     <div class="grafik-aksi no-print self-start xl:shrink-0 xl:self-auto">
                                         <div class="grafik-pilihan" role="group" aria-label="Pilihan tampilan">
                                             <button
@@ -1048,8 +1080,17 @@ onBeforeUnmount(() => {
                                             @click="handleDownloadChart"
                                             title="Unduh gambar grafik saat ini (PNG)"
                                         >
-                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
+                                            <AnalyticsDownloadIcon type="grafik" />
                                             Unduh Grafik
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="grafik-tombol"
+                                            @click="handleDownloadExcel"
+                                            title="Unduh data responden evaluasi atasan sesuai pilihan aktif (Excel/CSV)"
+                                        >
+                                            <AnalyticsDownloadIcon type="excel" />
+                                            Unduh Excel
                                         </button>
                                         <button
                                             type="button"
@@ -1057,7 +1098,7 @@ onBeforeUnmount(() => {
                                             @click="printCategoryReport"
                                             title="Unduh laporan analisis lengkap kategori ini (PDF)"
                                         >
-                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v15H6zM14 2v5h5M9 13h7M9 17h7" /></svg>
+                                            <AnalyticsDownloadIcon type="pdf" />
                                             Laporan PDF
                                         </button>
                                     </div>
@@ -1065,22 +1106,7 @@ onBeforeUnmount(() => {
                             </div>
 
                             <!-- BANNER FILTER GRAFIK AKTIF (CROSS-FILTERING FEEDBACK) -->
-                            <div
-                                v-if="selectedItem"
-                                class="mt-4 grafik-filter-aktif"
-                            >
-                                <div class="flex items-center gap-2">
-                                    <span class="inline-block h-2 w-2 rounded-full bg-[#0D542B]"></span>
-                                    <span>Filter grafik aktif: <strong>{{ selectedFilterLabel }}</strong> (<strong>{{ selectedRecords.length }}</strong> alumni dinilai)</span>
-                                </div>
-                                <button
-                                    type="button"
-                                    class="grafik-tombol grafik-tombol-kecil"
-                                    @click="resetSelection"
-                                >
-                                    Hapus filter grafik
-                                </button>
-                            </div>
+                            <AnalyticsFocusBanner v-if="selectedItem" class="mt-4" :label="selectedFilterLabel" :note="`${selectedRecords.length} alumni dinilai`" @reset="resetSelection" />
 
                             <!-- TAMPILAN GRAFIK VISUAL (ACTIVE VIEW MODE = 'CHART') -->
                             <div v-if="activeViewMode === 'chart'" class="mt-5">
@@ -1143,7 +1169,10 @@ onBeforeUnmount(() => {
                                     <div v-else class="mt-3 grid gap-4 sm:grid-cols-3">
                                         <div class="rounded-lg border border-slate-200 bg-white p-3.5">
                                             <p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">Tingkat Kesiapan Positif</p>
-                                            <p class="mt-1 text-2xl font-extrabold text-[#0D542B]">{{ readinessHighlights.readyRate }}%</p>
+                                            <div class="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                                                <p class="text-2xl font-extrabold text-[#0D542B]">{{ formatCardPercentage(readinessHighlights.readyRate) }}</p>
+                                                <p v-if="cardRoundingNote(readinessHighlights.readyRate)" class="whitespace-nowrap text-[11px] text-slate-500">{{ cardRoundingNote(readinessHighlights.readyRate) }}</p>
+                                            </div>
                                             <p class="mt-1 text-xs text-slate-500">Alumni dinilai Sangat Siap atau Cukup Siap.</p>
                                         </div>
                                         <div class="rounded-lg border border-slate-200 bg-white p-3.5">
@@ -1330,19 +1359,7 @@ onBeforeUnmount(() => {
                         </div>
 
                         <!-- Banner Filter Grafik Aktif jika Ada -->
-                        <div
-                            v-if="selectedItem"
-                            class="mt-4 grafik-filter-aktif"
-                        >
-                            <span>Filter grafik aktif: <strong>{{ selectedFilterLabel }}</strong> ({{ selectedRecords.length }} alumni)</span>
-                            <button
-                                type="button"
-                                class="grafik-tombol grafik-tombol-kecil"
-                                @click="resetSelection"
-                            >
-                                Hapus filter grafik
-                            </button>
-                        </div>
+                        <AnalyticsFocusBanner v-if="selectedItem" class="mt-4" :label="selectedFilterLabel" :note="`${selectedRecords.length} alumni dinilai`" @reset="resetSelection" />
 
                         <!-- Tabel Utama Data Responden -->
                         <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200">

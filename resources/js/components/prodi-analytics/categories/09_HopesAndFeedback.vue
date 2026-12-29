@@ -8,6 +8,7 @@
  * serta kartu respon utuh yang terhubung mulus (cross-filtering) saat kata diklik.
  */
 import { computed, ref } from 'vue';
+import AnalyticsFocusBanner from '@/components/analytics/AnalyticsFocusBanner.vue';
 import AnalyticsWordCloud from '@/components/analytics/AnalyticsWordCloud.vue';
 
 // Daftar pertanyaan terbuka dan records jawaban dari payload analitik.
@@ -143,6 +144,13 @@ const handleWordReset = () => {
             </p>
         </div>
 
+        <AnalyticsFocusBanner
+            v-if="selectedKeyword"
+            :label="`Kata &quot;${selectedKeyword}&quot;`"
+            :note="`${filteredResponses.length} respon ditemukan`"
+            @reset="handleWordReset"
+        />
+
         <!-- Visualisasi Word Cloud Aspirasi & Saran Alumni -->
         <AnalyticsWordCloud
             v-if="feedbackTexts.length > 0"
@@ -151,26 +159,10 @@ const handleWordReset = () => {
             :subtitle="cloudConfig.subtitle"
             :selected-word="selectedKeyword"
             :max-words="150"
-            :height="360"
+            :height="420"
             @select="handleWordSelect"
             @reset="handleWordReset"
         />
-
-        <!-- Indikator Filter Kata Aktif -->
-        <div v-if="selectedKeyword" class="grafik-filter-aktif">
-            <div class="flex items-center gap-2 text-slate-700">
-                <span class="font-semibold text-slate-500">Menyaring respon dengan kata kunci:</span>
-                <span class="font-bold text-[#0D542B]">{{ selectedKeyword }}</span>
-                <span class="text-slate-500">({{ filteredResponses.length }} respon ditemukan)</span>
-            </div>
-            <button
-                type="button"
-                class="grafik-tombol grafik-tombol-kecil"
-                @click="handleWordReset"
-            >
-                Tampilkan Semua Respon
-            </button>
-        </div>
 
         <!-- Daftar Kartu Respon Utuh -->
         <div>
@@ -200,14 +192,6 @@ const handleWordReset = () => {
             <div v-else class="rounded-lg border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">
                 <p v-if="selectedKeyword">Tidak ditemukan respon yang memuat kata kunci "{{ selectedKeyword }}".</p>
                 <p v-else>Belum ada jawaban terbuka yang valid pada kategori ini.</p>
-                <button
-                    v-if="selectedKeyword"
-                    type="button"
-                    class="grafik-tombol grafik-tombol-kecil mt-2"
-                    @click="handleWordReset"
-                >
-                    Hapus filter kata kunci
-                </button>
             </div>
         </div>
     </section>

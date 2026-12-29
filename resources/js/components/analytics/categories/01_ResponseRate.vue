@@ -22,6 +22,9 @@ import { computed, ref, watch } from 'vue';
 import { Link } from '@inertiajs/vue3';
 // Mengimpor komponen pembungkus kanvas ECharts yang menangani resize otomatis, event klik (`@select`), dan ekspor PNG.
 import AnalyticsEChart from '../AnalyticsEChart.vue';
+// Kotak fokus bersama berisi satu-satunya tombol kembali.
+import AnalyticsFocusBanner from '../AnalyticsFocusBanner.vue';
+import AnalyticsDownloadIcon from '../AnalyticsDownloadIcon.vue';
 // Mengimpor komponen kontrol paginasi untuk tabel rincian responden alumni di bawah grafik.
 import PaginationControls from '@/components/PaginationControls.vue';
 // Mengimpor helper konfigurasi ECharts, sanitasi HTML, format angka, dan palet warna dari `analyticsChartOptions.js`.
@@ -845,7 +848,7 @@ const downloadExcel = (statusTarget = null) => {
     window.location.href = url;
 };
 
-// Fungsi handler tombol "Unduh Semua Data (Excel)" untuk mengunduh file Excel multi-sheet seluruh data periode tanpa batasan prodi.
+// Fungsi handler tombol "Unduh Excel" untuk mengunduh file Excel multi-sheet seluruh data periode tanpa batasan prodi.
 const downloadAllDataExcel = () => {
     const yearParam = props.selectedYear || activeYear.value || 'ALL';
     const url = `/${routePrefix.value}/analitik/export-all-data?tahun=${encodeURIComponent(yearParam)}`;
@@ -871,7 +874,7 @@ const downloadAllDataExcel = () => {
                     </p>
                 </div>
 
-                <!-- Bilah Aksi Terpadu: Grafik | Data | Unduh Grafik | Laporan PDF -->
+                <!-- Bilah Aksi Terpadu: Grafik | Data | Unduh Grafik | Unduh Excel | Laporan PDF -->
                 <div class="grafik-aksi self-start xl:shrink-0 xl:self-auto no-print">
                     <div class="grafik-pilihan" role="group" aria-label="Pilihan tampilan">
                         <button
@@ -899,8 +902,17 @@ const downloadAllDataExcel = () => {
                         @click="handleDownloadChart"
                         title="Unduh gambar grafik saat ini (PNG)"
                     >
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
+                        <AnalyticsDownloadIcon type="grafik" />
                         Unduh Grafik
+                    </button>
+                    <button
+                        type="button"
+                        class="grafik-tombol"
+                        @click="downloadAllDataExcel"
+                        title="Unduh seluruh data periode ini, semua program studi (Excel)"
+                    >
+                        <AnalyticsDownloadIcon type="excel" />
+                        Unduh Excel
                     </button>
                     <button
                         type="button"
@@ -908,20 +920,13 @@ const downloadAllDataExcel = () => {
                         @click="handleDownloadPdf"
                         title="Unduh laporan analisis lengkap kategori ini (PDF)"
                     >
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v15H6zM14 2v5h5M9 13h7M9 17h7" /></svg>
+                        <AnalyticsDownloadIcon type="pdf" />
                         Laporan PDF
-                    </button>
-                    <button
-                        type="button"
-                        class="grafik-tombol"
-                        @click="downloadAllDataExcel"
-                        title="Unduh seluruh data periode ini (Excel multi-sheet tanpa batasan prodi)"
-                    >
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
-                        Unduh Semua Data (Excel)
                     </button>
                 </div>
             </div>
+
+            <AnalyticsFocusBanner v-if="selectedProdiName" class="mt-4" :label="`Program Studi ${selectedProdiName}`" @reset="resetSelection" />
 
             <!-- TAMPILAN 1: MODE DATA RINGKASAN TABULASI -->
             <div v-if="activeViewMode === 'table'" class="mt-4 space-y-4">
@@ -995,40 +1000,6 @@ const downloadAllDataExcel = () => {
                         <span>{{ sortAsc ? 'Terendah → Tertinggi' : 'Tertinggi → Terendah' }}</span>
                     </button>
 
-                    <div class="flex items-center gap-2">
-                        <button
-                            v-if="selectedProdiName"
-                            type="button"
-                            class="grafik-tombol"
-                            @click="resetSelection"
-                        >
-                            Kembali ke Analisis Keseluruhan
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Banner Informasi Status Fokus Grafik (Inline Tepat di Atas Visual) -->
-                <div
-                    v-if="selectedProdiName"
-                    class="mt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#0D542B]/30 bg-emerald-50/50 px-4 py-3 text-slate-800 shadow-2xs animate-in fade-in duration-200"
-                >
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <span class="h-2.5 w-2.5 rounded-full bg-[#0D542B] shrink-0 animate-pulse"></span>
-                        <div class="min-w-0">
-                            <span class="text-xs text-slate-500 font-medium block">Analisis Sedang Terfokus:</span>
-                            <span class="text-sm font-extrabold text-[#0D542B] truncate block">
-                                Program Studi {{ selectedProdiName }}
-                            </span>
-                        </div>
-                    </div>
-                    <button
-                        type="button"
-                        class="grafik-tombol grafik-tombol-kecil shrink-0"
-                        @click="resetSelection"
-                    >
-                        <span>&times;</span>
-                        <span>Kembali ke Analisis Keseluruhan</span>
-                    </button>
                 </div>
 
                 <!-- Area Render Grafik ECharts Responsif -->
@@ -1058,14 +1029,6 @@ const downloadAllDataExcel = () => {
                                     <span class="grafik-status" :class="naturalSummary.badgeClass">
                                         {{ naturalSummary.statusBadge }}
                                     </span>
-                                    <button
-                                        v-if="selectedProdiName"
-                                        type="button"
-                                        class="grafik-tombol grafik-tombol-kecil"
-                                        @click="resetSelection"
-                                    >
-                                        Kembali ke Analisis Keseluruhan
-                                    </button>
                                 </div>
                             </div>
                             <p class="mt-2.5 text-xs sm:text-sm font-semibold text-slate-900 leading-relaxed">
@@ -1140,15 +1103,7 @@ const downloadAllDataExcel = () => {
                         </button>
                     </div>
 
-                    <!-- Tombol Reset Prodi / Sembunyikan -->
-                    <button
-                        v-if="selectedProdiName"
-                        type="button"
-                        class="grafik-tombol"
-                        @click="resetSelection"
-                    >
-                        Tampilkan Seluruh Program Studi
-                    </button>
+                    <!-- Tombol Tampilkan / Sembunyikan Tabel -->
                     <button
                         type="button"
                         class="grafik-tombol"

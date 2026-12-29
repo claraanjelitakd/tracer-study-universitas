@@ -107,8 +107,8 @@ const handleSelect = (qId, score) => {
 
                         <!-- Teks Pertanyaan & Kode -->
                         <td class="py-3.5 px-3 sm:px-4">
-                            <div class="flex flex-col items-start gap-1.5">
-                                <span class="inline-block shrink-0 whitespace-nowrap rounded border border-[#B7D2BF] bg-[#EAF2EC] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-[#0D542B]">
+                            <div class="leading-snug md:flex md:items-baseline md:gap-2.5">
+                                <span class="mr-2 inline-block min-w-12 shrink-0 whitespace-nowrap text-center tabular-nums md:mr-0 rounded border border-[#B7D2BF] bg-[#EAF2EC] px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-[#0D542B]">
                                     {{ q.code }}
                                 </span>
                                 <span class="font-bold text-gray-900 text-xs sm:text-sm md:text-base leading-snug">
@@ -134,7 +134,7 @@ const handleSelect = (qId, score) => {
                                     class="sr-only"
                                 >
                                 <div 
-                                    class="w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 rounded-full flex items-center justify-center font-bold text-xs sm:text-sm md:text-base transition-all shadow-2xs"
+                                    class="w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center font-bold text-xs sm:text-sm md:text-base transition-all shadow-2xs"
                                     :class="[
                                         isOptionChecked(q.id, opt)
                                             ? 'bg-[#0D542B] text-white'

@@ -8,6 +8,8 @@
  */
 import { computed, ref, watch } from 'vue';
 import AnalyticsEChart from './AnalyticsEChart.vue';
+import AnalyticsFocusBanner from './AnalyticsFocusBanner.vue';
+import AnalyticsDownloadIcon from './AnalyticsDownloadIcon.vue';
 import AnalyticsWordCloud from './AnalyticsWordCloud.vue';
 import PaginationControls from '@/components/PaginationControls.vue';
 import {
@@ -19,6 +21,7 @@ import {
     getAnalyticsChartHeight,
 } from './analyticsChartOptions';
 import { generateAnalyticsPdf } from '@/utils/analyticsPdfExporter';
+import { exportToCsv } from '@/utils/csvExporter';
 
 // Kontrak properti kontainer terpadu yang dikirim dari komponen kategori grafik (01..21) melalui AnalyticsChartsPanel.
 const props = defineProps({
@@ -165,33 +168,6 @@ const handleDownloadPdf = () => {
     });
 };
 
-// Menghasilkan dan mengunduh berkas CSV dengan BOM UTF-8 yang langsung kompatibel dengan Microsoft Excel
-// Menghasilkan dan mengunduh berkas CSV dengan BOM UTF-8 (\uFEFF) agar kolom/karakter Indonesia terbaca rapi di Microsoft Excel.
-const exportToCsv = (columns, rows, filename) => {
-    if (!columns?.length || !rows?.length) return; // Abaikan jika tidak ada kolom atau baris data.
-    // Susun baris header CSV (escape tanda kutip ganda `"` menjadi `""`).
-    const headerRow = columns.map((col) => `"${String(col.label || col.key || '').replace(/"/g, '""')}"`).join(',');
-    // Susun setiap baris data sesuai urutan kunci kolom.
-    const dataRows = rows.map((row) => {
-        return columns.map((col) => {
-            let val = row[col.key];
-            if (val === null || val === undefined) val = ''; // Kosongkan jika null/undefined.
-            if (typeof val === 'object') val = JSON.stringify(val); // Serialisasi jika berbentuk objek/array.
-            return `"${String(val).replace(/"/g, '""')}"`;
-        }).join(',');
-    });
-    const csvContent = '\uFEFF' + [headerRow, ...dataRows].join('\r\n'); // Tambahkan BOM UTF-8 di awal file.
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob); // Buat URL sementara di memori browser.
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', filename.endsWith('.csv') ? filename : `${filename}.csv`);
-    document.body.appendChild(link);
-    link.click(); // Picu unduhan file CSV secara otomatis.
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url); // Bebaskan memori URL sementara.
-};
-
 // Mengunduh data tabel ringkasan aktif ke berkas Excel (CSV).
 const handleDownloadSummaryCsv = () => {
     const rawTitle = currentView.value.title || currentView.value.tabLabel || 'data-ringkasan';
@@ -307,6 +283,19 @@ const resetSelection = () => {
     drillDownSearch.value = '';          // Kosongkan pencarian tabel drill-down.
     detailSearch.value = '';             // Kosongkan pencarian tabel rincian individu.
     emit('reset');                       // Pancarkan event reset ke komponen kategori/GrafikUniv.vue.
+};
+
+// Isi kotak fokus di atas grafik: kata terpilih pada awan kata, atau kategori grafik yang diklik.
+const isWordCloudView = computed(() => activeViewMode.value === 'chart'
+    && Boolean(currentView.value.isWordCloud || currentView.value.chartType === 'word_cloud'));
+const focusLabel = computed(() => (isWordCloudView.value && wordCloudKeyword.value
+    ? `Kata "${wordCloudKeyword.value}"`
+    : activeSelectionLabel.value));
+
+// Tombol kembali pada kotak fokus menghapus pilihan grafik sekaligus kata pada awan kata.
+const resetFocus = () => {
+    handleWordCloudReset();
+    resetSelection();
 };
 
 // Penanganan klik pada elemen grafik EChart (klik ulang elemen yang sama akan membatalkan filter/toggle off).
@@ -1529,19 +1518,6 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                             <template v-if="activeViewMode === 'table'">Ringkasan: {{ currentView.tabLabel || currentView.title }}</template>
                             <template v-else>{{ currentView.title }}</template>
                         </h3>
-                        <!-- Pill Seleksi Aktif di Header (Bebas dari Layout Shift / Getar) -->
-                        <span v-if="activeSelectionLabel" class="grafik-status inline-flex items-center gap-1.5">
-                            <span class="text-slate-500 font-medium">Terpilih:</span>
-                            <strong class="text-[#0D542B] font-bold">{{ activeSelectionLabel }}</strong>
-                            <button
-                                type="button"
-                                class="grafik-tombol grafik-tombol-silang"
-                                title="Reset seleksi pilihan"
-                                @click="resetSelection"
-                            >
-                                ×
-                            </button>
-                        </span>
                     </div>
                     <p class="mt-1 text-xs text-slate-500 leading-relaxed max-w-3xl">
                         <template v-if="activeViewMode === 'table'">
@@ -1583,16 +1559,16 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                         @click="handleDownloadChart"
                         title="Unduh gambar grafik saat ini (PNG)"
                     >
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
+                        <AnalyticsDownloadIcon type="grafik" />
                         Unduh Grafik
                     </button>
                     <button
                         type="button"
                         class="grafik-tombol"
                         @click="handleDownloadExcel"
-                        title="Unduh seluruh data indikator ke format Excel (CSV)"
+                        title="Unduh data responden indikator ini sesuai pilihan aktif (Excel/CSV)"
                     >
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
+                        <AnalyticsDownloadIcon type="excel" />
                         Unduh Excel
                     </button>
                     <button
@@ -1601,7 +1577,7 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                         @click="handleDownloadPdf"
                         title="Unduh laporan analisis lengkap kategori ini (PDF)"
                     >
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v15H6zM14 2v5h5M9 13h7M9 17h7" /></svg>
+                        <AnalyticsDownloadIcon type="pdf" />
                         Laporan PDF
                     </button>
                 </div>
@@ -1625,6 +1601,9 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
             </div>
         </div>
 
+        <!-- Kotak fokus: satu-satunya tombol kembali untuk mode Grafik dan Data -->
+        <AnalyticsFocusBanner v-if="focusLabel" class="mt-4" :label="focusLabel" @reset="resetFocus" />
+
         <!-- TAMPILAN 1: MODE GRAFIK -->
         <div v-if="activeViewMode === 'chart'" class="mt-4 space-y-4">
             <!-- Slot Custom untuk visualisasi khusus (seperti Peta MapLibre) -->
@@ -1641,6 +1620,7 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
             <!-- Visualisasi Word Cloud Khusus (untuk isian lainnya, aspirasi, saran) -->
             <div v-else-if="currentView.isWordCloud || currentView.chartType === 'word_cloud'" class="w-full space-y-4">
                 <AnalyticsWordCloud
+                    ref="echartRef"
                     :records="currentView.wordCloudRecords || (currentView.tableData?.rows || rows)"
                     :texts="currentView.wordCloudTexts || []"
                     :words="currentView.wordCloudWords || []"
@@ -1660,14 +1640,6 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                             <span v-if="wordCloudKeyword" class="text-xs text-[#0D542B] font-semibold">
                                 Tersaring memuat kata: <strong>"{{ wordCloudKeyword }}"</strong>
                             </span>
-                            <button
-                                v-if="wordCloudKeyword"
-                                type="button"
-                                class="grafik-tombol grafik-tombol-kecil"
-                                @click="handleWordCloudReset"
-                            >
-                                Hapus Filter
-                            </button>
                         </div>
                     </div>
                     <div class="max-h-72 overflow-y-auto">
@@ -1727,14 +1699,6 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                         <span class="grafik-status" :class="computedAnalysis.badgeClass">
                             {{ computedAnalysis.statusBadge }}
                         </span>
-                        <button
-                            v-if="activeSelectionLabel"
-                            type="button"
-                            class="grafik-tombol grafik-tombol-kecil"
-                            @click="resetSelection"
-                        >
-                            Kembali ke Analisis Keseluruhan
-                        </button>
                     </div>
                 </div>
                 <p class="mt-2.5 text-xs sm:text-sm font-semibold text-slate-900 leading-relaxed">
@@ -1800,22 +1764,6 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                             placeholder="Cari nama, NIM, prodi, instansi..."
                             class="rounded-lg border border-slate-200 bg-white px-2.5 h-8 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-[#0D542B] focus:ring-1 focus:ring-[#0D542B] sm:w-48"
                         />
-                        <button
-                            type="button"
-                            class="grafik-tombol grafik-tombol-kecil"
-                            @click="handleDownloadDetailCsv"
-                            title="Unduh seluruh data yang sedang ditampilkan ke berkas Excel (CSV)"
-                        >
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
-                            Unduh Excel (CSV)
-                        </button>
-                        <button
-                            type="button"
-                            class="grafik-tombol grafik-tombol-kecil"
-                            @click="resetSelection"
-                        >
-                            Kembali ke Analisis Keseluruhan
-                        </button>
                     </div>
                 </div>
 
@@ -2067,7 +2015,7 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                         @click="handleDownloadSummaryCsv"
                         title="Unduh tabel ringkasan ke format Excel (CSV)"
                     >
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
+                        <AnalyticsDownloadIcon type="excel" />
                         Unduh Excel Ringkasan
                     </button>
                 </div>
@@ -2134,7 +2082,6 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                             <h4 class="text-sm font-extrabold text-slate-900">Rincian Data Individu</h4>
                             <span v-if="activeSelectionLabel" class="grafik-status inline-flex items-center gap-1 text-[#0D542B]">
                                 Tersaring: {{ activeSelectionLabel }}
-                                <button type="button" class="grafik-tombol grafik-tombol-silang" title="Reset filter" @click="resetSelection">×</button>
                             </span>
                         </div>
                         <p class="mt-0.5 text-xs text-slate-500">
@@ -2181,15 +2128,6 @@ watch([drillDownSearch, drillDownCareerFilter], () => {
                             placeholder="Cari nama, prodi, status..."
                             class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 outline-none focus:border-[#0D542B] focus:bg-white focus:ring-1 focus:ring-[#0D542B] sm:w-56"
                         />
-                        <button
-                            type="button"
-                            class="grafik-tombol grafik-tombol-kecil"
-                            @click="handleDownloadDetailCsv"
-                            title="Unduh seluruh rincian individu yang sedang ditampilkan ke berkas Excel (CSV)"
-                        >
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
-                            Unduh Excel (CSV)
-                        </button>
                     </div>
                 </div>
 

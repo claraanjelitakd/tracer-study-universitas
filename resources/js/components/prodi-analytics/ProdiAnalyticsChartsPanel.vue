@@ -8,7 +8,7 @@
  * aturan tab dan tampilan tiap bagian tetap terlihat langsung di kategorinya.
  */
 // Mengimpor helper computed dan defineAsyncComponent (lazy loading komponen) dari Vue 3.
-import { computed, defineAsyncComponent } from 'vue';
+import { computed, defineAsyncComponent, watch } from 'vue';
 // Mengimpor komponen bagian 01 secara langsung (sering menjadi halaman pembuka default).
 import InterestAndContribution from './categories/01_InterestAndContribution.vue';
 // Mengimpor renderer generik untuk pertanyaan pilihan ganda/tunggal.
@@ -42,7 +42,7 @@ const props = defineProps({
 });
 
 // Event pemilihan elemen grafik diteruskan ke halaman untuk drill-down responsden.
-const emit = defineEmits(['select', 'context-change']);
+const emit = defineEmits(['select', 'context-change', 'visualization-change']);
 
 // Peta urutan section (1-9) ke komponen visualisasi kategori GP01-GP09.
 const categoryComponents = {
@@ -77,11 +77,15 @@ const activeComponent = computed(() => {
 const handleSelect = (selection) => emit('select', selection);
 // Mengirim pertanyaan aktif agar KPI halaman mengikuti tab yang sedang dibaca.
 const handleContextChange = (item) => emit('context-change', item);
+// Meneruskan tampilan aktif ('chart' atau 'word_cloud') ke halaman induk.
+const handleVisualizationChange = (value) => emit('visualization-change', value);
+// Bagian tanpa tab Word Cloud selalu kembali dianggap menampilkan grafik.
+watch(activeComponent, () => emit('visualization-change', 'chart'));
 </script>
 
 <template>
     <!-- Satu kategori bagian dimount pada satu waktu agar grafik dan analisisnya tidak bertabrakan. -->
     <section class="min-w-0">
-        <component :is="activeComponent" :items="items" @select="handleSelect" @context-change="handleContextChange" />
+        <component :is="activeComponent" :items="items" @select="handleSelect" @context-change="handleContextChange" @visualization-change="handleVisualizationChange" />
     </section>
 </template>

@@ -408,6 +408,18 @@ class KelengkapanTracerService
                 continue;
             }
 
+            // Aturan Khusus F3:
+            // Jika "Saya tidak mencari kerja" -> lewati F4 (cara mencari pekerjaan)
+            // Harus selaras dengan hiddenQuestionIds di Pages/Alumni/Kuesioner.vue.
+            if (
+                $code === 'F3'
+                && isset($codeToQuestion['F4'])
+                && (new F3AnswerParser)->parse((string) $rawAnswer)['phase_key'] === 'not_searching'
+            ) {
+                $skipped['F4'] = true;
+                $skipped[$codeToQuestion['F4']->id] = true;
+            }
+
             $options = $q->opsi ?? ($q->detils ?? collect());
             if ($options->isEmpty()) {
                 continue;

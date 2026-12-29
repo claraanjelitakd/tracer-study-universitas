@@ -21,6 +21,9 @@
 import { computed, ref, watch } from 'vue';
 // Mengimpor komponen pembungkus kanvas ECharts yang menangani resize otomatis, event klik (`@select`), dan ekspor PNG.
 import AnalyticsEChart from '../AnalyticsEChart.vue';
+// Kotak fokus bersama berisi satu-satunya tombol kembali.
+import AnalyticsFocusBanner from '../AnalyticsFocusBanner.vue';
+import AnalyticsDownloadIcon from '../AnalyticsDownloadIcon.vue';
 // Mengimpor kamus tipe grafik, opsi dasar ECharts, formatter, dan palet skala dari `analyticsChartOptions.js`.
 import {
     analyticsChartTypeReasons, // Kamus teks alasan pemilihan tipe grafik (radar, stacked, heatmap).
@@ -34,6 +37,7 @@ import {
 } from '../analyticsChartOptions';
 // Mengimpor utilitas generator PDF untuk tombol "Laporan PDF".
 import { generateAnalyticsPdf } from '@/utils/analyticsPdfExporter';
+import { exportToCsv } from '@/utils/csvExporter';
 
 // Mendefinisikan props yang diterima komponen ini dari panel induk `AnalyticsChartsPanel.vue`.
 const props = defineProps({
@@ -959,6 +963,21 @@ const paginatedMethodRecords = computed(() => {
     return filteredMethodRecords.value.slice(start, start + respondentPageSize);
 });
 
+// Fungsi handler tombol "Unduh Excel": jawaban metode yang dipilih, atau seluruh metode jika belum ada yang dipilih.
+const handleDownloadExcel = () => {
+    const columns = [
+        { key: 'nim', label: 'NIM' },
+        { key: 'nama', label: 'Nama Alumni' },
+        { key: 'nama_prodi', label: 'Program Studi' },
+        { key: 'method', label: 'Metode Pembelajaran' },
+        { key: 'score', label: 'Skor Respon' },
+        { key: 'score_label', label: 'Kategori Jawaban' },
+    ];
+    const rows = (selectedMethodKey.value ? filteredMethodRecords.value : records.value)
+        .map((record) => ({ ...record, score_label: record.score_label || scaleDescriptions[record.score] }));
+    exportToCsv(columns, rows, `penekanan-metode-pembelajaran${selectedMethodKey.value ? `-${selectedMethodKey.value.toLowerCase()}` : ''}.csv`);
+};
+
 
 </script>
 
@@ -997,7 +1016,7 @@ const paginatedMethodRecords = computed(() => {
 
                 <!-- Kolom Kanan: Switcher Tab Tetap (Stay di Kanan Atas, Bebas dari Layout Shift) -->
                 <div class="shrink-0 flex flex-wrap items-center justify-end gap-2">
-                    <!-- Bilah Aksi Terpadu: Grafik | Data | Unduh Grafik | Laporan PDF -->
+                    <!-- Bilah Aksi Terpadu: Grafik | Data | Unduh Grafik | Unduh Excel | Laporan PDF -->
                     <div class="grafik-aksi no-print">
                         <div class="grafik-pilihan" role="group" aria-label="Pilihan tampilan">
                             <button
@@ -1025,8 +1044,17 @@ const paginatedMethodRecords = computed(() => {
                             @click="handleDownloadChart"
                             title="Unduh gambar grafik saat ini (PNG)"
                         >
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 21h16" /></svg>
+                            <AnalyticsDownloadIcon type="grafik" />
                             Unduh Grafik
+                        </button>
+                        <button
+                            type="button"
+                            class="grafik-tombol"
+                            @click="handleDownloadExcel"
+                            title="Unduh data responden indikator ini sesuai pilihan aktif (Excel/CSV)"
+                        >
+                            <AnalyticsDownloadIcon type="excel" />
+                            Unduh Excel
                         </button>
                         <button
                             type="button"
@@ -1034,7 +1062,7 @@ const paginatedMethodRecords = computed(() => {
                             @click="handleDownloadPdf"
                             title="Unduh laporan analisis lengkap kategori ini (PDF)"
                         >
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h8l5 5v15H6zM14 2v5h5M9 13h7M9 17h7" /></svg>
+                            <AnalyticsDownloadIcon type="pdf" />
                             Laporan PDF
                         </button>
                     </div>
@@ -1072,6 +1100,8 @@ const paginatedMethodRecords = computed(() => {
                 </button>
             </div>
         </div>
+
+        <AnalyticsFocusBanner v-if="selectedMethodItem" class="mt-4" :label="selectedMethodItem.label" @reset="resetMethodSelection" />
 
         <!-- TAMPILAN 1: MODE GRAFIK (RADAR / LINE / STACKED / HEATMAP DENGAN ANALISIS SPESIFIK DI SETIAP GRAFIK) -->
         <div v-if="activeViewMode === 'chart'" class="mt-4">
@@ -1123,14 +1153,6 @@ const paginatedMethodRecords = computed(() => {
                             <span class="grafik-status" :class="radarAnalysis.badgeClass">
                                 {{ radarAnalysis.statusBadge }}
                             </span>
-                            <button
-                                v-if="selectedMethodKey"
-                                type="button"
-                                class="grafik-tombol grafik-tombol-kecil"
-                                @click="resetMethodSelection"
-                            >
-                                Kembali ke Analisis Keseluruhan
-                            </button>
                         </div>
                     </div>
                     <p class="mt-2.5 text-xs sm:text-sm font-semibold text-slate-900 leading-relaxed">
@@ -1185,14 +1207,6 @@ const paginatedMethodRecords = computed(() => {
                             <span class="grafik-status" :class="stackedAnalysis.badgeClass">
                                 {{ stackedAnalysis.statusBadge }}
                             </span>
-                            <button
-                                v-if="selectedMethodKey"
-                                type="button"
-                                class="grafik-tombol grafik-tombol-kecil"
-                                @click="resetMethodSelection"
-                            >
-                                Kembali ke Analisis Keseluruhan
-                            </button>
                         </div>
                     </div>
                     <p class="mt-2.5 text-xs sm:text-sm font-semibold text-slate-900 leading-relaxed">
@@ -1248,14 +1262,6 @@ const paginatedMethodRecords = computed(() => {
                             <span class="grafik-status" :class="heatmapAnalysis.badgeClass">
                                 {{ heatmapAnalysis.statusBadge }}
                             </span>
-                            <button
-                                v-if="selectedMethodKey"
-                                type="button"
-                                class="grafik-tombol grafik-tombol-kecil"
-                                @click="resetMethodSelection"
-                            >
-                                Kembali ke Analisis Keseluruhan
-                            </button>
                         </div>
                     </div>
                     <p class="mt-2.5 text-xs sm:text-sm font-semibold text-slate-900 leading-relaxed">
@@ -1370,13 +1376,6 @@ const paginatedMethodRecords = computed(() => {
                                 Skor {{ selectedMethodItem.score }} ({{ selectedMethodItem.score_label }})
                             </div>
                         </div>
-                        <button
-                            type="button"
-                            class="grafik-tombol grafik-tombol-kecil"
-                            @click="resetMethodSelection"
-                        >
-                            Kembali ke Analisis Keseluruhan
-                        </button>
                     </div>
                 </div>
 

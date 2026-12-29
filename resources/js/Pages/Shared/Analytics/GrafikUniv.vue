@@ -10,7 +10,10 @@ import Sidebar from '../Components/Sidebar.vue';
 
 // Panel visualisasi dimuat langsung agar kegagalan chunk async tidak membuat area grafik kosong.
 import AnalyticsChartsPanel from '@/components/analytics/AnalyticsChartsPanel.vue';
+import AnalyticsFocusBanner from '@/components/analytics/AnalyticsFocusBanner.vue';
+import AnalyticsDownloadIcon from '@/components/analytics/AnalyticsDownloadIcon.vue';
 import PaginationControls from '@/components/PaginationControls.vue';
+import { cardRoundingNote, formatCardPercentage } from '@/components/analytics/analyticsChartOptions';
 
 // Data awal yang dikirim dari TracerAnalyticsController@index (via TracerAnalyticsService) melalui Inertia.
 const props = defineProps({
@@ -177,8 +180,8 @@ const activeChartOption = computed(() => {
 // Fungsi pemformat angka numerik dengan pemisah ribuan standar Indonesia (titik).
 const formatNumber = (value, digits = 1) => Number(value || 0).toLocaleString('id-ID', { maximumFractionDigits: digits });
 
-// Fungsi pemformat angka persentase dengan akhiran simbol persen (contoh: '85.4%').
-const formatPercentage = (value) => `${formatNumber(value)}%`;
+// Persentase kartu informasi dibulatkan biasa tanpa koma (contoh: 85,4 menjadi '85%'); angka aslinya diisi pada `exact`.
+const formatPercentage = formatCardPercentage;
 
 // Fungsi pemformat angka menjadi format mata uang Rupiah penuh (contoh: 'Rp 6.500.000').
 const formatCurrency = (value) => value === null || value === undefined || value === ''
@@ -300,6 +303,7 @@ const kpiCards = computed(() => {
                 meets: true,
                 label: 'Memenuhi 1,2 × UMP',
                 value: formatPercentage(meetsPct),
+                exact: meetsPct,
                 note: `${formatNumber(meeting, 0)} dari ${formatNumber(comparable, 0)} alumni memenuhi ambang`,
                 hint: 'Klik untuk menyaring alumni memenuhi UMP',
             },
@@ -309,6 +313,7 @@ const kpiCards = computed(() => {
                 meets: false,
                 label: 'Di bawah 1,2 × UMP',
                 value: `${formatNumber(below, 0)} (${formatPercentage(belowPct)})`,
+                exact: belowPct,
                 note: `Dari ${formatNumber(comparable, 0)} data yang dapat dibandingkan`,
                 hint: 'Klik untuk menyaring alumni belum memenuhi',
             },
@@ -317,6 +322,7 @@ const kpiCards = computed(() => {
                 action: 'data',
                 label: 'Belum dapat dibandingkan',
                 value: `${formatNumber(notComparable, 0)} (${formatPercentage(notComparablePct)})`,
+                exact: notComparablePct,
                 note: `Dari ${formatNumber(totalPop, 0)} alumni (gaji / provinsi / UMP belum lengkap)`,
                 hint: 'Klik untuk melihat data alumni',
             },
@@ -396,7 +402,8 @@ const kpiCards = computed(() => {
                 action: 'chart',
                 label: 'Response rate',
                 value: formatPercentage(summary.response_rate),
-                note: `Target: ${formatNumber(targetVal, 1)}% (Gap: ${gapSign}${formatNumber(gapVal, 1)}%) • Minimum Slovin: ${formatNumber(summary.minimum_respondents, 0)} responden`,
+                exact: summary.response_rate,
+                note: `Target: ${formatPercentage(targetVal)} (Gap: ${gapSign}${formatPercentage(gapVal)}) • Minimum Slovin: ${formatNumber(summary.minimum_respondents, 0)} responden`,
                 hint: 'Klik untuk fokus ke grafik capaian',
             },
         ];
@@ -413,6 +420,7 @@ const kpiCards = computed(() => {
                 value: summary.aee_realization === null || summary.aee_realization === undefined
                     ? '-'
                     : formatPercentage(summary.aee_realization),
+                exact: summary.aee_realization,
                 note: `${formatNumber(summary.on_time_count, 0)} dari ${formatNumber(summary.eligible_count, 0)} lulusan tepat waktu <= 4 thn (Target >= ${formatNumber(targetAee, 0)}%)`,
                 hint: 'Klik untuk fokus ke grafik realisasi AEE per prodi',
             },
@@ -467,6 +475,7 @@ const kpiCards = computed(() => {
                 action: 'chart',
                 label: `Memenuhi >= 1,2× UMP (${summary.ump_year || '-'})`,
                 value: `${formatNumber(summary.above_threshold_count, 0)} (${formatPercentage(summary.above_threshold_percentage)})`,
+                exact: summary.above_threshold_percentage,
                 note: `Dari ${formatNumber(comparableCount, 0)} alumni dengan data gaji & UMP provinsi`,
                 hint: 'Lihat perbandingan UMP pada grafik',
             },
@@ -483,6 +492,7 @@ const kpiCards = computed(() => {
                 action: 'chart',
                 label: 'Capaian bobot IKU 1',
                 value: formatPercentage(summary.percentage),
+                exact: summary.percentage,
                 note: `Akumulasi ${formatNumber(summary.weighted_score, 1)} poin dari ${formatNumber(validDenom, 0)} penyebut IKU`,
                 hint: 'Lihat rincian bobot per role',
             },
@@ -561,6 +571,7 @@ const kpiCards = computed(() => {
                 action: 'chart',
                 label: 'Respons lamaran (F6 -> F7)',
                 value: appToResp.percentage !== undefined ? formatPercentage(appToResp.percentage) : '-',
+                exact: appToResp.percentage,
                 note: `${formatNumber(appToResp.to_count ?? 0, 0)} dari ${formatNumber(appToResp.from_count ?? 0, 0)} lamaran (median ${medianResp} respons)`,
                 hint: 'Klik untuk fokus ke grafik konversi',
             },
@@ -569,6 +580,7 @@ const kpiCards = computed(() => {
                 action: 'chart',
                 label: 'Lolos wawancara (F7 -> F7A)',
                 value: respToIntv.percentage !== undefined ? formatPercentage(respToIntv.percentage) : '-',
+                exact: respToIntv.percentage,
                 note: `${formatNumber(respToIntv.to_count ?? 0, 0)} dari ${formatNumber(respToIntv.from_count ?? 0, 0)} respons (median ${medianIntv} panggilan)`,
                 hint: 'Klik untuk fokus ke grafik konversi',
             },
@@ -577,6 +589,7 @@ const kpiCards = computed(() => {
                 action: 'chart',
                 label: 'Konversi akhir (F6 -> F7A)',
                 value: appToIntv.percentage !== undefined ? formatPercentage(appToIntv.percentage) : '-',
+                exact: appToIntv.percentage,
                 note: `${formatNumber(appToIntv.to_count ?? 0, 0)} wawancara dari ${formatNumber(appToIntv.from_count ?? 0, 0)} total lamaran`,
                 hint: 'Klik untuk fokus ke grafik konversi',
             },
@@ -686,6 +699,7 @@ const kpiCards = computed(() => {
                 action: 'data',
                 label: 'Skor IKU 1 Institusi',
                 value: formatPercentage(ikuScore),
+                exact: ikuScore,
                 note: `${formatNumber(totalPoints, 1)} poin bobot · ${formatNumber(validDenom, 0)} penyebut IKU (${formatNumber(weightedCount, 0)} berbobot / ${formatNumber(totalPop, 0)} S1)`,
                 hint: 'Klik untuk melihat rincian seluruh lulusan S1',
             },
@@ -695,6 +709,7 @@ const kpiCards = computed(() => {
                 target: 'Karyawan',
                 label: 'Bekerja (Karyawan)',
                 value: `${formatNumber(karyawanCount, 0)} (${formatPercentage(karyawanPct)})`,
+                exact: karyawanPct,
                 note: `${formatNumber(karyawanPoints, 1)} poin bobot · Kontribusi ${formatPercentage(karyawanIkuPct)} IKU`,
                 hint: 'Klik untuk menyorot kategori Karyawan',
             },
@@ -704,6 +719,7 @@ const kpiCards = computed(() => {
                 target: 'Founder / Co-Founder',
                 label: 'Wirausaha (Founder & Freelancer)',
                 value: `${formatNumber(wirausahaCount, 0)} (${formatPercentage(wirausahaPct)})`,
+                exact: wirausahaPct,
                 note: `Founder ${formatNumber(founderCount, 0)} (${formatNumber(founderPoints, 1)} poin) · Freelancer ${formatNumber(freelancerCount, 0)} (${formatNumber(freelancerPoints, 1)} poin)`,
                 hint: 'Klik untuk menyorot kategori Wirausaha',
             },
@@ -713,6 +729,7 @@ const kpiCards = computed(() => {
                 target: 'Melanjutkan Pendidikan',
                 label: 'Melanjutkan Pendidikan',
                 value: `${formatNumber(studiCount, 0)} (${formatPercentage(studiPct)})`,
+                exact: studiPct,
                 note: `${formatNumber(studiPoints, 1)} poin bobot · Kontribusi ${formatPercentage(studiIkuPct)} IKU`,
                 hint: 'Klik untuk menyorot kategori Melanjutkan Pendidikan',
             },
@@ -750,6 +767,7 @@ const kpiCards = computed(() => {
                 target: 'Sebelum lulus',
                 label: 'Mulai sebelum lulus',
                 value: `${formatNumber(beforeCount, 0)} (${formatPercentage(beforePct)})`,
+                exact: beforePct,
                 note: 'Proaktif mencari kerja sebelum wisuda',
                 hint: 'Klik untuk menyorot fase Sebelum lulus',
             },
@@ -759,6 +777,7 @@ const kpiCards = computed(() => {
                 target: topAfter?.label || '',
                 label: 'Mulai sesudah lulus',
                 value: `${formatNumber(afterCount, 0)} (${formatPercentage(afterPct)})`,
+                exact: afterPct,
                 note: topAfter ? `Terbanyak: ${topAfter.label} (${formatNumber(topAfter.count, 0)})` : 'Mencari kerja setelah kelulusan',
                 hint: 'Klik untuk menyorot rentang terbanyak sesudah lulus',
             },
@@ -768,6 +787,7 @@ const kpiCards = computed(() => {
                 target: 'Tidak mencari kerja',
                 label: 'Tidak mencari kerja',
                 value: `${formatNumber(notSearchingCount, 0)} (${formatPercentage(notSearchingPct)})`,
+                exact: notSearchingPct,
                 note: 'Studi lanjut atau wirausaha mandiri',
                 hint: 'Klik untuk menyorot Tidak mencari kerja',
             },
@@ -851,6 +871,7 @@ const kpiCards = computed(() => {
                 action: 'data',
                 label: 'Capaian IKU 1 (F8)',
                 value: formatPercentage(ikuPositivePct),
+                exact: ikuPositivePct,
                 note: `${formatNumber(ikuPositiveCount, 0)} dari ${formatNumber(answeredCount, 0)} responden (Bekerja, Wiraswasta, Studi)`,
                 hint: 'Klik untuk melihat rincian seluruh responden F8',
             },
@@ -860,6 +881,7 @@ const kpiCards = computed(() => {
                 target: 'Bekerja',
                 label: 'Bekerja',
                 value: `${formatNumber(bekerja.count, 0)} (${formatPercentage(bekerja.percentage)})`,
+                exact: bekerja.percentage,
                 note: 'Alumni terserap sebagai pekerja/karyawan',
                 hint: 'Klik untuk menyorot kategori Bekerja',
             },
@@ -869,6 +891,7 @@ const kpiCards = computed(() => {
                 target: 'Wiraswasta',
                 label: 'Wiraswasta & Studi Lanjut',
                 value: `${formatNumber(wiraswastaStudiCount, 0)} (${formatPercentage(wiraswastaStudiPct)})`,
+                exact: wiraswastaStudiPct,
                 note: `Wiraswasta ${formatNumber(wiraswasta.count, 0)} (${formatPercentage(wiraswasta.percentage)}) · Studi ${formatNumber(studi.count, 0)} (${formatPercentage(studi.percentage)})`,
                 hint: 'Klik untuk menyorot kategori Wiraswasta',
             },
@@ -878,6 +901,7 @@ const kpiCards = computed(() => {
                 target: 'Sedang mencari kerja',
                 label: 'Belum Terserap Kerja',
                 value: `${formatNumber(belumTerserapCount, 0)} (${formatPercentage(belumTerserapPct)})`,
+                exact: belumTerserapPct,
                 note: `Mencari kerja ${formatNumber(mencari.count, 0)} (${formatPercentage(mencari.percentage)}) · Belum memungkinkan ${formatNumber(belumMemungkinkan.count, 0)} (${formatPercentage(belumMemungkinkan.percentage)})`,
                 hint: 'Klik untuk menyorot kategori Sedang mencari kerja',
             },
@@ -921,6 +945,7 @@ const kpiCards = computed(() => {
                 target: waitingItems[0]?.label || '',
                 label: 'Menunggu hasil lamaran',
                 value: `${formatNumber(waitingCount, 0)} (${formatPercentage(pctOf(waitingCount))})`,
+                exact: pctOf(waitingCount),
                 note: 'Tidak melamar lagi, sedang menunggu respons',
                 hint: waitingItems[0]?.label ? `Klik untuk menyorot ${waitingItems[0].label}` : 'Menunggu hasil',
             },
@@ -930,6 +955,7 @@ const kpiCards = computed(() => {
                 target: activeItems[0]?.label || '',
                 label: 'Aktif / akan mulai kerja',
                 value: `${formatNumber(activeCount, 0)} (${formatPercentage(pctOf(activeCount))})`,
+                exact: pctOf(activeCount),
                 note: `Mulai 2 minggu ${formatNumber(activeStartCount, 0)} · Belum pasti ${formatNumber(activeUncertainCount, 0)}`,
                 hint: activeItems[0]?.label ? `Klik untuk menyorot ${activeItems[0].label}` : 'Aktif mencari kerja',
             },
@@ -939,6 +965,7 @@ const kpiCards = computed(() => {
                 target: lainnyaItem?.label || '',
                 label: 'Lainnya / tidak aktif',
                 value: `${formatNumber(otherCount, 0)} (${formatPercentage(pctOf(otherCount))})`,
+                exact: pctOf(otherCount),
                 note: `Lainnya ${formatNumber(lainnyaCount, 0)} (${formatPercentage(pctOf(lainnyaCount))}) · Tidak ${formatNumber(noCount, 0)}`,
                 hint: lainnyaItem?.label ? `Klik untuk menyorot ${lainnyaItem.label}` : 'Opsi lainnya',
             },
@@ -1086,6 +1113,7 @@ const kpiCards = computed(() => {
                 target: Number(sangatErat.count || 0) >= Number(erat.count || 0) ? 'Sangat erat' : 'Erat',
                 label: 'Selaras (Sangat erat & Erat)',
                 value: `${formatNumber(selarasCount, 0)} (${formatPercentage(selarasPct)})`,
+                exact: selarasPct,
                 note: `Sangat erat ${formatNumber(sangatErat.count, 0)} (${formatPercentage(sangatErat.percentage)}) · Erat ${formatNumber(erat.count, 0)} (${formatPercentage(erat.percentage)})`,
                 hint: 'Klik untuk menyorot kategori selaras',
             },
@@ -1095,6 +1123,7 @@ const kpiCards = computed(() => {
                 target: 'Cukup erat',
                 label: 'Cukup / kurang / tidak selaras',
                 value: `${formatNumber(nonSelarasCount, 0)} (${formatPercentage(nonSelarasPct)})`,
+                exact: nonSelarasPct,
                 note: `Cukup ${formatNumber(cukup.count, 0)} · Kurang ${formatNumber(kurang.count, 0)} · Tidak ${formatNumber(tidak.count, 0)}`,
                 hint: 'Klik untuk menyorot kategori Cukup erat',
             },
@@ -1144,6 +1173,7 @@ const kpiCards = computed(() => {
                 target: 'Tingkat yang sama',
                 label: 'Tingkat yang sama (Sesuai)',
                 value: `${formatNumber(same.count, 0)} (${formatPercentage(same.percentage)})`,
+                exact: same.percentage,
                 note: 'Pekerjaan sesuai jenjang pendidikan lulusan',
                 hint: 'Klik untuk menyorot Tingkat yang sama',
             },
@@ -1153,6 +1183,7 @@ const kpiCards = computed(() => {
                 target: Number(higher.count || 0) >= Number(lower.count || 0) ? 'Setingkat lebih tinggi' : 'Setingkat lebih rendah',
                 label: 'Tidak setingkat / lainnya',
                 value: `${formatNumber(diffCount, 0)} (${formatPercentage(diffPct)})`,
+                exact: diffPct,
                 note: `Lebih tinggi ${formatNumber(higher.count, 0)} · Lebih rendah ${formatNumber(lower.count, 0)} · Tidak perlu ${formatNumber(noNeed.count, 0)}`,
                 hint: 'Klik untuk menyorot kategori di grafik',
             },
@@ -1259,6 +1290,7 @@ const kpiCards = computed(() => {
             target: lowestCategory,
             label: lowestCategory ? 'Kategori terendah' : 'Proporsi dominan',
             value: lowestCategory || (summary.leading_percentage !== undefined ? formatPercentage(summary.leading_percentage) : '-'),
+            exact: lowestCategory ? undefined : summary.leading_percentage,
             note: lowestCategory
                 ? (lowestItem.score !== undefined ? `Skor rata-rata ${formatNumber(lowestItem.score, 2)}` : 'Berdasarkan frekuensi/skor terendah')
                 : 'Konsentrasi respon alumni',
@@ -1274,6 +1306,11 @@ const kpiCards = computed(() => {
         },
     ];
 });
+
+// Letak keterangan pembulatan harus sama untuk satu baris kartu: di samping angka hanya jika semuanya persentase tunggal.
+const isRoundingNoteInline = computed(() => kpiCards.value
+    .filter((card) => cardRoundingNote(card.exact))
+    .every((card) => !String(card.value).includes('(')));
 
 // Insight otomatis: menyusun kalimat ringkasan temuan utama dari angka hasil perhitungan backend.
 const automaticInsights = computed(() => {
@@ -1882,16 +1919,20 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                         {{ card.label }}
                                     </dt>
                                 </div>
-                                <!-- Angka/nilai utama KPI (ukuran font mengecil otomatis jika teks panjang) -->
-                                <dd
-                                    class="mt-1.5 font-extrabold tracking-tight text-slate-900"
-                                    :class="[
-                                        String(card.value || '').length > 18 ? 'text-sm sm:text-base leading-snug break-words whitespace-normal' : (String(card.value || '').length > 10 ? 'text-xl sm:text-2xl leading-tight break-words whitespace-normal' : 'text-2xl sm:text-3xl')
-                                    ]"
-                                    :title="card.value"
-                                >
-                                    {{ card.value }}
-                                </dd>
+                                <!-- Angka/nilai utama KPI (ukuran font mengecil otomatis jika teks panjang; angka "jumlah (persen)" tetap besar agar seragam) -->
+                                <!-- Persentase tunggal: keterangan pembulatan di samping angka. Jika ada kartu "jumlah (persen)", semua di bawah angka. -->
+                                <div class="mt-1.5" :class="isRoundingNoteInline ? 'flex flex-wrap items-baseline gap-x-2 gap-y-1' : 'space-y-1'">
+                                    <dd
+                                        class="font-extrabold tracking-tight text-slate-900"
+                                        :class="[
+                                            String(card.value || '').length > 18 ? 'text-sm sm:text-base leading-snug break-words whitespace-normal' : (String(card.value || '').length > 10 && !/^[\d.]+ \(\d+%\)$/.test(card.value) ? 'text-xl sm:text-2xl leading-tight break-words whitespace-normal' : 'text-2xl sm:text-3xl')
+                                        ]"
+                                        :title="card.value"
+                                    >
+                                        {{ card.value }}
+                                    </dd>
+                                    <p v-if="cardRoundingNote(card.exact)" class="whitespace-nowrap text-[11px] text-slate-500">{{ cardRoundingNote(card.exact) }}</p>
+                                </div>
                             </div>
                             <!-- Catatan kecil di bagian bawah kartu KPI -->
                             <div class="mt-2.5 pt-2 border-t border-slate-100 text-xs">
@@ -1963,7 +2004,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
 
                     <!-- Panel 2: Tampilan Data Alumni (tabel detail responden + pencarian + sorting + paginasi + ekspor Excel) -->
                     <section v-else class="bg-white p-5 sm:p-6 rounded-xl border border-slate-200">
-                        <!-- Header bagian tabel data & tombol Download Excel -->
+                        <!-- Header bagian tabel data & tombol Unduh Excel -->
                         <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
                             <div>
                                 <p class="text-xs font-bold uppercase tracking-wider text-[#0D542B]">Detail Data Responden</p>
@@ -1971,7 +2012,7 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                 <p class="mt-1 text-xs text-slate-500">Data kuesioner individual terhubung langsung dengan profil master alumni.</p>
                             </div>
                             <div class="flex items-center gap-2">
-                                <!-- Tombol Download Excel khusus saat indikator response_rate aktif -->
+                                <!-- Tombol Unduh Excel khusus saat indikator response_rate aktif -->
                                 <button
                                     v-if="chart.type === 'response_rate'"
                                     type="button"
@@ -1979,10 +2020,8 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                                     @click="downloadFilteredExcel"
                                     title="Unduh seluruh data responden alumni sesuai filter aktif dalam format Excel"
                                 >
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                                    </svg>
-                                    <span>Download Excel ({{ formatNumber(tableRows.length, 0) }})</span>
+                                    <AnalyticsDownloadIcon type="excel" />
+                                    <span>Unduh Excel ({{ formatNumber(tableRows.length, 0) }})</span>
                                 </button>
                             </div>
                         </div>
@@ -2047,10 +2086,12 @@ watch(pageCount, () => { if (currentPage.value > pageCount.value) currentPage.va
                         </div>
 
                         <!-- Banner filter aktif dari interaksi grafik -->
-                        <div v-if="selectedItem || selectedProvince" class="mt-3 grafik-filter-aktif">
-                            <span>Filter grafik aktif: <strong>{{ selectedProvince?.province_name || selectedItem?.label }}</strong></span>
-                            <button type="button" class="grafik-tombol grafik-tombol-kecil" @click="selectedItem = null; selectedProvince = null">Hapus filter grafik</button>
-                        </div>
+                        <AnalyticsFocusBanner
+                            v-if="selectedItem || selectedProvince"
+                            class="mt-3"
+                            :label="String(selectedProvince?.province_name || selectedItem?.label || '')"
+                            @reset="selectedItem = null; selectedProvince = null"
+                        />
 
                         <!-- Tabel data detail -->
                         <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200">

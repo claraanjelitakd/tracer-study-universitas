@@ -148,7 +148,7 @@ export const getAnalyticsChartHeight = (chartType = 'standard', itemCount = 0) =
     if (chartType === 'stacked_horizontal_100') return Math.max(380, Math.min(count * 44 + 110, 760)); // Tinggi stacked 100%: 380px - 760px.
     if (chartType === 'horizontal_bar') return Math.max(360, Math.min(count * 44 + 90, 760)); // Tinggi batang horizontal: 360px - 760px.
     if (chartType === 'stacked_vertical') return 420; // Tinggi tetap stacked vertikal 420px.
-    if (chartType === 'word_cloud') return 380; // Tinggi tetap word cloud 380px.
+    if (chartType === 'word_cloud') return 420; // Tinggi tetap word cloud 420px.
     return 400; // Tinggi bawaan untuk tipe grafik lainnya.
 };
 
@@ -157,6 +157,19 @@ export const formatNumber = (value, digits = 1) => Number(value || 0).toLocaleSt
 
 // Format persentase standar dengan simbol persen.
 export const formatPercentage = (value, digits = 1) => `${formatNumber(value, digits)}%`;
+
+// Persentase di kartu informasi: dibulatkan biasa tanpa koma (48,3 menjadi 48%; 48,5 menjadi 49%).
+export const formatCardPercentage = (value) => `${formatNumber(Math.round(Number(value || 0)) || 0, 0)}%`; // `|| 0` mencegah tampilan "-0".
+
+// Keterangan kecil di bawah persentase kartu, misalnya "Dibulatkan dari 48,3%". Kosong jika angkanya memang sudah bulat.
+export const cardRoundingNote = (value) => {
+    const number = Number(value || 0);
+    const rounded = Math.round(number);
+    // Cukup satu angka di belakang koma; ditambah hanya jika menyesatkan (48,46 jangan tertulis 48,5 sementara kartunya 48%).
+    const digits = [1, 2, 3].find((digit) => Math.round(Number(number.toFixed(digit))) === rounded) ?? 3;
+    const exact = formatNumber(number, digits);
+    return exact === formatNumber(rounded, 0) ? '' : `Dibulatkan dari ${exact}%`;
+};
 
 // Format rupiah ringkas untuk sumbu dan label grafik.
 export const formatCompactCurrency = (value) => new Intl.NumberFormat('id-ID', {
